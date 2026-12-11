@@ -30,7 +30,7 @@ import (
 )
 
 const (
-	loopKeyEnv   = "K9S_TEST_AGENT_KEY"
+	loopKeyEnv   = "K9R_TEST_AGENT_KEY"
 	loopKey      = "sk-test-key-must-not-leak-4242"
 	loopPassword = "hunter2-cluster-password"
 )

@@ -17,16 +17,16 @@ import (
 )
 
 const (
-	// K9sEnvConfigDir represents k9s configuration dir env var.
-	K9sEnvConfigDir = "K9S_CONFIG_DIR"
+	// EnvConfigDir represents k9s configuration dir env var.
+	EnvConfigDir = "K9R_CONFIG_DIR"
 
-	// K9sEnvLogsDir represents k9s logs dir env var.
-	K9sEnvLogsDir = "K9S_LOGS_DIR"
+	// EnvLogsDir represents k9s logs dir env var.
+	EnvLogsDir = "K9R_LOGS_DIR"
 
 	// AppName tracks k9s app name.
-	AppName = "k9s"
+	AppName = "k9r"
 
-	K9sLogsFile = "k9s.log"
+	LogsFile = "k9r.log"
 )
 
 var (
@@ -82,9 +82,9 @@ var (
 func InitLogLoc() error {
 	var appLogDir string
 	switch {
-	case isEnvSet(K9sEnvLogsDir):
-		appLogDir = os.Getenv(K9sEnvLogsDir)
-	case isEnvSet(K9sEnvConfigDir):
+	case isEnvSet(EnvLogsDir):
+		appLogDir = os.Getenv(EnvLogsDir)
+	case isEnvSet(EnvConfigDir):
 		tmpDir, err := UserTmpDir()
 		if err != nil {
 			return err
@@ -100,22 +100,23 @@ func InitLogLoc() error {
 	if err := data.EnsureFullPath(appLogDir, data.DefaultDirMod); err != nil {
 		return err
 	}
-	AppLogFile = filepath.Join(appLogDir, K9sLogsFile)
+	AppLogFile = filepath.Join(appLogDir, LogsFile)
 
 	return nil
 }
 
 // InitLocs initializes k9s artifacts locations.
 func InitLocs() error {
-	if isEnvSet(K9sEnvConfigDir) {
-		return initK9sEnvLocs()
+	copyLegacyDirs()
+	if isEnvSet(EnvConfigDir) {
+		return initEnvLocs()
 	}
 
 	return initXDGLocs()
 }
 
-func initK9sEnvLocs() error {
-	AppConfigDir = os.Getenv(K9sEnvConfigDir)
+func initEnvLocs() error {
+	AppConfigDir = os.Getenv(EnvConfigDir)
 	if err := data.EnsureFullPath(AppConfigDir, data.DefaultDirMod); err != nil {
 		return err
 	}

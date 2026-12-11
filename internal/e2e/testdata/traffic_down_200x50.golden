@@ -1,6 +1,6 @@
  Fleet:   ad-hoc [RW] (2/3 ready)                  <0> all       <d>     Diff                                                                                                  ____  __ ________
  Current: alpha                                    <1> shop      <?>     Help                                                                                                 |    |/  /   __   \______
- K9s Rev: ~ver                                     <2> default   <enter> Services                                                                                             |       /\____    /  ___/
+ K9r Rev: ~ver                                     <2> default   <enter> Services                                                                                             |       /\____    /  ___/
  CPU:     n/a                                                    <t>     Toggle Flagged Only                                                                                  |    \   \  /    /\___  \
  MEM:     n/a                                                    <w>     Warp To Namespace                                                                                    |____|\__ \/____//____  /
                                                                                                                                                                                        \/           \/

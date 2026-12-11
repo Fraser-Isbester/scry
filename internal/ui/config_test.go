@@ -22,9 +22,9 @@ import (
 )
 
 func TestSkinnedContext(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, testDir))
+	require.NoError(t, os.Setenv(config.EnvConfigDir, testDir))
 	require.NoError(t, config.InitLocs())
-	defer require.NoError(t, os.RemoveAll(config.K9sEnvConfigDir))
+	defer require.NoError(t, os.RemoveAll(config.EnvConfigDir))
 
 	sf := filepath.Join("..", "config", "testdata", "skins", "black-and-wtf.yaml")
 	raw, err := os.ReadFile(sf)

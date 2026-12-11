@@ -3,10 +3,10 @@
 # switches workspaces.
 restart_file=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/k9s-kcp.XXXXXX")
 trap 'rm -f "$restart_file"' EXIT
-export K9S_KCP_RESTART_FILE=$restart_file
+export K9R_KCP_RESTART_FILE=$restart_file
 # kcp-ws checks that its k9s is a child of this wrapper. The k9s binary name
 # can't be used for that (on NixOS it is .k9s-wrapped).
-export K9S_KCP_PID=$$
+export K9R_KCP_PID=$$
 
 kcp_dir=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 # The plugins in plugins.yaml call kcp-ws by name.

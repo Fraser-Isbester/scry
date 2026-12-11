@@ -67,7 +67,7 @@ func (c *ClusterInfo) layoutSections(sections []string) {
 }
 
 // revCol is the section of the version of k9s.
-const revCol = "K9s Rev"
+const revCol = "K9r Rev"
 
 var (
 	clusterSections = []string{"Context", "Cluster", "User", revCol, "K8s Rev", cpuCol, memCol}

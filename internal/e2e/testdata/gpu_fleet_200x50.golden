@@ -1,6 +1,6 @@
  Fleet:   ad-hoc [RW] (3/3 ready)                  <shift-g> Group By Node                                                                                                     ____  __ ________
  Current: alpha                                    <?>       Help                                                                                                             |    |/  /   __   \______
- K9s Rev: ~ver                                     <i>       Toggle Idle Only                                                                                                 |       /\____    /  ___/
+ K9r Rev: ~ver                                     <i>       Toggle Idle Only                                                                                                 |       /\____    /  ___/
  CPU:     0% (2/3)                                                                                                                                                            |    \   \  /    /\___  \
  MEM:     0% (2/3)                                                                                                                                                            |____|\__ \/____//____  /
  GPU:     alloc 6/8 · util 60% · 1 idle                                                                                                                                                \/           \/
