@@ -1,6 +1,6 @@
 NAME            := k9s
 VERSION         ?= v0.60.0
-PACKAGE         := github.com/derailed/$(NAME)
+PACKAGE         := github.com/fraser-isbester/k9r
 OUTPUT_BIN      ?= execs/${NAME}
 GO_FLAGS        ?=
 GO_TAGS	        ?= netgo

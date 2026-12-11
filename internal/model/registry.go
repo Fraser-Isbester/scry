@@ -4,14 +4,14 @@
 package model
 
 import (
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/gpu"
-	"github.com/derailed/k9s/internal/istio"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/render/helm"
-	"github.com/derailed/k9s/internal/xray"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/dao"
+	"github.com/fraser-isbester/k9r/internal/gpu"
+	"github.com/fraser-isbester/k9r/internal/istio"
+	"github.com/fraser-isbester/k9r/internal/model1"
+	"github.com/fraser-isbester/k9r/internal/render"
+	"github.com/fraser-isbester/k9r/internal/render/helm"
+	"github.com/fraser-isbester/k9r/internal/xray"
 )
 
 // registry tracks resources metadata as constructors. Entries must only be

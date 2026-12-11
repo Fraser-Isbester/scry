@@ -10,10 +10,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/derailed/k9s/internal/agent"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/ui"
 	"github.com/mattn/go-runewidth"
 )
 

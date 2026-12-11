@@ -8,7 +8,7 @@ import (
 	"io"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/fraser-isbester/k9r/internal/client"
 	"gopkg.in/yaml.v3"
 	"k8s.io/client-go/tools/clientcmd/api"
 )

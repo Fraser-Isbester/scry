@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/derailed/k9s/internal/e2e"
-	"github.com/derailed/k9s/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal/e2e"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
 )
 
 // tb implements the part of testing.TB the fake clusters use, backed by the

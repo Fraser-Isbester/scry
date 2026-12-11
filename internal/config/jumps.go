@@ -10,10 +10,10 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/config/data"
+	"github.com/fraser-isbester/k9r/internal/config/json"
+	"github.com/fraser-isbester/k9r/internal/slogs"
 	"gopkg.in/yaml.v3"
 )
 

@@ -6,10 +6,10 @@ package view
 import (
 	"fmt"
 
-	"github.com/derailed/k9s/internal/fleet"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/k9r/internal/render"
+	"github.com/fraser-isbester/k9r/internal/ui"
 )
 
 const (

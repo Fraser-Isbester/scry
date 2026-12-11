@@ -6,9 +6,9 @@ package ui_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/k9r/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

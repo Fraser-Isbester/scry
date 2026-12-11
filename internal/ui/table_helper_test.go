@@ -6,8 +6,8 @@ package ui
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/render"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/render"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/apimachinery/pkg/labels"
 )

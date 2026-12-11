@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/view/cmd"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/dao"
+	"github.com/fraser-isbester/k9r/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 )
 

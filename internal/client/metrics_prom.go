@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/client/prom"
+	"github.com/fraser-isbester/k9r/internal/client/prom"
 	"golang.org/x/sync/singleflight"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"

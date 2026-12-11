@@ -10,12 +10,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/k9r/internal/ui/dialog"
 	"k8s.io/apimachinery/pkg/util/sets"
 )
 

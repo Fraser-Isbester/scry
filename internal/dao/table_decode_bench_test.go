@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/derailed/k9s/internal"
+	"github.com/fraser-isbester/k9r/internal"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

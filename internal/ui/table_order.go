@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/derailed/k9s/internal/model1"
+	"github.com/fraser-isbester/k9r/internal/model1"
 )
 
 // rowOrder is the rows a table shows, in the order it shows them: the rows of

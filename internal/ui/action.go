@@ -8,9 +8,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/k9r/internal/slogs"
 )
 
 type (

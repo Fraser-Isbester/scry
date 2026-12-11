@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/ui/dialog"
-	"github.com/derailed/k9s/internal/view/cmd"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/render"
+	"github.com/fraser-isbester/k9r/internal/ui/dialog"
+	"github.com/fraser-isbester/k9r/internal/view/cmd"
 )
 
 // fleetCmd runs `fleet save <name>` and `fleet rm <name>`.

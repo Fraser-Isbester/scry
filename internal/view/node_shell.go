@@ -6,7 +6,7 @@ package view
 import (
 	"fmt"
 
-	"github.com/derailed/k9s/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/fleet"
 )
 
 // sessionRefs returns every cluster the app can act on. An app without a

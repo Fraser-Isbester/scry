@@ -7,9 +7,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/render"
+	"github.com/fraser-isbester/k9r/internal"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/render"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/derailed/k9s/internal/flow/source"
+	"github.com/fraser-isbester/k9r/internal/flow/source"
 	"github.com/stretchr/testify/assert"
 )
 

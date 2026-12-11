@@ -6,8 +6,8 @@ package render_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
+	"github.com/fraser-isbester/k9r/internal/model1"
+	"github.com/fraser-isbester/k9r/internal/render"
 	"github.com/stretchr/testify/assert"
 	v1 "k8s.io/api/core/v1"
 )

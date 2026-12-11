@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/k9s/internal/port"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/k9r/internal/port"
+	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/ui"
 )
 
 const portForwardKey = "portforward"

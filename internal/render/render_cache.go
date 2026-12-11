@@ -6,7 +6,7 @@ package render
 import (
 	"time"
 
-	"github.com/derailed/k9s/internal/model1"
+	"github.com/fraser-isbester/k9r/internal/model1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )

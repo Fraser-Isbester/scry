@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/derailed/k9s/internal/render"
+	"github.com/fraser-isbester/k9r/internal/render"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 

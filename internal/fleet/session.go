@@ -9,10 +9,10 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/watch"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/dao"
+	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/watch"
 )
 
 // ClusterName identifies a cluster within a fleet. It is opaque and unique.

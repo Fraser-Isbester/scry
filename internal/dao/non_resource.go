@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/fraser-isbester/k9r/internal/client"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

@@ -4,7 +4,7 @@
 package draw
 
 import (
-	"github.com/derailed/k9s/internal/flow"
+	"github.com/fraser-isbester/k9r/internal/flow"
 )
 
 // Mode is how much a screen of a given size can show.

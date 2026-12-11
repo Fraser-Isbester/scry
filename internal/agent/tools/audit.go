@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/slogs"
 )
 
 // What an audit record says about the decision on a call and how it ended.

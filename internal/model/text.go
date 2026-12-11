@@ -6,7 +6,7 @@ package model
 import (
 	"strings"
 
-	"github.com/derailed/k9s/internal"
+	"github.com/fraser-isbester/k9r/internal"
 	"github.com/sahilm/fuzzy"
 )
 

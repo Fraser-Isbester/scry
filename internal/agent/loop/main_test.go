@@ -9,9 +9,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/derailed/k9s/internal/agent"
-	"github.com/derailed/k9s/internal/agent/agenttest"
-	"github.com/derailed/k9s/internal/agent/mcp"
+	"github.com/fraser-isbester/k9r/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent/agenttest"
+	"github.com/fraser-isbester/k9r/internal/agent/mcp"
 )
 
 const envServer = "K9S_TEST_MCP_SERVER"

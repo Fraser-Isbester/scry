@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
 )
 
 const (

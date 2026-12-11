@@ -11,13 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/fleet"
-	"github.com/derailed/k9s/internal/flow"
-	"github.com/derailed/k9s/internal/istio"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/watch"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/dao"
+	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/flow"
+	"github.com/fraser-isbester/k9r/internal/istio"
+	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/k9r/internal/watch"
 )
 
 // istioTimeout bounds the discovery of the clusters of a mesh.

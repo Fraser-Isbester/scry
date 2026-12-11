@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/drift"
-	"github.com/derailed/k9s/internal/istio"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/drift"
+	"github.com/fraser-isbester/k9r/internal/istio"
+	"github.com/fraser-isbester/k9r/internal/ui"
 )
 
 const diffTimeout = 15 * time.Second
