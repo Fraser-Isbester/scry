@@ -70,8 +70,12 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      # Built without a token: nothing is published from this step.
+      # Built without a token: nothing is published from this step. The
+      # release tool needs a newer Go than go.mod asks for, and setup-go pins
+      # the toolchain to the installed one: it is let to fetch its own.
       - name: Build
+        env:
+          GOTOOLCHAIN: auto
         run: go run "github.com/goreleaser/goreleaser/v2@${GORELEASER_VERSION}" release --clean --skip=publish
 
       - name: Formula
@@ -91,7 +95,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          sha=$(gh api "repos/$TAP/contents/Formula/k9r.rb" --jq .sha 2>/dev/null || true)
+          # No formula yet answers with an error, whose body is not a sha.
+          sha=$(gh api "repos/$TAP/contents/Formula/k9r.rb" --jq .sha 2>/dev/null) || sha=
           gh api -X PUT "repos/$TAP/contents/Formula/k9r.rb" \
             -f message="k9r $VERSION" \
             -f content="$(base64 -w0 dist/k9r.rb)" \
