@@ -1,8 +1,12 @@
-name: K9s Release
+name: Release
 
-# A v* tag publishes binaries to this repository's Releases and a multi-arch
-# image to GHCR. A push to master publishes the image only, tagged edge.
-# Everything is done with the workflow's own token: no secrets to configure.
+# A v* tag publishes binaries and a Homebrew formula to the tap, and a
+# multi-arch image to GHCR. A push to master publishes the image only, tagged
+# edge. The binaries live on the tap's Releases, which are public: brew cannot
+# download from this repository while it is private.
+#
+# Needs one secret, HOMEBREW_TAP_TOKEN: a token with Contents write on the tap
+# and nothing else. The image is pushed with the workflow's own token.
 on:
   push:
     branches: [master]
@@ -19,7 +23,7 @@ env:
 
 jobs:
   meta:
-    if: github.repository == 'Fraser-Isbester/k9s'
+    if: github.repository == 'Fraser-Isbester/k9r'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -49,7 +53,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
+    env:
+      TAP: Fraser-Isbester/homebrew-tap
+      VERSION: ${{ needs.meta.outputs.version }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,10 +70,32 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Release
+      # Built without a token: nothing is published from this step.
+      - name: Build
+        run: go run "github.com/goreleaser/goreleaser/v2@${GORELEASER_VERSION}" release --clean --skip=publish
+
+      - name: Formula
+        run: ./hack/brew-formula.sh "$VERSION" dist/checksums.sha256 > dist/k9r.rb
+
+      # The tap holds other tools: the tag names this one.
+      - name: Publish binaries to the tap
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: go run "github.com/goreleaser/goreleaser/v2@${GORELEASER_VERSION}" release --clean
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          gh release create "k9r-$VERSION" --repo "$TAP" --title "k9r $VERSION" \
+            --notes "Binaries of k9r $VERSION." \
+            dist/*.tar.gz dist/*.zip dist/checksums.sha256
+
+      # Last: a formula must not name binaries that are not there yet.
+      - name: Publish formula to the tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          sha=$(gh api "repos/$TAP/contents/Formula/k9r.rb" --jq .sha 2>/dev/null || true)
+          gh api -X PUT "repos/$TAP/contents/Formula/k9r.rb" \
+            -f message="k9r $VERSION" \
+            -f content="$(base64 -w0 dist/k9r.rb)" \
+            ${sha:+-f sha="$sha"} --silent
 
   # One native runner per architecture: no emulation for the runtime stage.
   image:
