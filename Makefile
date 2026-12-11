@@ -1,5 +1,5 @@
 NAME            := k9r
-VERSION         ?= v0.60.0
+VERSION         ?= $(shell cat VERSION)
 PACKAGE         := github.com/fraser-isbester/k9r
 OUTPUT_BIN      ?= execs/${NAME}
 GO_FLAGS        ?=

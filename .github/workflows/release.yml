@@ -1,24 +1,26 @@
 name: Release
 
-# A v* tag publishes binaries and a Homebrew formula to the tap, and a
-# multi-arch image to GHCR. A push to master publishes the image only, tagged
-# edge. The binaries live on the tap's Releases, which are public: brew cannot
-# download from this repository while it is private.
+# A release is cut by a pull request that changes VERSION. The push to master
+# that carries a version with no tag yet publishes binaries and a Homebrew
+# formula to the tap, a multi-arch image to GHCR, and then tags the commit.
+# Any other push to master publishes the image only, as edge. The binaries
+# live on the tap's Releases, which are public: brew cannot download from this
+# repository while it is private.
 #
 # Needs one secret, HOMEBREW_TAP_TOKEN: a token with Contents write on the tap
-# and nothing else. The image is pushed with the workflow's own token.
+# and nothing else. The image and the tag use the workflow's own token.
 #
-# A pull request that touches the release builds it as a tag would, and
-# publishes nothing: a release that cannot build is found before it is tagged.
+# A pull request that touches the release builds it as a release would, and
+# publishes nothing: a release that cannot build is found before it is cut.
 on:
   push:
     branches: [master]
-    tags: ["v*"]
   pull_request:
     paths:
       - .github/workflows/release.yml
       - .goreleaser.yml
       - hack/brew-formula.sh
+      - VERSION
 
 permissions: {}
 
@@ -34,38 +36,59 @@ jobs:
     if: github.repository == 'Fraser-Isbester/k9r'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       image: ${{ steps.meta.outputs.image }}
       version: ${{ steps.meta.outputs.version }}
-      tagged: ${{ steps.meta.outputs.tagged }}
+      release: ${{ steps.meta.outputs.release }}
     steps:
+      # Keeps its credentials: the tags of a private repository are asked of
+      # the remote below. The token can only read.
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - id: meta
         env:
           REPO: ${{ github.repository }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
         run: |
           echo "image=ghcr.io/${REPO,,}" >> "$GITHUB_OUTPUT"
-          if [ "$REF_TYPE" = tag ]; then
-            [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad version tag: $REF_NAME"; exit 1; }
-            echo "version=$REF_NAME" >> "$GITHUB_OUTPUT"
-            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          version=$(tr -d '[:space:]' < VERSION)
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad version in VERSION: $version"; exit 1; }
+          release=false
+          if [ "$EVENT" = push ]; then
+            # A version is released once, and its tag is what tells it was.
+            # Only a remote that answers "no such tag" starts a release: one
+            # that does not answer must not, or a version could go out twice.
+            rc=0
+            git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null || rc=$?
+            case $rc in
+              0) ;;
+              2) release=true ;;
+              *) echo "cannot tell if $version was released"; exit 1 ;;
+            esac
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          if [ "$release" = true ]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
           else
             echo "version=edge" >> "$GITHUB_OUTPUT"
-            echo "tagged=false" >> "$GITHUB_OUTPUT"
           fi
 
   binaries:
     needs: meta
-    if: needs.meta.outputs.tagged == 'true' || github.event_name == 'pull_request'
+    if: needs.meta.outputs.release == 'true' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Write, for the tag that closes a release. No step is given the token
+    # but that one.
     permissions:
-      contents: read
+      contents: write
     env:
       TAP: Fraser-Isbester/homebrew-tap
       VERSION: ${{ needs.meta.outputs.version }}
-      TAGGED: ${{ needs.meta.outputs.tagged }}
+      RELEASE: ${{ needs.meta.outputs.release }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,8 +117,13 @@ jobs:
           GOTOOLCHAIN: auto
         run: |
           flags=(--clean --skip=publish --parallelism 2)
-          # Off a tag there is no version to release: a snapshot stands in.
-          [ "$TAGGED" = true ] || flags+=(--snapshot)
+          if [ "$RELEASE" = true ]; then
+            # The release tool reads the version off a tag. It is set here
+            # only: the remote gets it once the release is out.
+            git tag "$VERSION"
+          else
+            flags+=(--snapshot)
+          fi
           go run "github.com/goreleaser/goreleaser/v2@${GORELEASER_VERSION}" release "${flags[@]}"
           df -h /
 
@@ -104,17 +132,25 @@ jobs:
 
       # The tap holds other tools: the tag names this one.
       - name: Publish binaries to the tap
-        if: needs.meta.outputs.tagged == 'true'
+        if: needs.meta.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          gh release create "k9r-$VERSION" --repo "$TAP" --title "k9r $VERSION" \
-            --notes "Binaries of k9r $VERSION." \
-            dist/*.tar.gz dist/*.zip dist/checksums.sha256
+          # There already when an earlier try of this version got this far and
+          # no further: what it left is replaced, so binaries and checksums
+          # are of one build.
+          if gh release view "k9r-$VERSION" --repo "$TAP" > /dev/null 2>&1; then
+            gh release upload "k9r-$VERSION" --repo "$TAP" --clobber \
+              dist/*.tar.gz dist/*.zip dist/checksums.sha256
+          else
+            gh release create "k9r-$VERSION" --repo "$TAP" --title "k9r $VERSION" \
+              --notes "Binaries of k9r $VERSION." \
+              dist/*.tar.gz dist/*.zip dist/checksums.sha256
+          fi
 
       # Last: a formula must not name binaries that are not there yet.
       - name: Publish formula to the tap
-        if: needs.meta.outputs.tagged == 'true'
+        if: needs.meta.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
@@ -124,6 +160,14 @@ jobs:
             -f message="k9r $VERSION" \
             -f content="$(base64 -w0 dist/k9r.rb)" \
             ${sha:+-f sha="$sha"} --silent
+
+      # Last of all: the tag says the version is out, and a release that
+      # failed above is tried again by the next push.
+      - name: Tag the release
+        if: needs.meta.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" --silent
 
   # One native runner per architecture: no emulation for the runtime stage.
   image:
@@ -180,7 +224,7 @@ jobs:
     env:
       IMAGE: ${{ needs.meta.outputs.image }}
       VERSION: ${{ needs.meta.outputs.version }}
-      TAGGED: ${{ needs.meta.outputs.tagged }}
+      RELEASE: ${{ needs.meta.outputs.release }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Publish multi-arch manifest
@@ -188,7 +232,7 @@ jobs:
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tags=(-t "$IMAGE:$VERSION")
           # latest follows stable releases only, never edge or pre-releases.
-          if [ "$TAGGED" = true ] && [[ "$VERSION" != *-* ]]; then
+          if [ "$RELEASE" = true ] && [[ "$VERSION" != *-* ]]; then
             tags+=(-t "$IMAGE:latest")
           fi
           docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
