@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/agent"
-	"github.com/derailed/k9s/internal/agent/agenttest"
-	"github.com/derailed/k9s/internal/agent/tools"
-	"github.com/derailed/k9s/internal/client/prom"
-	"github.com/derailed/k9s/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent/agenttest"
+	"github.com/fraser-isbester/k9r/internal/agent/tools"
+	"github.com/fraser-isbester/k9r/internal/client/prom"
+	"github.com/fraser-isbester/k9r/internal/fleet"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

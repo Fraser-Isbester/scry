@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/derailed/k9s/internal/model1"
+	"github.com/fraser-isbester/k9r/internal/model1"
 )
 
 // offlineWord is what a cluster that cannot be reached is called on screen.

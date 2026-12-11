@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/flow"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/flow"
 )
 
 // DefaultProbeTTL is how long what a probe found holds.

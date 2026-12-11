@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/client/prom"
+	"github.com/fraser-isbester/k9r/internal/client/prom"
 	mv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 )
 

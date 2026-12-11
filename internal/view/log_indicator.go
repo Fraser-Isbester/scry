@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/k9r/internal/config"
 )
 
 const spacer = "     "

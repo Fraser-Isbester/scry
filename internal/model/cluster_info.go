@@ -17,12 +17,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/fleet"
-	"github.com/derailed/k9s/internal/gpu"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/dao"
+	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/gpu"
+	"github.com/fraser-isbester/k9r/internal/slogs"
 	"k8s.io/apimachinery/pkg/util/cache"
 )
 

@@ -6,8 +6,8 @@ package view
 import (
 	"context"
 
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/k9r/internal/ui"
 )
 
 // PageStack represents a stack of pages.

@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/agent"
-	"github.com/derailed/k9s/internal/agent/mcp"
-	"github.com/derailed/k9s/internal/agent/provider"
-	"github.com/derailed/k9s/internal/agent/tools"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/fleet"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent/mcp"
+	"github.com/fraser-isbester/k9r/internal/agent/provider"
+	"github.com/fraser-isbester/k9r/internal/agent/tools"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/slogs"
 )
 
 // viewTimeout bounds how long the current view is asked for.

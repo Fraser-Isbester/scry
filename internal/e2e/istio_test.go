@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/e2e"
+	"github.com/fraser-isbester/k9r/internal/e2e"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

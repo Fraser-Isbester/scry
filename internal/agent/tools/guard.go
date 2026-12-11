@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/derailed/k9s/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent"
 )
 
 // Preauthorized is an approver for hosts where the person authorized changes

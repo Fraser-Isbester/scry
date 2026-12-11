@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/derailed/k9s/internal/flow"
+	"github.com/fraser-isbester/k9r/internal/flow"
 	"github.com/stretchr/testify/assert"
 )
 

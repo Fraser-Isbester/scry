@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/derailed/k9s/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/fleet"
 	"github.com/stretchr/testify/assert"
 )
 

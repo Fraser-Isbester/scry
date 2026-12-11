@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/fraser-isbester/k9r/internal/client"
 )
 
 // Ungrouped lists the resources whose rows stay one per cluster in a fleet: what
