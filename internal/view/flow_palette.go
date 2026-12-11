@@ -7,7 +7,6 @@ import (
 	"github.com/derailed/tcell/v2"
 	"github.com/fraser-isbester/k9r/internal/config"
 	"github.com/fraser-isbester/k9r/internal/flow/draw"
-	"github.com/fraser-isbester/k9r/internal/tchart"
 )
 
 // paletteFrom derives the palette of the flow renderer from the skin.
@@ -25,7 +24,6 @@ func paletteFrom(s *config.Styles, laneColors map[string]string) draw.Palette {
 		Warn:      status.PendingColor.Color(),
 		Highlight: status.HighlightColor.Color(),
 		Lanes:     make(map[string]tcell.Color, len(laneColors)),
-		Spark:     tchart.Spark,
 	}
 	p.Dim = mixColors(p.Fg, p.Bg, 0.5)
 	lo, hi := p.Fg, p.Err
