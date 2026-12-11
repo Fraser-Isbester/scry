@@ -20,7 +20,6 @@ import (
 	"github.com/fraser-isbester/k9r/internal/model1"
 	"github.com/fraser-isbester/k9r/internal/render"
 	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/vul"
 	"k8s.io/apimachinery/pkg/util/sets"
 )
 
@@ -734,7 +733,7 @@ func (t *Table) shouldExcludeColumn(h model1.HeaderColumn) bool {
 	return (h.Hide || (!t.wide && h.Wide)) ||
 		(h.Name == "NAMESPACE" && !t.GetModel().ClusterWide()) ||
 		(h.MX && !t.hasMetrics) ||
-		(h.VS && vul.ImgScanner == nil)
+		h.VS
 }
 
 // UpdateUI shows rows: cdata holds the rows of data to show. The table shows them
