@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/k9r/internal/ui"
 	"github.com/stretchr/testify/assert"
 )
 

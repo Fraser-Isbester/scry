@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/dao"
+	"github.com/fraser-isbester/k9r/internal"
+	"github.com/fraser-isbester/k9r/internal/dao"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

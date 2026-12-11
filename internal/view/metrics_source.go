@@ -6,7 +6,7 @@ package view
 import (
 	"reflect"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/fraser-isbester/k9r/internal/client"
 )
 
 // metricsSpecFor returns how the metrics of a context are served. A fleet that

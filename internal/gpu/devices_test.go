@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/fakecluster"
-	"github.com/derailed/k9s/internal/gpu"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/watch"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal/gpu"
+	"github.com/fraser-isbester/k9r/internal/render"
+	"github.com/fraser-isbester/k9r/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

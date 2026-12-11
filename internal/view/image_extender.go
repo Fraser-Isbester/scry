@@ -9,11 +9,11 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/k9r/internal/dao"
+	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/ui"
 	corev1 "k8s.io/api/core/v1"
 )
 

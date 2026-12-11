@@ -8,9 +8,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/view/cmd"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/k9r/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

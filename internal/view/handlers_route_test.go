@@ -6,9 +6,9 @@ package view
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"

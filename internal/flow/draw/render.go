@@ -8,8 +8,8 @@ import (
 	"image"
 	"strings"
 
-	"github.com/derailed/k9s/internal/flow"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/flow"
 )
 
 // Cursor says what is selected: a lane, and a pod of it unless Pod is -1.

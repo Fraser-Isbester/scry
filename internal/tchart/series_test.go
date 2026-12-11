@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/tchart"
+	"github.com/fraser-isbester/k9r/internal/tchart"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/derailed/k9s/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent"
 )
 
 // ToolStep describes a tool call for Script.Tool.

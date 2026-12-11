@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/derailed/k9s/internal/port"
+	"github.com/fraser-isbester/k9r/internal/port"
 	"github.com/stretchr/testify/assert"
 )
 

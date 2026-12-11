@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/auth"
-	"github.com/derailed/k9s/internal/config"
+	"github.com/fraser-isbester/k9r/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

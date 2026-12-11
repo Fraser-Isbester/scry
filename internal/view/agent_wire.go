@@ -10,17 +10,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/derailed/k9s/internal/agent"
-	"github.com/derailed/k9s/internal/agent/discover"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/fleet"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
-	"github.com/derailed/k9s/internal/view/cmd"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/k9r/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent/discover"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/k9r/internal/ui/dialog"
+	"github.com/fraser-isbester/k9r/internal/view/cmd"
 )
 
 const (

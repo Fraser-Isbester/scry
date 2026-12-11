@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/derailed/k9s/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent"
 )
 
 // bytesPerToken is the rough size of a token, for budgeting.

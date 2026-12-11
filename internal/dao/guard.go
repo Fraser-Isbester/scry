@@ -6,7 +6,7 @@ package dao
 import (
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/fraser-isbester/k9r/internal/client"
 )
 
 // ErrWrongCluster is returned when a path names another cluster than the one a

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/dao"
 	"github.com/stretchr/testify/assert"
 )
 

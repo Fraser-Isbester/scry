@@ -6,7 +6,7 @@ package drift_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/drift"
+	"github.com/fraser-isbester/k9r/internal/drift"
 	"github.com/stretchr/testify/assert"
 )
 

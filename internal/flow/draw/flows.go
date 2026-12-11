@@ -6,8 +6,8 @@ package draw
 import (
 	"strings"
 
-	"github.com/derailed/k9s/internal/flow"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/flow"
 )
 
 const (

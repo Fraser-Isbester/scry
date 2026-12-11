@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	cfg "github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/fakecluster"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
+	cfg "github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal/model1"
+	"github.com/fraser-isbester/k9r/internal/render"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

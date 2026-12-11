@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/agent/tools"
-	"github.com/derailed/k9s/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal/agent/tools"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"

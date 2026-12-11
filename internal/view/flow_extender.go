@@ -6,10 +6,10 @@ package view
 import (
 	"errors"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/flow"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/flow"
+	"github.com/fraser-isbester/k9r/internal/ui"
 )
 
 // FlowExtender adds the action that shows where the traffic of a service comes

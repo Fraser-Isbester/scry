@@ -17,12 +17,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/derailed/k9s/internal/agent/mcp"
-	"github.com/derailed/k9s/internal/agent/tools"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/fleet"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/fraser-isbester/k9r/internal/agent/mcp"
+	"github.com/fraser-isbester/k9r/internal/agent/tools"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/config/data"
+	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/slogs"
 	"github.com/lmittmann/tint"
 	"github.com/spf13/cobra"
 )

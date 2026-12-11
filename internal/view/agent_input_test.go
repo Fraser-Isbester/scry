@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/k9r/internal/config"
 	"github.com/stretchr/testify/assert"
 )
 

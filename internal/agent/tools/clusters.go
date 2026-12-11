@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/fleet"
+	"github.com/fraser-isbester/k9r/internal/fleet"
 )
 
 // noneWord is what stands in for a list that has nothing in it.

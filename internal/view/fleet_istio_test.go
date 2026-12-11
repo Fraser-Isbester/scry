@@ -7,9 +7,9 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/fakecluster"
-	"github.com/derailed/k9s/internal/view/cmd"
+	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"

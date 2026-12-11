@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/derailed/k9s/internal/e2e"
-	"github.com/derailed/k9s/internal/fakecluster"
+	"github.com/fraser-isbester/k9r/internal/e2e"
+	"github.com/fraser-isbester/k9r/internal/fakecluster"
 )
 
 // seedMesh makes the clusters an Istio mesh with a shop whose web service is

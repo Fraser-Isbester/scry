@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/agent"
+	"github.com/fraser-isbester/k9r/internal/agent"
 )
 
 var _ agent.Conversation = (*Conversation)(nil)

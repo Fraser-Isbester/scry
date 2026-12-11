@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/client/prom"
-	"github.com/derailed/k9s/internal/flow"
-	"github.com/derailed/k9s/internal/flow/source"
+	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/k9r/internal/client/prom"
+	"github.com/fraser-isbester/k9r/internal/flow"
+	"github.com/fraser-isbester/k9r/internal/flow/source"
 )
 
 var (

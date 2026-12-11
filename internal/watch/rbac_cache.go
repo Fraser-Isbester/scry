@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/fraser-isbester/k9r/internal/client"
 )
 
 const defaultRBACTtl = 30 * time.Second
