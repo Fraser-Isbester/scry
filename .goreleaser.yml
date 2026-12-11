@@ -1,67 +1,21 @@
 version: 2
 
-project_name: k9s
+project_name: k9r
 
 before:
   hooks:
     - go mod download
     - go generate ./...
 
-release:
-  prerelease: auto
-
 env:
   - CGO_ENABLED=0
 
 builds:
-  - id: linux
+  - id: k9r
+    binary: k9r
     goos:
       - linux
-    goarch:
-      - amd64
-      - arm64
-      - arm
-      - ppc64le
-      - s390x
-    goarm:
-      - 7
-    flags:
-      - -trimpath
-    ldflags:
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.version=v{{.Version}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.commit={{.Commit}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.date={{.Date}}
-
-  - id: freebsd
-    goos:
-      - freebsd
-    goarch:
-      - amd64
-      - arm64
-    goarm:
-      - 7
-    flags:
-      - -trimpath
-    ldflags:
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.version=v{{.Version}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.commit={{.Commit}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.date={{.Date}}
-
-  - id: osx
-    goos:
       - darwin
-    goarch:
-      - amd64
-      - arm64
-    flags:
-      - -trimpath
-    ldflags:
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.version=v{{.Version}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.commit={{.Commit}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.date={{.Date}}
-
-  - id: windows
-    goos:
       - windows
     goarch:
       - amd64
@@ -77,10 +31,7 @@ archives:
   - name_template: >-
       {{ .ProjectName }}_
       {{- title .Os }}_
-      {{- if eq .Arch "amd64" }}amd64
-      {{- else if eq .Arch "386" }}i386
-      {{- else }}{{ .Arch }}{{ end }}
-      {{- if .Arm }}v{{ .Arm }}{{ end }}
+      {{- .Arch }}
     format_overrides:
       - goos: windows
         formats: ["zip"]
@@ -97,21 +48,3 @@ changelog:
     exclude:
       - "^docs:"
       - "^test:"
-
-nfpms:
-  - file_name_template: '{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}'
-    maintainer: Fraser Isbester
-    homepage: https://github.com/Fraser-Isbester/k9s
-    description: Kubernetes CLI To Manage Your Clusters In Style!
-    license: "Apache-2.0"
-    formats:
-      - deb
-      - rpm
-      - apk
-    bindir: /usr/bin
-    section: utils
-    contents:
-      - src: ./LICENSE
-        dst: /usr/share/doc/k9s/copyright
-        file_info:
-          mode: 0644
