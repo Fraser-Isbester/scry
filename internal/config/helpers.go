@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	envPFAddress          = "K9S_DEFAULT_PF_ADDRESS"
+	envPFAddress          = "K9R_DEFAULT_PF_ADDRESS"
 	defaultPortFwdAddress = "localhost"
 )
 

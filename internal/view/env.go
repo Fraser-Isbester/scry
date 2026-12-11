@@ -51,7 +51,7 @@ func (e Env) Substitute(arg string) (string, error) {
 		key, inverse := keyFromSubmatch(m)
 		v, ok := e[strings.ToUpper(key)]
 		if !ok {
-			slog.Warn("No k9s environment matching key",
+			slog.Warn("No k9r environment matching key",
 				slogs.Matches, matches,
 				slogs.Key, key,
 			)

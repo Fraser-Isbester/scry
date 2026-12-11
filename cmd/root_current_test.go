@@ -83,7 +83,7 @@ func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
 			require.NoError(t, err)
 
 			dir := t.TempDir()
-			t.Setenv(config.K9sEnvConfigDir, dir)
+			t.Setenv(config.EnvConfigDir, dir)
 			t.Setenv("KUBECACHEDIR", t.TempDir())
 			require.NoError(t, config.InitLocs())
 			require.NoError(t, os.WriteFile(config.AppConfigFile, []byte(fleetCfg), 0o600))
@@ -96,7 +96,7 @@ func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
 				cfg     *config.Config
 				loadErr error
 			)
-			rootCmd = &cobra.Command{Use: "k9s", RunE: func(*cobra.Command, []string) error {
+			rootCmd = &cobra.Command{Use: "k9r", RunE: func(*cobra.Command, []string) error {
 				cfg, loadErr = loadConfiguration()
 				return nil
 			}}

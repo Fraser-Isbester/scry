@@ -30,7 +30,7 @@ import (
 const (
 	appName      = config.AppName
 	shortAppDesc = "A graphical CLI for your Kubernetes cluster management."
-	longAppDesc  = "K9s is a CLI to view and manage your Kubernetes clusters."
+	longAppDesc  = "K9r is a CLI to view and manage your Kubernetes clusters."
 )
 
 var _ data.KubeSettings = (*client.Config)(nil)
@@ -62,7 +62,7 @@ func init() {
 	setClientVersion(version)
 
 	if err := config.InitLogLoc(); err != nil {
-		fmt.Printf("Fail to init k9s logs location %s\n", err)
+		fmt.Printf("Fail to init k9r logs location %s\n", err)
 	}
 
 	rootCmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
@@ -101,7 +101,7 @@ func run(*cobra.Command, []string) error {
 	}()
 	defer func() {
 		if err := recover(); err != nil {
-			slog.Error("Boom!! k9s init failed", slogs.Error, err)
+			slog.Error("Boom!! k9r init failed", slogs.Error, err)
 			slog.Error("", slogs.Stack, string(debug.Stack()))
 			printLogo(color.Red)
 			fmt.Printf("%s", color.Colorize("Boom!! ", color.Red))
@@ -114,7 +114,7 @@ func run(*cobra.Command, []string) error {
 		TimeFormat: time.RFC3339,
 	})))
 
-	slog.Info("🐶 K9s starting up...")
+	slog.Info("🐶 K9r starting up...")
 	cfg, err := loadConfiguration()
 	if cfg == nil {
 		// Fleet selection errors can't be recovered from.
@@ -172,7 +172,7 @@ func loadConfiguration() (*config.Config, error) {
 
 	k9sCfg.K9s.Override(k9sFlags)
 	if err := k9sCfg.Refine(k8sFlags, k9sFlags, k8sCfg); err != nil {
-		slog.Error("Fail to refine k9s config", slogs.Error, err)
+		slog.Error("Fail to refine k9r config", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 	if skipLatestRevCheck != "" {
@@ -199,7 +199,7 @@ func loadConfiguration() (*config.Config, error) {
 	}
 
 	if err := k9sCfg.Save(false); err != nil {
-		slog.Error("K9s config save failed", slogs.Error, err)
+		slog.Error("K9r config save failed", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 
@@ -243,25 +243,25 @@ func initK9sFlags() {
 		k9sFlags.Headless,
 		"headless",
 		false,
-		"Turn K9s header off",
+		"Turn K9r header off",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Logoless,
 		"logoless",
 		false,
-		"Turn K9s logo off",
+		"Turn K9r logo off",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Crumbsless,
 		"crumbsless",
 		false,
-		"Turn K9s crumbs off",
+		"Turn K9r crumbs off",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Splashless,
 		"splashless",
 		false,
-		"Turn K9s splash screen off",
+		"Turn K9r splash screen off",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Invert,
@@ -273,7 +273,7 @@ func initK9sFlags() {
 		k9sFlags.AllNamespaces,
 		"all-namespaces", "A",
 		false,
-		"Launch K9s in all namespaces",
+		"Launch K9r in all namespaces",
 	)
 	rootCmd.Flags().StringVarP(
 		k9sFlags.Command,
@@ -309,7 +309,7 @@ func initK9sFlags() {
 		k9sFlags.Fleet,
 		"fleet",
 		"",
-		"The name of a fleet of contexts defined in the K9s config",
+		"The name of a fleet of contexts defined in the K9r config",
 	)
 }
 

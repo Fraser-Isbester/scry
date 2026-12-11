@@ -136,9 +136,9 @@ func (p Plugins) Load(path string, loadExtra bool) error {
 		return errs
 	}
 	// Load from XDG dirs
-	const k9sPluginsDir = "k9s/plugins"
+	const k9rPluginsDir = "k9r/plugins"
 	for _, dir := range append(xdg.DataDirs, xdg.DataHome, xdg.ConfigHome) {
-		path := filepath.Join(dir, k9sPluginsDir)
+		path := filepath.Join(dir, k9rPluginsDir)
 		if err := p.loadDir(path); err != nil {
 			errs = errors.Join(errs, err)
 		}

@@ -112,7 +112,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 		TimeFormat: time.RFC3339,
 		NoColor:    true,
 	})))
-	slog.Info("🐶 K9s MCP server starting up...")
+	slog.Info("🐶 K9r MCP server starting up...")
 
 	cfg, err := loadConfiguration()
 	if cfg == nil {
@@ -180,7 +180,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 		MaxWrites:     f.maxWrites,
 		Source:        "mcp",
 	})
-	srv := mcp.NewServer(reg, mcp.Implementation{Name: "k9s", Version: version})
+	srv := mcp.NewServer(reg, mcp.Implementation{Name: "k9r", Version: version})
 	srv.Instructions = mcpInstructions
 	srv.OnClient = func(c mcp.Implementation) { reg.SetSource("mcp:" + c.Name) }
 

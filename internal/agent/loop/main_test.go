@@ -14,7 +14,7 @@ import (
 	"github.com/fraser-isbester/k9r/internal/agent/mcp"
 )
 
-const envServer = "K9S_TEST_MCP_SERVER"
+const envServer = "K9R_TEST_MCP_SERVER"
 
 // TestMain lets the test binary be the tool server that the conversation is
 // configured to start.

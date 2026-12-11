@@ -656,7 +656,7 @@ func (p *agentPanel) introRows(width int) []row {
 		out = append(out, row{})
 		fix := p.host.fix
 		if fix == "" {
-			fix = "Fix k9s.agent in config.yaml and start k9s again."
+			fix = "Fix k9s.agent in config.yaml and start k9r again."
 		}
 		for _, l := range strings.Split(fix, "\n") {
 			line(nil, nil, th.dim, l)

@@ -202,14 +202,14 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 					slog.Debug("ConfigWatcher file changed", slogs.FileName, evt.Name)
 					if evt.Name == config.AppConfigFile {
 						if err := c.Config.Load(evt.Name, false); err != nil {
-							slog.Error("K9s config reload failed", slogs.Error, err)
-							s.Flash().Warn("k9s config reload failed. Check k9s logs!")
-							s.Logo().Warn("K9s config reload failed!")
+							slog.Error("K9r config reload failed", slogs.Error, err)
+							s.Flash().Warn("k9r config reload failed. Check k9r logs!")
+							s.Logo().Warn("K9r config reload failed!")
 						}
 					} else {
 						if err := c.Config.K9s.Reload(); err != nil {
-							slog.Error("K9s context config reload failed", slogs.Error, err)
-							s.Flash().Warn("Context config reload failed. Check k9s logs!")
+							slog.Error("K9r context config reload failed", slogs.Error, err)
+							s.Flash().Warn("Context config reload failed. Check k9r logs!")
 							s.Logo().Warn("Context config reload failed!")
 						}
 					}
@@ -251,7 +251,7 @@ func (c *Configurator) activeSkin() (string, bool) {
 		return skin, false
 	}
 
-	if env_skin := os.Getenv("K9S_SKIN"); env_skin != "" {
+	if env_skin := os.Getenv("K9R_SKIN"); env_skin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(env_skin)); err == nil {
 			skin = env_skin
 			slog.Debug("Loading env skin", slogs.Skin, skin)

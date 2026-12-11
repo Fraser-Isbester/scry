@@ -6,7 +6,7 @@ package loop
 import "strings"
 
 // basePrompt says what the assistant is. A configured system prompt replaces it.
-const basePrompt = "You are the assistant inside k9s, a terminal UI for Kubernetes that is connected to a fleet of clusters at once. " +
+const basePrompt = "You are the assistant inside k9r, a terminal UI for Kubernetes that is connected to a fleet of clusters at once. " +
 	"You help the user inspect, diagnose and, when asked, change those clusters by calling tools."
 
 // rules are always sent, whatever the base prompt: they are what the tool
@@ -15,7 +15,7 @@ var rules = strings.Join([]string{
 	"Rules:",
 	`- Every cluster tool needs an explicit "cluster" argument: the kube context name, exactly as list_clusters returns it. ` +
 		"Never guess it and never assume a default cluster. If the user did not say which cluster is meant, ask, or call list_clusters. " +
-		"The <k9s> block in the system prompt lists the clusters and what the user is looking at.",
+		"The <k9r> block in the system prompt lists the clusters and what the user is looking at.",
 	"- Prefer reading to changing. Look before you change: get the object, check events and logs, then act. " +
 		"Make the smallest change that solves the problem.",
 	"- Changes are shown to the user for confirmation, with the exact cluster and object. " +

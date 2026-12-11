@@ -30,7 +30,7 @@ const (
 	DefaultTimeout = 30 * time.Second
 
 	pollEvery = 40 * time.Millisecond
-	session   = "k9s"
+	session   = "k9r"
 )
 
 // Options configures a harness.
@@ -40,28 +40,28 @@ type Options struct {
 	Clusters int
 	Specs    []ClusterSpec
 
-	// Args are passed to k9s after --kubeconfig. Use ContextList to name the
+	// Args are passed to k9r after --kubeconfig. Use ContextList to name the
 	// fake clusters, e.g. "--contexts", ContextList(3).
 	Args []string
 
 	// Cols and Rows size the terminal. Defaults to 200x50.
 	Cols, Rows int
 
-	// Config is the content of k9s' config.yaml. A minimal one that turns off
+	// Config is the content of k9r' config.yaml. A minimal one that turns off
 	// the network release check is used if empty.
 	Config string
 
 	// Plugins and Hotkeys are the content of plugins.yaml and hotkeys.yaml.
 	Plugins, Hotkeys string
 
-	// Files holds more files under the k9s config dir, by relative path. A
+	// Files holds more files under the k9r config dir, by relative path. A
 	// per-context config lives at clusters/<cluster>/<context>/config.yaml.
 	Files map[string]string
 
-	// Seed populates each cluster before k9s starts.
+	// Seed populates each cluster before k9r starts.
 	Seed func(name string, c *fakecluster.Cluster)
 
-	// Env adds environment variables for k9s.
+	// Env adds environment variables for k9r.
 	Env map[string]string
 }
 
@@ -70,11 +70,11 @@ const defaultConfig = `k9s:
   refreshRate: 1
 `
 
-// Harness is a running k9s in a terminal, with its fake clusters.
+// Harness is a running k9r in a terminal, with its fake clusters.
 type Harness struct {
 	Lab *Lab
 
-	// Dir is the private directory holding the home, the k9s configuration and
+	// Dir is the private directory holding the home, the k9r configuration and
 	// the log of this run.
 	Dir string
 
@@ -116,27 +116,27 @@ func Main(m *testing.M) int {
 	return code
 }
 
-// k9sBinary builds k9s once per process unless E2E_K9S_BIN points at one.
-func k9sBinary(t testing.TB) string {
+// k9rBinary builds k9r once per process unless E2E_K9R_BIN points at one.
+func k9rBinary(t testing.TB) string {
 	t.Helper()
 
 	buildOnce.Do(func() {
-		if p := os.Getenv("E2E_K9S_BIN"); p != "" {
+		if p := os.Getenv("E2E_K9R_BIN"); p != "" {
 			binary = p
 			return
 		}
 		_, file, _, _ := runtime.Caller(0)
 		root := filepath.Join(filepath.Dir(file), "..", "..")
-		buildDir, buildErr = os.MkdirTemp("", "k9s-e2e-bin-")
+		buildDir, buildErr = os.MkdirTemp("", "k9r-e2e-bin-")
 		if buildErr != nil {
 			return
 		}
-		binary = filepath.Join(buildDir, "k9s")
+		binary = filepath.Join(buildDir, "k9r")
 		cmd := exec.CommandContext(context.Background(), "go", "build", "-o", binary, ".")
 		cmd.Dir = root
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
-			buildErr = fmt.Errorf("unable to build k9s: %w\n%s", err, out)
+			buildErr = fmt.Errorf("unable to build k9r: %w\n%s", err, out)
 		}
 	})
 	if buildErr != nil {
@@ -146,7 +146,7 @@ func k9sBinary(t testing.TB) string {
 	return binary
 }
 
-// Start launches k9s against fake clusters. The harness is stopped, and its
+// Start launches k9r against fake clusters. The harness is stopped, and its
 // exit checked, when the test completes.
 func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options are a value type by design.
 	t.Helper()
@@ -154,7 +154,7 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("e2e: tmux is not installed, install it to run the end-to-end tests")
 	}
-	bin := k9sBinary(t)
+	bin := k9rBinary(t)
 
 	specs := opts.Specs
 	if len(specs) == 0 {
@@ -173,7 +173,7 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 		h.rows = 50
 	}
 	h.Dir = h.writeFiles(opts)
-	h.sock = fmt.Sprintf("k9s-e2e-%d-%d", os.Getpid(), seq.Add(1))
+	h.sock = fmt.Sprintf("k9r-e2e-%d-%d", os.Getpid(), seq.Add(1))
 	t.Cleanup(h.Stop)
 
 	h.tmuxConf()
@@ -200,8 +200,8 @@ func (h *Harness) env(extra map[string]string) []string {
 		"XDG_CONFIG_HOME": filepath.Join(h.Dir, "xdg", "config"),
 		"XDG_DATA_HOME":   filepath.Join(h.Dir, "xdg", "data"),
 		"XDG_STATE_HOME":  filepath.Join(h.Dir, "xdg", "state"),
-		"K9S_CONFIG_DIR":  cfg,
-		"K9S_LOGS_DIR":    filepath.Join(h.Dir, "logs"),
+		"K9R_CONFIG_DIR":  cfg,
+		"K9R_LOGS_DIR":    filepath.Join(h.Dir, "logs"),
 		"KUBECACHEDIR":    filepath.Join(h.Dir, "kubecache"),
 		"TERM":            "xterm-256color",
 		"LC_ALL":          "C.UTF-8",
@@ -242,7 +242,7 @@ func credentialVar(name string) bool {
 }
 
 func (h *Harness) writeFiles(opts Options) string { //nolint:gocritic // options are a value type by design.
-	dir, err := os.MkdirTemp("", "k9s-e2e-")
+	dir, err := os.MkdirTemp("", "k9r-e2e-")
 	if err != nil {
 		h.t.Fatalf("e2e: %v", err)
 	}
@@ -285,7 +285,7 @@ func (h *Harness) write(path, content string) {
 }
 
 // tmuxConf writes the tmux configuration: no status line, so the pane has the
-// requested size, and a pane that stays after k9s exits, so its status is known.
+// requested size, and a pane that stays after k9r exits, so its status is known.
 func (h *Harness) tmuxConf() {
 	h.write(filepath.Join(h.Dir, "tmux.conf"), "set -g status off\nset -g remain-on-exit on\nset -g history-limit 2000\n")
 }
@@ -306,9 +306,9 @@ func (h *Harness) tmux(args ...string) (string, error) {
 	return out.String(), err
 }
 
-// Log returns the k9s log so far.
+// Log returns the k9r log so far.
 func (h *Harness) Log() string {
-	b, _ := os.ReadFile(filepath.Join(h.Dir, "logs", "k9s.log"))
+	b, _ := os.ReadFile(filepath.Join(h.Dir, "logs", "k9r.log"))
 
 	return string(b)
 }
@@ -320,7 +320,7 @@ func (h *Harness) Cluster(name string) *fakecluster.Cluster {
 	return h.Lab.Cluster(h.t, name)
 }
 
-// Stop quits k9s, asserts that it exited cleanly and that its log holds no
+// Stop quits k9r, asserts that it exited cleanly and that its log holds no
 // panic, and tears the terminal down. It is called automatically when the test
 // completes and is safe to call earlier.
 func (h *Harness) Stop() {
@@ -334,18 +334,18 @@ func (h *Harness) Stop() {
 	if !dead {
 		dead, status = h.Quit(DefaultTimeout)
 		if !dead {
-			t.Errorf("e2e: k9s did not quit within %s", DefaultTimeout)
+			t.Errorf("e2e: k9r did not quit within %s", DefaultTimeout)
 		}
 	}
 	if dead && status != "0" {
-		t.Errorf("e2e: k9s exited with status %s", status)
+		t.Errorf("e2e: k9r exited with status %s", status)
 	}
 	if strings.Contains(h.Log(), "panic") {
-		t.Errorf("e2e: the k9s log mentions a panic")
+		t.Errorf("e2e: the k9r log mentions a panic")
 	}
 	if t.Failed() {
 		t.Logf("e2e: last screen and scrollback (%dx%d):\n%s", h.cols, h.rows, h.scrollback())
-		t.Logf("e2e: k9s log:\n%s", h.Log())
+		t.Logf("e2e: k9r log:\n%s", h.Log())
 		if dir := os.Getenv("E2E_SCREENS_DIR"); dir != "" {
 			h.SaveScreen(dir, strings.ReplaceAll(t.Name(), "/", "_")+"-final")
 		}
@@ -353,10 +353,10 @@ func (h *Harness) Stop() {
 	_, _ = h.tmux("kill-server")
 }
 
-// Quit presses Ctrl-C, which quits from any view, and waits for k9s to exit. The
+// Quit presses Ctrl-C, which quits from any view, and waits for k9r to exit. The
 // key is sent again only while something is still drawn, as a dialog or a
-// prompt may take the first one: once k9s tore its screen down, a Ctrl-C is a
-// signal to a process that is shutting down. It reports whether k9s exited, and
+// prompt may take the first one: once k9r tore its screen down, a Ctrl-C is a
+// signal to a process that is shutting down. It reports whether k9r exited, and
 // with what status.
 func (h *Harness) Quit(timeout time.Duration) (dead bool, status string) {
 	deadline := time.Now().Add(timeout)
@@ -373,7 +373,7 @@ func (h *Harness) Quit(timeout time.Duration) (dead bool, status string) {
 	return false, ""
 }
 
-// exitStatus reports whether k9s has exited, and with what status.
+// exitStatus reports whether k9r has exited, and with what status.
 func (h *Harness) exitStatus() (dead bool, status string) {
 	b, err := os.ReadFile(filepath.Join(h.Dir, "status"))
 	if err != nil || len(bytes.TrimSpace(b)) == 0 {
@@ -397,7 +397,7 @@ func (h *Harness) capture(ansi bool) string {
 }
 
 // scrollback returns the screen and the lines that scrolled off it, which is
-// where k9s leaves the reason when it fails to start.
+// where k9r leaves the reason when it fails to start.
 func (h *Harness) scrollback() string {
 	out, err := h.tmux("capture-pane", "-p", "-S", "-", "-t", session)
 	if err != nil {
@@ -433,7 +433,7 @@ func (h *Harness) SaveScreen(dir, name string) {
 	}
 }
 
-// Keys sends text to k9s as typed characters.
+// Keys sends text to k9r as typed characters.
 func (h *Harness) Keys(s string) {
 	h.t.Helper()
 
@@ -542,7 +542,7 @@ func (h *Harness) WaitUntil(what string, ok func(screen string) bool, timeout ..
 			return s
 		}
 		if dead, status := h.exitStatus(); dead {
-			h.t.Fatalf("e2e: k9s exited with status %s while waiting for %s, screen:\n%s", status, what, h.scrollback())
+			h.t.Fatalf("e2e: k9r exited with status %s while waiting for %s, screen:\n%s", status, what, h.scrollback())
 		}
 		if time.Now().After(deadline) {
 			h.t.Fatalf("e2e: timed out after %s waiting for %s, screen:\n%s", limit, what, s)
@@ -560,7 +560,7 @@ func (h *Harness) WaitFor(want any, timeout ...time.Duration) string {
 	return h.WaitUntil("the screen to show "+what, ok, timeout...)
 }
 
-// WaitFlash waits for a message in k9s' flash line, given as the parts it must
+// WaitFlash waits for a message in k9r' flash line, given as the parts it must
 // hold. A flash goes away after a moment and may be gone before the next poll,
 // so an error flash also counts when the log has it.
 func (h *Harness) WaitFlash(parts ...string) {

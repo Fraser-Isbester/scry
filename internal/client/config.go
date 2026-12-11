@@ -31,15 +31,15 @@ const (
 	defaultBurst         = 100
 )
 
-// Version is the k9s build version. It is wired up from the cmd package at
+// Version is the k9r build version. It is wired up from the cmd package at
 // startup and reported to the API server through the client User-Agent header
-// so k9s traffic is identifiable in API server logs, audit events and metrics.
+// so k9r traffic is identifiable in API server logs, audit events and metrics.
 var Version = "dev"
 
-// userAgent returns the User-Agent k9s reports to the API server, e.g.
-// "k9s/v0.40.0 (linux/amd64)".
+// userAgent returns the User-Agent k9r reports to the API server, e.g.
+// "k9r/v0.40.0 (linux/amd64)".
 func userAgent() string {
-	return fmt.Sprintf("k9s/%s (%s/%s)", Version, runtime.GOOS, runtime.GOARCH)
+	return fmt.Sprintf("k9r/%s (%s/%s)", Version, runtime.GOOS, runtime.GOARCH)
 }
 
 // Config tracks a kubernetes configuration.

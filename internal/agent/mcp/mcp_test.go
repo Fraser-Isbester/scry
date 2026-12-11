@@ -23,7 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const envServer = "K9S_TEST_MCP_SERVER"
+const envServer = "K9R_TEST_MCP_SERVER"
 
 // TestMain lets the test binary act as an MCP server over its own stdio: the
 // subprocess tests start it again.

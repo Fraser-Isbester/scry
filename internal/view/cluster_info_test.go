@@ -109,7 +109,7 @@ func TestClusterInfoFleetThreeMembersOneFailed(t *testing.T) {
 	assert.Equal(t, []string{
 		"Fleet:|prod [RW] [orangered::b](2/3 ready)[-::-]",
 		"Current:|alpha",
-		"K9s Rev:|v0.50.0 ⚡️[cadetblue::b]v0.51.0",
+		"K9r Rev:|v0.50.0 ⚡️[cadetblue::b]v0.51.0",
 		"CPU:|[orangered::b]n/a",
 		"MEM:|[orangered::b]n/a",
 	}, texts(ci))

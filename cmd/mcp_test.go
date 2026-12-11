@@ -21,12 +21,12 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-const envRunMain = "K9S_TEST_RUN_MAIN"
+const envRunMain = "K9R_TEST_RUN_MAIN"
 
-// TestMain lets the test binary be the k9s program of the subprocess tests.
+// TestMain lets the test binary be the k9r program of the subprocess tests.
 func TestMain(m *testing.M) {
 	if args := os.Getenv(envRunMain); args != "" {
-		os.Args = append([]string{"k9s"}, strings.Split(args, "\n")...)
+		os.Args = append([]string{"k9r"}, strings.Split(args, "\n")...)
 		Execute()
 		os.Exit(0)
 	}
@@ -73,8 +73,8 @@ func startMCP(t *testing.T, kubeconfig string, extra ...string) *mcpProc {
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$") //nolint:gosec // the test runs its own binary.
 	cmd.Env = append(os.Environ(),
 		envRunMain+"="+strings.Join(args, "\n"),
-		"K9S_CONFIG_DIR="+filepath.Join(dir, "config"),
-		"K9S_LOGS_DIR="+filepath.Join(dir, "logs"),
+		"K9R_CONFIG_DIR="+filepath.Join(dir, "config"),
+		"K9R_LOGS_DIR="+filepath.Join(dir, "logs"),
 		"KUBECACHEDIR="+filepath.Join(dir, "cache"),
 	)
 	stdin, err := cmd.StdinPipe()
@@ -196,7 +196,7 @@ func TestMCPServesReadToolsOverStdio(t *testing.T) {
 	p := startMCP(t, fakeFleet(t, "east", "west", "north"), "--contexts", "east,west")
 
 	init := p.init()
-	assert.Equal(t, "k9s", init["serverInfo"].(map[string]any)["name"])
+	assert.Equal(t, "k9r", init["serverInfo"].(map[string]any)["name"])
 	assert.Contains(t, init["instructions"], "list_clusters")
 
 	names := p.toolNames()
@@ -286,7 +286,7 @@ func TestMCPRefusesUnknownWriteContexts(t *testing.T) {
 		dir := t.TempDir()
 		cmd.Env = append(os.Environ(),
 			envRunMain+"="+strings.Join([]string{"mcp", "--kubeconfig", kc, "--contexts", "east", "--allow-writes", tc.flag, "--audit-log", filepath.Join(dir, "a.log")}, "\n"),
-			"K9S_CONFIG_DIR="+filepath.Join(dir, "config"), "K9S_LOGS_DIR="+filepath.Join(dir, "logs"),
+			"K9R_CONFIG_DIR="+filepath.Join(dir, "config"), "K9R_LOGS_DIR="+filepath.Join(dir, "logs"),
 		)
 		var stderr, stdout bytes.Buffer
 		cmd.Stderr, cmd.Stdout = &stderr, &stdout
