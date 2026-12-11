@@ -14,6 +14,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,10 +36,14 @@ const (
 	// that have not told their usage yet: it is not a figure before they do.
 	fleetSettle = 5 * time.Second
 
-	k9sGitURL       = "https://api.github.com/repos/derailed/k9s/releases/latest"
-	cacheSize       = 10
-	cacheExpiry     = 1 * time.Hour
-	k9sLatestRevKey = "k9sRev"
+	// releasesURL lists the releases of the tap, newest first. Binaries are
+	// released there, among those of other tools.
+	releasesURL = "https://api.github.com/repos/Fraser-Isbester/homebrew-tap/releases?per_page=30"
+	// releaseTagPrefix marks the releases that are of this tool.
+	releaseTagPrefix = "k9r-"
+	cacheSize        = 10
+	cacheExpiry      = 1 * time.Hour
+	k9sLatestRevKey  = "k9sRev"
 )
 
 // ClusterInfoListener registers a listener for model changes.
@@ -833,7 +838,7 @@ func fetchLatestRev() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, k9sGitURL, http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, releasesURL, http.NoBody)
 	if err != nil {
 		return "", err
 	}
@@ -841,24 +846,39 @@ func fetchLatestRev() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		if resp.Body != nil {
-			_ = resp.Body.Close()
-		}
-	}()
-
-	b, err := io.ReadAll(resp.Body)
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("listing releases: %s", resp.Status)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return "", err
 	}
-	m := make(map[string]any, 20)
-	if err := json.Unmarshal(b, &m); err != nil {
+	v, err := latestRev(b)
+	if err != nil {
 		return "", err
 	}
+	slog.Debug("K9r latest rev", slogs.Revision, v)
 
-	if v, ok := m["name"]; ok {
-		slog.Debug("K9r latest rev", slogs.Revision, v.(string))
-		return v.(string), nil
+	return v, nil
+}
+
+// latestRev picks the newest release of this tool out of a listing of the
+// tap's releases, which comes newest first. Drafts and pre-releases are not
+// versions to tell anyone to move to.
+func latestRev(listing []byte) (string, error) {
+	var rels []struct {
+		Tag        string `json:"tag_name"`
+		Draft      bool   `json:"draft"`
+		Prerelease bool   `json:"prerelease"`
+	}
+	if err := json.Unmarshal(listing, &rels); err != nil {
+		return "", err
+	}
+	for _, r := range rels {
+		if v, ok := strings.CutPrefix(r.Tag, releaseTagPrefix); ok && !r.Draft && !r.Prerelease {
+			return v, nil
+		}
 	}
 
 	return "", errors.New("no version found")
