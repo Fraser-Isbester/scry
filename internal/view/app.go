@@ -505,7 +505,7 @@ func (a *App) refreshCluster(ctx context.Context) error {
 			if state == fleet.Failed {
 				if prev != fleet.Failed {
 					slog.Error("K8s cluster unreachable", slogs.Retry, count, slogs.MaxRetries, maxConnRetry)
-					a.Flash().Errf("K8s cluster unreachable after %d attempts. k9s will keep retrying", count)
+					a.Flash().Errf("K8s cluster unreachable after %d attempts. k9r will keep retrying", count)
 				}
 				a.Status(model.FlashErr, "K8s unreachable, retrying")
 			} else {
@@ -575,7 +575,7 @@ func (a *App) BailOut(exitCode int) {
 	}()
 
 	if err := nukeK9sShell(a); err != nil {
-		slog.Error("Unable to nuke k9s shell pod", slogs.Error, err)
+		slog.Error("Unable to nuke k9r shell pod", slogs.Error, err)
 	}
 
 	a.closeFleet()

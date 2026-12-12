@@ -1,4 +1,4 @@
-NAME            := k9s
+NAME            := k9r
 VERSION         ?= v0.60.0
 PACKAGE         := github.com/fraser-isbester/k9r
 OUTPUT_BIN      ?= execs/${NAME}
@@ -7,7 +7,7 @@ GO_TAGS	        ?= netgo
 CGO_ENABLED     ?=0
 GIT_REV         ?= $(shell git rev-parse --short HEAD)
 
-IMG_NAME        := ghcr.io/fraser-isbester/k9s
+IMG_NAME        := ghcr.io/fraser-isbester/k9r
 IMAGE           := ${IMG_NAME}:${VERSION}
 IMAGE_LATEST    := ${IMG_NAME}:latest
 BUILD_PLATFORMS ?= linux/amd64,linux/arm64

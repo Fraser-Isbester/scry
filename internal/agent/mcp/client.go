@@ -316,7 +316,7 @@ func (c *Client) initialize(ctx context.Context) error {
 	raw, err := c.rpc(ctx, methodInitialize, map[string]any{
 		"protocolVersion": protocolVersions[0],
 		"capabilities":    map[string]any{},
-		"clientInfo":      Implementation{Name: "k9s"},
+		"clientInfo":      Implementation{Name: "k9r"},
 	})
 	if err != nil {
 		return fmt.Errorf("server %s: initialize: %w", c.name, err)

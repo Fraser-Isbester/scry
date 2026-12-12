@@ -25,7 +25,7 @@ import (
 
 const flowTitle = "Flow"
 
-var errFlowNeedsFleet = errors.New("inbound flow follows a service across a fleet: start k9s with several contexts")
+var errFlowNeedsFleet = errors.New("inbound flow follows a service across a fleet: start k9r with several contexts")
 
 var errFlowNeedsService = errors.New("flow needs a service: :flow <ns>/<name>, or Shift-I on a service")
 

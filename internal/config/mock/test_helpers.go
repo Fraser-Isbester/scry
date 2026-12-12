@@ -44,7 +44,7 @@ func NewMockConfig(t testing.TB) *config.Config {
 	// parallel and must not share it; the global is written once because
 	// goroutines left behind by earlier tests may still read it.
 	contextsDir.Do(func() {
-		d, err := os.MkdirTemp("", "k9s-test-contexts-")
+		d, err := os.MkdirTemp("", "k9r-test-contexts-")
 		if err != nil {
 			t.Fatalf("contexts dir: %s", err)
 		}

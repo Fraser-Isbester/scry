@@ -37,7 +37,7 @@ func TestFleetFlagsParsing(t *testing.T) {
 			oldFlags, oldRoot := k9sFlags, rootCmd
 			defer func() { k9sFlags, rootCmd = oldFlags, oldRoot }()
 			k9sFlags = config.NewFlags()
-			rootCmd = &cobra.Command{Use: "k9s", Run: func(*cobra.Command, []string) {}}
+			rootCmd = &cobra.Command{Use: "k9r", Run: func(*cobra.Command, []string) {}}
 			initK9sFlags()
 
 			rootCmd.SetArgs(u.args)

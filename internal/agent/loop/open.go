@@ -129,7 +129,7 @@ func openAudit(path string, writes bool) (*tools.FileAuditor, error) {
 // expect it.
 func clusterContext(ctx context.Context, d *agent.Deps) string {
 	var b strings.Builder
-	b.WriteString("<k9s>\n")
+	b.WriteString("<k9r>\n")
 	if d.Fleet != nil {
 		aliases := map[string]string{}
 		if d.Aliases != nil {
@@ -161,7 +161,7 @@ func clusterContext(ctx context.Context, d *agent.Deps) string {
 			writeView(&b, &v)
 		}
 	}
-	b.WriteString("</k9s>")
+	b.WriteString("</k9r>")
 
 	return b.String()
 }

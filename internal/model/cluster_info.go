@@ -352,7 +352,7 @@ func (c *ClusterInfo) fetchK9sLatestRev() string {
 
 	latestRev, err := fetchLatestRev()
 	if err != nil {
-		slog.Warn("k9s latest rev fetch failed", slogs.Error, err)
+		slog.Warn("k9r latest rev fetch failed", slogs.Error, err)
 	} else {
 		c.cache.Add(k9sLatestRevKey, latestRev, cacheExpiry)
 	}
@@ -829,7 +829,7 @@ func (c *ClusterInfo) fireNoMetaChanged(data *ClusterMeta) {
 // Helpers...
 
 func fetchLatestRev() (string, error) {
-	slog.Debug("Fetching latest k9s rev...")
+	slog.Debug("Fetching latest k9r rev...")
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
@@ -857,7 +857,7 @@ func fetchLatestRev() (string, error) {
 	}
 
 	if v, ok := m["name"]; ok {
-		slog.Debug("K9s latest rev", slogs.Revision, v.(string))
+		slog.Debug("K9r latest rev", slogs.Revision, v.(string))
 		return v.(string), nil
 	}
 

@@ -406,11 +406,11 @@ func TestConfigRestConfigUserAgent(t *testing.T) {
 	}{
 		"release": {
 			version: "v1.2.3-test",
-			e:       fmt.Sprintf("k9s/v1.2.3-test (%s/%s)", runtime.GOOS, runtime.GOARCH),
+			e:       fmt.Sprintf("k9r/v1.2.3-test (%s/%s)", runtime.GOOS, runtime.GOARCH),
 		},
 		"dev": {
 			version: "dev",
-			e:       fmt.Sprintf("k9s/dev (%s/%s)", runtime.GOOS, runtime.GOARCH),
+			e:       fmt.Sprintf("k9r/dev (%s/%s)", runtime.GOOS, runtime.GOARCH),
 		},
 	}
 

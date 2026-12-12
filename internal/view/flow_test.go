@@ -137,7 +137,7 @@ func TestFlowIsRefusedOutsideAFleet(t *testing.T) {
 			assert.Equal(t, before, a.Content.Top())
 			m := nextFlash(t, a)
 			assert.Equal(t, model.FlashErr, m.Level)
-			assert.Contains(t, m.Text, "start k9s with several contexts")
+			assert.Contains(t, m.Text, "start k9r with several contexts")
 		})
 	}
 }
@@ -205,7 +205,7 @@ func TestShiftIOutsideAFleetExplainsItself(t *testing.T) {
 
 	m := nextFlash(t, a)
 	assert.Equal(t, model.FlashErr, m.Level)
-	assert.Contains(t, m.Text, "start k9s with several contexts")
+	assert.Contains(t, m.Text, "start k9r with several contexts")
 }
 
 func TestShiftIShowsTheInboundTrafficOfTheService(t *testing.T) {
@@ -715,7 +715,7 @@ func TestRefusedFlowCommandChangesNothing(t *testing.T) {
 
 		a.gotoResource("flow shop/web @beta", "", true, true)
 
-		assertFlowRefused(t, a, flashes, "start k9s with several contexts")
+		assertFlowRefused(t, a, flashes, "start k9r with several contexts")
 		assert.Equal(t, sel, a.Config.FleetSelection())
 		assert.Equal(t, "alpha", a.Config.ActiveContextName())
 		assert.Equal(t, []string{"alpha", "beta"}, names(a))

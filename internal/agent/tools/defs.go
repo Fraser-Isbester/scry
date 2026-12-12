@@ -347,7 +347,7 @@ func readTools() []*tool {
 		},
 		{
 			name:      toolView,
-			desc:      "Say what the user is looking at in k9s: the resource view, namespace, filter, the selected row and the marked rows.",
+			desc:      "Say what the user is looking at in k9r: the resource view, namespace, filter, the selected row and the marked rows.",
 			props:     props{},
 			describe:  func(*args) (string, string) { return "view", "" },
 			needsView: true,
