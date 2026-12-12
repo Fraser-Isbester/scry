@@ -1,19 +1,26 @@
 name: Release
 
-# A v* tag publishes binaries and a Homebrew formula to the tap, and a
-# multi-arch image to GHCR. A push to master publishes the image only, tagged
-# edge. The binaries live on the tap's Releases, which are public: brew cannot
+# Releases are cut by release-please. Every push to master has it open or
+# update one pull request that holds the next version and its changelog, both
+# read off the conventional commits since the last release. Merging that pull
+# request is the release: release-please tags the commit, and this workflow
+# then publishes binaries and a Homebrew formula to the tap and a multi-arch
+# image to GHCR. Any other push to master publishes the image only, as edge.
+#
+# The binaries live on the tap's Releases, which are public: brew cannot
 # download from this repository while it is private.
 #
 # Needs one secret, HOMEBREW_TAP_TOKEN: a token with Contents write on the tap
-# and nothing else. The image is pushed with the workflow's own token.
+# and nothing else. Everything else uses the workflow's own token, which is
+# why the build follows the tag in this same run: what that token does starts
+# no other workflow. For the same reason the release pull request runs no
+# checks: it changes the changelog and nothing that is built.
 #
-# A pull request that touches the release builds it as a tag would, and
-# publishes nothing: a release that cannot build is found before it is tagged.
+# A pull request that touches the release builds it as a release would, and
+# publishes nothing: a release that cannot build is found before it is cut.
 on:
   push:
     branches: [master]
-    tags: ["v*"]
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -34,30 +41,38 @@ jobs:
     if: github.repository == 'Fraser-Isbester/k9r'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # For release-please: the release pull request, the tag and the release.
+    permissions:
+      contents: write
+      pull-requests: write
     outputs:
       image: ${{ steps.meta.outputs.image }}
       version: ${{ steps.meta.outputs.version }}
-      tagged: ${{ steps.meta.outputs.tagged }}
+      release: ${{ steps.meta.outputs.release }}
     steps:
+      - id: please
+        if: github.event_name == 'push'
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+
       - id: meta
         env:
           REPO: ${{ github.repository }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
+          CREATED: ${{ steps.please.outputs.release_created }}
+          TAG: ${{ steps.please.outputs.tag_name }}
         run: |
           echo "image=ghcr.io/${REPO,,}" >> "$GITHUB_OUTPUT"
-          if [ "$REF_TYPE" = tag ]; then
-            [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad version tag: $REF_NAME"; exit 1; }
-            echo "version=$REF_NAME" >> "$GITHUB_OUTPUT"
-            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          if [ "$CREATED" = true ]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bad version tag: $TAG"; exit 1; }
+            echo "version=$TAG" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
           else
             echo "version=edge" >> "$GITHUB_OUTPUT"
-            echo "tagged=false" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
           fi
 
   binaries:
     needs: meta
-    if: needs.meta.outputs.tagged == 'true' || github.event_name == 'pull_request'
+    if: needs.meta.outputs.release == 'true' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -65,7 +80,7 @@ jobs:
     env:
       TAP: Fraser-Isbester/homebrew-tap
       VERSION: ${{ needs.meta.outputs.version }}
-      TAGGED: ${{ needs.meta.outputs.tagged }}
+      RELEASE: ${{ needs.meta.outputs.release }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,8 +109,8 @@ jobs:
           GOTOOLCHAIN: auto
         run: |
           flags=(--clean --skip=publish --parallelism 2)
-          # Off a tag there is no version to release: a snapshot stands in.
-          [ "$TAGGED" = true ] || flags+=(--snapshot)
+          # Off a release there is no tag on the commit: a snapshot stands in.
+          [ "$RELEASE" = true ] || flags+=(--snapshot)
           go run "github.com/goreleaser/goreleaser/v2@${GORELEASER_VERSION}" release "${flags[@]}"
           df -h /
 
@@ -104,17 +119,25 @@ jobs:
 
       # The tap holds other tools: the tag names this one.
       - name: Publish binaries to the tap
-        if: needs.meta.outputs.tagged == 'true'
+        if: needs.meta.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          gh release create "k9r-$VERSION" --repo "$TAP" --title "k9r $VERSION" \
-            --notes "Binaries of k9r $VERSION." \
-            dist/*.tar.gz dist/*.zip dist/checksums.sha256
+          # There already when this job is run again after it failed past this
+          # step: what it left is replaced, so binaries and checksums are of
+          # one build.
+          if gh release view "k9r-$VERSION" --repo "$TAP" > /dev/null 2>&1; then
+            gh release upload "k9r-$VERSION" --repo "$TAP" --clobber \
+              dist/*.tar.gz dist/*.zip dist/checksums.sha256
+          else
+            gh release create "k9r-$VERSION" --repo "$TAP" --title "k9r $VERSION" \
+              --notes "Binaries of k9r $VERSION." \
+              dist/*.tar.gz dist/*.zip dist/checksums.sha256
+          fi
 
       # Last: a formula must not name binaries that are not there yet.
       - name: Publish formula to the tap
-        if: needs.meta.outputs.tagged == 'true'
+        if: needs.meta.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
@@ -180,7 +203,7 @@ jobs:
     env:
       IMAGE: ${{ needs.meta.outputs.image }}
       VERSION: ${{ needs.meta.outputs.version }}
-      TAGGED: ${{ needs.meta.outputs.tagged }}
+      RELEASE: ${{ needs.meta.outputs.release }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Publish multi-arch manifest
@@ -188,7 +211,7 @@ jobs:
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tags=(-t "$IMAGE:$VERSION")
           # latest follows stable releases only, never edge or pre-releases.
-          if [ "$TAGGED" = true ] && [[ "$VERSION" != *-* ]]; then
+          if [ "$RELEASE" = true ] && [[ "$VERSION" != *-* ]]; then
             tags+=(-t "$IMAGE:latest")
           fi
           docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
