@@ -13,7 +13,7 @@ ARG GIT_REV
 WORKDIR /k9r
 COPY go.mod go.sum ./
 RUN go mod download
-COPY main.go Makefile VERSION ./
+COPY main.go Makefile ./
 COPY internal internal
 COPY cmd cmd
 RUN apk --no-cache add --update make \

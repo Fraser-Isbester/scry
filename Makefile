@@ -1,5 +1,5 @@
 NAME            := k9r
-VERSION         ?= $(shell cat VERSION)
+VERSION         ?= $(shell git describe --tags --always 2>/dev/null || echo dev)
 PACKAGE         := github.com/fraser-isbester/k9r
 OUTPUT_BIN      ?= execs/${NAME}
 GO_FLAGS        ?=
