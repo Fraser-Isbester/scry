@@ -16,7 +16,7 @@ import (
 
 const (
 	// LogoWidth is the maximum width of header art in terminal columns.
-	LogoWidth = 26
+	LogoWidth = 28
 	// LogoArtHeight is the fixed number of art rows, excluding status.
 	LogoArtHeight = 6
 )

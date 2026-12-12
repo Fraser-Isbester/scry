@@ -1,9 +1,9 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <c>      Cordon     <u> Uncordon                                                                                            ____  __ ________
- Current: alpha                                    <ctrl-d> Delete     <y> YAML                                                                                               |    |/  /   __   \______
- K9r Rev: ~ver                                     <d>      Describe                                                                                                          |       /\____    /  ___/
- CPU:     0% (2/3)                                 <r>      Drain                                                                                                             |    \   \  /    /\___  \
- MEM:     0% (2/3)                                 <e>      Edit                                                                                                              |____|\__ \/____//____  /
- GPU:     alloc 6/8 · util 60% · 1 idle            <?>      Help                                                                                                                       \/           \/
+ Fleet:   ad-hoc [RW] (3/3 ready)                  <c>      Cordon     <u> Uncordon                                                                                          ____  __ ________
+ Current: alpha                                    <ctrl-d> Delete     <y> YAML                                                                                             |    |/  /   __   \_______
+ K9r Rev: ~ver                                     <d>      Describe                                                                                                        |       /\____    /\_  __ \
+ CPU:     0% (2/3)                                 <r>      Drain                                                                                                           |    \   \  /    /  |  | \/
+ MEM:     0% (2/3)                                 <e>      Edit                                                                                                            |____|\__ \/____/   |__|
+ GPU:     alloc 6/8 · util 60% · 1 idle            <?>      Help                                                                                                                     \/
  Metrics: prom 2 · ms 1
 ┌────────────────────────────────────────────────────────────────────────────────────── nodes(all)[3] live · 3/3 ──────────────────────────────────────────────────────────────────────────────────────┐
 │ NAME↑        STATUS      ROLE         TAINTS      VERSION           PODS      CPU      CPU/A       %CPU       MEM       MEM/A       %MEM       GPU       GPU%       GMEM% CLUSTER        AGE         │

@@ -1,9 +1,9 @@
- Fleet:   duo [RW] (3/3 ready)                     <ctrl-d> Delete                             ____  __ ________
- Current: alpha                                    <?>      Help                              |    |/  /   __   \______
- K9r Rev: ~ver                                     <enter>  Use                               |       /\____    /  ___/
- CPU:     n/a                                                                                 |    \   \  /    /\___  \
- MEM:     n/a                                                                                 |____|\__ \/____//____  /
-                                                                                                       \/           \/
+ Fleet:   duo [RW] (3/3 ready)                     <ctrl-d> Delete                           ____  __ ________
+ Current: alpha                                    <?>      Help                            |    |/  /   __   \_______
+ K9r Rev: ~ver                                     <enter>  Use                             |       /\____    /\_  __ \
+ CPU:     n/a                                                                               |    \   \  /    /  |  | \/
+ MEM:     n/a                                                                               |____|\__ \/____/   |__|
+                                                                                                     \/
 
 ┌─────────────────────────────────────────────────── fleets(all)[1] ───────────────────────────────────────────────────┐
 │ NAME↑                            CONTEXTS                          MEMBERS                                           │
