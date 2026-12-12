@@ -1,10 +1,10 @@
  Fleet:   ad-hoc [RW] (3/3 ready)                  <shift-g> Group By Node
  Current: alpha                                    <?>       Help
  K9r Rev: ~ver                                     <i>       Toggle Idle Only
- CPU:     0% (2/3)
- MEM:     0% (2/3)
+ CPU:     0% (1/3)
+ MEM:     0% (1/3)
  GPU:     alloc 6/8 · util 60% · 1 idle
- Metrics: prom 2 · ms 1
+ Metrics: prom 1 · ms 1 · pending 1 (bravo)
 ┌─── gpu(all)[8 · alloc 6/8 · util 60% · idle 1 · no GPU metrics: charlie] ────┐
 │ NODE    GPU UTIL↓        MEM TEMP NAMESPACE  POD           IDLE   CLUSTER    │
 │ gpu-a1    0   96%  37.1/40Gi 71°C ml         train-alpha          alpha      │

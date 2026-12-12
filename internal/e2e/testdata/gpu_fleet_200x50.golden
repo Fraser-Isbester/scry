@@ -1,10 +1,10 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <shift-g> Group By Node                                                                                                     ____  __ ________
- Current: alpha                                    <?>       Help                                                                                                             |    |/  /   __   \______
- K9r Rev: ~ver                                     <i>       Toggle Idle Only                                                                                                 |       /\____    /  ___/
- CPU:     0% (2/3)                                                                                                                                                            |    \   \  /    /\___  \
- MEM:     0% (2/3)                                                                                                                                                            |____|\__ \/____//____  /
- GPU:     alloc 6/8 · util 60% · 1 idle                                                                                                                                                \/           \/
- Metrics: prom 2 · ms 1
+ Fleet:   ad-hoc [RW] (3/3 ready)                  <shift-g> Group By Node                                                                                                   ____  __ ________
+ Current: alpha                                    <?>       Help                                                                                                           |    |/  /   __   \_______
+ K9r Rev: ~ver                                     <i>       Toggle Idle Only                                                                                               |       /\____    /\_  __ \
+ CPU:     0% (1/3)                                                                                                                                                          |    \   \  /    /  |  | \/
+ MEM:     0% (1/3)                                                                                                                                                          |____|\__ \/____/   |__|
+ GPU:     alloc 6/8 · util 60% · 1 idle                                                                                                                                              \/
+ Metrics: prom 1 · ms 1 · pending 1 (bravo)
 ┌─────────────────────────────────────────────────────────────── gpu(all)[8 · alloc 6/8 · util 60% · idle 1 · no GPU metrics: charlie] ────────────────────────────────────────────────────────────────┐
 │ NODE                   GPU MODEL                 UTIL↓                MEM         %MEM         TEMP         POWER NAMESPACE         POD                  IDLE          CLUSTER                  AGE  │
 │ gpu-a1                   0 A100                    96%          37.1/40Gi          93%         71°C          310W ml                train-alpha                        alpha                     ~age │

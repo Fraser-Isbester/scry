@@ -19,7 +19,7 @@ func TestNewLogoView(t *testing.T) {
 	v := ui.NewLogo(config.NewStyles())
 	v.Reset()
 
-	const elogo = "[#ffa500::b] ____  __ ________       \n[#ffa500::b]|    |/  /   __   \\______\n[#ffa500::b]|       /\\____    /  ___/\n[#ffa500::b]|    \\   \\  /    /\\___  \\\n[#ffa500::b]|____|\\__ \\/____//____  /\n[#ffa500::b]         \\/           \\/ \n"
+	const elogo = "[#ffa500::b] ____  __ ________         \n[#ffa500::b]|    |/  /   __   \\_______ \n[#ffa500::b]|       /\\____    /\\_  __ \\\n[#ffa500::b]|    \\   \\  /    /  |  | \\/\n[#ffa500::b]|____|\\__ \\/____/   |__|   \n[#ffa500::b]         \\/                \n"
 	assert.Equal(t, elogo, v.Logo().GetText(false))
 	assert.Empty(t, v.Status().GetText(false))
 }
@@ -40,7 +40,7 @@ func TestLogoRendering(t *testing.T) {
 		"tabs and indentation": {" A\tB", []string{" A    B"}},
 		"CRLF":                 {" A\r\nB\r\n", []string{" A", "B"}},
 		"wide art":             {strings.Repeat("A", 30), []string{strings.Repeat("A", ui.LogoWidth)}},
-		"partial wide rune":    {strings.Repeat("A", 25) + "\u754c", []string{strings.Repeat("A", 25)}},
+		"partial wide rune":    {strings.Repeat("A", ui.LogoWidth-1) + "\u754c", []string{strings.Repeat("A", ui.LogoWidth-1)}},
 		"tall art":             {"1\n2\n3\n4\n5\n6\n7\n8", []string{"1", "2", "3", "4", "5", "6"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -75,7 +75,7 @@ func TestLogoWideRunesAndCombiningCharacters(t *testing.T) {
 	screen.SetSize(ui.LogoWidth, ui.LogoArtHeight+1)
 	v := ui.NewLogo(config.NewStyles())
 	v.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
-	v.SetLogo(strings.Repeat("\u754c", 13) + "X\ne\u0301\t\u754c")
+	v.SetLogo(strings.Repeat("\u754c", ui.LogoWidth/2) + "X\ne\u0301\t\u754c")
 	v.Draw(screen)
 	for x := 0; x < ui.LogoWidth; x += 2 {
 		r, _, _, width := screen.GetContent(x, 0)
@@ -137,7 +137,7 @@ func TestLogoCustomArtFallsBack(t *testing.T) {
 	v := ui.NewLogo(config.NewStyles())
 	v.SetLogo(" \n\t\n")
 
-	const elogo = "[#ffa500::b] ____  __ ________       \n[#ffa500::b]|    |/  /   __   \\______\n[#ffa500::b]|       /\\____    /  ___/\n[#ffa500::b]|    \\   \\  /    /\\___  \\\n[#ffa500::b]|____|\\__ \\/____//____  /\n[#ffa500::b]         \\/           \\/ \n"
+	const elogo = "[#ffa500::b] ____  __ ________         \n[#ffa500::b]|    |/  /   __   \\_______ \n[#ffa500::b]|       /\\____    /\\_  __ \\\n[#ffa500::b]|    \\   \\  /    /  |  | \\/\n[#ffa500::b]|____|\\__ \\/____/   |__|   \n[#ffa500::b]         \\/                \n"
 	assert.Equal(t, elogo, v.Logo().GetText(false))
 }
 
@@ -146,17 +146,17 @@ func TestLogoStatus(t *testing.T) {
 		logo, msg, e string
 	}{
 		"info": {
-			"[#008000::b] ____  __ ________       \n[#008000::b]|    |/  /   __   \\______\n[#008000::b]|       /\\____    /  ___/\n[#008000::b]|    \\   \\  /    /\\___  \\\n[#008000::b]|____|\\__ \\/____//____  /\n[#008000::b]         \\/           \\/ \n",
+			"[#008000::b] ____  __ ________         \n[#008000::b]|    |/  /   __   \\_______ \n[#008000::b]|       /\\____    /\\_  __ \\\n[#008000::b]|    \\   \\  /    /  |  | \\/\n[#008000::b]|____|\\__ \\/____/   |__|   \n[#008000::b]         \\/                \n",
 			"blee",
 			"[#ffffff::b]blee\n",
 		},
 		"warn": {
-			"[#c71585::b] ____  __ ________       \n[#c71585::b]|    |/  /   __   \\______\n[#c71585::b]|       /\\____    /  ___/\n[#c71585::b]|    \\   \\  /    /\\___  \\\n[#c71585::b]|____|\\__ \\/____//____  /\n[#c71585::b]         \\/           \\/ \n",
+			"[#c71585::b] ____  __ ________         \n[#c71585::b]|    |/  /   __   \\_______ \n[#c71585::b]|       /\\____    /\\_  __ \\\n[#c71585::b]|    \\   \\  /    /  |  | \\/\n[#c71585::b]|____|\\__ \\/____/   |__|   \n[#c71585::b]         \\/                \n",
 			"blee",
 			"[#ffffff::b]blee\n",
 		},
 		"err": {
-			"[#ff0000::b] ____  __ ________       \n[#ff0000::b]|    |/  /   __   \\______\n[#ff0000::b]|       /\\____    /  ___/\n[#ff0000::b]|    \\   \\  /    /\\___  \\\n[#ff0000::b]|____|\\__ \\/____//____  /\n[#ff0000::b]         \\/           \\/ \n",
+			"[#ff0000::b] ____  __ ________         \n[#ff0000::b]|    |/  /   __   \\_______ \n[#ff0000::b]|       /\\____    /\\_  __ \\\n[#ff0000::b]|    \\   \\  /    /  |  | \\/\n[#ff0000::b]|____|\\__ \\/____/   |__|   \n[#ff0000::b]         \\/                \n",
 			"blee",
 			"[#ffffff::b]blee\n",
 		},

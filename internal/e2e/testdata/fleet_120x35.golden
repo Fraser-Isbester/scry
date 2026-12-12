@@ -1,9 +1,9 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all       <a>       Attach              ____  __ ________
- Current: alpha                                    <1> default   <ctrl-d>  Delete             |    |/  /   __   \______
- K9r Rev: ~ver                                                   <d>       Describe           |       /\____    /  ___/
- CPU:     n/a                                                    <e>       Edit               |    \   \  /    /\___  \
- MEM:     n/a                                                    <?>       Help               |____|\__ \/____//____  /
-                                                                 <shift-j> Jump Owner                  \/           \/
+ Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all       <a>       Attach            ____  __ ________
+ Current: alpha                                    <1> default   <ctrl-d>  Delete           |    |/  /   __   \_______
+ K9r Rev: ~ver                                                   <d>       Describe         |       /\____    /\_  __ \
+ CPU:     n/a                                                    <e>       Edit             |    \   \  /    /  |  | \/
+ MEM:     n/a                                                    <?>       Help             |____|\__ \/____/   |__|
+                                                                 <shift-j> Jump Owner                \/
 
 ┌──────────────────────────────────────────── pods(default)[9] live · 3/3 ─────────────────────────────────────────────┐
 │ NAME↑              PF     READY     STATUS             RESTARTS IP             NODE         CLUSTER       AGE        │

@@ -1,9 +1,9 @@
  Fleet:   ad-hoc [RW] (3/3 ready)                  <b>       Bars Only
  Current: alpha                                    <shift-d> Drift
  K9r Rev: ~ver                                     <enter>   Pods
- CPU:     0% (2/3)                                 <r>       Poll Now
- MEM:     0% (2/3)                                 <s>       Scale
- Metrics: prom 2 · ms 1                            <d>       Traffic
+ CPU:     0% (1/3)                                 <r>       Poll Now
+ MEM:     0% (1/3)                                 <s>       Scale
+ Metrics: prom 1 · ms 1 · pending 1 (bravo)        <d>       Traffic
 
 ┌──────────────────────── flow(shop/web)[3 · rps · ~age ] ────────────────────────┐
 │ ▶ alpha    ███████████████████░░░░░░░░░░░  62%    150.0  1.0%                │
