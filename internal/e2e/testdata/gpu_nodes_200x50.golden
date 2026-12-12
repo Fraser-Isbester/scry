@@ -1,10 +1,10 @@
  Fleet:   ad-hoc [RW] (3/3 ready)                  <c>      Cordon     <u> Uncordon                                                                                          ____  __ ________
  Current: alpha                                    <ctrl-d> Delete     <y> YAML                                                                                             |    |/  /   __   \_______
  K9r Rev: ~ver                                     <d>      Describe                                                                                                        |       /\____    /\_  __ \
- CPU:     0% (1/3)                                 <r>      Drain                                                                                                           |    \   \  /    /  |  | \/
- MEM:     0% (1/3)                                 <e>      Edit                                                                                                            |____|\__ \/____/   |__|
+ CPU:     0% (2/3)                                 <r>      Drain                                                                                                           |    \   \  /    /  |  | \/
+ MEM:     0% (2/3)                                 <e>      Edit                                                                                                            |____|\__ \/____/   |__|
  GPU:     alloc 6/8 · util 60% · 1 idle            <?>      Help                                                                                                                     \/
- Metrics: prom 1 · ms 1 · pending 1 (bravo)
+ Metrics: prom 2 · ms 1
 ┌────────────────────────────────────────────────────────────────────────────────────── nodes(all)[3] live · 3/3 ──────────────────────────────────────────────────────────────────────────────────────┐
 │ NAME↑        STATUS      ROLE         TAINTS      VERSION           PODS      CPU      CPU/A       %CPU       MEM       MEM/A       %MEM       GPU       GPU%       GMEM% CLUSTER        AGE         │
 │ gpu-a1                   <none>       0                                1      n/a          0        n/a       n/a           0        n/a       2/2        92%         90% alpha          ~age        │
