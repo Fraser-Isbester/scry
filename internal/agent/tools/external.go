@@ -19,7 +19,7 @@ const (
 )
 
 // Guard wraps the tool set of an external server, whose tools are listed as
-// server_tool. A call asks the user first: always, or only for the tools that
+// server_tool. A call needs an approval first: always, or only for the tools that
 // do not say they only read. Its result is scrubbed of credentials, capped and
 // audited like those of the fleet tools. Nobody can trust an external tool
 // for the session: each call asks again.
@@ -56,38 +56,62 @@ func (g *guarded) mutating(name string) bool {
 	return true
 }
 
-// Call implements agent.ToolSet.
-func (g *guarded) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolResult) {
+// asks tells whether a call needs an approval.
+func (g *guarded) asks(name string) bool { return g.confirm == ConfirmAlways || g.mutating(name) }
+
+// Stages implements agent.Stager.
+func (g *guarded) Stages(c agent.ToolCall) bool { return g.asks(c.Name) }
+
+// Stage implements agent.Stager. There is no dry run of an external tool: its
+// arguments are what is approved.
+func (g *guarded) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
+	ch := g.newChange(ctx, c)
+	ch.prepare = func(context.Context) (*plan, error) {
+		return &plan{
+			summary: fmt.Sprintf("run %s of the server %s", c.Name, g.server),
+			detail:  argsText(c.Args),
+			noTrust: true,
+		}, nil
+	}
+
+	return single(ctx, c.ID, ch)
+}
+
+func (g *guarded) newChange(ctx context.Context, c agent.ToolCall) *change {
 	r := g.r
-	start := r.o.Now()
-	mutating := g.mutating(c.Name)
 	rec := &Record{
-		At: start, Source: r.sourceName(), Session: r.session, Tool: g.server + "_" + c.Name, Verb: c.Name, Object: g.server,
-		Mutating: mutating, Decision: DecisionNA, ArgsDigest: digest(c.Args),
-	}
-	defer func() {
-		if p := recover(); p != nil {
-			res = agent.ToolResult{Text: fmt.Sprintf("internal error in %s: %v", c.Name, p), IsError: true}
-		}
-		res.CallID = c.ID
-		r.finish(rec, &res, start)
-	}()
-
-	if g.confirm == ConfirmAlways || mutating {
-		if out, ok := g.approve(ctx, c, rec, mutating); !ok {
-			return out
-		}
+		At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: g.server + "_" + c.Name, Verb: c.Name, Object: g.server,
+		Mutating: g.mutating(c.Name), Decision: DecisionNA, ArgsDigest: digest(c.Args),
 	}
 
-	agent.Report(ctx, agent.ToolRunning, "")
-	res = g.set.Call(ctx, c)
+	return &change{
+		ctx: ctx, r: r, rec: rec, start: rec.At, external: true,
+		check: func() error { return nil },
+		run:   func(ctx context.Context, _ *plan) agent.ToolResult { return g.run(ctx, c, rec) },
+	}
+}
+
+// Call implements agent.ToolSet.
+func (g *guarded) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {
+	if g.Stages(c) {
+		return g.r.Settle([]agent.Staged{g.Stage(ctx, c)})[0]
+	}
+	ch := g.newChange(ctx, c)
+	ch.do()
+	res := *ch.res
+	res.CallID = c.ID
+	g.r.finish(ch.rec, &res, ch.start)
+
+	return res
+}
+
+func (g *guarded) run(ctx context.Context, c agent.ToolCall, rec *Record) agent.ToolResult {
+	res := g.set.Call(ctx, c)
 	if ctx.Err() != nil {
-		rec.Outcome = OutcomeCanceled
-
-		return errResult("canceled")
+		return g.r.canceled(rec)
 	}
 	failed := res.IsError
-	res = r.result(res.Text)
+	res = g.r.result(res.Text)
 	res.IsError = failed
 	if failed {
 		rec.Outcome = OutcomeError
@@ -97,36 +121,6 @@ func (g *guarded) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolRes
 	}
 
 	return res
-}
-
-// approve asks the user to let the call run.
-func (g *guarded) approve(ctx context.Context, c agent.ToolCall, rec *Record, mutating bool) (agent.ToolResult, bool) {
-	r := g.r
-	if r.o.Approver == nil {
-		return r.refuse(ctx, rec, fmt.Sprintf("nobody is available to approve the use of %s: it was not run", rec.Tool)), false
-	}
-	d, err := r.ask1(ctx, &agent.Approval{
-		Tool:    rec.Tool,
-		Action:  agent.Action{Verb: c.Name, Object: g.server, Mutating: mutating},
-		Summary: fmt.Sprintf("run %s of the server %s", c.Name, g.server),
-		Detail:  cutDetail(argsText(c.Args)),
-	})
-	switch {
-	case err != nil:
-		if ctx.Err() != nil {
-			return r.canceled(rec), false
-		}
-
-		return r.refuse(ctx, rec, "the approval failed: "+err.Error()), false
-	case d == agent.Deny:
-		rec.Decision, rec.Outcome, rec.Reason = DecisionDenied, OutcomeDenied, "denied by the user"
-		agent.Report(ctx, agent.ToolDenied, "denied by the user")
-
-		return errResult("the user denied this call. Nothing was run."), false
-	}
-	rec.Decision = DecisionApproved
-
-	return agent.ToolResult{}, true
 }
 
 // argsText shows the arguments of a call as the user should check them.

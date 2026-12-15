@@ -63,6 +63,8 @@ type args struct {
 	Engine     string `json:"engine"`
 	Model      string `json:"model"`
 	OnlyIssues bool   `json:"onlyIssues"`
+
+	Changes []changeArg `json:"changes"`
 }
 
 // tool is a tool of the registry.
@@ -78,6 +80,7 @@ type tool struct {
 	cross      bool
 	needsExec  bool
 	needsView  bool
+	batch      bool // takes a set of changes: see batchTool
 
 	// describe summarizes a call, from arguments that may be incomplete.
 	describe func(a *args) (verb, object string)

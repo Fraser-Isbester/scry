@@ -28,7 +28,7 @@ import (
 
 const (
 	errAgentMissing = "the agent is not available in this build"
-	agentUsage      = "usage: agent [new | use [provider] | model [id] | auto [on|off] | trust <context> | untrust <context|all>]"
+	agentUsage      = "usage: agent [new | use [provider] | model [id] | mode [safety|auto|skip] | auto [on|off] | trust <context> | untrust <context|all>]"
 
 	// dialogPage is the page of the dialogs of package dialog.
 	dialogPage          = "dialog"
@@ -71,8 +71,8 @@ type agentState struct {
 	// agentCfg is the model of this session, when picked here rather than in
 	// config.yaml. It wins over config.yaml.
 	agentCfg *config.Agent
-	// agentAuto is auto mode, kept for the conversations to come.
-	agentAuto bool
+	// agentMode is who approves changes, kept for the conversations to come.
+	agentMode agent.Mode
 	// agentFinding is set while credentials are looked for.
 	agentFinding bool
 	// agentFindPick is agentPick when that search was last asked for.
@@ -384,10 +384,9 @@ func (a *App) createAgentSession() bool {
 			break
 		}
 		conv, cancel = c, cxl
-		if a.agentAuto {
-			if err := c.SetAutoMode(true); err != nil {
-				a.agentAuto = false
-			}
+		if err := c.SetMode(a.agentMode); err != nil {
+			a.agentFlash(model.FlashErr, "agent: back to safety mode: "+err.Error())
+			_ = a.applyMode(agent.ModeSafety)
 		}
 	}
 	p := newAgentPanel(host, conv)
@@ -661,7 +660,7 @@ func (a *App) newAgentHost() *agentHost {
 	if c, _ := a.agentConfig(); c != nil {
 		h.auditPath = c.AuditLog
 	}
-	h.autoMode = func() { a.agentSetAuto(!a.agentAuto) }
+	h.cycleMode = func() { a.agentSetMode(a.agentMode.Next()) }
 	h.newSession = a.newAgentSession
 	h.slash = a.agentSlashCmd
 	h.watchCount = func() int {
@@ -710,23 +709,24 @@ func (a *App) agentDeps() agent.Deps {
 	}
 
 	return agent.Deps{
-		Config:    cfg,
-		Fleet:     appFleet{a},
-		ReadOnly:  a.Config.IsReadOnlyFor,
-		Aliases:   func() map[string]string { return a.Config.FleetSelection().Aliases },
-		RootNS:    a.istioRootNS(),
-		View:      viewSource{a},
-		Navigator: a,
-		Approver:  panelApprover{a},
-		AuditPath: audit,
-		Source:    "panel",
-		Version:   a.version,
+		Config:     cfg,
+		Fleet:      appFleet{a},
+		ReadOnly:   a.Config.IsReadOnlyFor,
+		Aliases:    func() map[string]string { return a.Config.FleetSelection().Aliases },
+		RootNS:     a.istioRootNS(),
+		View:       viewSource{a},
+		Navigator:  a,
+		Approver:   panelApprover{a},
+		AuditPath:  audit,
+		Source:     "panel",
+		Version:    a.version,
+		LightModel: a.agentLightModel(cfg),
 	}
 }
 
 // ------------------------------------------------------------------- :agent
 
-// agentCmd runs `:agent [new | use [provider] | model [id] | auto [on|off] | trust ctx | untrust ctx|all]`.
+// agentCmd runs `:agent [new | use [provider] | model [id] | mode [name] | auto [on|off] | trust ctx | untrust ctx|all]`.
 func (a *App) agentCmd(p *cmd.Interpreter) {
 	if a.agentBody == nil {
 		a.agentFlash(model.FlashErr, errAgentMissing)
@@ -751,10 +751,8 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 		a.agentPickModel()
 	case args[0] == cmdModel && len(args) == 2:
 		a.agentModel(args[1])
-	case args[0] == clipboardModeAuto && len(args) == 1:
-		a.agentSetAuto(!a.agentAuto)
-	case args[0] == clipboardModeAuto && len(args) == 2 && (args[1] == wordOn || args[1] == wordOff):
-		a.agentSetAuto(args[1] == wordOn)
+	case args[0] == cmdMode && len(args) <= 2 && a.agentModeCmd(strings.Join(args[1:], "")):
+	case args[0] == clipboardModeAuto && len(args) <= 2 && a.agentAutoCmd(strings.Join(args[1:], "")):
 	case args[0] == "trust" && len(args) == 2:
 		a.agentTrust(args[1], true)
 	case args[0] == "untrust" && len(args) == 2:
@@ -769,7 +767,8 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 const (
 	cmdPerms        = "perms"
 	cmdModel        = "model"
-	agentSlashUsage = "slash commands: /new, /model [id], /use [provider], /auto [on|off], /trust <ctx>, /untrust <ctx|all>, /perms, /prom <query>, /watches"
+	agentSlashUsage = "slash commands: /new, /model [id], /use [provider], /mode [safety|auto|skip], /auto [on|off], " +
+		"/trust <ctx>, /untrust <ctx|all>, /perms, /prom <query>, /watches"
 )
 
 // agentSlashCmd handles slash commands typed directly into the agent panel input.
@@ -798,15 +797,12 @@ func (a *App) agentSlashCmd(line string) bool {
 		a.showAgent(true)
 		a.findAgent(want)
 	case clipboardModeAuto:
-		switch strings.ToLower(rest) {
-		case "":
-			a.agentSetAuto(!a.agentAuto)
-		case wordOn:
-			a.agentSetAuto(true)
-		case wordOff:
-			a.agentSetAuto(false)
-		default:
+		if !a.agentAutoCmd(strings.ToLower(rest)) {
 			a.agentFlash(model.FlashErr, "usage: /auto [on|off]")
+		}
+	case cmdMode:
+		if !a.agentModeCmd(rest) {
+			a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|skip]")
 		}
 	case "trust":
 		if rest == "" {
@@ -876,22 +872,13 @@ func (a *App) agentPermsCmd() {
 	var autoSummary string
 	switch {
 	case a.agentPanel == nil || a.agentPanel.Conversation() == nil:
-		if a.agentAuto {
-			autoSummary = "auto mode on (no active conversation)"
-		} else {
-			autoSummary = "default (writes ask first; no active conversation)"
-		}
+		autoSummary = a.agentMode.String() + " mode (no active conversation)"
 	default:
 		info := a.agentPanel.Conversation().Info()
 		if !info.WritesEnabled {
 			autoSummary = "read-only (writes disabled)"
 		} else {
-			var parts []string
-			if info.AutoMode {
-				parts = append(parts, "auto mode ON")
-			} else {
-				parts = append(parts, "auto mode OFF")
-			}
+			parts := []string{info.Mode.String() + " mode: " + modeText(info.Mode)}
 			if len(info.AutoApproved) > 0 {
 				parts = append(parts, "trusted: "+strings.Join(info.AutoApproved, ", "))
 			} else {
@@ -942,7 +929,7 @@ func (a *App) agentTrust(name string, on bool) {
 		for _, c := range conv.Info().AutoApproved {
 			_ = conv.SetAutoApprove(c, false)
 		}
-		a.agentFlash(model.FlashInfo, "agent: writes ask before they run on every cluster")
+		a.agentFlash(model.FlashInfo, "agent: no cluster is trusted any more")
 
 		return
 	}
@@ -953,7 +940,8 @@ func (a *App) agentTrust(name string, on bool) {
 		return
 	}
 	if on {
-		a.agentFlash(model.FlashWarn, fmt.Sprintf("agent: writes to %s run without asking, until this conversation ends. Deletes and exec still ask", a.clusterLabel(ctxName)))
+		a.agentFlash(model.FlashWarn, fmt.Sprintf(
+			"agent: writes to %s run without asking, until this conversation ends. Trust does not cover deletes and exec", a.clusterLabel(ctxName)))
 
 		return
 	}
@@ -1107,7 +1095,7 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 	a.slimHeader().Pulse(ui.PulseAttention)
 	if a.agentBody != nil && !a.agentBody.shown {
 		a.agentBody.shown = true
-		a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+a.clusterLabel(ap.Action.Cluster))
+		a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+a.approvalClusters(ap))
 		if a.agentBody.takeover() && a.agentPanel != nil {
 			before = a.agentPanel
 		}
@@ -1115,13 +1103,7 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 	st := a.Styles
 	d := st.Dialog()
 	fr := st.Frame().Status
-	label := ""
-	if c := ap.Action.Cluster; c != "" {
-		label = a.clusterLabel(c)
-		if label != c {
-			label += " (" + c + ")"
-		}
-	}
+	label := a.approvalClusters(ap)
 	if ap.Detail == "" && a.agentFocused() && a.agentPanel != nil {
 		a.agentPanel.setPendingApproval(ap, label, answer)
 		return
@@ -1133,6 +1115,7 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 		Cluster:      label,
 		ClusterColor: a.clusterColor(ap.Action.Cluster),
 		Summary:      ap.Summary,
+		Reason:       approvalReason(ap),
 		Detail:       ap.Detail,
 		Danger:       !ap.CanTrust,
 		AddColor:     fr.NewColor.Color(),
@@ -1151,6 +1134,34 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 		a.restoreFocus(before)
 	})
 	a.SetFocus(dlg)
+}
+
+// approvalClusters names the clusters that an approval is about.
+func (a *App) approvalClusters(ap *agent.Approval) string {
+	cc := ap.Action.Clusters
+	if ap.Action.Cluster != "" {
+		cc = []string{ap.Action.Cluster}
+	}
+	names := make([]string, 0, len(cc))
+	for _, c := range cc {
+		label := a.clusterLabel(c)
+		if label != c {
+			label += " (" + c + ")"
+		}
+		names = append(names, label)
+	}
+
+	return strings.Join(names, ", ")
+}
+
+// approvalReason says why the gatekeeper did not let a change through. The
+// words are a model's: they are named as such.
+func approvalReason(ap *agent.Approval) string {
+	if ap.Reason == "" {
+		return ""
+	}
+
+	return "gatekeeper: " + ap.Reason
 }
 
 // dropApproval removes the dialog or inline banner of an approval that is not wanted any more.
@@ -1341,26 +1352,4 @@ func (a *App) agentNotice(problem, fix, status string) {
 	if p := a.agentPanel; p != nil && p.Conversation() == nil {
 		p.notice(problem, fix, status)
 	}
-}
-
-// agentSetAuto turns auto mode on or off, now and for the conversations to come.
-func (a *App) agentSetAuto(on bool) {
-	if !a.ensureAgent() {
-		return
-	}
-	if conv := a.agentPanel.Conversation(); conv != nil {
-		if err := conv.SetAutoMode(on); err != nil {
-			a.agentAuto = false
-			a.agentFlash(model.FlashErr, "agent: auto mode: "+err.Error())
-
-			return
-		}
-	}
-	a.agentAuto = on
-	if on {
-		a.agentFlash(model.FlashWarn, "agent: auto mode: changes run without asking. Deletes, exec, RBAC, Secrets and cluster-wide objects still ask")
-
-		return
-	}
-	a.agentFlash(model.FlashInfo, "agent: auto mode off: every change asks first")
 }

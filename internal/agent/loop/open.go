@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/gatekeeper"
 	"github.com/fraser-isbester/bosun/internal/agent/mcp"
 	"github.com/fraser-isbester/bosun/internal/agent/provider"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
@@ -51,6 +52,7 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		aud = auditor
 	}
 	var conv *Conversation
+	lm := newLightModel(cfg, prov, d.LightModel)
 	reg := tools.New(&tools.Options{
 		Fleet:          d.Fleet,
 		ReadOnly:       d.ReadOnly,
@@ -64,6 +66,11 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		MaxResultBytes: cfg.MaxResultBytes,
 		Source:         d.Source,
 		OnTrust:        func() { conv.NotifyInfo() },
+		Batch:          true,
+		Gatekeeper: gatekeeper.New(&gatekeeper.Options{
+			Provider: lm.provider,
+			Said:     func() ([]string, bool) { return conv.Said() },
+		}),
 	})
 
 	endpoint := cfg.BaseURL
@@ -91,7 +98,9 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		Context:       func(ctx context.Context) string { return clusterContext(ctx, &d) },
 		Info:          agent.Info{Provider: prov.Name(), Model: prov.Model(), Endpoint: endpoint, WritesEnabled: writes},
 		Servers:       ext.info,
+		OnAuto:        lm.warm,
 		OnClose: func() error {
+			lm.close()
 			ext.close()
 			if auditor == nil {
 				return nil
@@ -315,6 +324,14 @@ func (m *mergedToolSet) Describe(c agent.ToolCall) agent.Action {
 	return agent.Action{Verb: c.Name}
 }
 
+// Stages implements agent.Stager.
+func (m *mergedToolSet) Stages(c agent.ToolCall) bool { return agent.Stages(m.owner(c.Name), c) }
+
+// Stage implements agent.Stager.
+func (m *mergedToolSet) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
+	return agent.Stage(ctx, m.owner(c.Name), c)
+}
+
 func (m *mergedToolSet) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {
 	if s := m.owner(c.Name); s != nil {
 		return s.Call(ctx, c)
@@ -413,6 +430,14 @@ func (l *lateSet) Describe(c agent.ToolCall) agent.Action {
 	}
 
 	return agent.Action{Verb: c.Name}
+}
+
+// Stages implements agent.Stager.
+func (l *lateSet) Stages(c agent.ToolCall) bool { return agent.Stages(l.current(), c) }
+
+// Stage implements agent.Stager.
+func (l *lateSet) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
+	return agent.Stage(ctx, l.current(), c)
 }
 
 func (l *lateSet) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {

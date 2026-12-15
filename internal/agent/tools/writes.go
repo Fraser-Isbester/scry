@@ -37,9 +37,13 @@ var dryRunAll = []string{metav1.DryRunAll}
 type plan struct {
 	summary string
 	detail  string
+	// masked is the detail the gatekeeper is shown, if it is not the same.
+	masked string
+	// targets are the objects changed, to tell two changes to one object.
+	targets []string
 	// noop, if set, says why there is nothing to change: no approval is asked.
 	noop string
-	// noTrust keeps the change from ever being auto-approved.
+	// noTrust keeps the trust in a context from covering the change.
 	noTrust bool
 	// timeout bounds run. DefaultTimeout if zero.
 	timeout time.Duration
@@ -52,7 +56,7 @@ func writeTools() []*tool {
 		{
 			name: toolApply,
 			desc: "Create or update objects of a cluster from a YAML or JSON manifest (one or several documents), by server-side apply, like kubectl apply. " +
-				"The change is checked with a dry run and shown to the user for confirmation before anything is changed.",
+				"The change is checked with a dry run, and approved, before anything is changed.",
 			required: []string{argCluster, "manifest"},
 			props: withCluster(props{
 				"manifest":       sStr("The manifest: YAML (documents separated by ---) or JSON."),
@@ -73,7 +77,7 @@ func writeTools() []*tool {
 		},
 		{
 			name:     toolDelete,
-			desc:     "Delete one object of a cluster, like kubectl delete. The user always confirms it, even where changes are auto-approved.",
+			desc:     "Delete one object of a cluster, like kubectl delete.",
 			required: []string{argCluster, argResource, argName},
 			props: withCluster(props{
 				argResource:          sStr(resourceHint),
@@ -126,7 +130,7 @@ func writeTools() []*tool {
 		{
 			name: toolPatch,
 			desc: "Patch one object of a cluster, like kubectl patch. The patch is a JSON document. " +
-				"The change is checked with a dry run and shown to the user for confirmation.",
+				"The change is checked with a dry run, and approved, before anything is changed.",
 			required: []string{argCluster, argResource, argName, argPatch},
 			props: withCluster(props{
 				argResource:  sStr(resourceHint),
@@ -173,9 +177,8 @@ func writeTools() []*tool {
 			plan:       func(cc *callCtx) (*plan, error) { return planMeta(cc, "annotations") },
 		},
 		{
-			name: toolExec,
-			desc: "Run a command in a container of a pod and return its output, like kubectl exec. The command is an argument list run without a shell. " +
-				"The user always confirms it, even where changes are auto-approved.",
+			name:     toolExec,
+			desc:     "Run a command in a container of a pod and return its output, like kubectl exec. The command is an argument list run without a shell.",
 			required: []string{argCluster, argNamespace, argPod, argCommand},
 			props: withCluster(props{
 				argNamespace:     sStr("Namespace of the pod."),
@@ -254,6 +257,8 @@ func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt ty
 	p := &plan{
 		summary: summary,
 		detail:  diff,
+		masked:  maskedDiff(live, after),
+		targets: []string{k.key(cc.nsOf(k), name)},
 		noTrust: k.alwaysAsks(),
 		run: func(ctx context.Context) (string, error) {
 			if _, err := ri.Patch(ctx, name, pt, body, metav1.PatchOptions{FieldManager: fieldManager}); err != nil {
@@ -378,6 +383,7 @@ func planScale(cc *callCtx) (*plan, error) {
 	p := &plan{
 		summary: fmt.Sprintf("%s: replicas %d → %d", obj, have, want),
 		detail:  fmt.Sprintf("%s\nspec.replicas: %d → %d", obj, have, want),
+		targets: []string{k.key(cc.nsOf(k), name)},
 		run: func(ctx context.Context) (string, error) {
 			if _, err := ri.Update(ctx, sc, metav1.UpdateOptions{FieldManager: fieldManager}, "scale"); err != nil {
 				return "", err
@@ -437,6 +443,7 @@ func planDelete(cc *callCtx) (*plan, error) {
 	return &plan{
 		summary: "delete " + obj,
 		detail:  strings.TrimRight(detail.String(), "\n"),
+		targets: []string{k.key(cc.nsOf(k), name)},
 		noTrust: true,
 		run: func(ctx context.Context) (string, error) {
 			if err := ri.Delete(ctx, name, opts); err != nil {
@@ -454,6 +461,7 @@ type applyItem struct {
 	ri   dynamic.ResourceInterface
 	name string
 	body []byte
+	key  string
 	asks bool // see kubeResource.alwaysAsks
 }
 
@@ -465,12 +473,14 @@ func planApply(cc *callCtx) (*plan, error) {
 	force := cc.a.ForceConflicts
 	var (
 		detail  strings.Builder
+		masked  strings.Builder
 		changed int
 		asks    bool
 		names   = make([]string, 0, len(items))
+		targets = make([]string, 0, len(items))
 	)
 	for _, it := range items {
-		names = append(names, it.name)
+		names, targets = append(names, it.name), append(targets, it.key)
 		asks = asks || it.asks
 		live, err := it.ri.Get(cc.ctx, it.obj.GetName(), metav1.GetOptions{})
 		if err != nil && !apierrors.IsNotFound(err) {
@@ -488,10 +498,13 @@ func planApply(cc *callCtx) (*plan, error) {
 			changed++
 		}
 		fmt.Fprintf(&detail, "== %s ==\n", it.name)
+		fmt.Fprintf(&masked, "== %s ==\n", it.name)
 		if diff == "" {
 			detail.WriteString("no change\n")
+			masked.WriteString("no change\n")
 		} else {
 			detail.WriteString(diff + "\n")
+			masked.WriteString(maskedDiff(live, after) + "\n")
 		}
 	}
 
@@ -499,6 +512,8 @@ func planApply(cc *callCtx) (*plan, error) {
 		// The summary is never cut, so it names every object the apply touches.
 		summary: fmt.Sprintf("apply %s: %s", plural(len(items), "object"), strings.Join(names, ", ")),
 		detail:  strings.TrimRight(detail.String(), "\n"),
+		masked:  strings.TrimRight(masked.String(), "\n"),
+		targets: targets,
 		noTrust: asks,
 		run: func(ctx context.Context) (string, error) {
 			var done []string
@@ -564,7 +579,7 @@ func (cc *callCtx) manifestItems() ([]applyItem, error) {
 		if err != nil {
 			return nil, err
 		}
-		items = append(items, applyItem{obj: o, ri: ri, name: kindName(o.GetKind(), ns, o.GetName()), body: body, asks: k.alwaysAsks()})
+		items = append(items, applyItem{obj: o, ri: ri, name: kindName(o.GetKind(), ns, o.GetName()), body: body, key: k.key(ns, o.GetName()), asks: k.alwaysAsks()})
 	}
 	if len(items) == 0 {
 		return nil, errors.New("the manifest holds no object")
@@ -606,7 +621,7 @@ func planExec(cc *callCtx) (*plan, error) {
 
 	return &plan{
 		summary: fmt.Sprintf("exec in %s: %s", where, shellLine(argv)),
-		detail:  fmt.Sprintf("pod: %s\ncommand: %s\ntimeout: %ds\nrun without a shell", where, shellLine(argv), secs),
+		detail:  fmt.Sprintf("pod: %s\ncommand: %s\ntimeout: %ds\nrun without a shell", where, strings.ReplaceAll(shellLine(argv), "\n", "\n    "), secs),
 		noTrust: true,
 		timeout: timeout + 5*time.Second,
 		run: func(ctx context.Context) (string, error) {

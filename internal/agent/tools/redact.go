@@ -52,19 +52,23 @@ func looksLikeKubeconfig(s string) bool {
 // covers the credentials of a cluster: Istio remote secrets, service account
 // tokens and anything shaped like a kubeconfig stay hidden.
 func (r *Registry) redactObject(o *unstructured.Unstructured, showManaged bool) {
+	redactObject(o, showManaged, r.o.RevealSecrets)
+}
+
+func redactObject(o *unstructured.Unstructured, showManaged, reveal bool) {
 	if !showManaged {
 		unstructured.RemoveNestedField(o.Object, "metadata", "managedFields")
 	}
 	switch o.GetKind() {
 	case kindSecret:
-		r.redactSecret(o)
+		redactSecret(o, reveal)
 	case kindConfigMap:
 		redactConfigMap(o)
 	}
 	scrubValues(o.Object)
 }
 
-func (r *Registry) redactSecret(o *unstructured.Unstructured) {
+func redactSecret(o *unstructured.Unstructured, reveal bool) {
 	anns := o.GetAnnotations()
 	if _, ok := anns[lastApplied]; ok {
 		delete(anns, lastApplied)
@@ -88,7 +92,7 @@ func (r *Registry) redactSecret(o *unstructured.Unstructured) {
 			switch {
 			case looksLikeKubeconfig(raw):
 				m[k] = fmt.Sprintf(redactedKubecfg, len(raw))
-			case hard || !r.o.RevealSecrets:
+			case hard || !reveal:
 				m[k] = fmt.Sprintf("<redacted: %d bytes>", len(raw))
 			}
 		}

@@ -38,6 +38,11 @@ func (k kubeResource) alwaysAsks() bool {
 	return false
 }
 
+// key names an object of this kind, whichever version it is asked for in.
+func (k kubeResource) key(ns, name string) string {
+	return strings.Join([]string{k.gvr.G(), k.meta.Kind, ns, name}, "/")
+}
+
 func (k kubeResource) can(verb string) bool {
 	return slices.Contains(k.meta.Verbs, verb)
 }

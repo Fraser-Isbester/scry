@@ -146,10 +146,8 @@ type Info struct {
 	Tools           int
 	Servers         []ServerInfo
 	AutoApproved    []string
-	// AutoMode approves the changes of every context without asking, but for
-	// those that always ask: see SetAutoMode.
-	AutoMode      bool
-	WritesEnabled bool
+	Mode            Mode
+	WritesEnabled   bool
 }
 
 // Conversation errors.
@@ -161,8 +159,12 @@ var (
 // Conversation is a chat with tool use. Methods are safe for concurrent use and
 // never block on the network.
 type Conversation interface {
-	// Submit starts a turn. It returns ErrBusy while a turn runs.
+	// Submit starts a turn with what the user typed: in auto mode, it is what
+	// tells which changes the user wants. It returns ErrBusy while a turn runs.
 	Submit(text string) error
+	// SubmitEvent starts a turn that the user did not ask for, such as one for a
+	// watch that fired. Its text is never taken for the user's word.
+	SubmitEvent(text string) error
 	// Cancel stops the running turn: the stream is closed, a pending approval
 	// is withdrawn, a running tool's context is canceled.
 	Cancel()
@@ -182,11 +184,10 @@ type Conversation interface {
 	// conversation. Only the host's user may call it: no tool can. Deletes and
 	// exec always ask. It fails for unknown or read-only contexts.
 	SetAutoApprove(contextName string, on bool) error
-	// SetAutoMode runs changes without asking, on every context that is not
-	// read-only. Deletes, exec, and changes to RBAC, Secrets or cluster-scoped
-	// objects still ask. Only the host's user may call it. It fails when writes
-	// are disabled. Reset leaves it as it is.
-	SetAutoMode(on bool) error
+	// SetMode says who approves changes from now on. Only the host's user may
+	// call it: no tool can. Any mode but safety fails when writes are disabled.
+	// Reset leaves it as it is.
+	SetMode(m Mode) error
 	// Close ends the conversation and releases its resources.
 	Close() error
 }
@@ -208,8 +209,11 @@ type Approval struct {
 	Tool     string
 	Action   Action
 	Summary  string // "replicas 2 → 3"
-	Detail   string // diff of live vs dry-run, argv, manifest list; redacted and capped
-	CanTrust bool   // false for delete and exec
+	Detail   string // diff of live vs dry-run, argv, the list of a set; redacted, never cut
+	CanTrust bool   // false for delete and exec, and for a set over several contexts
+	// Reason is why the gatekeeper did not approve in auto mode. A model wrote
+	// it, after reading what the changes hold.
+	Reason string
 }
 
 // Approver asks the user to confirm a change.
@@ -298,6 +302,9 @@ type Deps struct {
 	Source     string // "panel" or "mcp"
 	Version    string
 	ExtraTools []Named
+	// LightModel names a small model that the credentials of Config can call,
+	// blank if there is none. It may call the network. Nil: none is known.
+	LightModel func(ctx context.Context) (string, error)
 }
 
 // Opener builds a conversation. The view gets one injected by cmd.

@@ -524,7 +524,7 @@ func TestPanelFirstOpenNotice(t *testing.T) {
 	out := joined(e.screen(70, 24))
 	assert.Contains(t, out, "Ask about your clusters.")
 	assert.Contains(t, out, "sent to api.example.com")
-	assert.Contains(t, out, "Writes ask first")
+	assert.Contains(t, out, "every change asks first")
 	assert.Contains(t, out, "/state/agent-audit.log")
 	assert.Contains(t, out, "Try:")
 
@@ -609,7 +609,7 @@ func TestPanelShowsWhyThereIsNoConversation(t *testing.T) {
 func TestPanelTitle(t *testing.T) {
 	e := newPanelEnv(t)
 	out := e.screen(60, 10)
-	assert.Contains(t, out[0], "Agent · test-model")
+	assert.Contains(t, out[0], "Agent · safety · test-model")
 	assert.NotContains(t, out[0], "read-only")
 
 	info := testInfo()
@@ -620,7 +620,7 @@ func TestPanelTitle(t *testing.T) {
 	e.p.drain()
 	out = e.screen(80, 10)
 	assert.Contains(t, out[0], "[red]evil[-]", "a model name is not markup")
-	assert.Contains(t, out[0], "auto: prod-use1")
+	assert.Contains(t, out[0], "trusted: prod-use1")
 	assert.Contains(t, out[0], "read-only")
 }
 
