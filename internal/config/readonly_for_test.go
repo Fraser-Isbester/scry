@@ -4,6 +4,7 @@
 package config_test
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -76,4 +77,20 @@ func TestIsReadOnlyForDoesNotGenerate(t *testing.T) {
 
 	assert.False(t, cfg.IsReadOnlyFor("ct-1-3"))
 	assert.NoFileExists(t, filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-3"), data.MainConfigFile))
+}
+
+func TestIsReadOnlyForFailsClosedOnInvalidContextConfig(t *testing.T) {
+	cfg := mock.NewMockConfig(t)
+	_, err := cfg.Bosun.ActivateContext("ct-1-1")
+	require.NoError(t, err)
+	cfg.Bosun.ReadOnly = false
+
+	// Write a per-context file with a wrong root key containing readOnly: true.
+	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+	require.NoError(t, os.WriteFile(path, []byte("legacy:\n  readOnly: true\n"), 0o600))
+
+	assert.True(t, cfg.IsReadOnlyFor("ct-1-2"), "invalid context config must fail closed as read-only")
+	_, err = cfg.Bosun.ActivateContext("ct-1-2")
+	require.Error(t, err, "activating an invalid context config must return an error")
 }

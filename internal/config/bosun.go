@@ -581,8 +581,9 @@ func (k *Bosun) IsReadOnly() bool {
 
 // IsReadOnlyFor returns the readonly setting of a given context, which need not
 // be the active one. Precedence is that of IsReadOnly: the command line flags,
-// then the context's own configuration, then the global setting. A context
-// whose configuration can't be read follows the global setting.
+// then the context's own configuration, then the global setting. A context with
+// no configuration file follows the global setting; an existing configuration
+// that cannot be read or validated fails closed (read-only).
 func (k *Bosun) IsReadOnlyFor(contextName string) bool {
 	if contextName == "" || contextName == k.ActiveContextName() {
 		return k.IsReadOnly()
@@ -594,8 +595,12 @@ func (k *Bosun) IsReadOnlyFor(contextName string) bool {
 	k.mx.RUnlock()
 	if ks != nil && dir != nil {
 		if ct, err := ks.GetContext(contextName); err == nil {
-			if cfg, err := dir.Peek(contextName, ct); err == nil && cfg.Context != nil && cfg.Context.ReadOnly != nil {
+			cfg, err := dir.Peek(contextName, ct)
+			switch {
+			case err == nil && cfg.Context != nil && cfg.Context.ReadOnly != nil:
 				ro = *cfg.Context.ReadOnly
+			case err != nil && !errors.Is(err, fs.ErrNotExist):
+				ro = true
 			}
 		}
 	}
