@@ -6,7 +6,7 @@
 bosun:
   body:
     fgColor: "#e6e6e6"
-    bgColor: default
+    bgColor: "#141414"
     logoColor: "#ffc21a"
     logoColorMsg: "#141414"
     logoColorInfo: "#72b58e"
@@ -14,21 +14,21 @@ bosun:
     logoColorError: "#e25817"
   prompt:
     fgColor: "#e6e6e6"
-    bgColor: default
+    bgColor: "#141414"
     suggestColor: "#717171"
     border:
       command: "#7aa2cc"
       default: "#ffc21a"
   help:
     fgColor: "#e6e6e6"
-    bgColor: default
+    bgColor: "#141414"
     sectionColor: "#7aa2cc"
     keyColor: "#8c8c8c"
     numKeyColor: "#72b58e"
   frame:
     title:
       fgColor: "#ffffff"
-      bgColor: default
+      bgColor: "#141414"
       highlightColor: "#7aa2cc"
       counterColor: "#8c8c8c"
       filterColor: "#ffc21a"
@@ -41,7 +41,7 @@ bosun:
       numKeyColor: "#72b58e"
     crumbs:
       fgColor: "#e6e6e6"
-      bgColor: default
+      bgColor: "#141414"
       activeColor: "#262626"
     status:
       newColor: "#72b58e"
@@ -61,25 +61,25 @@ bosun:
   views:
     table:
       fgColor: "#e6e6e6"
-      bgColor: default
+      bgColor: "#141414"
       cursorFgColor: "#ffffff"
       cursorBgColor: "#2e2e2e"
       markColor: "#e25817"
       header:
         fgColor: "#8c8c8c"
-        bgColor: default
+        bgColor: "#141414"
         sorterColor: "#ffc21a"
         selectedSortColumnColor: "#ffffff"
     xray:
       fgColor: "#e6e6e6"
-      bgColor: default
+      bgColor: "#141414"
       cursorColor: "#2e2e2e"
       cursorTextColor: "#ffffff"
       graphicColor: "#585858"
     charts:
-      bgColor: default
-      dialBgColor: default
-      chartBgColor: default
+      bgColor: "#141414"
+      dialBgColor: "#141414"
+      chartBgColor: "#141414"
       focusFgColor: "#141414"
       focusBgColor: "#ffc21a"
       defaultDialColors:
@@ -105,7 +105,7 @@ bosun:
       shortcutColor: "#72b58e"
     logs:
       fgColor: "#e6e6e6"
-      bgColor: default
+      bgColor: "#141414"
       indicator:
         fgColor: "#e6e6e6"
         bgColor: "#262626"

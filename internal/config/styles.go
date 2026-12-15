@@ -298,7 +298,7 @@ func newDialog() Dialog {
 func newPrompt() Prompt {
 	return Prompt{
 		FgColor:      colorText,
-		BgColor:      DefaultColor,
+		BgColor:      colorInk,
 		SuggestColor: colorFaint,
 		Border: PromptBorder{
 			DefaultColor: colorGoldenYellow,
@@ -309,9 +309,9 @@ func newPrompt() Prompt {
 
 func newCharts() Charts {
 	return Charts{
-		BgColor:            DefaultColor,
-		DialBgColor:        DefaultColor,
-		ChartBgColor:       DefaultColor,
+		BgColor:            colorInk,
+		DialBgColor:        colorInk,
+		ChartBgColor:       colorInk,
 		DefaultDialColors:  Colors{Color(colorSage), Color(colorBurntOrange)},
 		DefaultChartColors: Colors{Color(colorSage), Color(colorGoldenYellow)},
 		ResourceColors: map[string]Colors{
@@ -347,7 +347,7 @@ func newFrame() Frame {
 func newHelp() Help {
 	return Help{
 		FgColor:      colorText,
-		BgColor:      DefaultColor,
+		BgColor:      colorInk,
 		SectionColor: colorSteel,
 		KeyColor:     colorMuted,
 		NumKeyColor:  colorSage,
@@ -357,7 +357,7 @@ func newHelp() Help {
 func newBody() Body {
 	return Body{
 		FgColor:        colorText,
-		BgColor:        DefaultColor,
+		BgColor:        colorInk,
 		LogoColor:      colorGoldenYellow,
 		LogoColorMsg:   colorInk,
 		LogoColorInfo:  colorSage,
@@ -390,7 +390,7 @@ func newPicker() Picker {
 func newLog() Log {
 	return Log{
 		FgColor:   colorText,
-		BgColor:   DefaultColor,
+		BgColor:   colorInk,
 		Indicator: newLogIndicator(),
 	}
 }
@@ -415,7 +415,7 @@ func newYaml() Yaml {
 func newTitle() Title {
 	return Title{
 		FgColor:        colorWhite,
-		BgColor:        DefaultColor,
+		BgColor:        colorInk,
 		HighlightColor: colorSteel,
 		CounterColor:   colorMuted,
 		FilterColor:    colorGoldenYellow,
@@ -435,7 +435,7 @@ func newInfo() Info {
 func newXray() Xray {
 	return Xray{
 		FgColor:         colorText,
-		BgColor:         DefaultColor,
+		BgColor:         colorInk,
 		CursorColor:     colorSelection,
 		CursorTextColor: colorWhite,
 		GraphicColor:    colorGraphic,
@@ -445,7 +445,7 @@ func newXray() Xray {
 func newTable() Table {
 	return Table{
 		FgColor:       colorText,
-		BgColor:       DefaultColor,
+		BgColor:       colorInk,
 		CursorFgColor: colorWhite,
 		CursorBgColor: colorSelection,
 		MarkColor:     colorBurntOrange,
@@ -456,7 +456,7 @@ func newTable() Table {
 func newTableHeader() TableHeader {
 	return TableHeader{
 		FgColor:                 colorMuted,
-		BgColor:                 DefaultColor,
+		BgColor:                 colorInk,
 		SorterColor:             colorGoldenYellow,
 		SelectedSortColumnColor: colorWhite,
 	}
@@ -465,7 +465,7 @@ func newTableHeader() TableHeader {
 func newCrumb() Crumb {
 	return Crumb{
 		FgColor:     colorText,
-		BgColor:     DefaultColor,
+		BgColor:     colorInk,
 		ActiveColor: colorSurface,
 	}
 }
