@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,12 +64,12 @@ func TestFindKeys(t *testing.T) {
 	cc := Find(context.Background(), e)
 	require.Equal(t, []string{Anthropic, OpenAI, Gemini}, ids(cc))
 
-	assert.Equal(t, config.Agent{Provider: config.AgentProviderAnthropic, Model: DefaultClaudeModel, APIKeyEnv: "ANTHROPIC_API_KEY"}, cc[0].Config) //nolint:gosec // G101: names a variable or a command, holds no credential
+	assert.Equal(t, config.Agent{Provider: config.AgentProviderAnthropic, APIKeyEnv: "ANTHROPIC_API_KEY"}, cc[0].Config) //nolint:gosec // G101: names a variable or a command, holds no credential
 	assert.Equal(t, "gpt-x", cc[1].Config.Model)
 	assert.Equal(t, "GOOGLE_API_KEY", cc[2].Config.APIKeyEnv)
 	assert.Equal(t, geminiBaseURL, cc[2].Config.BaseURL)
 	assert.Empty(t, cc[2].Config.Model)
-	assert.Contains(t, cc[2].Title(), "newest model")
+	assert.Contains(t, cc[2].Title(), "best available")
 	for _, c := range cc {
 		assert.NotContains(t, c.Title(), "\"a\"", "a title never shows a key")
 	}
@@ -154,7 +153,7 @@ func TestFindVertex(t *testing.T) {
 				assert.Equal(t, u.region, c.Config.Vertex.Region)
 				assert.Empty(t, c.Config.APIKeyEnv)
 			}
-			assert.Equal(t, DefaultClaudeModel, cc[0].Config.Model)
+			assert.Empty(t, cc[0].Config.Model)
 			assert.Equal(t, config.AgentProviderOpenAI, cc[1].Config.Provider)
 		})
 	}
@@ -210,43 +209,6 @@ func TestPickGemini(t *testing.T) {
 			assert.Equal(t, u.want, first(Rank(modelsOf(u.ids))))
 		})
 	}
-}
-
-func TestResolve(t *testing.T) {
-	var auth string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auth = r.Header.Get("Authorization")
-		if r.URL.Path == "/none/models" {
-			_, _ = w.Write([]byte(`{"data":[{"id":"llama-3"}]}`))
-			return
-		}
-		if r.URL.Path != "/v1/models" {
-			http.NotFound(w, r)
-			return
-		}
-		_, _ = w.Write([]byte(`{"data":[{"id":"models/gemini-2.5-pro"},{"id":"models/gemini-3-pro"},{"id":"models/gemini-3-flash"}]}`))
-	}))
-	defer srv.Close()
-
-	e := fakeEnv(t, nil, "")
-	e.Key = func(context.Context, *config.Agent) (string, error) { return "secret", nil }
-	c := Candidate{ID: Gemini, Label: "Gemini", Config: config.Agent{Provider: config.AgentProviderOpenAI, APIKeyEnv: "GEMINI_API_KEY", BaseURL: srv.URL + "/v1/"}} //nolint:gosec // G101: names a variable or a command, holds no credential
-	require.NoError(t, Resolve(context.Background(), e, &c))
-	assert.Equal(t, "gemini-3-pro", c.Config.Model)
-	assert.Equal(t, "Bearer secret", auth)
-
-	set := Candidate{ID: Gemini, Config: config.Agent{Model: "kept"}}
-	require.NoError(t, Resolve(context.Background(), e, &set))
-	assert.Equal(t, "kept", set.Config.Model)
-
-	bad := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{Provider: config.AgentProviderOpenAI, APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/nope"}} //nolint:gosec // G101: names a variable or a command, holds no credential
-	err := Resolve(context.Background(), e, &bad)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "404")
-	assert.NotContains(t, err.Error(), "secret")
-
-	empty := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{Provider: config.AgentProviderOpenAI, APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/none"}} //nolint:gosec // G101: names a variable or a command, holds no credential
-	require.ErrorIs(t, Resolve(context.Background(), e, &empty), ErrNoModel)
 }
 
 func TestFindOpenAIUsesMaxCompletionTokens(t *testing.T) {

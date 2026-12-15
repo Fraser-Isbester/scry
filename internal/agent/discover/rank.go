@@ -84,8 +84,8 @@ type ranked struct {
 }
 
 // Rank orders models by how well they suit as the default, best first. Models
-// that are not chat models of a known shape are dropped. See the decision tree
-// in the README.
+// that are not chat models of a known shape are dropped. See
+// "Which model is used" in the README.
 func Rank(mm []Model) []string {
 	rr := make([]ranked, 0, len(mm))
 	for _, m := range mm {

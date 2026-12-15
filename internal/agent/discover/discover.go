@@ -32,9 +32,6 @@ const (
 	VertexGemini = "vertex-gemini"
 )
 
-// DefaultClaudeModel is the model Claude credentials start with.
-const DefaultClaudeModel = "claude-opus-5-5"
-
 const (
 	geminiBaseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
 	antCommand    = "ant auth print-credentials --access-token"
@@ -47,7 +44,7 @@ type Candidate struct {
 	Label string // Anthropic, OpenAI...
 	Via   string // where the credentials come from, never the key itself
 	// Config is the agent configuration to use. A blank model is looked up
-	// with Resolve.
+	// with Catalog.Pick.
 	Config config.Agent
 }
 
@@ -55,7 +52,7 @@ type Candidate struct {
 func (c *Candidate) Title() string {
 	model := c.Config.Model
 	if model == "" {
-		model = "newest model"
+		model = "best available"
 	}
 
 	return fmt.Sprintf("%s · %s (%s)", c.Label, model, c.Via)
@@ -133,11 +130,9 @@ func Find(ctx context.Context, e *Env) []Candidate {
 }
 
 func (e *Env) claudeModel() string {
-	if _, m := e.env("ANTHROPIC_MODEL"); m != "" {
-		return m
-	}
+	_, m := e.env("ANTHROPIC_MODEL")
 
-	return DefaultClaudeModel
+	return m
 }
 
 func (e *Env) anthropic(ctx context.Context) (Candidate, bool) {
@@ -151,10 +146,10 @@ func (e *Env) anthropic(ctx context.Context) (Candidate, bool) {
 		c.Via, c.Config.APIKeyEnv = "ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"
 	case e.Getenv("ANTHROPIC_AUTH_TOKEN") != "":
 		c.Via, c.Config.APIKeyEnv = "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"
-		c.Config.AuthHeader, c.Config.AuthScheme = "Authorization", "Bearer"
+		c.Config.AuthHeader, c.Config.AuthScheme = authorization, "Bearer"
 	case e.antSignedIn(ctx):
 		c.Via, c.Config.APIKeyCommand = "ant auth login", antCommand
-		c.Config.AuthHeader, c.Config.AuthScheme = "Authorization", "Bearer"
+		c.Config.AuthHeader, c.Config.AuthScheme = authorization, "Bearer"
 	default:
 		return c, false
 	}
@@ -316,23 +311,3 @@ func (e *Env) gcloudProject() string {
 
 // ErrNoModel is returned when no model can be picked for a candidate.
 var ErrNoModel = errors.New("no model found")
-
-// Resolve picks a model for a candidate that has none: the newest flagship
-// model its endpoint lists. It calls the network, so it must not run on the
-// UI goroutine.
-func Resolve(ctx context.Context, e *Env, c *Candidate) error {
-	if c.Config.Model != "" {
-		return nil
-	}
-	mm, err := e.List(ctx, c)
-	if err != nil {
-		return err
-	}
-	ids := Rank(mm)
-	if len(ids) == 0 {
-		return fmt.Errorf("%w for %s", ErrNoModel, c.Label)
-	}
-	c.Config.Model = ids[0]
-
-	return nil
-}

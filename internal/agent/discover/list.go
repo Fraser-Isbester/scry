@@ -19,6 +19,7 @@ import (
 const (
 	vertexPublishers = "https://aiplatform.googleapis.com/v1beta1/publishers"
 	anthropicVersion = "2023-06-01"
+	authorization    = "Authorization"
 	// maxPages bounds a listing whose endpoint never says it is done.
 	maxPages = 20
 )
@@ -100,7 +101,7 @@ func (e *Env) anthropicPage(ctx context.Context, cfg *config.Agent, key, after s
 
 func (e *Env) openAIPage(ctx context.Context, cfg *config.Agent, key, _ string) (mm []Model, next string, err error) {
 	h := http.Header{}
-	setKey(h, cfg, key, "Authorization", "Bearer ")
+	setKey(h, cfg, key, authorization, "Bearer ")
 	var body struct {
 		Data []struct {
 			ID string `json:"id"`
@@ -129,7 +130,7 @@ func (e *Env) vertexPage(ctx context.Context, cfg *config.Agent, key, token stri
 	if token != "" {
 		q.Set("pageToken", token)
 	}
-	h := http.Header{"Authorization": {"Bearer " + key}}
+	h := http.Header{authorization: {"Bearer " + key}}
 	if cfg.Vertex.Project != "" {
 		// User credentials need a project to bill the call to.
 		h.Set("X-Goog-User-Project", cfg.Vertex.Project)

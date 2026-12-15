@@ -62,6 +62,8 @@ func (m *ModalList) Draw(screen tcell.Screen) {
 	// Set the modal's position and size.
 	height := m.list.GetItemCount() + 4
 	width += 2
+	// A list longer than the screen scrolls inside the frame.
+	width, height = min(width, screenWidth), min(height, screenHeight)
 	x := (screenWidth - width) / 2
 	y := (screenHeight - height) / 2
 	m.SetRect(x, y, width, height)

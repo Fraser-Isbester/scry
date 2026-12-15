@@ -15,11 +15,11 @@ import (
 )
 
 // listEnv lists from srv with the key "secret".
-func listEnv(t *testing.T, h http.HandlerFunc) (*Env, string) {
+func listEnv(t *testing.T, h http.HandlerFunc) (e *Env, baseURL string) {
 	t.Helper()
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	e := fakeEnv(t, nil, "")
+	e = fakeEnv(t, nil, "")
 	e.Key = func(context.Context, *config.Agent) (string, error) { return "secret", nil }
 	e.VertexPublishers = srv.URL + "/publishers"
 
@@ -109,6 +109,6 @@ func TestListFails(t *testing.T) {
 	status, body = http.StatusUnauthorized, `{"error":{"message":"bad key secret given"}}`
 	_, err = e.List(context.Background(), c)
 	require.ErrorContains(t, err, "bad key")
-	assert.ErrorContains(t, err, "401")
+	require.ErrorContains(t, err, "401")
 	assert.NotContains(t, err.Error(), "secret")
 }

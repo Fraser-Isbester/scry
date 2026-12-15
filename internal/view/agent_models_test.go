@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package view
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
+	"github.com/fraser-isbester/bosun/internal/agent/discover"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/ui/dialog"
+	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// listing makes the catalog of an app answer from a table, by label.
+func (z *zeroEnv) listing(models map[string][]string, def map[string]string) {
+	z.app.agentModels = func(ctx context.Context, c *discover.Candidate) (discover.Listing, error) {
+		if c.Label == "slow" {
+			<-ctx.Done()
+			return discover.Listing{}, ctx.Err()
+		}
+		mm, ok := models[c.Label]
+		if !ok {
+			return discover.Listing{}, errors.New("the endpoint answered 401")
+		}
+		return discover.Listing{Models: mm, Default: def[c.Label]}, nil
+	}
+}
+
+// entries are the lines of the open selection dialog.
+func (z *zeroEnv) entries() []string {
+	z.t.Helper()
+	l, ok := z.app.GetFocus().(*tview.List)
+	require.True(z.t, ok, "the list has the keyboard")
+	out := make([]string, 0, l.GetItemCount())
+	for i := range l.GetItemCount() {
+		s, _ := l.GetItemText(i)
+		out = append(out, s)
+	}
+
+	return out
+}
+
+func (z *zeroEnv) press(kk ...tcell.Key) {
+	for _, k := range kk {
+		z.app.GetFocus().InputHandler()(tcell.NewEventKey(k, 0, tcell.ModNone), func(p tview.Primitive) { z.app.SetFocus(p) })
+	}
+}
+
+func TestModelPickerListsEveryProvider(t *testing.T) {
+	for _, how := range []string{"slash", "command"} {
+		t.Run(how, func(t *testing.T) {
+			z := newZeroEnv(t, claude, gpt)
+			z.listing(map[string][]string{discover.OpenAI: {"gpt-b", "gpt-a"}}, map[string]string{discover.OpenAI: "gpt-a"})
+			if how == "slash" {
+				assert.True(t, z.app.agentSlashCmd("/model"))
+			} else {
+				z.app.agentCmd(cmd.NewInterpreter("agent model"))
+			}
+			z.pump.run(t)
+			assert.Equal(t, []string{
+				"anthropic · unavailable: the endpoint answered 401",
+				"openai · gpt-b",
+				"openai · gpt-a (default)",
+			}, z.entries())
+
+			z.press(tcell.KeyDown, tcell.KeyEnter)
+			require.Len(t, z.got, 1)
+			assert.Equal(t, "gpt-b", z.got[0].Model)
+			assert.Equal(t, "OPENAI_API_KEY", z.got[0].APIKeyEnv)
+		})
+	}
+}
+
+func TestModelPickerUnavailableStartsNothing(t *testing.T) {
+	z := newZeroEnv(t, gpt)
+	z.listing(nil, nil)
+	z.app.agentSlashCmd("/model")
+	z.pump.run(t)
+	z.press(tcell.KeyEnter)
+	assert.Zero(t, z.opens)
+	assert.Contains(t, z.flashed()[len(z.flashed())-1], "401")
+}
+
+func TestModelPickerDoesNotWaitForASlowProvider(t *testing.T) {
+	old := agentListWait
+	agentListWait = 20 * time.Millisecond
+	t.Cleanup(func() { agentListWait = old })
+	slow := cand(discover.Gemini, &config.Agent{Provider: config.AgentProviderOpenAI, BaseURL: "https://slow.example.com"})
+	slow.Label = "slow"
+	z := newZeroEnv(t, slow, gpt)
+	z.listing(map[string][]string{discover.OpenAI: {"gpt-a"}}, nil)
+	z.app.agentSlashCmd("/model")
+	z.pump.run(t)
+	assert.Equal(t, []string{"slow · unavailable: no answer yet", "openai · gpt-a"}, z.entries())
+}
+
+func TestModelPickerListsTheConfiguredEndpointOnce(t *testing.T) {
+	z := newZeroEnv(t, claude, gpt)
+	z.app.Config.K9s.Agent = &config.Agent{Provider: config.AgentProviderOpenAI, Model: "mine", APIKeyEnv: "OPENAI_API_KEY", SystemPrompt: "kept"} //nolint:gosec // G101: names a variable, holds no credential
+	z.listing(map[string][]string{"api.openai.com": {"gpt-a"}, discover.Anthropic: {"claude-a"}}, nil)
+	z.app.agentSlashCmd("/model")
+	z.pump.run(t)
+	assert.Equal(t, []string{"api.openai.com · mine (default)", "api.openai.com · gpt-a", "anthropic · claude-opus-5-5 (default)", "anthropic · claude-a"}, z.entries(),
+		"a model that was set is the default, listed or not")
+
+	z.press(tcell.KeyDown, tcell.KeyEnter)
+	require.Len(t, z.got, 1)
+	assert.Equal(t, "gpt-a", z.got[0].Model)
+	assert.Equal(t, "kept", z.got[0].SystemPrompt)
+	assert.Equal(t, "mine", z.app.Config.K9s.Agent.Model, "config.yaml's section is not touched")
+}
+
+func TestModelPickerEscKeepsTheConversation(t *testing.T) {
+	z := newZeroEnv(t, claude)
+	z.listing(map[string][]string{discover.Anthropic: {"claude-a"}}, nil)
+	z.ctrlX()
+	z.pump.run(t)
+	z.pump.run(t)
+	before := z.app.GetFocus()
+	z.app.agentSlashCmd("/model")
+	z.pump.run(t)
+	z.press(tcell.KeyEscape)
+	assert.False(t, dialogShown(z.app))
+	assert.Same(t, z.conv, z.app.agentPanel.Conversation())
+	assert.Equal(t, 1, z.opens)
+	assert.Equal(t, before, z.app.GetFocus())
+}
+
+func TestModelPickerLeavesAnOpenDialogAlone(t *testing.T) {
+	z := newZeroEnv(t, gpt)
+	z.listing(map[string][]string{discover.OpenAI: {"gpt-a"}}, nil)
+	z.app.agentSlashCmd("/model")
+	d := z.app.Styles.Dialog()
+	dialog.ShowSelection(&d, z.app.Main, "approval", []string{"deny"}, func(int) {})
+	open := z.app.Main.GetPrimitive(dialogPage)
+	z.pump.run(t)
+	assert.Same(t, open, z.app.Main.GetPrimitive(dialogPage))
+	assert.Contains(t, z.flashed()[len(z.flashed())-1], "/model")
+}
+
+func TestModelPickerWithoutCredentials(t *testing.T) {
+	z := newZeroEnv(t)
+	z.app.agentSlashCmd("/model")
+	z.pump.run(t)
+	assert.False(t, dialogShown(z.app))
+	assert.Contains(t, z.flashed()[len(z.flashed())-1], agentNoCredentials)
+}
+
+func TestModelForcedLooksNothingUp(t *testing.T) {
+	z := newZeroEnv(t, claude)
+	z.ctrlX()
+	z.pump.run(t)
+	z.pump.run(t)
+	z.app.agentModels = func(context.Context, *discover.Candidate) (discover.Listing, error) {
+		t.Error("looked up")
+		return discover.Listing{}, nil
+	}
+	z.app.agentSlashCmd("/model some-id")
+	require.Len(t, z.got, 2)
+	assert.Equal(t, "some-id", z.got[1].Model)
+	assert.Equal(t, 1, z.finds)
+}
+
+func TestPickSaysWhatWasRefused(t *testing.T) {
+	z := newZeroEnv(t, gpt)
+	z.refused = []string{"a"}
+	z.ctrlX()
+	z.pump.run(t)
+	z.pump.run(t)
+	assert.Equal(t, "agent: openai · picked (no access to a)", z.flashed()[len(z.flashed())-1])
+	assert.Equal(t, []bool{false}, z.retries, "opening the panel does not force a retry")
+
+	z.app.agentCmd(cmd.NewInterpreter("agent use openai"))
+	z.pump.run(t)
+	z.pump.run(t)
+	assert.Equal(t, []bool{false, true}, z.retries)
+}
+
+func TestSelectionFitsTheScreen(t *testing.T) {
+	l := tview.NewList().ShowSecondaryText(false)
+	for range 60 {
+		l.AddItem("a model", "", 0, nil)
+	}
+	m := ui.NewModalList("<t>", l)
+	s := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, s.Init())
+	s.SetSize(80, 24)
+	m.Draw(s)
+	_, y, _, h := m.GetRect()
+	assert.GreaterOrEqual(t, y, 0)
+	assert.LessOrEqual(t, y+h, 24)
+}

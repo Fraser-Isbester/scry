@@ -115,7 +115,7 @@ func TestPickGivesUpAfterThree(t *testing.T) {
 	_, err := ce.Pick(context.Background(), &ce.cand, false)
 	require.ErrorIs(t, err, ErrNoModel)
 	for _, id := range []string{"gpt-6.4-sol", "gpt-6.3-sol", "gpt-6.2-sol"} {
-		assert.ErrorContains(t, err, id)
+		require.ErrorContains(t, err, id)
 	}
 	assert.Len(t, ce.checks, 3)
 }

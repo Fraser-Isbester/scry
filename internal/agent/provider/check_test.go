@@ -54,7 +54,7 @@ func TestCheckDoesNotRetry(t *testing.T) {
 
 func TestKey(t *testing.T) {
 	t.Setenv("BOSUN_TEST_KEY", "k")
-	k, err := Key(context.Background(), &config.Agent{APIKeyEnv: "BOSUN_TEST_KEY"})
+	k, err := Key(context.Background(), &config.Agent{APIKeyEnv: "BOSUN_TEST_KEY"}) //nolint:gosec // G101: names a variable, holds no credential
 	require.NoError(t, err)
 	assert.Equal(t, "k", k)
 }

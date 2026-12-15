@@ -890,13 +890,25 @@ Press `ctrl-x`. No configuration is needed: the first time the panel opens, bosu
 
 | Provider               | Found from                                                                                 | Model                      |
 |------------------------|--------------------------------------------------------------------------------------------|----------------------------|
-| Anthropic              | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, or an `ant auth login` | `claude-opus-5-5`, or `ANTHROPIC_MODEL` |
+| Anthropic              | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, or an `ant auth login` | the best available, or `ANTHROPIC_MODEL` |
 | Claude on Vertex AI    | Google application default credentials (`gcloud auth application-default login`), with a project from `GOOGLE_CLOUD_PROJECT`, the credentials or the active gcloud configuration. `CLOUD_ML_REGION` sets the region (`global` by default). | as for Anthropic |
-| Gemini on Vertex AI    | the same credentials                                                                       | the newest Gemini Pro, or `GEMINI_MODEL` |
-| OpenAI                 | `OPENAI_API_KEY` (and `OPENAI_BASE_URL`)                                                   | the newest GPT, or `OPENAI_MODEL` |
-| Gemini                 | `GEMINI_API_KEY` or `GOOGLE_API_KEY`                                                        | the newest Gemini Pro, or `GEMINI_MODEL` |
+| Gemini on Vertex AI    | the same credentials                                                                       | the best available, or `GEMINI_MODEL` |
+| OpenAI                 | `OPENAI_API_KEY` (and `OPENAI_BASE_URL`)                                                   | the best available, or `OPENAI_MODEL` |
+| Gemini                 | `GEMINI_API_KEY` or `GOOGLE_API_KEY`                                                        | the best available, or `GEMINI_MODEL` |
 
 With one set of credentials the panel starts at once; with several, it asks which to use; with none, it says how to set one up. The choice holds until bosun exits; `:agent use` picks again. Keys are read where they are, never copied.
+
+#### Which model is used
+
+A model you set, with `/model <id>`, in `config.yaml` or in the variables above, is used as it is. If it fails, the panel says so: it is never replaced by another.
+
+Otherwise bosun asks the provider which models it has, and takes the first one that answers:
+
+1. Everyday models first: Claude Opus, then Sonnet; Gemini Neon, then Pro; GPT Sol. The newest generation wins, and a kind of model bosun does not know yet counts as an everyday one.
+2. Then the light ones (Haiku, Hydrogen, Flash, Terra, Luna, mini).
+3. The dearest ones (Fable, Mythos, Carbon, Argon, Astra) only when there is nothing else. Choose them with `/model`.
+
+Being listed does not mean you have access, so bosun sends the model a request of a few tokens before it settles on it, and tries at most three. A problem with the account, such as a bad key or no credits left, is shown instead of trying others. The result is kept until bosun exits.
 
 To fix the choice, or to use another endpoint, add `bosun.agent` to your `config.yaml`:
 
@@ -946,7 +958,7 @@ The agent sees the view you are on, and the row under the cursor, so "why is thi
 | `:agent`                  | Show the panel and focus it.                                            |
 | `:agent new`              | Drop the conversation and start another.                                |
 | `:agent use [provider]`   | Pick the credentials to use: `anthropic`, `vertex-claude`, `vertex-gemini`, `openai` or `gemini`. Without one, a list of those found. |
-| `:agent model <id>`       | Switch the model, for a new conversation.                               |
+| `:agent model [id]`       | Switch the model, for a new conversation. Without an id, a list of the models of every provider found. `/model` in the panel does the same. |
 | `:agent auto [on\|off]`   | Auto mode: changes run without asking, on every cluster that is not read-only. Off by default; kept until bosun exits. |
 | `:agent trust <cluster>`  | Stop asking before writes to one cluster, until the conversation ends.  |
 | `:agent untrust <cluster>`| Ask again. `untrust all` does it for every cluster.                     |
