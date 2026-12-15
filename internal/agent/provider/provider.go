@@ -25,11 +25,22 @@ type base struct {
 	key  *keySource
 	host string
 	url  string
+	// retries is how often a throttled or failed request is sent again.
+	retries int
 }
 
 // New returns the provider the configuration asks for. A nil client gets one
 // that honors the proxy environment.
 func New(cfg *config.Agent, hc *http.Client) (agent.Provider, error) {
+	b, err := newBase(cfg, hc)
+	if err != nil {
+		return nil, err
+	}
+
+	return b.provider()
+}
+
+func newBase(cfg *config.Agent, hc *http.Client) (*base, error) {
 	if cfg == nil {
 		return nil, errors.New("no agent configuration")
 	}
@@ -40,16 +51,22 @@ func New(cfg *config.Agent, hc *http.Client) (agent.Provider, error) {
 	if err != nil || u.Host == "" {
 		return nil, errors.New("agent: baseURL is not a valid URL")
 	}
-	b := base{cfg: cfg, hc: hc, key: &keySource{cfg: cfg}, host: u.Host, url: strings.TrimRight(cfg.BaseURL, "/")}
 
-	switch cfg.Provider {
+	return &base{
+		cfg: cfg, hc: hc, key: &keySource{cfg: cfg}, host: u.Host,
+		url: strings.TrimRight(cfg.BaseURL, "/"), retries: maxRetries,
+	}, nil
+}
+
+func (b *base) provider() (agent.Provider, error) {
+	switch b.cfg.Provider {
 	case config.AgentProviderAnthropic:
-		return &anthropic{base: b}, nil
+		return &anthropic{base: *b}, nil
 	case config.AgentProviderOpenAI:
-		return &openai{base: b}, nil
+		return &openai{base: *b}, nil
 	}
 
-	return nil, fmt.Errorf("agent: unknown provider %q", cfg.Provider)
+	return nil, fmt.Errorf("agent: unknown provider %q", b.cfg.Provider)
 }
 
 // credential is the value of the auth header for a key.

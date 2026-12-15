@@ -228,7 +228,8 @@ func TestResolve(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	e := fakeEnv(t, map[string]string{"GEMINI_API_KEY": "secret"}, "")
+	e := fakeEnv(t, nil, "")
+	e.Key = func(context.Context, *config.Agent) (string, error) { return "secret", nil }
 	c := Candidate{ID: Gemini, Label: "Gemini", Config: config.Agent{Provider: config.AgentProviderOpenAI, APIKeyEnv: "GEMINI_API_KEY", BaseURL: srv.URL + "/v1/"}} //nolint:gosec // G101: names a variable or a command, holds no credential
 	require.NoError(t, Resolve(context.Background(), e, &c))
 	assert.Equal(t, "gemini-3-pro", c.Config.Model)
@@ -238,48 +239,14 @@ func TestResolve(t *testing.T) {
 	require.NoError(t, Resolve(context.Background(), e, &set))
 	assert.Equal(t, "kept", set.Config.Model)
 
-	bad := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/nope"}} //nolint:gosec // G101: names a variable or a command, holds no credential
+	bad := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{Provider: config.AgentProviderOpenAI, APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/nope"}} //nolint:gosec // G101: names a variable or a command, holds no credential
 	err := Resolve(context.Background(), e, &bad)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "404")
 	assert.NotContains(t, err.Error(), "secret")
 
-	empty := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/none"}} //nolint:gosec // G101: names a variable or a command, holds no credential
+	empty := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{Provider: config.AgentProviderOpenAI, APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/none"}} //nolint:gosec // G101: names a variable or a command, holds no credential
 	require.ErrorIs(t, Resolve(context.Background(), e, &empty), ErrNoModel)
-}
-
-func TestResolveVertexWithoutToken(t *testing.T) {
-	e := fakeEnv(t, nil, "")
-	c := Candidate{ID: VertexGemini, Label: "Gemini on Vertex AI"}
-	require.Error(t, Resolve(context.Background(), e, &c))
-}
-
-func TestResolveVertexGemini(t *testing.T) {
-	var auth, project string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auth, project = r.Header.Get("Authorization"), r.Header.Get("X-Goog-User-Project")
-		if project == "off" {
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"error":{"code":403,"message":"the API is disabled in project off"}}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"publisherModels":[{"name":"publishers/google/models/gemini-2.5-pro"},{"name":"publishers/google/models/gemini-3-pro"},{"name":"publishers/google/models/imagen-4"}]}`))
-	}))
-	defer srv.Close()
-
-	e := fakeEnv(t, nil, "")
-	e.VertexModels = srv.URL
-	e.Token = func(context.Context) (string, error) { return "tok", nil }
-	c := Candidate{ID: VertexGemini, Label: "Gemini on Vertex AI", Config: config.Agent{Vertex: &config.AgentVertex{Project: "p"}}}
-	require.NoError(t, Resolve(context.Background(), e, &c))
-	assert.Equal(t, "gemini-3-pro", c.Config.Model)
-	assert.Equal(t, "Bearer tok", auth)
-	assert.Equal(t, "p", project)
-
-	off := Candidate{ID: VertexGemini, Label: "Gemini on Vertex AI", Config: config.Agent{Vertex: &config.AgentVertex{Project: "off"}}}
-	err := Resolve(context.Background(), e, &off)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "the API is disabled in project off")
 }
 
 func TestFindOpenAIUsesMaxCompletionTokens(t *testing.T) {

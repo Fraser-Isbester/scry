@@ -14,6 +14,7 @@ import (
 	"github.com/derailed/tview"
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/discover"
+	"github.com/fraser-isbester/bosun/internal/agent/provider"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
 	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/client"
@@ -1243,7 +1244,9 @@ func (a *App) agentUse(c *discover.Candidate) {
 	resolve := a.agentResolve
 	if resolve == nil {
 		resolve = func(ctx context.Context, c *discover.Candidate) error {
-			return discover.Resolve(ctx, discover.System(), c)
+			e := discover.System()
+			e.Key = provider.Key
+			return discover.Resolve(ctx, e, c)
 		}
 	}
 	cand := *c
