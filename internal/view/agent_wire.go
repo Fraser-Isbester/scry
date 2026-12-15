@@ -87,6 +87,9 @@ type agentState struct {
 	agentModels func(ctx context.Context, c *discover.Candidate) (discover.Listing, error)
 	// agentCatalog is made on first use: see catalog.
 	agentCatalog *discover.Catalog
+	// agentPick counts the models chosen: a lookup that ends after another
+	// choice was made is dropped.
+	agentPick int
 	// agentListing is set while the model picker waits for the providers.
 	agentListing bool
 }
@@ -1224,6 +1227,11 @@ func (a *App) agentFound(cc []discover.Candidate, want string) {
 
 		return
 	}
+	if a.questionOpen() {
+		a.agentFlash(model.FlashInfo, "agent: answer the open question first, then type :agent use again")
+
+		return
+	}
 	titles := make([]string, 0, len(cc))
 	for i := range cc {
 		titles = append(titles, cc[i].Title())
@@ -1255,11 +1263,16 @@ func (a *App) agentUse(c *discover.Candidate, retry bool) {
 		resolve = a.catalog().Pick
 	}
 	cand := *c
+	a.agentPick++
+	pick := a.agentPick
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), agentResolveTimeout)
 		defer cancel()
 		ch, err := resolve(ctx, &cand, retry)
 		a.agentOnUI(func() {
+			if pick != a.agentPick {
+				return
+			}
 			if err != nil {
 				a.agentNotice(err.Error(), "Choose one with :agent model, or pick another with :agent use.", "")
 				cfg := cand.Config
@@ -1291,13 +1304,14 @@ func (a *App) agentModel(id string) {
 // agentStart validates a configuration and starts a new conversation with it.
 // refused are the models that would have been used if there was access to them.
 func (a *App) agentStart(cfg *config.Agent, label string, refused ...string) {
-	c := *cfg
+	a.agentPick++
+	c := a.withOwnSettings(cfg)
 	if err := c.Validate(); err != nil {
 		a.agentNotice(err.Error(), "Pick another model with :agent use.", "")
 
 		return
 	}
-	a.agentCfg, a.agentFailed = &c, nil
+	a.agentCfg, a.agentFailed = c, nil
 	a.closeAgent()
 	a.showAgent(true)
 	msg := "agent: " + label + " · " + c.Model

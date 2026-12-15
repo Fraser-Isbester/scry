@@ -39,10 +39,11 @@ type Listing struct {
 	Default string
 }
 
-// listed is what an endpoint lists, best first if ranked.
+// listed is what an endpoint lists: first the ranked models, best first, then
+// those of a kind this version does not know, which are never tried unasked.
 type listed struct {
 	ids    []string
-	ranked bool
+	ranked int
 }
 
 // Catalog remembers, for the life of the process, what endpoints list and
@@ -125,17 +126,16 @@ func (c *Catalog) models(ctx context.Context, cand *Candidate, retry bool) (list
 		if err != nil {
 			return listed{}, err
 		}
-		if ids := Rank(mm); len(ids) > 0 {
-			return listed{ids: ids, ranked: true}, nil
-		}
-		// None is of a family this version knows: the user can still choose.
-		ids := make([]string, 0, len(mm))
+		ids := Rank(mm)
+		var rest []string
 		for _, m := range mm {
-			ids = append(ids, m.ID)
+			if !slices.Contains(ids, m.ID) {
+				rest = append(rest, m.ID)
+			}
 		}
-		slices.Sort(ids)
+		slices.Sort(rest)
 
-		return listed{ids: slices.Compact(ids)}, nil
+		return listed{ids: append(ids, slices.Compact(rest)...), ranked: len(ids)}, nil
 	})
 }
 
@@ -182,11 +182,14 @@ func (c *Catalog) pick(ctx context.Context, cand *Candidate, retry bool) (Choice
 	if err != nil {
 		return Choice{}, err
 	}
-	if !ll.ranked {
+	if ll.ranked == 0 {
 		return Choice{}, fmt.Errorf("%w for %s: it lists none that bosun knows", ErrNoModel, cand.Label)
 	}
-	var ch Choice
-	for _, id := range ll.ids {
+	var (
+		ch   Choice
+		last error
+	)
+	for _, id := range ll.ids[:ll.ranked] {
 		if len(ch.Refused) == maxChecks {
 			break
 		}
@@ -200,10 +203,10 @@ func (c *Catalog) pick(ctx context.Context, cand *Candidate, retry bool) (Choice
 		if !refused(err, id) {
 			return Choice{}, fmt.Errorf("trying %s on %s: %w", id, cand.Label, err)
 		}
-		ch.Refused = append(ch.Refused, id)
+		ch.Refused, last = append(ch.Refused, id), err
 	}
 
-	return Choice{}, fmt.Errorf("%w for %s: no access to %s", ErrNoModel, cand.Label, strings.Join(ch.Refused, ", "))
+	return Choice{}, fmt.Errorf("%w for %s: no access to %s: %w", ErrNoModel, cand.Label, strings.Join(ch.Refused, ", "), last)
 }
 
 func (c *Catalog) check(ctx context.Context, cfg *config.Agent) error {

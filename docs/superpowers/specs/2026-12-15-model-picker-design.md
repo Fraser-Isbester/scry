@@ -86,7 +86,12 @@ If all three are refused, say which were tried and point to `/model`.
   found, best first per provider, the default marked. Listing alone does not
   prove access, so only checked models are shown as such. A provider that fails
   is listed as unavailable with its reason, and does not hold up the others.
-- Picking a model starts a new conversation, as `/model <id>` does today.
+- Models of a kind bosun does not know are listed last, and never tried unasked.
+- Picking a model starts a new conversation, as `/model <id>` does today. It
+  changes the endpoint and the model only: the rest of config.yaml's agent
+  section, such as `writes: false`, still holds.
+- A choice wins over a lookup that ends after it. The picker never covers an
+  open approval.
 - The panel says which model was picked, and which better-ranked ones were
   refused.
 - Keys and tokens never reach a message, a log or the picker.

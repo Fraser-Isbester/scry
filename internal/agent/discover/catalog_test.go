@@ -189,3 +189,21 @@ func TestPickFollowsTheLineOfTheAPI(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "claude-opus-5-5", ch.Model)
 }
+
+func TestModelsListsUnknownOnesLast(t *testing.T) {
+	ce := newCatalogEnv(t, "qwen-3 gpt-4o gpt-6-sol llama-4", map[string]error{"gpt-6-sol": notFound("gpt-6-sol")})
+	l, err := ce.Models(context.Background(), &ce.cand, false)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"gpt-6-sol", "gpt-4o", "llama-4", "qwen-3"}, l.Models)
+
+	_, err = ce.Pick(context.Background(), &ce.cand, false)
+	require.ErrorIs(t, err, ErrNoModel)
+	assert.Equal(t, []string{"gpt-6-sol"}, ce.checks, "a model bosun does not know is not tried by itself")
+}
+
+func TestPickShowsWhyEveryModelWasRefused(t *testing.T) {
+	const why = "Permission 'aiplatform.endpoints.predict' denied on resource '//models/gpt-6-sol'"
+	ce := newCatalogEnv(t, "gpt-6-sol", map[string]error{"gpt-6-sol": &agent.ProviderError{Status: http.StatusForbidden, Message: why}})
+	_, err := ce.Pick(context.Background(), &ce.cand, false)
+	require.ErrorContains(t, err, why)
+}

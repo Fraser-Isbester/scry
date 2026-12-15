@@ -25,6 +25,9 @@ const (
 	approvalMaxLines = 400
 )
 
+// ApprovalOpen tells whether an approval waits for its answer.
+func ApprovalOpen(pages *ui.Pages) bool { return pages.HasPage(approvalKey) }
+
 // ApprovalChoice is what the user answered.
 type ApprovalChoice int
 

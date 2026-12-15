@@ -187,16 +187,43 @@ func entriesOf(c *discover.Candidate, l discover.Listing, err error) []modelEntr
 	return out
 }
 
+// questionOpen tells whether the user is being asked something, such as to
+// approve a change. Another question must not cover it or take its keys.
+func (a *App) questionOpen() bool {
+	return a.Main.HasPage(dialogPage) || dialog.ApprovalOpen(a.Main) ||
+		(a.agentPanel != nil && a.agentPanel.pendingApproval != nil)
+}
+
+// withOwnSettings puts an endpoint and its model in config.yaml's agent
+// section, if there is one: the rest of the section, such as writes: false,
+// holds whichever provider is picked.
+func (a *App) withOwnSettings(cfg *config.Agent) *config.Agent {
+	c := a.Config.K9s.AgentConfig()
+	if c == nil {
+		cp := *cfg
+		return &cp
+	}
+	c.Provider, c.Model, c.BaseURL, c.Vertex = cfg.Provider, cfg.Model, cfg.BaseURL, cfg.Vertex
+	c.APIKeyEnv, c.APIKeyCommand = cfg.APIKeyEnv, cfg.APIKeyCommand
+	c.AuthHeader, c.AuthScheme = cfg.AuthHeader, cfg.AuthScheme
+	c.Headers, c.QueryParams, c.MaxTokensParam = cfg.Headers, cfg.QueryParams, cfg.MaxTokensParam
+
+	return c
+}
+
 // agentChoose shows the picker. It runs on the UI goroutine.
 func (a *App) agentChoose(ee []modelEntry) {
 	if len(ee) == 0 {
-		a.agentFlash(model.FlashErr, "agent: "+agentNoCredentials)
+		msg := "agent: " + agentNoCredentials
+		if err := a.Config.K9s.AgentError(); err != nil {
+			msg = err.Error()
+		}
+		a.agentFlash(model.FlashErr, msg)
 
 		return
 	}
-	if a.Main.HasPage(dialogPage) {
-		// It may be an approval: a question is not replaced by another.
-		a.agentFlash(model.FlashInfo, "agent: the models are ready: type /model again")
+	if a.questionOpen() {
+		a.agentFlash(model.FlashInfo, "agent: answer the open question first, then type /model again")
 
 		return
 	}

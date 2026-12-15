@@ -6,11 +6,13 @@ package view
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/discover"
 	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/fraser-isbester/bosun/internal/ui"
@@ -198,4 +200,90 @@ func TestSelectionFitsTheScreen(t *testing.T) {
 	_, y, _, h := m.GetRect()
 	assert.GreaterOrEqual(t, y, 0)
 	assert.LessOrEqual(t, y+h, 24)
+}
+
+func TestModelPickerLeavesAnApprovalAlone(t *testing.T) {
+	for _, inline := range []bool{false, true} {
+		t.Run(fmt.Sprintf("inline=%t", inline), func(t *testing.T) {
+			z := newZeroEnv(t, claude)
+			z.listing(map[string][]string{discover.Anthropic: {"claude-a"}}, nil)
+			z.ctrlX()
+			z.pump.run(t)
+			z.pump.run(t)
+			z.app.agentSlashCmd("/model")
+			ap := &agent.Approval{Action: agent.Action{Verb: "delete", Object: "pod/a", Cluster: "c"}}
+			if inline {
+				z.app.agentPanel.setPendingApproval(ap, "c", make(chan agent.Decision, 1))
+			} else {
+				d := z.app.Styles.Dialog()
+				dialog.ShowApproval(&d, z.app.Main, &dialog.ApprovalSpec{Verb: "delete", Object: "pod/a"}, func(dialog.ApprovalChoice) {})
+			}
+			z.pump.run(t)
+			assert.False(t, dialogShown(z.app))
+			assert.Contains(t, z.flashed()[len(z.flashed())-1], "/model")
+
+			z.app.agentCmd(cmd.NewInterpreter("agent use"))
+			z.pump.run(t)
+			assert.False(t, dialogShown(z.app), "nor does the list of :agent use")
+		})
+	}
+}
+
+func TestChosenModelWinsOverALatePick(t *testing.T) {
+	for name, pickErr := range map[string]error{"picked": nil, "failed": errors.New("down")} {
+		t.Run(name, func(t *testing.T) {
+			z := newZeroEnv(t, gpt)
+			release := make(chan struct{})
+			z.app.agentResolve = func(context.Context, *discover.Candidate, bool) (discover.Choice, error) {
+				<-release
+				return discover.Choice{Model: "auto"}, pickErr
+			}
+			z.listing(map[string][]string{discover.OpenAI: {"gpt-b"}}, nil)
+			z.ctrlX()
+			z.pump.run(t) // found; the pick hangs
+			z.app.agentSlashCmd("/model")
+			z.pump.run(t)
+			z.press(tcell.KeyEnter)
+			require.Len(t, z.got, 1)
+
+			close(release)
+			z.pump.run(t)
+			require.Len(t, z.got, 1, "the late pick is dropped")
+			assert.Equal(t, "gpt-b", z.app.agentCfg.Model)
+			assert.Nil(t, z.app.agentFailed)
+		})
+	}
+}
+
+func TestAnotherProviderKeepsTheConfiguredLimits(t *testing.T) {
+	for _, how := range []string{"/model", "/use anthropic"} {
+		t.Run(how, func(t *testing.T) {
+			z := newZeroEnv(t, claude)
+			no := false
+			z.app.Config.K9s.Agent = &config.Agent{ //nolint:gosec // G101: names a variable, holds no credential
+				Provider: config.AgentProviderOpenAI, Model: "mine", APIKeyEnv: "OPENAI_API_KEY", BaseURL: "https://llm.example.com/v1",
+				Headers: map[string]string{"X-Team": "ops"}, MaxTokensParam: "max_completion_tokens",
+				Writes: &no, SystemPrompt: "kept", AuditLog: "/tmp/audit.log", MaxSteps: 7,
+			}
+			z.listing(map[string][]string{discover.Anthropic: {"claude-a"}}, nil)
+			z.app.agentSlashCmd(how)
+			z.pump.run(t)
+			if how == "/model" {
+				z.press(tcell.KeyDown, tcell.KeyDown, tcell.KeyEnter)
+			} else {
+				z.pump.run(t)
+			}
+			got := z.got[len(z.got)-1]
+			assert.Equal(t, config.AgentProviderAnthropic, got.Provider)
+			assert.Equal(t, "ANTHROPIC_API_KEY", got.APIKeyEnv)
+			assert.Equal(t, "https://api.anthropic.com", got.BaseURL)
+			assert.Empty(t, got.Headers, "headers belong to the endpoint they were set for")
+			assert.Empty(t, got.MaxTokensParam)
+			require.NotNil(t, got.Writes)
+			assert.False(t, *got.Writes)
+			assert.Equal(t, "kept", got.SystemPrompt)
+			assert.Equal(t, "/tmp/audit.log", got.AuditLog)
+			assert.Equal(t, 7, got.MaxSteps)
+		})
+	}
 }
