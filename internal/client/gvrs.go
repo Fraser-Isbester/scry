@@ -10,7 +10,6 @@ var (
 	RsGVR  = NewGVR("apps/v1/replicasets")
 
 	// Core...
-	RcGVR   = NewGVR("v1/replicationcontrollers")
 	SaGVR   = NewGVR("v1/serviceaccounts")
 	PvcGVR  = NewGVR("v1/persistentvolumeclaims")
 	PvGVR   = NewGVR("v1/persistentvolumes")
@@ -56,8 +55,6 @@ var (
 	CoGVR  = NewGVR("containers")
 	CtGVR  = NewGVR("contexts")
 	FlGVR  = NewGVR("fleets")
-	RefGVR = NewGVR("references")
-	DirGVR = NewGVR("dirs")
 	PfGVR  = NewGVR("portforwards")
 	AliGVR = NewGVR("aliases")
 	HlpGVR = NewGVR("help")
@@ -71,6 +68,11 @@ var (
 
 	// GPUs...
 	GpuGVR = NewGVR("gpu")
+
+	// Agent...
+	WatchGVR = NewGVR("watches")
+	PermGVR  = NewGVR("perms")
+	AgentGVR = NewGVR("agents")
 
 	// Helm...
 	HmGVR  = NewGVR("helm")
@@ -94,8 +96,6 @@ var reservedGVRs = sets.New(
 	CoGVR,
 	CtGVR,
 	FlGVR,
-	RefGVR,
-	DirGVR,
 	PfGVR,
 	AliGVR,
 	MeshGVR,
@@ -103,6 +103,9 @@ var reservedGVRs = sets.New(
 	TrafficGVR,
 	FlowGVR,
 	GpuGVR,
+	WatchGVR,
+	PermGVR,
+	AgentGVR,
 	HlpGVR,
 	QGVR,
 	HmGVR,
