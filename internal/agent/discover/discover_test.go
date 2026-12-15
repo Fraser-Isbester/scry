@@ -187,26 +187,6 @@ func TestFoundConfigsValidate(t *testing.T) {
 	}
 }
 
-func TestPickModel(t *testing.T) {
-	uu := map[string]struct {
-		ids  []string
-		want string
-	}{
-		"openai": {
-			ids:  []string{"gpt-4o", "gpt-5", "gpt-5-2025-08-07", "gpt-5.5-mini", "gpt-5.5", "gpt-5.5-2026-03-01", "gpt-image-2", "o3", "text-embedding-3-large"},
-			want: "gpt-5.5",
-		},
-		"none": {
-			ids: []string{"o3", "dall-e-3"},
-		},
-	}
-	for k, u := range uu {
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.want, pickModel(u.ids, "gpt-", openAIExcluded))
-		})
-	}
-}
-
 func TestPickGemini(t *testing.T) {
 	uu := map[string]struct {
 		ids  []string
@@ -227,7 +207,7 @@ func TestPickGemini(t *testing.T) {
 	}
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.want, pickGemini(u.ids))
+			assert.Equal(t, u.want, first(Rank(modelsOf(u.ids...))))
 		})
 	}
 }
@@ -236,6 +216,10 @@ func TestResolve(t *testing.T) {
 	var auth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
+		if r.URL.Path == "/none/models" {
+			_, _ = w.Write([]byte(`{"data":[{"id":"llama-3"}]}`))
+			return
+		}
 		if r.URL.Path != "/v1/models" {
 			http.NotFound(w, r)
 			return
@@ -260,7 +244,7 @@ func TestResolve(t *testing.T) {
 	assert.Contains(t, err.Error(), "404")
 	assert.NotContains(t, err.Error(), "secret")
 
-	empty := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/v1"}} //nolint:gosec // G101: names a variable or a command, holds no credential
+	empty := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/none"}} //nolint:gosec // G101: names a variable or a command, holds no credential
 	require.ErrorIs(t, Resolve(context.Background(), e, &empty), ErrNoModel)
 }
 

@@ -18,9 +18,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -349,17 +346,17 @@ func Resolve(ctx context.Context, e *Env, c *Candidate) error {
 	case OpenAI:
 		ids, err = e.listOpenAI(ctx, c, "https://api.openai.com/v1")
 		if err == nil {
-			c.Config.Model = pickModel(ids, "gpt-", openAIExcluded)
+			c.Config.Model = best(ids)
 		}
 	case Gemini:
 		ids, err = e.listOpenAI(ctx, c, geminiBaseURL)
 		if err == nil {
-			c.Config.Model = pickGemini(ids)
+			c.Config.Model = best(ids)
 		}
 	case VertexGemini:
 		ids, err = e.listVertexGemini(ctx, c)
 		if err == nil {
-			c.Config.Model = pickGemini(ids)
+			c.Config.Model = best(ids)
 		}
 	}
 	if err != nil {
@@ -459,74 +456,15 @@ func (e *Env) getJSON(req *http.Request, v any) error {
 	return json.NewDecoder(resp.Body).Decode(v)
 }
 
-var (
-	versionRX      = regexp.MustCompile(`\d+(?:\.\d+)*`)
-	openAIExcluded = []string{"mini", "nano", "audio", "realtime", "search", "transcribe", "tts", "image", "embedding", "instruct", "oss", "codex", "chat-latest"}
-	geminiExcluded = []string{"vision", "tts", "image", "embedding", "live", "audio", "lite", "aqa", "learnlm", "robotics", "computer-use"}
-)
-
-// pickGemini prefers the newest pro model, then the newest flash model.
-func pickGemini(ids []string) string {
-	var pro, flash []string
+// best is the first choice among ids, blank if none will do.
+func best(ids []string) string {
+	mm := make([]Model, 0, len(ids))
 	for _, id := range ids {
-		switch {
-		case strings.Contains(id, "-pro"):
-			pro = append(pro, id)
-		case strings.Contains(id, "-flash"):
-			flash = append(flash, id)
-		}
+		mm = append(mm, Model{ID: id})
 	}
-	if m := pickModel(pro, "gemini-", geminiExcluded); m != "" {
-		return m
+	if r := Rank(mm); len(r) > 0 {
+		return r[0]
 	}
 
-	return pickModel(flash, "gemini-", geminiExcluded)
-}
-
-// pickModel picks, among the ids that start with prefix and contain none of
-// excluded, the one with the highest version. A stable id wins over a preview
-// of the same version.
-func pickModel(ids []string, prefix string, excluded []string) string {
-	var best string
-	var bestV []int
-	for _, id := range ids {
-		if !strings.HasPrefix(id, prefix) || slices.ContainsFunc(excluded, func(x string) bool { return strings.Contains(id, x) }) {
-			continue
-		}
-		v := version(strings.TrimPrefix(id, prefix))
-		if v == nil {
-			continue
-		}
-		switch c := slices.Compare(v, bestV); {
-		case best == "", c > 0:
-			best, bestV = id, v
-		case c == 0 && unstable(best) && !unstable(id):
-			best = id
-		case c == 0 && unstable(best) == unstable(id) && len(id) < len(best):
-			best = id
-		}
-	}
-
-	return best
-}
-
-func unstable(id string) bool {
-	return strings.Contains(id, "preview") || strings.Contains(id, "exp")
-}
-
-func version(s string) []int {
-	m := versionRX.FindString(s)
-	if m == "" {
-		return nil
-	}
-	var v []int
-	for _, p := range strings.Split(m, ".") {
-		n, err := strconv.Atoi(p)
-		if err != nil {
-			return nil
-		}
-		v = append(v, n)
-	}
-
-	return v
+	return ""
 }
