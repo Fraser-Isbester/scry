@@ -38,7 +38,7 @@ func NewStatusIndicator(app *App, styles *config.Styles) *StatusIndicator {
 	s.SetTextAlign(tview.AlignLeft)
 	s.SetBorderPadding(0, 0, 1, 1)
 	s.SetTextColor(styles.FgColor())
-	s.SetBackgroundColor(styles.Table().Header.BgColor.Color())
+	s.SetBackgroundColor(styles.BgColor())
 	s.SetDynamicColors(true)
 	styles.AddListener(&s)
 
@@ -48,7 +48,7 @@ func NewStatusIndicator(app *App, styles *config.Styles) *StatusIndicator {
 // StylesChanged notifies the skins changed.
 func (s *StatusIndicator) StylesChanged(styles *config.Styles) {
 	s.styles = styles
-	s.SetBackgroundColor(styles.Table().Header.BgColor.Color())
+	s.SetBackgroundColor(styles.BgColor())
 	s.SetTextColor(styles.FgColor())
 }
 

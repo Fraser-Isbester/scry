@@ -34,13 +34,18 @@ const (
 	TextStyleDim TextStyle = "dim"
 
 	// Default color palette values used to build the default skin.
-	colorDeepNavy     = "#0b2034"
-	colorNavySurface  = "#102a43"
-	colorNavyElevated = "#163854"
-	colorOceanTeal    = "#176078"
-	colorElectricCyan = "#34c8da"
-	colorIceWhite     = "#f0f4f8"
-	colorSlateSteel   = "#829ab1"
+	colorInk          = "#141414"
+	colorSurface      = "#262626"
+	colorSelection    = "#2e2e2e"
+	colorButtonBg     = "#3a3a3a"
+	colorBorder       = "#444444"
+	colorGraphic      = "#585858"
+	colorFaint        = "#717171"
+	colorMuted        = "#8c8c8c"
+	colorText         = "#e6e6e6"
+	colorWhite        = "#ffffff"
+	colorSage         = "#72b58e"
+	colorSteel        = "#7aa2cc"
 	colorGoldenYellow = "#ffc21a"
 	colorBurntOrange  = "#e25817"
 
@@ -279,41 +284,41 @@ func newStyle() Style {
 
 func newDialog() Dialog {
 	return Dialog{
-		FgColor:            colorIceWhite,
-		BgColor:            colorNavySurface,
-		ButtonBgColor:      colorOceanTeal,
-		ButtonFgColor:      colorIceWhite,
+		FgColor:            colorText,
+		BgColor:            colorSurface,
+		ButtonBgColor:      colorButtonBg,
+		ButtonFgColor:      colorText,
 		ButtonFocusBgColor: colorGoldenYellow,
-		ButtonFocusFgColor: colorDeepNavy,
-		LabelFgColor:       colorSlateSteel,
-		FieldFgColor:       colorIceWhite,
+		ButtonFocusFgColor: colorInk,
+		LabelFgColor:       colorMuted,
+		FieldFgColor:       colorWhite,
 	}
 }
 
 func newPrompt() Prompt {
 	return Prompt{
-		FgColor:      colorIceWhite,
-		BgColor:      colorDeepNavy,
-		SuggestColor: colorSlateSteel,
+		FgColor:      colorText,
+		BgColor:      DefaultColor,
+		SuggestColor: colorFaint,
 		Border: PromptBorder{
 			DefaultColor: colorGoldenYellow,
-			CommandColor: colorElectricCyan,
+			CommandColor: colorSteel,
 		},
 	}
 }
 
 func newCharts() Charts {
 	return Charts{
-		BgColor:            colorDeepNavy,
-		DialBgColor:        colorDeepNavy,
-		ChartBgColor:       colorDeepNavy,
-		DefaultDialColors:  Colors{Color(colorElectricCyan), Color(colorBurntOrange)},
-		DefaultChartColors: Colors{Color(colorElectricCyan), Color(colorGoldenYellow)},
+		BgColor:            DefaultColor,
+		DialBgColor:        DefaultColor,
+		ChartBgColor:       DefaultColor,
+		DefaultDialColors:  Colors{Color(colorSage), Color(colorBurntOrange)},
+		DefaultChartColors: Colors{Color(colorSage), Color(colorGoldenYellow)},
 		ResourceColors: map[string]Colors{
-			CPU:   {Color(colorElectricCyan), Color(colorOceanTeal)},
-			"mem": {Color(colorGoldenYellow), Color(colorBurntOrange)},
+			CPU:   {Color(colorSteel), Color(colorGraphic)},
+			"mem": {Color(colorSage), Color(colorGoldenYellow)},
 		},
-		FocusFgColor: colorDeepNavy,
+		FocusFgColor: colorInk,
 		FocusBgColor: colorGoldenYellow,
 	}
 }
@@ -341,21 +346,21 @@ func newFrame() Frame {
 
 func newHelp() Help {
 	return Help{
-		FgColor:      colorIceWhite,
-		BgColor:      colorDeepNavy,
-		SectionColor: colorElectricCyan,
-		KeyColor:     colorSlateSteel,
-		NumKeyColor:  colorElectricCyan,
+		FgColor:      colorText,
+		BgColor:      DefaultColor,
+		SectionColor: colorSteel,
+		KeyColor:     colorMuted,
+		NumKeyColor:  colorSage,
 	}
 }
 
 func newBody() Body {
 	return Body{
-		FgColor:        colorIceWhite,
-		BgColor:        colorDeepNavy,
-		LogoColor:      colorElectricCyan,
-		LogoColorMsg:   colorDeepNavy,
-		LogoColorInfo:  colorElectricCyan,
+		FgColor:        colorText,
+		BgColor:        DefaultColor,
+		LogoColor:      colorGoldenYellow,
+		LogoColorMsg:   colorInk,
+		LogoColorInfo:  colorSage,
 		LogoColorWarn:  colorGoldenYellow,
 		LogoColorError: colorBurntOrange,
 	}
@@ -363,86 +368,86 @@ func newBody() Body {
 
 func newStatus() Status {
 	return Status{
-		NewColor:       colorElectricCyan,
+		NewColor:       colorSage,
 		ModifyColor:    colorGoldenYellow,
-		AddColor:       colorElectricCyan,
+		AddColor:       colorSage,
 		PendingColor:   colorGoldenYellow,
 		ErrorColor:     colorBurntOrange,
-		HighlightColor: colorElectricCyan,
+		HighlightColor: colorSteel,
 		KillColor:      colorBurntOrange,
-		CompletedColor: colorSlateSteel,
+		CompletedColor: colorFaint,
 	}
 }
 
 func newPicker() Picker {
 	return Picker{
-		MainColor:     colorIceWhite,
+		MainColor:     colorText,
 		FocusColor:    colorGoldenYellow,
-		ShortcutColor: colorElectricCyan,
+		ShortcutColor: colorSage,
 	}
 }
 
 func newLog() Log {
 	return Log{
-		FgColor:   colorIceWhite,
-		BgColor:   colorDeepNavy,
+		FgColor:   colorText,
+		BgColor:   DefaultColor,
 		Indicator: newLogIndicator(),
 	}
 }
 
 func newLogIndicator() LogIndicator {
 	return LogIndicator{
-		FgColor:        colorIceWhite,
-		BgColor:        colorNavySurface,
-		ToggleOnColor:  colorElectricCyan,
-		ToggleOffColor: colorSlateSteel,
+		FgColor:        colorText,
+		BgColor:        colorSurface,
+		ToggleOnColor:  colorSage,
+		ToggleOffColor: colorFaint,
 	}
 }
 
 func newYaml() Yaml {
 	return Yaml{
-		KeyColor:   colorElectricCyan,
-		ColonColor: colorSlateSteel,
-		ValueColor: colorIceWhite,
+		KeyColor:   colorSteel,
+		ColonColor: colorFaint,
+		ValueColor: colorText,
 	}
 }
 
 func newTitle() Title {
 	return Title{
-		FgColor:        colorIceWhite,
-		BgColor:        colorDeepNavy,
-		HighlightColor: colorElectricCyan,
-		CounterColor:   colorSlateSteel,
+		FgColor:        colorWhite,
+		BgColor:        DefaultColor,
+		HighlightColor: colorSteel,
+		CounterColor:   colorMuted,
 		FilterColor:    colorGoldenYellow,
 	}
 }
 
 func newInfo() Info {
 	return Info{
-		SectionColor:  colorIceWhite,
-		FgColor:       colorSlateSteel,
-		CPUColor:      colorElectricCyan,
-		MEMColor:      colorElectricCyan,
-		BosunRevColor: colorSlateSteel,
+		SectionColor:  colorText,
+		FgColor:       colorMuted,
+		CPUColor:      colorText,
+		MEMColor:      colorText,
+		BosunRevColor: colorFaint,
 	}
 }
 
 func newXray() Xray {
 	return Xray{
-		FgColor:         colorIceWhite,
-		BgColor:         colorDeepNavy,
-		CursorColor:     colorNavyElevated,
-		CursorTextColor: colorIceWhite,
-		GraphicColor:    colorOceanTeal,
+		FgColor:         colorText,
+		BgColor:         DefaultColor,
+		CursorColor:     colorSelection,
+		CursorTextColor: colorWhite,
+		GraphicColor:    colorGraphic,
 	}
 }
 
 func newTable() Table {
 	return Table{
-		FgColor:       colorIceWhite,
-		BgColor:       colorDeepNavy,
-		CursorFgColor: colorDeepNavy,
-		CursorBgColor: colorGoldenYellow,
+		FgColor:       colorText,
+		BgColor:       DefaultColor,
+		CursorFgColor: colorWhite,
+		CursorBgColor: colorSelection,
 		MarkColor:     colorBurntOrange,
 		Header:        newTableHeader(),
 	}
@@ -450,33 +455,33 @@ func newTable() Table {
 
 func newTableHeader() TableHeader {
 	return TableHeader{
-		FgColor:                 colorSlateSteel,
-		BgColor:                 colorNavySurface,
+		FgColor:                 colorMuted,
+		BgColor:                 DefaultColor,
 		SorterColor:             colorGoldenYellow,
-		SelectedSortColumnColor: colorIceWhite,
+		SelectedSortColumnColor: colorWhite,
 	}
 }
 
 func newCrumb() Crumb {
 	return Crumb{
-		FgColor:     colorIceWhite,
-		BgColor:     colorNavySurface,
-		ActiveColor: colorNavyElevated,
+		FgColor:     colorText,
+		BgColor:     DefaultColor,
+		ActiveColor: colorSurface,
 	}
 }
 
 func newBorder() Border {
 	return Border{
-		FgColor:    colorOceanTeal,
-		FocusColor: colorElectricCyan,
+		FgColor:    colorBorder,
+		FocusColor: colorFaint,
 	}
 }
 
 func newMenu() Menu {
 	return Menu{
-		FgColor:     colorSlateSteel,
-		KeyColor:    colorIceWhite,
-		NumKeyColor: colorElectricCyan,
+		FgColor:     colorMuted,
+		KeyColor:    colorText,
+		NumKeyColor: colorSage,
 	}
 }
 
