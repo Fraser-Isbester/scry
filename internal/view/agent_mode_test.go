@@ -6,12 +6,16 @@ package view
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/derailed/tcell/v2"
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
+	"github.com/fraser-isbester/bosun/internal/agent/discover"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/fraser-isbester/bosun/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -147,10 +151,28 @@ func TestAWatchDoesNotSpeakForTheUser(t *testing.T) {
 }
 
 func TestTheHostOffersALightModel(t *testing.T) {
-	m := newModeEnv(t)
-	m.ctrlX()
-	require.Len(t, m.deps, 1)
-	assert.NotNil(t, m.deps[0].LightModel)
+	for name, u := range map[string]struct{ listed, want string }{
+		"found":          {`{"data":[{"id":"claude-opus-5-5"},{"id":"claude-haiku-5-5"}]}`, "claude-haiku-5-5"},
+		"no-light-one":   {`{"data":[{"id":"claude-opus-5-5"}]}`, ""},
+		"unknown-family": {`{"data":[{"id":"in-house-7b"}]}`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(u.listed)) }))
+			defer srv.Close()
+			m := newModeEnv(t)
+			m.app.agentCatalog = discover.NewCatalog(&discover.Env{
+				HTTP:  srv.Client(),
+				Key:   func(context.Context, *config.Agent) (string, error) { return "k", nil },
+				Check: func(context.Context, *config.Agent) error { return nil },
+			})
+			m.ctrlX()
+			require.Len(t, m.deps, 1)
+			require.NotNil(t, m.deps[0].LightModel, "the host passes one on")
+			got, err := m.app.agentLightModel(&config.Agent{Provider: config.AgentProviderAnthropic, Model: "x", BaseURL: srv.URL})(context.Background())
+			require.NoError(t, err, "having none is an answer, not a failure to retry")
+			assert.Equal(t, u.want, got)
+		})
+	}
 }
 
 func TestASetIsApprovedInTheDialog(t *testing.T) {

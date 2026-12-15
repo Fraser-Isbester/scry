@@ -5,6 +5,7 @@ package view
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -134,5 +135,13 @@ func (a *App) agentLightModel(cfg *config.Agent) func(context.Context) (string, 
 	cat := a.catalog()
 	cand := discover.Candidate{ID: "gatekeeper:" + cfg.Provider + ":" + cfg.APIKeyEnv + ":" + cfg.APIKeyCommand, Label: cfg.Provider, Config: *cfg}
 
-	return func(ctx context.Context) (string, error) { return cat.Light(ctx, &cand) }
+	return func(ctx context.Context) (string, error) {
+		id, err := cat.Light(ctx, &cand)
+		if errors.Is(err, discover.ErrNoModel) {
+			// That is an answer, to be remembered. Other errors are tried again.
+			return "", nil
+		}
+
+		return id, err
+	}
 }
