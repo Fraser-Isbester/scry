@@ -43,6 +43,7 @@ type Listing struct {
 // those of a kind this version does not know, which are never tried unasked.
 type listed struct {
 	ids    []string
+	light  []string // see RankLight
 	ranked int
 }
 
@@ -135,7 +136,7 @@ func (c *Catalog) models(ctx context.Context, cand *Candidate, retry bool) (list
 		}
 		slices.Sort(rest)
 
-		return listed{ids: append(ids, slices.Compact(rest)...), ranked: len(ids)}, nil
+		return listed{ids: append(ids, slices.Compact(rest)...), light: RankLight(mm), ranked: len(ids)}, nil
 	})
 }
 
