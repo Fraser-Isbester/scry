@@ -78,9 +78,6 @@ func miscViewers(vv MetaViewers) {
 	vv[client.AliGVR] = MetaViewer{
 		viewerFn: NewAlias,
 	}
-	vv[client.RefGVR] = MetaViewer{
-		viewerFn: NewReference,
-	}
 	vv[client.MeshGVR] = MetaViewer{
 		viewerFn: NewMesh,
 	}
@@ -95,6 +92,15 @@ func miscViewers(vv MetaViewers) {
 	}
 	vv[client.GpuGVR] = MetaViewer{
 		viewerFn: NewGPU,
+	}
+	vv[client.WatchGVR] = MetaViewer{
+		viewerFn: NewWatches,
+	}
+	vv[client.PermGVR] = MetaViewer{
+		viewerFn: NewPerms,
+	}
+	vv[client.AgentGVR] = MetaViewer{
+		viewerFn: NewAgents,
 	}
 }
 

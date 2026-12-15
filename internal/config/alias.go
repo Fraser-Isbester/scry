@@ -186,7 +186,6 @@ func (a *Aliases) loadDefaultAliases() {
 	a.declare(client.QGVR, "q", "q!", "qa", "Q")
 	a.declare(client.AliGVR, "alias", "a")
 	a.declare(client.HmGVR, "charts", "chart", "hm")
-	a.declare(client.DirGVR, "dir", "d")
 	a.declare(client.CtGVR, "context", "ctx")
 	a.declare(client.FlGVR, "fleet")
 	a.declare(client.UsrGVR, "user", "usr")
@@ -198,6 +197,9 @@ func (a *Aliases) loadDefaultAliases() {
 	a.declare(client.TrafficGVR, "tf")
 	a.declare(client.FlowGVR, "inbound")
 	a.declare(client.GpuGVR, "gpus")
+	a.declare(client.WatchGVR, "watch")
+	a.declare(client.PermGVR, "perm", "permissions")
+	a.declare(client.AgentGVR, "agent-sessions")
 }
 
 // Save alias to disk.

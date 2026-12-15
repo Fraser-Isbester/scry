@@ -29,7 +29,7 @@ const (
 	// condition holds, so it only matters when something is wrong.
 	DefaultTimeout = 30 * time.Second
 
-	pollEvery = 40 * time.Millisecond
+	pollEvery = 20 * time.Millisecond
 	session   = "bosun"
 )
 
@@ -196,18 +196,18 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 func (h *Harness) env(extra map[string]string) []string {
 	cfg := filepath.Join(h.Dir, "config")
 	env := map[string]string{
-		"HOME":            filepath.Join(h.Dir, "home"),
-		"XDG_CONFIG_HOME": filepath.Join(h.Dir, "xdg", "config"),
-		"XDG_DATA_HOME":   filepath.Join(h.Dir, "xdg", "data"),
-		"XDG_STATE_HOME":  filepath.Join(h.Dir, "xdg", "state"),
-		"BOSUN_CONFIG_DIR":  cfg,
-		"BOSUN_LOGS_DIR":    filepath.Join(h.Dir, "logs"),
-		"KUBECACHEDIR":    filepath.Join(h.Dir, "kubecache"),
-		"TERM":            "xterm-256color",
-		"LC_ALL":          "C.UTF-8",
-		"NO_PROXY":        "127.0.0.1,localhost",
-		"no_proxy":        "127.0.0.1,localhost",
-		"KUBECONFIG":      h.Lab.Kubeconfig,
+		"HOME":             filepath.Join(h.Dir, "home"),
+		"XDG_CONFIG_HOME":  filepath.Join(h.Dir, "xdg", "config"),
+		"XDG_DATA_HOME":    filepath.Join(h.Dir, "xdg", "data"),
+		"XDG_STATE_HOME":   filepath.Join(h.Dir, "xdg", "state"),
+		"BOSUN_CONFIG_DIR": cfg,
+		"BOSUN_LOGS_DIR":   filepath.Join(h.Dir, "logs"),
+		"KUBECACHEDIR":     filepath.Join(h.Dir, "kubecache"),
+		"TERM":             "xterm-256color",
+		"LC_ALL":           "C.UTF-8",
+		"NO_PROXY":         "127.0.0.1,localhost",
+		"no_proxy":         "127.0.0.1,localhost",
+		"KUBECONFIG":       h.Lab.Kubeconfig,
 	}
 	for k, v := range extra {
 		env[k] = v
@@ -363,7 +363,7 @@ func (h *Harness) Quit(timeout time.Duration) (dead bool, status string) {
 	for next := time.Now(); time.Now().Before(deadline); time.Sleep(pollEvery) {
 		if time.Now().After(next) && strings.TrimSpace(h.Screen()) != "" {
 			_, _ = h.tmux("send-keys", "-t", session, "C-c")
-			next = time.Now().Add(2 * time.Second)
+			next = time.Now().Add(500 * time.Millisecond)
 		}
 		if dead, status = h.exitStatus(); dead {
 			return dead, status
