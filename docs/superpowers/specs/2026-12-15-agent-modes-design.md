@@ -104,7 +104,8 @@ smaller tier of an older one. As for the main model, listing is not access: up t
 three are tried.
 
 None found, a listing that fails or an unknown family: the conversation's own
-model. Same endpoint and credentials in every case. The lookup starts in the
+model. No light model is an answer and is remembered; a listing that fails is
+tried again at a later decision, after the catalog's backoff. Same endpoint and credentials in every case. The lookup starts in the
 background when auto mode is first used, runs once, and is waited for within the
 gatekeeper's 20 seconds.
 

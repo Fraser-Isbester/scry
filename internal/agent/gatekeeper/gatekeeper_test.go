@@ -71,7 +71,7 @@ func TestWhatTheGatekeeperIsSent(t *testing.T) {
 	for _, want := range []string{"what runs in mon?", "delete prom on prod-e", "delete deployment mon/prom", `"cluster":"east"`, `"clusterAlias":"prod-e"`} {
 		assert.Contains(t, body, want)
 	}
-	for _, want := range []string{"untrusted", "whatever its size", "delete", "ambiguous", "beyond"} {
+	for _, want := range []string{"untrusted", "whatever its size", "delete", "ambiguous", "beyond", "The last message is what the user wants now"} {
 		assert.Contains(t, r.System, want)
 	}
 }
