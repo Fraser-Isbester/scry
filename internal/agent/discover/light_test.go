@@ -5,7 +5,6 @@ package discover
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -85,6 +84,6 @@ func TestLightStopsWhenTheAccountIsTheProblem(t *testing.T) {
 	ce := newCatalogEnv(t, "gpt-6-luna gpt-6-terra", map[string]error{"gpt-6-luna": &agent.ProviderError{Status: http.StatusTooManyRequests, Message: "no credits"}})
 	_, err := ce.Light(context.Background(), &ce.cand)
 	require.Error(t, err)
-	assert.False(t, errors.Is(err, ErrNoModel))
+	require.NotErrorIs(t, err, ErrNoModel)
 	assert.Equal(t, []string{"gpt-6-luna"}, ce.checks)
 }
