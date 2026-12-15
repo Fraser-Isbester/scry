@@ -207,7 +207,7 @@ func TestPickGemini(t *testing.T) {
 	}
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.want, first(Rank(modelsOf(u.ids...))))
+			assert.Equal(t, u.want, first(Rank(modelsOf(u.ids))))
 		})
 	}
 }

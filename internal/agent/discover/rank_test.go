@@ -18,15 +18,6 @@ const (
 		"gpt-6.2-astra gpt-6.2-sol gpt-6.2-sol-healthcare gpt-6.3-astra gpt-image-2.6-flare gpt-realtime-2.1 gpt-audio-1.5"
 )
 
-func modelsOf(ids ...string) []Model {
-	mm := make([]Model, 0, len(ids))
-	for _, id := range ids {
-		mm = append(mm, Model{ID: id})
-	}
-
-	return mm
-}
-
 func first(ids []string) string {
 	if len(ids) == 0 {
 		return ""
@@ -50,19 +41,28 @@ func TestRankFirst(t *testing.T) {
 	}
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.want, first(Rank(modelsOf(strings.Fields(u.ids)...))))
+			assert.Equal(t, u.want, first(Rank(modelsOf(strings.Fields(u.ids)))))
 		})
 	}
 }
 
 func TestRankOrder(t *testing.T) {
-	assert.Equal(t, []string{"claude-opus-5-5", "claude-fable-6"}, Rank(modelsOf("claude-fable-6", "claude-opus-5-5")),
+	assert.Equal(t, []string{"claude-opus-5-5", "claude-fable-6"}, Rank(modelsOf([]string{"claude-fable-6", "claude-opus-5-5"})),
 		"the dearest tier is not the default because it ships first")
 	assert.Equal(t, []string{"gemini-4-neon", "gemini-3.1-pro-preview", "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-carbon"},
-		Rank(modelsOf("gemini-3.5-flash-lite", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-3.1-pro-preview", "gemini-4-neon")))
+		Rank(modelsOf([]string{"gemini-3.5-flash-lite", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-3.1-pro-preview", "gemini-4-neon"})))
 }
 
 func TestRankUsesTheLineOfTheAPI(t *testing.T) {
 	assert.Equal(t, []string{"claude-opus-5-5", "claude-novel-6"},
 		Rank([]Model{{ID: "claude-novel-6", Line: "fable"}, {ID: "claude-opus-5-5", Line: "opus"}}))
+}
+
+func modelsOf(ids []string) []Model {
+	mm := make([]Model, 0, len(ids))
+	for _, id := range ids {
+		mm = append(mm, Model{ID: id})
+	}
+
+	return mm
 }
