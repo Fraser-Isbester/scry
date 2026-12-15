@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/config/data"
 	"github.com/stretchr/testify/require"
 )
 

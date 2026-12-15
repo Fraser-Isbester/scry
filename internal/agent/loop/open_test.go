@@ -18,12 +18,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/agent"
-	"github.com/fraser-isbester/k9r/internal/agent/agenttest"
-	"github.com/fraser-isbester/k9r/internal/agent/loop"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/fakecluster"
-	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
+	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -174,7 +174,7 @@ func TestOpenRunsTheFleetTools(t *testing.T) {
 	}
 
 	first := model.request(t, 0)
-	assert.Contains(t, first, "<k9r>")
+	assert.Contains(t, first, "<bosun>")
 	assert.Contains(t, first, "west (alias prod-w): live, read-only")
 	assert.Contains(t, first, "east: live, current context")
 	assert.Contains(t, first, "the user is looking at: pods in namespace default")

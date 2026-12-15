@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/bosun/internal/client"
 )
 
 // ToLabels converts a string into a map of labels.

@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/config/json"
-	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/config/json"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/view/cmd"
 	"gopkg.in/yaml.v3"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
@@ -300,7 +300,7 @@ func (c *Config) Load(path string, force bool) error {
 	}
 	var errs error
 	if err := data.JSONValidator.Validate(json.K9sSchema, bb); err != nil {
-		errs = errors.Join(errs, fmt.Errorf("k9r config file %q load failed:\n%w", path, err))
+		errs = errors.Join(errs, fmt.Errorf("bosun config file %q load failed:\n%w", path, err))
 	}
 
 	var cfg Config
@@ -342,11 +342,11 @@ func (c *Config) SaveFile(path string) error {
 	}
 
 	if err := data.SaveYAML(path, c); err != nil {
-		slog.Error("Unable to save K9r config file", slogs.Error, err)
+		slog.Error("Unable to save Bosun config file", slogs.Error, err)
 		return err
 	}
 
-	slog.Info("[CONFIG] Saving K9r config to disk", slogs.Path, path)
+	slog.Info("[CONFIG] Saving Bosun config to disk", slogs.Path, path)
 	return nil
 }
 

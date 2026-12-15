@@ -6,7 +6,7 @@ package count_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/gpu/count"
+	"github.com/fraser-isbester/bosun/internal/gpu/count"
 	"github.com/stretchr/testify/assert"
 )
 

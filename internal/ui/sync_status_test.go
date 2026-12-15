@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/model1"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/stretchr/testify/assert"
 )
 

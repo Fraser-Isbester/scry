@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/stretchr/testify/assert"
 )
 

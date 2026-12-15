@@ -19,10 +19,10 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/agent"
-	"github.com/fraser-isbester/k9r/internal/agent/loop"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -30,7 +30,7 @@ import (
 )
 
 const (
-	loopKeyEnv   = "K9R_TEST_AGENT_KEY"
+	loopKeyEnv   = "BOSUN_TEST_AGENT_KEY"
 	loopKey      = "sk-test-key-must-not-leak-4242"
 	loopPassword = "hunter2-cluster-password"
 )

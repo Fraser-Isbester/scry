@@ -7,8 +7,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/render"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/render"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )

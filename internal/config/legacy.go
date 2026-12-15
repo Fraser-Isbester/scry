@@ -14,15 +14,15 @@ import (
 	"strings"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
 // legacyAppName is the directory name earlier releases used under the XDG
 // config and data homes.
 const legacyAppName = "k9s"
 
-// copyLegacyDirs seeds the k9r config and data dirs from the ones the
+// copyLegacyDirs seeds the bosun config and data dirs from the ones the
 // previous app name left behind. It never fails: a partial copy only costs the
 // user some settings, so problems are logged and startup goes on.
 func copyLegacyDirs() {

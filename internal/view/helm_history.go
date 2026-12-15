@@ -9,12 +9,12 @@ import (
 	"strings"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/render/helm"
-	"github.com/fraser-isbester/k9r/internal/ui"
-	"github.com/fraser-isbester/k9r/internal/ui/dialog"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/render/helm"
+	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/ui/dialog"
 )
 
 // History represents a helm History view.

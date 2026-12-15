@@ -1,7 +1,7 @@
 # Working in this repository
 
-k9r is a terminal UI for operating fleets of Kubernetes clusters, with a
-built-in agent. Go, single binary. Module: `github.com/fraser-isbester/k9r`.
+bosun is a terminal UI for operating fleets of Kubernetes clusters, with a
+built-in agent. Go, single binary. Module: `github.com/fraser-isbester/bosun`.
 
 ## Pull requests and commits
 

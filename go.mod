@@ -1,4 +1,4 @@
-module github.com/fraser-isbester/k9r
+module github.com/fraser-isbester/bosun
 
 go 1.26.10
 

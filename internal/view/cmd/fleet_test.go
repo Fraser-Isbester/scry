@@ -6,7 +6,7 @@ package cmd_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -9,9 +9,9 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/config/json"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/config/json"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"gopkg.in/yaml.v3"
 )
 

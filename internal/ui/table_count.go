@@ -3,7 +3,7 @@
 
 package ui
 
-import "github.com/fraser-isbester/k9r/internal/render"
+import "github.com/fraser-isbester/bosun/internal/render"
 
 // SetCountFn has the title show something else than the number of rows. It is
 // for views whose rows are not what is worth counting.

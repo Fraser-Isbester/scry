@@ -8,12 +8,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/fleet"
-	"github.com/fraser-isbester/k9r/internal/model1"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
 const (

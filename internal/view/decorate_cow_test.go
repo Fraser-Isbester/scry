@@ -7,10 +7,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config/mock"
-	"github.com/fraser-isbester/k9r/internal/model1"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/bosun/internal/model1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

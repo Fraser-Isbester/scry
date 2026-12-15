@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/render"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/render"
 )
 
 // StatusIndicator represents a status indicator when main header is collapsed.
@@ -47,7 +47,7 @@ func (s *StatusIndicator) StylesChanged(styles *config.Styles) {
 	s.SetTextColor(styles.FgColor())
 }
 
-const statusIndicatorFmt = "[%s::b]K9r [%s::]%s [%s::]%s [%s::]%s[%s::]::[%s::]%s"
+const statusIndicatorFmt = "[%s::b]Bosun [%s::]%s [%s::]%s [%s::]%s[%s::]::[%s::]%s"
 
 // ClusterInfoUpdated notifies the cluster meta was updated.
 func (s *StatusIndicator) ClusterInfoUpdated(data *model.ClusterMeta) {

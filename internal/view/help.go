@@ -11,12 +11,12 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/render"
-	"github.com/fraser-isbester/k9r/internal/ui"
-	"github.com/fraser-isbester/k9r/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/view/cmd"
 	"k8s.io/apimachinery/pkg/labels"
 )
 

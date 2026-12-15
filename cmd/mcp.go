@@ -17,12 +17,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/agent/mcp"
-	"github.com/fraser-isbester/k9r/internal/agent/tools"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/fleet"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/agent/mcp"
+	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"github.com/lmittmann/tint"
 	"github.com/spf13/cobra"
 )
@@ -112,7 +112,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 		TimeFormat: time.RFC3339,
 		NoColor:    true,
 	})))
-	slog.Info("🐶 K9r MCP server starting up...")
+	slog.Info("🐶 Bosun MCP server starting up...")
 
 	cfg, err := loadConfiguration()
 	if cfg == nil {
@@ -180,7 +180,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 		MaxWrites:     f.maxWrites,
 		Source:        "mcp",
 	})
-	srv := mcp.NewServer(reg, mcp.Implementation{Name: "k9r", Version: version})
+	srv := mcp.NewServer(reg, mcp.Implementation{Name: "bosun", Version: version})
 	srv.Instructions = mcpInstructions
 	srv.OnClient = func(c mcp.Implementation) { reg.SetSource("mcp:" + c.Name) }
 

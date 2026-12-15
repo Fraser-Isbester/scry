@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
 // Env represent K9s and K8s available environment variables.
@@ -51,7 +51,7 @@ func (e Env) Substitute(arg string) (string, error) {
 		key, inverse := keyFromSubmatch(m)
 		v, ok := e[strings.ToUpper(key)]
 		if !ok {
-			slog.Warn("No k9r environment matching key",
+			slog.Warn("No bosun environment matching key",
 				slogs.Matches, matches,
 				slogs.Key, key,
 			)

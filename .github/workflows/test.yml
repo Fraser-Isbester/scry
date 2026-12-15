@@ -1,4 +1,4 @@
-name: K9r Test
+name: Bosun Test
 
 on:
   workflow_dispatch:

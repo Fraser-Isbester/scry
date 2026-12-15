@@ -1,13 +1,13 @@
-NAME            := k9r
+NAME            := bosun
 VERSION         ?= $(shell git describe --tags --always 2>/dev/null || echo dev)
-PACKAGE         := github.com/fraser-isbester/k9r
+PACKAGE         := github.com/fraser-isbester/bosun
 OUTPUT_BIN      ?= execs/${NAME}
 GO_FLAGS        ?=
 GO_TAGS	        ?= netgo
 CGO_ENABLED     ?=0
 GIT_REV         ?= $(shell git rev-parse --short HEAD)
 
-IMG_NAME        := ghcr.io/fraser-isbester/k9r
+IMG_NAME        := ghcr.io/fraser-isbester/bosun
 IMAGE           := ${IMG_NAME}:${VERSION}
 IMAGE_LATEST    := ${IMG_NAME}:latest
 BUILD_PLATFORMS ?= linux/amd64,linux/arm64

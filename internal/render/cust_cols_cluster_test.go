@@ -6,8 +6,8 @@ package render_test
 import (
 	"testing"
 
-	vcfg "github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/render"
+	vcfg "github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/render"
 	"github.com/stretchr/testify/assert"
 )
 

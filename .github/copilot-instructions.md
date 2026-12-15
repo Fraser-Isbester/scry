@@ -1,6 +1,6 @@
 # Review instructions
 
-k9r is a terminal UI for operating fleets of Kubernetes clusters, with a
+bosun is a terminal UI for operating fleets of Kubernetes clusters, with a
 built-in agent. `AGENTS.md` at the root holds the full working rules; what
 follows is what to check in review.
 

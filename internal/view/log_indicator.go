@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 )
 
 const spacer = "     "

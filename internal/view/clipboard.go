@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	clipboardModeEnv = "K9R_CLIPBOARD"
-	osc52MaxEnv      = "K9R_OSC52_MAX"
+	clipboardModeEnv = "BOSUN_CLIPBOARD"
+	osc52MaxEnv      = "BOSUN_OSC52_MAX"
 	termEnv          = "TERM"
 	tmuxEnv          = "TMUX"
 

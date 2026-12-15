@@ -4,13 +4,13 @@
 package model
 
 import (
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/gpu"
-	"github.com/fraser-isbester/k9r/internal/istio"
-	"github.com/fraser-isbester/k9r/internal/model1"
-	"github.com/fraser-isbester/k9r/internal/render"
-	"github.com/fraser-isbester/k9r/internal/render/helm"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/gpu"
+	"github.com/fraser-isbester/bosun/internal/istio"
+	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/bosun/internal/render/helm"
 )
 
 // registry tracks resources metadata as constructors. Entries must only be

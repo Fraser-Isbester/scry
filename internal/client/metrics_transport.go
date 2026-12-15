@@ -15,7 +15,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/fraser-isbester/k9r/internal/client/prom"
+	"github.com/fraser-isbester/bosun/internal/client/prom"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 

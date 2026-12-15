@@ -12,15 +12,15 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/fakecluster"
-	"github.com/fraser-isbester/k9r/internal/flow"
-	"github.com/fraser-isbester/k9r/internal/flow/draw"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/bosun/internal/flow/draw"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -137,7 +137,7 @@ func TestFlowIsRefusedOutsideAFleet(t *testing.T) {
 			assert.Equal(t, before, a.Content.Top())
 			m := nextFlash(t, a)
 			assert.Equal(t, model.FlashErr, m.Level)
-			assert.Contains(t, m.Text, "start k9r with several contexts")
+			assert.Contains(t, m.Text, "start bosun with several contexts")
 		})
 	}
 }
@@ -205,7 +205,7 @@ func TestShiftIOutsideAFleetExplainsItself(t *testing.T) {
 
 	m := nextFlash(t, a)
 	assert.Equal(t, model.FlashErr, m.Level)
-	assert.Contains(t, m.Text, "start k9r with several contexts")
+	assert.Contains(t, m.Text, "start bosun with several contexts")
 }
 
 func TestShiftIShowsTheInboundTrafficOfTheService(t *testing.T) {
@@ -715,7 +715,7 @@ func TestRefusedFlowCommandChangesNothing(t *testing.T) {
 
 		a.gotoResource("flow shop/web @beta", "", true, true)
 
-		assertFlowRefused(t, a, flashes, "start k9r with several contexts")
+		assertFlowRefused(t, a, flashes, "start bosun with several contexts")
 		assert.Equal(t, sel, a.Config.FleetSelection())
 		assert.Equal(t, "alpha", a.Config.ActiveContextName())
 		assert.Equal(t, []string{"alpha", "beta"}, names(a))

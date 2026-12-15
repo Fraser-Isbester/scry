@@ -8,7 +8,7 @@ import (
 	"image"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/flow"
+	"github.com/fraser-isbester/bosun/internal/flow"
 )
 
 // SplitScale controls how time-series traffic split lanes are vertically scaled.

@@ -4,7 +4,7 @@
 //go:build e2e
 
 // Command fleetlab starts fake clusters with seed data and prints how to point
-// k9r at them, so a feature can be looked at without a real fleet.
+// bosun at them, so a feature can be looked at without a real fleet.
 package main
 
 import (
@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/e2e"
-	"github.com/fraser-isbester/k9r/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/e2e"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
 )
 
 // tb implements the part of testing.TB the fake clusters use, backed by the
@@ -84,16 +84,16 @@ func main() {
 		e2e.SeedDeployments(c, "default", "web-"+name, "nginx:1.27", 2)
 	})
 
-	dir := filepath.Join(filepath.Dir(lab.Kubeconfig), "k9r")
+	dir := filepath.Join(filepath.Dir(lab.Kubeconfig), "bosun")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		b.Fatalf("%v", err)
 	}
 	fmt.Printf("kubeconfig: %s\n\n", lab.Kubeconfig)
-	fmt.Println("Run k9r in another terminal, with an isolated configuration:")
-	fmt.Printf("\n  K9R_CONFIG_DIR=%s K9R_LOGS_DIR=%s \\\n", dir, dir)
-	fmt.Printf("  k9r --kubeconfig %s --contexts %s\n\n", lab.Kubeconfig, strings.Join(lab.Names(), ","))
-	fmt.Printf("Single cluster:\n\n  K9R_CONFIG_DIR=%s K9R_LOGS_DIR=%s \\\n", dir, dir)
-	fmt.Printf("  k9r --kubeconfig %s --context %s\n", lab.Kubeconfig, lab.Names()[0])
+	fmt.Println("Run bosun in another terminal, with an isolated configuration:")
+	fmt.Printf("\n  BOSUN_CONFIG_DIR=%s BOSUN_LOGS_DIR=%s \\\n", dir, dir)
+	fmt.Printf("  bosun --kubeconfig %s --contexts %s\n\n", lab.Kubeconfig, strings.Join(lab.Names(), ","))
+	fmt.Printf("Single cluster:\n\n  BOSUN_CONFIG_DIR=%s BOSUN_LOGS_DIR=%s \\\n", dir, dir)
+	fmt.Printf("  bosun --kubeconfig %s --context %s\n", lab.Kubeconfig, lab.Names()[0])
 	fmt.Println("\nCtrl-C to stop the clusters.")
 
 	sig := make(chan os.Signal, 1)

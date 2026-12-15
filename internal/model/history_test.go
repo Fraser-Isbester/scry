@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/stretchr/testify/assert"
 )
 

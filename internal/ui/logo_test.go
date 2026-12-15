@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -19,7 +19,7 @@ func TestNewLogoView(t *testing.T) {
 	v := ui.NewLogo(config.NewStyles())
 	v.Reset()
 
-	const elogo = "[#ffa500::b] ____  __ ________         \n[#ffa500::b]|    |/  /   __   \\_______ \n[#ffa500::b]|       /\\____    /\\_  __ \\\n[#ffa500::b]|    \\   \\  /    /  |  | \\/\n[#ffa500::b]|____|\\__ \\/____/   |__|   \n[#ffa500::b]         \\/                \n"
+	const elogo = "[#ffa500::b]                          \n[#ffa500::b] ___  ___  ___ _   _ _  _ \n[#ffa500::b]| _ )/ _ \\/ __| | | | \\| |\n[#ffa500::b]| _ \\ (_) \\__ \\ |_| | |\\ |\n[#ffa500::b]|___/\\___/|___/\\___/|_|\\_|\n[#ffa500::b]                          \n"
 	assert.Equal(t, elogo, v.Logo().GetText(false))
 	assert.Empty(t, v.Status().GetText(false))
 }
@@ -137,7 +137,7 @@ func TestLogoCustomArtFallsBack(t *testing.T) {
 	v := ui.NewLogo(config.NewStyles())
 	v.SetLogo(" \n\t\n")
 
-	const elogo = "[#ffa500::b] ____  __ ________         \n[#ffa500::b]|    |/  /   __   \\_______ \n[#ffa500::b]|       /\\____    /\\_  __ \\\n[#ffa500::b]|    \\   \\  /    /  |  | \\/\n[#ffa500::b]|____|\\__ \\/____/   |__|   \n[#ffa500::b]         \\/                \n"
+	const elogo = "[#ffa500::b]                          \n[#ffa500::b] ___  ___  ___ _   _ _  _ \n[#ffa500::b]| _ )/ _ \\/ __| | | | \\| |\n[#ffa500::b]| _ \\ (_) \\__ \\ |_| | |\\ |\n[#ffa500::b]|___/\\___/|___/\\___/|_|\\_|\n[#ffa500::b]                          \n"
 	assert.Equal(t, elogo, v.Logo().GetText(false))
 }
 
@@ -146,17 +146,17 @@ func TestLogoStatus(t *testing.T) {
 		logo, msg, e string
 	}{
 		"info": {
-			"[#008000::b] ____  __ ________         \n[#008000::b]|    |/  /   __   \\_______ \n[#008000::b]|       /\\____    /\\_  __ \\\n[#008000::b]|    \\   \\  /    /  |  | \\/\n[#008000::b]|____|\\__ \\/____/   |__|   \n[#008000::b]         \\/                \n",
+			"[#008000::b]                          \n[#008000::b] ___  ___  ___ _   _ _  _ \n[#008000::b]| _ )/ _ \\/ __| | | | \\| |\n[#008000::b]| _ \\ (_) \\__ \\ |_| | |\\ |\n[#008000::b]|___/\\___/|___/\\___/|_|\\_|\n[#008000::b]                          \n",
 			"blee",
 			"[#ffffff::b]blee\n",
 		},
 		"warn": {
-			"[#c71585::b] ____  __ ________         \n[#c71585::b]|    |/  /   __   \\_______ \n[#c71585::b]|       /\\____    /\\_  __ \\\n[#c71585::b]|    \\   \\  /    /  |  | \\/\n[#c71585::b]|____|\\__ \\/____/   |__|   \n[#c71585::b]         \\/                \n",
+			"[#c71585::b]                          \n[#c71585::b] ___  ___  ___ _   _ _  _ \n[#c71585::b]| _ )/ _ \\/ __| | | | \\| |\n[#c71585::b]| _ \\ (_) \\__ \\ |_| | |\\ |\n[#c71585::b]|___/\\___/|___/\\___/|_|\\_|\n[#c71585::b]                          \n",
 			"blee",
 			"[#ffffff::b]blee\n",
 		},
 		"err": {
-			"[#ff0000::b] ____  __ ________         \n[#ff0000::b]|    |/  /   __   \\_______ \n[#ff0000::b]|       /\\____    /\\_  __ \\\n[#ff0000::b]|    \\   \\  /    /  |  | \\/\n[#ff0000::b]|____|\\__ \\/____/   |__|   \n[#ff0000::b]         \\/                \n",
+			"[#ff0000::b]                          \n[#ff0000::b] ___  ___  ___ _   _ _  _ \n[#ff0000::b]| _ )/ _ \\/ __| | | | \\| |\n[#ff0000::b]| _ \\ (_) \\__ \\ |_| | |\\ |\n[#ff0000::b]|___/\\___/|___/\\___/|_|\\_|\n[#ff0000::b]                          \n",
 			"blee",
 			"[#ffffff::b]blee\n",
 		},

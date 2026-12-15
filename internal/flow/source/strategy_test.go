@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/client/prom"
-	"github.com/fraser-isbester/k9r/internal/flow"
-	"github.com/fraser-isbester/k9r/internal/flow/source"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/client/prom"
+	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/bosun/internal/flow/source"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

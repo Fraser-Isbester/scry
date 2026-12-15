@@ -12,21 +12,21 @@ import (
 	"path/filepath"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
 const (
 	// EnvConfigDir represents k9s configuration dir env var.
-	EnvConfigDir = "K9R_CONFIG_DIR"
+	EnvConfigDir = "BOSUN_CONFIG_DIR"
 
 	// EnvLogsDir represents k9s logs dir env var.
-	EnvLogsDir = "K9R_LOGS_DIR"
+	EnvLogsDir = "BOSUN_LOGS_DIR"
 
 	// AppName tracks k9s app name.
-	AppName = "k9r"
+	AppName = "bosun"
 
-	LogsFile = "k9r.log"
+	LogsFile = "bosun.log"
 )
 
 var (

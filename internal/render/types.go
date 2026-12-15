@@ -3,7 +3,7 @@
 
 package render
 
-import "github.com/fraser-isbester/k9r/internal/model1"
+import "github.com/fraser-isbester/bosun/internal/model1"
 
 const (
 	// NonResource represents a custom resource.

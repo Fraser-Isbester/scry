@@ -6,7 +6,7 @@ package cmd
 import (
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,7 +37,7 @@ func TestFleetFlagsParsing(t *testing.T) {
 			oldFlags, oldRoot := k9sFlags, rootCmd
 			defer func() { k9sFlags, rootCmd = oldFlags, oldRoot }()
 			k9sFlags = config.NewFlags()
-			rootCmd = &cobra.Command{Use: "k9r", Run: func(*cobra.Command, []string) {}}
+			rootCmd = &cobra.Command{Use: "bosun", Run: func(*cobra.Command, []string) {}}
 			initK9sFlags()
 
 			rootCmd.SetArgs(u.args)

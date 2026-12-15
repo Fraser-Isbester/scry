@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/flow"
-	"github.com/fraser-isbester/k9r/internal/flow/source"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/bosun/internal/flow/source"
 )
 
 // flowDebounce is how long the model waits for the lanes of a burst of changes

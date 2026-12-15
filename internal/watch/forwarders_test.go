@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/port"
-	"github.com/fraser-isbester/k9r/internal/watch"
+	"github.com/fraser-isbester/bosun/internal/port"
+	"github.com/fraser-isbester/bosun/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/client-go/tools/portforward"
 )

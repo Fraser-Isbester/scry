@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/fraser-isbester/k9r/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent"
 )
 
 // Confirmation policies of an external server.

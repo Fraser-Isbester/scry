@@ -6,8 +6,8 @@ package view
 import (
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/config/mock"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/stretchr/testify/assert"
 )
 

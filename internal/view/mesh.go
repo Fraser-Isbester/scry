@@ -6,10 +6,10 @@ package view
 import (
 	"context"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/istio"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/istio"
+	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
 // Mesh presents the clusters of the fleet and what they are to the Istio mesh.

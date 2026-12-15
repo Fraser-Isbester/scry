@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/fleet"
 )
 
 // ---------------------------------------------------------------- transcript

@@ -6,8 +6,8 @@ package view_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/config/mock"
-	"github.com/fraser-isbester/k9r/internal/view"
+	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/bosun/internal/view"
 	"github.com/stretchr/testify/assert"
 )
 

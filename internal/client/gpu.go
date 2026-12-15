@@ -8,7 +8,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client/prom"
+	"github.com/fraser-isbester/bosun/internal/client/prom"
 )
 
 // GPUField is a set of the readings a GPUDevice carries.
