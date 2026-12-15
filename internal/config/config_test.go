@@ -612,3 +612,14 @@ func TestSetup(t *testing.T) {
 		fmt.Println("Boom!", m, i)
 	})
 }
+
+func TestConfigLoadFailsClosedOnMissingRoot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("legacy:\n  readOnly: true\n"), 0o600))
+
+	cfg := config.NewConfig(nil)
+	err := cfg.Load(path, true)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `missing required "bosun" root key`)
+	assert.True(t, cfg.IsReadOnly(), "main config with missing bosun root must fail closed as read-only")
+}

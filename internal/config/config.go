@@ -4,6 +4,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -306,6 +307,12 @@ func (c *Config) Load(path string, force bool) error {
 	var cfg Config
 	if err := yaml.Unmarshal(bb, &cfg); err != nil {
 		errs = errors.Join(errs, fmt.Errorf("main config.yaml load failed: %w", err))
+	}
+	if cfg.Bosun == nil && len(bytes.TrimSpace(bb)) > 0 {
+		// Fail closed: an existing non-empty config missing the "bosun" root
+		// key must not silently leave writes enabled.
+		c.Bosun.ReadOnly = true
+		errs = errors.Join(errs, fmt.Errorf("bosun config file %q missing required \"bosun\" root key", path))
 	}
 	c.Merge(&cfg)
 
