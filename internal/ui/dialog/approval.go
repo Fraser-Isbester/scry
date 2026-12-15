@@ -22,7 +22,10 @@ const (
 	// that a keystroke meant for something else cannot approve a change.
 	approvalArmDelay = 300 * time.Millisecond
 	approvalMaxWidth = 100
-	approvalMaxLines = 400
+	// approvalHeadRows is how many rows a value above the change may take. What
+	// does not fit is repeated in full with the change, which scrolls.
+	approvalHeadRows = 3
+	approvalWrapMark = "… "
 )
 
 // ApprovalOpen tells whether an approval waits for its answer.
@@ -46,6 +49,7 @@ type ApprovalSpec struct {
 	Cluster      string
 	ClusterColor string // a tview color, blank for none
 	Summary      string
+	Reason       string // why the user is asked, if there is something to say
 	Detail       string
 	TrustLabel   string // blank: no trust button
 	Danger       bool   // the change can't be taken back
@@ -66,7 +70,11 @@ type approvalDialog struct {
 
 	st      *config.Dialog
 	spec    *ApprovalSpec
-	lines   []string
+	raw     []string // the lines of the change
+	lines   []string // raw, wrapped to the width of the dialog
+	from    []int    // the raw line that each of lines is of
+	wrapped int      // the width that lines is wrapped to
+	added   int      // how many of raw repeat what is cut above the change
 	done    func(ApprovalChoice)
 	once    sync.Once
 	pages   *ui.Pages
@@ -114,11 +122,7 @@ func newApproval(st *config.Dialog, spec *ApprovalSpec, done func(ApprovalChoice
 		d.buttons = append(d.buttons, approvalButton{label: ui.PlainText(spec.TrustLabel), choice: ApprovalTrust})
 	}
 	if detail := strings.TrimRight(ui.PlainText(spec.Detail), "\n"); detail != "" {
-		d.lines = strings.Split(detail, "\n")
-	}
-	if len(d.lines) > approvalMaxLines {
-		more := len(d.lines) - approvalMaxLines
-		d.lines = append(d.lines[:approvalMaxLines], "… "+strconv.Itoa(more)+" more lines not shown")
+		d.raw = strings.Split(strings.ReplaceAll(detail, "\t", "    "), "\n")
 	}
 
 	return d
@@ -228,7 +232,11 @@ func (d *approvalDialog) Draw(screen tcell.Screen) {
 	inner := width - 4
 	stacked := d.buttonsWidth()+2 > inner
 
-	head := d.headerRows()
+	headRows := approvalHeadRows
+	if sh < 24 {
+		headRows = 1
+	}
+	head := d.layout(inner, headRows)
 	btnRows := 1
 	if stacked {
 		btnRows = len(d.buttons)
@@ -280,13 +288,88 @@ func (d *approvalDialog) Draw(screen tcell.Screen) {
 		row++
 		for i := range d.rows {
 			ln := d.lines[d.scroll+i]
-			put(screen, cx, row+i, cw, ln, d.lineStyle(ln, base, dim))
+			put(screen, cx, row+i, cw, ln, d.lineStyle(d.raw[d.from[d.scroll+i]], base, dim))
 		}
 		d.drawScrollHint(screen, cx, row-1, cw, dim)
 		row += d.rows
 	}
 	row++
 	d.drawButtons(screen, cx, row, cw, stacked, base)
+}
+
+// layout wraps the text of the dialog to a width. It returns the rows above the
+// change. Nothing is dropped: a value that takes too many rows is cut there and
+// comes in full before the change.
+func (d *approvalDialog) layout(w, headRows int) []approvalRow {
+	var head []approvalRow
+	var full []string
+	for _, h := range d.headerRows() {
+		rr := wrapWords(h.value, w-10)
+		if len(rr) > headRows {
+			full = append(full, h.label+": "+h.value)
+			rr = rr[:headRows]
+			rr[headRows-1] = runewidth.Truncate(rr[headRows-1], max(w-11, 1), "") + "…"
+		}
+		for i, v := range rr {
+			row := approvalRow{value: v, style: h.style}
+			if i == 0 {
+				row.label = h.label
+			}
+			head = append(head, row)
+		}
+	}
+	if d.wrapped == w {
+		return head
+	}
+	d.wrapped = w
+	d.raw = append(full, d.raw[d.added:]...)
+	d.added = len(full)
+	d.lines, d.from = nil, nil
+	for i, ln := range d.raw {
+		for _, s := range wrapCells(ln, w, approvalWrapMark) {
+			d.lines, d.from = append(d.lines, s), append(d.from, i)
+		}
+	}
+
+	return head
+}
+
+// wrapCells cuts a line into rows of at most w columns. The rows after the
+// first start with mark, so that they cannot pass for lines of their own.
+func wrapCells(s string, w int, mark string) []string {
+	w = max(w, runewidth.StringWidth(mark)+2)
+	var out []string
+	var b strings.Builder
+	col := 0
+	for _, r := range s {
+		rw := runewidth.RuneWidth(r)
+		if col+rw > w {
+			out = append(out, b.String())
+			b.Reset()
+			b.WriteString(mark)
+			col = runewidth.StringWidth(mark)
+		}
+		b.WriteRune(r)
+		col += rw
+	}
+
+	return append(out, b.String())
+}
+
+// wrapWords cuts a line into rows of at most w columns, between words where it can.
+func wrapWords(s string, w int) []string {
+	var out []string
+	for {
+		row := wrapCells(s, w, "")[0]
+		if len(row) == len(s) {
+			return append(out, s)
+		}
+		if i := strings.LastIndexByte(row, ' '); i > 0 && s[len(row)] != ' ' {
+			row = row[:i]
+		}
+		out = append(out, row)
+		s = strings.TrimLeft(s[len(row):], " ")
+	}
 }
 
 type approvalRow struct {
@@ -316,6 +399,9 @@ func (d *approvalDialog) headerRows() []approvalRow {
 	rr = append(rr, approvalRow{label: "Object", value: obj, style: ost})
 	if s := ui.PlainText(d.spec.Summary); s != "" {
 		rr = append(rr, approvalRow{label: "Change", value: firstLine(s), style: val})
+	}
+	if s := ui.PlainText(d.spec.Reason); s != "" {
+		rr = append(rr, approvalRow{label: "Why asked", value: strings.Join(strings.Fields(s), " "), style: val})
 	}
 
 	return rr

@@ -4,6 +4,7 @@
 package dialog
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -245,4 +246,54 @@ func dialogStyles() *config.Dialog {
 	d := config.NewStyles().Dialog()
 
 	return &d
+}
+
+func TestApprovalHidesNothing(t *testing.T) {
+	spec := approvalSpec()
+	var b strings.Builder
+	for i := range 1000 {
+		b.WriteString("line " + strconv.Itoa(i) + "\n")
+	}
+	b.WriteString("command: " + strings.Repeat("a", 300) + " && rm -rf /")
+	spec.Detail = b.String()
+	e := newApprovalEnv(t, spec)
+	_ = e.screen(t, 80, 24)
+	seen := map[string]bool{}
+	for {
+		for _, l := range strings.Split(e.screen(t, 80, 24), "\n") {
+			seen[strings.Trim(l, " │┃║|")] = true
+		}
+		at := e.d.scroll
+		e.key(tcell.KeyPgDn)
+		if e.d.scroll == at {
+			break
+		}
+	}
+	for i := range 1000 {
+		assert.True(t, seen["line "+strconv.Itoa(i)], "line %d", i)
+	}
+	assert.Contains(t, e.screen(t, 80, 24), "&& rm -rf /", "the end of a long line is wrapped, not cut")
+	assert.NotContains(t, e.screen(t, 80, 24), "not shown")
+}
+
+// Wrapped text is marked, so that it cannot pass for a line of its own.
+func TestApprovalMarksWrappedLines(t *testing.T) {
+	spec := approvalSpec()
+	spec.Detail = strings.Repeat("x", 76) + "== 2. west: nothing =="
+	e := newApprovalEnv(t, spec)
+	for _, l := range strings.Split(e.screen(t, 80, 24), "\n") {
+		if strings.Contains(l, "== 2. west") {
+			assert.Contains(t, l, "… ")
+		}
+	}
+}
+
+func TestApprovalSaysWhyItAsks(t *testing.T) {
+	spec := approvalSpec()
+	spec.Reason = "gatekeeper: " + strings.Repeat("word ", 30) + "end"
+	e := newApprovalEnv(t, spec)
+	out := e.screen(t, 100, 30)
+	assert.Contains(t, out, "Why asked")
+	assert.Contains(t, out, "gatekeeper: word")
+	assert.Contains(t, out, "end", "on as many rows as it takes")
 }
