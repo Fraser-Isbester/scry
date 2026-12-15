@@ -122,7 +122,7 @@ func newFleetAppOf(t *testing.T, fleetMode bool, edit func(*api.Config), names .
 
 	a := NewApp(cfg)
 	a.factory = watch.NewFactory(conn)
-	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.K9s)
+	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Bosun)
 	a.command = NewCommand(a)
 	log := new(flashLog)
 	a.flashFn = log.add
@@ -285,7 +285,7 @@ func TestFleetMemberGoesDown(t *testing.T) {
 	b, _ := a.Fleet().Get("beta")
 
 	e.clusters["beta"].SetReachable(false)
-	for range int(a.Config.K9s.MaxConnRetry) + 2 {
+	for range int(a.Config.Bosun.MaxConnRetry) + 2 {
 		a.checkFleet(t.Context())
 	}
 	assert.NotEqual(t, fleet.Ready, b.Health())

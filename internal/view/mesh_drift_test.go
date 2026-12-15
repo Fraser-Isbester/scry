@@ -62,7 +62,7 @@ func TestMeshView(t *testing.T) {
 	e.clusters["beta"].Add(remoteSecretFor(t, "istio-system", "r-a", "alpha", e.clusters["alpha"].URL()))
 	e.clusters["gamma"].SetReachable(false)
 	a.Config.SetFleetSelection(a.Config.FleetSelection())
-	a.Config.K9s.Istio = nil
+	a.Config.Bosun.Istio = nil
 
 	v := NewMesh(client.MeshGVR)
 	require.NoError(t, v.Init(istioCtx(a)))

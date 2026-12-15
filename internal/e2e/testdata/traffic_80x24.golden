@@ -1,10 +1,4 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all
- Current: alpha                                    <1> shop
- K9r Rev: ~ver                                     <2> default
- CPU:     n/a
- MEM:     n/a
-
-
+ BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
 ┌───────────────────────────── traffic(shop)[2/3] ─────────────────────────────┐
 │ NAME   CLUSTERS             ENDPOINTS    FAILOVER                FLAGS↓      │
 │ db     alpha|-    |-        1/1|  -|  -  none                    single-clus │
@@ -19,5 +13,11 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
-  <traffic>
+ traffic

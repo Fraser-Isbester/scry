@@ -12,7 +12,7 @@ import (
 
 // Ungrouped lists the resources whose rows stay one per cluster in a fleet: what
 // is per cluster by nature, such as pods and nodes, what is made of other
-// objects, and the views k9s makes up. They are named as the API does, in
+// objects, and the views bosun makes up. They are named as the API does, in
 // lowercase. Only a resource whose renderer tells how its rows are folded is
 // grouped at all: this list keeps these out should one ever tell.
 var Ungrouped = []string{
@@ -22,7 +22,7 @@ var Ungrouped = []string{
 	// Navigation: picking one of these leads to the cluster's own custom
 	// resources.
 	"customresourcedefinitions",
-	// Made up by k9s.
+	// Made up by bosun.
 	"portforwards", "helm", "helm-history", "gpu", "drift", "traffic", "mesh",
 }
 

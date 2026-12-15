@@ -29,7 +29,7 @@ func TestFleetMembership(t *testing.T) {
 	h.Type(":pods\n")
 	h.WaitFor("web-bravo-1")
 	h.Type(":ctx -bravo\n")
-	h.WaitFor("(2/2 ready)")
+	h.WaitFor("(2/2)")
 	h.WaitFlash("Removed bravo")
 	s := h.Screen()
 	assert.NotContains(t, s, "web-bravo", "a removed member has no rows left")
@@ -42,11 +42,11 @@ func TestFleetMembership(t *testing.T) {
 	h.Type(":ctx -zulu\n")
 	h.WaitFlash("zulu")
 	h.Never("the unknown context changed the fleet", func() bool {
-		return !strings.Contains(h.Screen(), "(3/3 ready)")
+		return !strings.Contains(h.Screen(), "(3/3)")
 	}, time.Second)
 
 	h.Type(":fleet save duo\n")
-	h.WaitFor("Fleet:   duo")
+	h.WaitFor("duo (3/3)")
 	h.WaitFlash("Fleet duo saved")
 	h.Type(":fleet\n")
 	s = h.WaitFor("duo(*)")
@@ -55,19 +55,19 @@ func TestFleetMembership(t *testing.T) {
 
 	// Using a fleet from the list.
 	h.Type(":ctx charlie\n")
-	h.WaitGone("Fleet:")
+	h.WaitGone("duo (3/3)")
 	// The switch is over once the cluster's own pods show: a command typed
 	// before goes to the view the switch replaces.
 	h.WaitFor("web-charlie-1")
 	h.Type(":pods @fleet:duo\n")
-	h.WaitFor("Fleet:   duo")
+	h.WaitFor("duo (3/3)")
 	h.WaitFor("web-bravo-1")
 
 	h.Type(":fleet rm duo\n")
 	h.WaitFor("Delete fleet \"duo\" from the config?")
 	h.Press("Tab", "Enter")
 	h.WaitGone("duo(*)")
-	h.WaitFor("Fleet:   ad-hoc")
+	h.WaitFor("ad-hoc (3/3)")
 }
 
 // The @ argument of a command picks the clusters the command runs on, for that
@@ -79,14 +79,14 @@ func TestSelectors(t *testing.T) {
 	allReady(h)
 
 	h.Type(":pods @bravo\n")
-	h.WaitGone("Fleet:")
+	h.WaitGone("ad-hoc (3/3)")
 	s := h.WaitFor("web-bravo-3")
-	require.NotContains(t, s, "Fleet:")
+	require.NotContains(t, s, "ad-hoc (")
 	assert.NotContains(t, s, "CLUSTER", "one cluster is not a fleet")
 	assert.NotContains(t, s, "web-alpha-1")
 
 	h.Type(":pods @alpha,charlie\n")
-	h.WaitFor("(2/2 ready)")
+	h.WaitFor("(2/2)")
 	s = h.WaitFor("web-charlie-1")
 	assert.Contains(t, s, "web-alpha-1")
 	assert.NotContains(t, s, "web-bravo-1")

@@ -293,7 +293,7 @@ func (a *App) planSelector(s *cmd.ContextSelector) (config.FleetSelection, strin
 
 // fleetNames returns the names of the fleets defined in the config.
 func (a *App) fleetNames() []string {
-	if a.Config == nil || a.Config.K9s == nil {
+	if a.Config == nil || a.Config.Bosun == nil {
 		return nil
 	}
 
@@ -425,7 +425,7 @@ func (a *App) namespaceAfter(pl *contextPlan) (string, error) {
 		}
 	}
 
-	return a.Config.K9s.ContextNamespace(current)
+	return a.Config.Bosun.ContextNamespace(current)
 }
 
 // useContextArg applies the context argument of a command: one context, an

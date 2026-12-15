@@ -43,11 +43,13 @@ func NewSplash(styles *config.Styles, version string) *Splash {
 
 	logo := tview.NewTextView()
 	logo.SetDynamicColors(true)
+	logo.SetBackgroundColor(styles.BgColor())
 	logo.SetTextAlign(tview.AlignCenter)
 	s.layoutLogo(logo, styles)
 
 	vers := tview.NewTextView()
 	vers.SetDynamicColors(true)
+	vers.SetBackgroundColor(styles.BgColor())
 	vers.SetTextAlign(tview.AlignCenter)
 	s.layoutRev(vers, version, styles)
 
@@ -67,5 +69,9 @@ func (*Splash) layoutLogo(t *tview.TextView, styles *config.Styles) {
 }
 
 func (*Splash) layoutRev(t *tview.TextView, rev string, styles *config.Styles) {
-	_, _ = fmt.Fprintf(t, "[%s::b]Revision [red::b]%s", styles.Body().FgColor, rev)
+	_, _ = fmt.Fprintf(t, "[%s::]Revision [%s::b]%s",
+		styles.Frame().Title.CounterColor,
+		styles.Body().FgColor,
+		rev,
+	)
 }

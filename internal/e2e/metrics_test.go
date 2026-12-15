@@ -24,10 +24,12 @@ const mxPromSvc = "http:prometheus:9090"
 // metricsConfig binds the contexts to Prometheus: pn has no metrics-server to
 // fall back on, p has. A short ttl lets an answer go stale within a test.
 func metricsConfig(bindings string) string {
-	return `k9s:
+	return `bosun:
   skipLatestRevCheck: true
   refreshRate: 2
   maxConnRetry: 1
+  ui:
+    headless: false
   metrics:
     sources:
       p:

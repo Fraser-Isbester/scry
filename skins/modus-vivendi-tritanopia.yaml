@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Vivendi Tritanopia skin for k9s
+# Modus Vivendi Tritanopia skin for bosun
 #
 # Dark theme tuned for blue-yellow color deficiency (red/cyan axis).
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#ff7f86"
 killColor: &kill "#b6a0ff"
 
 # Skin...
-k9s:
+bosun:
   body:
     fgColor: *foreground
     bgColor: *background

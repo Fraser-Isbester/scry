@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spins up N local kind clusters with a small, deliberately drifting workload,
-# for trying k9s in fleet mode.
+# for trying bosun in fleet mode.
 #
 #   hack/fleet-kind.sh up [N]     # default 3; contexts kind-fleet-1..N
 #   hack/fleet-kind.sh down [N]
@@ -33,7 +33,7 @@ case "$cmd" in
     done
     ctxs="$(seq -f 'kind-fleet-%g' -s, 1 "$n")"
     echo
-    echo "Run: k9s --contexts ${ctxs%,}"
+    echo "Run: bosun --contexts ${ctxs%,}"
     ;;
   down)
     for i in $(seq 1 "$n"); do kind delete cluster --name "fleet-$i"; done

@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	// K9sAutoPortForwardsKey represents an auto portforwards annotation.
-	K9sAutoPortForwardsKey = "k9scli.io/auto-port-forwards"
+	// BosunAutoPortForwardsKey represents an auto portforwards annotation.
+	BosunAutoPortForwardsKey = "bosun.io/auto-port-forwards"
 
-	// K9sPortForwardsKey represents a portforwards annotation.
-	K9sPortForwardsKey = "k9scli.io/port-forwards"
+	// BosunPortForwardsKey represents a portforwards annotation.
+	BosunPortForwardsKey = "bosun.io/port-forwards"
 )
 
 var (

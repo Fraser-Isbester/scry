@@ -128,7 +128,7 @@ func (a *Aliases) Define(gvr *client.GVR, aliases ...string) {
 	}
 }
 
-// Load K9s aliases.
+// Load Bosun aliases.
 func (a *Aliases) Load(path string) error {
 	a.loadDefaultAliases()
 	f, err := EnsureAliasesCfgFile()

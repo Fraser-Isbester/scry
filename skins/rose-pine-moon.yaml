@@ -14,8 +14,8 @@ iris: &iris "#c4a7e7"
 love: &love "#eb6f92"
 
 # Skin...
-k9s:
-  # General K9s styles
+bosun:
+  # General Bosun styles
   body:
     fgColor: *text
     bgColor: *base

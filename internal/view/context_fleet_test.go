@@ -85,7 +85,7 @@ func TestContextViewFleetColumns(t *testing.T) {
 
 	// The columns follow the health of the sessions.
 	e.clusters["beta"].SetReachable(false)
-	for range int(a.Config.K9s.MaxConnRetry) + 1 {
+	for range int(a.Config.Bosun.MaxConnRetry) + 1 {
 		a.checkFleet(t.Context())
 	}
 	rows = contextRows(t, c)

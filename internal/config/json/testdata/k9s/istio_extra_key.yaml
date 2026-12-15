@@ -1,3 +1,0 @@
-k9s:
-  istio:
-    root: istio-system

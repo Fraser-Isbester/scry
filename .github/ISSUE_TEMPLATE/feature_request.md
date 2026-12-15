@@ -7,7 +7,7 @@ assignees: ''
 
 ---
 
-<img src="https://raw.githubusercontent.com/derailed/k9s/master/assets/k9s_small.png" align="right" width="100" height="auto"/>
+<img src="https://raw.githubusercontent.com/Fraser-Isbester/bosun/master/assets/bosun-emblem.png" align="right" width="100" height="auto"/>
 
 <br/>
 <br/>

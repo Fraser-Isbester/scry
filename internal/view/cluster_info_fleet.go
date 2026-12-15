@@ -8,13 +8,15 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/render"
 	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
-const (
-	degradedColor = "mediumvioletred"
-)
+// degradedColor is the Bosun Golden Yellow fallback for degraded metrics status.
+const degradedColor = "#ffc21a"
+
+func (c *ClusterInfo) degradedColor() string {
+	return c.styles.Frame().Status.PendingColor.String()
+}
 
 // renderFleet shows the fleet in place of a cluster's identity. A fleet can
 // hold any number of clusters, so the header only tells how many are ready:
@@ -22,23 +24,23 @@ const (
 func (c *ClusterInfo) renderFleet(prev, curr *model.ClusterMeta) {
 	f := curr.Fleet
 	name := f.Label()
-	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.K9s.UI.NoIcons); ic != "" {
+	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.Bosun.UI.NoIcons); ic != "" {
 		name += " " + ic
 	}
 	ready, total := f.Ready(), len(f.Members)
 	name += " " + c.readyText(f, ready, total)
 
-	k9s := curr.K9sVer
-	if curr.K9sLatest != "" {
-		k9s = fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.K9sVer, curr.K9sLatest)
+	bosun := curr.BosunVer
+	if curr.BosunLatest != "" {
+		bosun = fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.BosunVer, curr.BosunLatest)
 	}
-	cpu, mem := c.warnCell(render.NAValue), c.warnCell(render.NAValue)
+	cpu, mem := c.mutedCell("—"), c.mutedCell("—")
 	flashed := c.noteFleetMetrics(f)
 	if f.Measured > 0 {
 		cpu, mem = ui.AsPercDelta(prev.Cpu, curr.Cpu), ui.AsPercDelta(prev.Mem, curr.Mem)
 		if f.MetricsStale() || f.Late > 0 {
 			// Some of what the figures are made of is the last good answer.
-			stale := fmt.Sprintf(" [%s::b]stale[-::-]", degradedColor)
+			stale := fmt.Sprintf(" [%s::b]stale[-::-]", c.degradedColor())
 			cpu, mem = cpu+stale, mem+stale
 		}
 		if f.Measured < total {
@@ -52,7 +54,7 @@ func (c *ClusterInfo) renderFleet(prev, curr *model.ClusterMeta) {
 	rows := []struct{ section, value string }{
 		{"Fleet", name},
 		{"Current", curr.Context},
-		{revCol, k9s},
+		{revCol, bosun},
 		{cpuCol, cpu},
 		{memCol, mem},
 	}
@@ -72,17 +74,17 @@ func (c *ClusterInfo) renderFleet(prev, curr *model.ClusterMeta) {
 // gpuText tells what the GPUs add up to: the ones the pods ask for out of those
 // the nodes have, how busy they are, and how many idle. What is not known is
 // left out. A count follows if not all of the clusters told.
-func (*ClusterInfo) gpuText(g *model.GPUMeta, clusters int) string {
+func (c *ClusterInfo) gpuText(g *model.GPUMeta, clusters int) string {
 	txt := fmt.Sprintf("alloc %d/%d", g.Alloc, g.Total)
 	if g.UtilKnown {
 		txt += fmt.Sprintf(" · util %d%%", g.Util)
 	}
 	if g.IdleKnown && g.Idle > 0 {
-		txt += fmt.Sprintf(" · [%s::b]%d idle[-::-]", degradedColor, g.Idle)
+		txt += fmt.Sprintf(" · [%s::b]%d idle[-::-]", c.degradedColor(), g.Idle)
 	}
 	if g.Late > 0 {
 		// Some of the clusters did not answer: theirs are the last figures.
-		txt += fmt.Sprintf(" [%s::b]stale[-::-]", degradedColor)
+		txt += fmt.Sprintf(" [%s::b]stale[-::-]", c.degradedColor())
 	}
 	if g.Reporting < clusters {
 		txt += fmt.Sprintf(" (%d/%d)", g.Reporting, clusters)
@@ -103,5 +105,5 @@ func (c *ClusterInfo) readyText(f *model.FleetMeta, ready, total int) string {
 		}
 	}
 
-	return fmt.Sprintf("[%s::b]%s[-::-]", degradedColor, text)
+	return fmt.Sprintf("[%s::b]%s[-::-]", c.degradedColor(), text)
 }

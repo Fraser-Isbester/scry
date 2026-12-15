@@ -19,7 +19,7 @@ func useConfigFile(t *testing.T) string {
 	t.Helper()
 
 	old := config.AppConfigFile
-	path := filepath.Join(t.TempDir(), "k9s", "config.yaml")
+	path := filepath.Join(t.TempDir(), "bosun", "config.yaml")
 	config.AppConfigFile = path
 	t.Cleanup(func() { config.AppConfigFile = old })
 
@@ -102,7 +102,7 @@ func TestSaveFleetRoundTrip(t *testing.T) {
 	back = mock.NewMockConfig(t)
 	require.NoError(t, back.Load(path, true))
 	assert.Equal(t, []string{"dev", "prod"}, back.FleetNames())
-	assert.InDelta(t, cfg.K9s.RefreshRate, back.K9s.RefreshRate, 0.001)
+	assert.InDelta(t, cfg.Bosun.RefreshRate, back.Bosun.RefreshRate, 0.001)
 
 	// Replacing a fleet replaces it all.
 	require.NoError(t, cfg.SaveFleet("prod", config.FleetSelection{Contexts: []string{"ct-3", "ct-1"}}))
@@ -113,7 +113,7 @@ func TestSaveFleetRoundTrip(t *testing.T) {
 func TestSaveFleetKeepsWhatWasConfigured(t *testing.T) {
 	path := useConfigFile(t)
 	cfg := mock.NewMockConfig(t)
-	require.NoError(t, cfg.Load("testdata/configs/k9s_fleets.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/bosun_fleets.yaml", true))
 
 	require.NoError(t, cfg.SaveFleet("extra", config.FleetSelection{Contexts: []string{"ct-1-1", "ct-1-2"}}))
 
@@ -143,7 +143,7 @@ func TestSaveFleetFailureDefinesNothing(t *testing.T) {
 	t.Cleanup(func() { config.AppConfigFile = old })
 	blocker := filepath.Join(t.TempDir(), "file")
 	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
-	config.AppConfigFile = filepath.Join(blocker, "k9s", "config.yaml")
+	config.AppConfigFile = filepath.Join(blocker, "bosun", "config.yaml")
 
 	cfg := mock.NewMockConfig(t)
 	err := cfg.SaveFleet("prod", config.FleetSelection{Contexts: []string{"a", "b"}})

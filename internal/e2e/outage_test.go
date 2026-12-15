@@ -15,7 +15,7 @@ import (
 
 // outageConfig refreshes fast, so that a view follows a cluster going down in
 // seconds, and fails a cluster at its first failed health check.
-const outageConfig = `k9s:
+const outageConfig = `bosun:
   skipLatestRevCheck: true
   refreshRate: 2
   maxConnRetry: 1
@@ -24,12 +24,12 @@ const outageConfig = `k9s:
 // down takes bravo away and waits for the fleet to know; up brings it back.
 func down(h *e2e.Harness) {
 	h.Cluster("bravo").SetReachable(false)
-	h.WaitFor("(2/3 ready)", time.Minute)
+	h.WaitFor("(2/3)", time.Minute)
 }
 
 func up(h *e2e.Harness) {
 	h.Cluster("bravo").SetReachable(true)
-	h.WaitFor("(3/3 ready)", time.Minute)
+	h.WaitFor("(3/3)", time.Minute)
 }
 
 // The views of the mesh follow a cluster going down and coming back: traffic

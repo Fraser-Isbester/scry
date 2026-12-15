@@ -65,7 +65,7 @@ type Options struct {
 	Env map[string]string
 }
 
-const defaultConfig = `k9s:
+const defaultConfig = `bosun:
   skipLatestRevCheck: true
   refreshRate: 1
 `

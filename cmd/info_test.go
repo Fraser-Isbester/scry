@@ -12,35 +12,35 @@ import (
 
 func Test_getScreenDumpDirForInfo(t *testing.T) {
 	tests := map[string]struct {
-		k9sConfigFile         string
+		bosunConfigFile       string
 		expectedScreenDumpDir string
 	}{
-		"withK9sConfigFile": {
-			k9sConfigFile:         "testdata/k9s.yaml",
+		"withBosunConfigFile": {
+			bosunConfigFile:       "testdata/bosun.yaml",
 			expectedScreenDumpDir: "/tmp",
 		},
-		"withEmptyK9sConfigFile": {
-			k9sConfigFile:         "",
+		"withEmptyBosunConfigFile": {
+			bosunConfigFile:       "",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
-		"withInvalidK9sConfigFilePath": {
-			k9sConfigFile:         "invalid",
+		"withInvalidBosunConfigFilePath": {
+			bosunConfigFile:       "invalid",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
-		"withScreenDumpDirEmptyInK9sConfigFile": {
-			k9sConfigFile:         "testdata/k9s1.yaml",
+		"withScreenDumpDirEmptyInBosunConfigFile": {
+			bosunConfigFile:       "testdata/bosun1.yaml",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
 	}
 	for k := range tests {
 		u := tests[k]
 		t.Run(k, func(t *testing.T) {
-			initK9sConfigFile := config.AppConfigFile
-			config.AppConfigFile = u.k9sConfigFile
+			initBosunConfigFile := config.AppConfigFile
+			config.AppConfigFile = u.bosunConfigFile
 
 			assert.Equal(t, u.expectedScreenDumpDir, getScreenDumpDirForInfo())
 
-			config.AppConfigFile = initK9sConfigFile
+			config.AppConfigFile = initBosunConfigFile
 		})
 	}
 }

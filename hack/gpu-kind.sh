@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fake GPUs on kind, for trying the GPU views of k9s without a GPU.
+# Fake GPUs on kind, for trying the GPU views of bosun without a GPU.
 #
 #   hack/gpu-kind.sh up [N]           # kind clusters gpu-1..N (default 2). All but the
 #                                     # last get 2 nodes of 4 fake GPUs; the last has none,
@@ -51,9 +51,9 @@ install() {
 
 config() {
   echo
-  echo "Add to k9s's config.yaml (k9s info shows where it is):"
+  echo "Add to bosun's config.yaml (bosun info shows where it is):"
   echo
-  echo "k9s:"
+  echo "bosun:"
   echo "  metrics:"
   echo "    sources:"
   echo "      fake-gpu:"
@@ -105,7 +105,7 @@ case "$cmd" in
     config "${gpu_ctxs[@]}"
     ctxs="$(seq -f 'kind-gpu-%g' -s, 1 "$n")"
     echo
-    echo "Run: k9s --contexts ${ctxs%,}    then :gpu"
+    echo "Run: bosun --contexts ${ctxs%,}    then :gpu"
     ;;
   install)
     [ $# -ge 2 ] || { echo "usage: $0 install CONTEXT" >&2; exit 1; }
@@ -121,7 +121,7 @@ case "$cmd" in
     # load of the template.)
     sel="$(kubectl --context "$2" -n "$ns" get deployment "$deploy" \
       -o go-template='{{range $k, $v := .spec.selector.matchLabels}}{{$k}}={{$v}},{{end}}')"
-    kubectl --context "$2" -n "$ns" annotate pods -l "${sel%,}" --overwrite "fake-gpu.k9s.io/load=$4"
+    kubectl --context "$2" -n "$ns" annotate pods -l "${sel%,}" --overwrite "fake-gpu.bosun.io/load=$4"
     ;;
   down)
     n="${2:-2}"

@@ -40,10 +40,10 @@ const (
 	// released there, among those of other tools.
 	releasesURL = "https://api.github.com/repos/Fraser-Isbester/homebrew-tap/releases?per_page=30"
 	// releaseTagPrefix marks the releases that are of this tool.
-	releaseTagPrefix = "bosun-"
-	cacheSize        = 10
-	cacheExpiry      = 1 * time.Hour
-	k9sLatestRevKey  = "k9sRev"
+	releaseTagPrefix  = "bosun-"
+	cacheSize         = 10
+	cacheExpiry       = 1 * time.Hour
+	bosunLatestRevKey = "bosunRev"
 )
 
 // ClusterInfoListener registers a listener for model changes.
@@ -57,11 +57,11 @@ type ClusterInfoListener interface {
 
 // ClusterMeta represents cluster meta data.
 type ClusterMeta struct {
-	Context, Cluster    string
-	User                string
-	K9sVer, K9sLatest   string
-	K8sVer              string
-	Cpu, Mem, Ephemeral int
+	Context, Cluster      string
+	User                  string
+	BosunVer, BosunLatest string
+	K8sVer                string
+	Cpu, Mem, Ephemeral   int
 	// Metrics tells which source the usage comes from. Its zero value is the
 	// default source, which has nothing to tell.
 	Metrics MetricsInfo
@@ -237,7 +237,7 @@ func NewClusterMeta() *ClusterMeta {
 		Context:   client.NA,
 		Cluster:   client.NA,
 		User:      client.NA,
-		K9sVer:    client.NA,
+		BosunVer:  client.NA,
 		K8sVer:    client.NA,
 		Cpu:       0,
 		Mem:       0,
@@ -259,8 +259,8 @@ func (c *ClusterMeta) Deltas(n *ClusterMeta) bool {
 		c.Cluster != n.Cluster ||
 		c.User != n.User ||
 		c.K8sVer != n.K8sVer ||
-		c.K9sVer != n.K9sVer ||
-		c.K9sLatest != n.K9sLatest
+		c.BosunVer != n.BosunVer ||
+		c.BosunLatest != n.BosunLatest
 }
 
 // ClusterInfo models cluster metadata.
@@ -269,7 +269,7 @@ type ClusterInfo struct {
 	factory   dao.Factory
 	data      *ClusterMeta
 	version   string
-	cfg       *config.K9s
+	cfg       *config.Bosun
 	listeners []ClusterInfoListener
 	cache     *cache.LRUExpireCache
 	mx        sync.RWMutex
@@ -336,7 +336,7 @@ type refreshWait struct {
 }
 
 // NewClusterInfo returns a new instance.
-func NewClusterInfo(f dao.Factory, v string, cfg *config.K9s) *ClusterInfo {
+func NewClusterInfo(f dao.Factory, v string, cfg *config.Bosun) *ClusterInfo {
 	c := ClusterInfo{
 		factory: f,
 		cluster: NewCluster(f),
@@ -349,8 +349,8 @@ func NewClusterInfo(f dao.Factory, v string, cfg *config.K9s) *ClusterInfo {
 	return &c
 }
 
-func (c *ClusterInfo) fetchK9sLatestRev() string {
-	rev, ok := c.cache.Get(k9sLatestRevKey)
+func (c *ClusterInfo) fetchBosunLatestRev() string {
+	rev, ok := c.cache.Get(bosunLatestRevKey)
 	if ok {
 		return rev.(string)
 	}
@@ -359,7 +359,7 @@ func (c *ClusterInfo) fetchK9sLatestRev() string {
 	if err != nil {
 		slog.Warn("bosun latest rev fetch failed", slogs.Error, err)
 	} else {
-		c.cache.Add(k9sLatestRevKey, latestRev, cacheExpiry)
+		c.cache.Add(bosunLatestRevKey, latestRev, cacheExpiry)
 	}
 
 	return latestRev
@@ -772,18 +772,18 @@ func (c *ClusterInfo) refresh() {
 			c.mx.Unlock()
 		}
 	}
-	data.K9sVer = c.version
-	v1 := NewSemVer(data.K9sVer)
+	data.BosunVer = c.version
+	v1 := NewSemVer(data.BosunVer)
 
 	var latestRev string
 	if c.cfg != nil && !c.cfg.SkipLatestRevCheck {
-		latestRev = c.fetchK9sLatestRev()
+		latestRev = c.fetchBosunLatestRev()
 	}
 	v2 := NewSemVer(latestRev)
 
-	data.K9sVer, data.K9sLatest = v1.String(), v2.String()
+	data.BosunVer, data.BosunLatest = v1.String(), v2.String()
 	if v1.IsCurrent(v2) {
-		data.K9sLatest = ""
+		data.BosunLatest = ""
 	}
 
 	c.mx.RLock()

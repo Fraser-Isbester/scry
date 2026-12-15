@@ -3,7 +3,7 @@
 
 // Package count tells how many GPUs nodes have and pods ask for, and which
 // node an exporter's name for one stands for. It reads objects as the
-// informers hold them and imports nothing of k9s, so that whoever counts
+// informers hold them and imports nothing of bosun, so that whoever counts
 // GPUs counts the same.
 package count
 

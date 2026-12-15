@@ -32,7 +32,7 @@ const fleetSize = 3
 // that waiting for the next check does not pass.
 const startupReady = 10 * time.Second
 
-// startFleet starts k9s on a fleet of fleetSize clusters and waits for the pods
+// startFleet starts bosun on a fleet of fleetSize clusters and waits for the pods
 // of seedWorkloads and for the header to count every cluster ready.
 func startFleet(t *testing.T, opts e2e.Options) *e2e.Harness { //nolint:gocritic // options are a value type by design.
 	t.Helper()
@@ -51,7 +51,8 @@ func startFleet(t *testing.T, opts e2e.Options) *e2e.Harness { //nolint:gocritic
 
 // allReady waits for the header to count all the clusters ready.
 func allReady(h *e2e.Harness, timeout ...time.Duration) {
-	h.WaitFor(fmt.Sprintf("(%d/%d ready)", fleetSize, fleetSize), append(timeout, time.Minute)[0])
+	re := regexp.MustCompile(fmt.Sprintf(`\(%d/%d(?: ready)?\)`, fleetSize, fleetSize))
+	h.WaitFor(re, append(timeout, time.Minute)[0])
 }
 
 // filterTo narrows the table to the rows matching text, so that the cursor,
@@ -116,7 +117,7 @@ func TestDeleteOnOtherCluster(t *testing.T) {
 	assert.False(t, ok)
 }
 
-// An outage of one cluster leaves k9s running, shows in the header and title,
+// An outage of one cluster leaves bosun running, shows in the header and title,
 // and heals when the cluster is back.
 func TestClusterOutage(t *testing.T) {
 	t.Parallel()
@@ -126,14 +127,14 @@ func TestClusterOutage(t *testing.T) {
 	bravo := h.Cluster("bravo")
 
 	bravo.SetReachable(false)
-	h.WaitFor("(2/3 ready)", time.Minute)
+	h.WaitFor("(2/3)", time.Minute)
 	// The title names how many are down and how.
 	s := h.WaitFor(regexp.MustCompile(`2/3 · 1 (?:stale|offline)`), time.Minute)
 	assert.Contains(t, s, "web-alpha-1", "the healthy clusters keep their rows")
 	assert.Contains(t, s, "web-charlie-3")
 
 	bravo.SetReachable(true)
-	h.WaitFor("(3/3 ready)", time.Minute)
+	h.WaitFor("(3/3)", time.Minute)
 	h.WaitFor("live · 3/3")
 	h.WaitFor("web-bravo-1")
 }
@@ -167,7 +168,7 @@ const touchPlugin = `plugins:
 // A slow refresh keeps the rows of a cluster that went down for a long while,
 // stale, instead of dropping them. A cluster is Failed, rather than Degraded,
 // at its first failed health check.
-const slowRefresh = `k9s:
+const slowRefresh = `bosun:
   skipLatestRevCheck: true
   refreshRate: 30
   maxConnRetry: 1
@@ -196,7 +197,7 @@ func TestPluginOnRows(t *testing.T) {
 	h.WaitFor("web-charlie-3")
 	filterTo(h, "web-charlie-1", 1)
 	h.Cluster("charlie").SetReachable(false)
-	h.WaitFor("(2/3 ready)", time.Minute)
+	h.WaitFor("(2/3)", time.Minute)
 	h.WaitFor("web-charlie-1")
 	h.Press("Shift-T")
 	h.WaitFlash("plugin refused", "charlie", "is unreachable")

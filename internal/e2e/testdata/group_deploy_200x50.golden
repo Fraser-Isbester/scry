@@ -1,10 +1,4 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all       <ctrl-d>  Delete           <shift-j> Jump Owner      <r> Restart                                            ____  __ ________
- Current: alpha                                    <1> default   <d>       Describe         <l>       Logs            <s> Scale                                             |    |/  /   __   \_______
- K9r Rev: ~ver                                                   <shift-d> Drift            <shift-m> Logs Fleet      <f> Show PortForward                                  |       /\____    /\_  __ \
- CPU:     n/a                                                    <e>       Edit             <p>       Logs Previous   <w> Warp To Namespace                                 |    \   \  /    /  |  | \/
- MEM:     n/a                                                    <shift-g> Group Clusters   <shift-f> Port-Forward    <y> YAML                                              |____|\__ \/____/   |__|
-                                                                 <?>       Help             <z>       ReplicaSets                                                                    \/
-
+ BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
 ┌───────────────────────────────────────────────────────────────────────────────── deployments(default)[5] live · 3/3 ─────────────────────────────────────────────────────────────────────────────────┐
 │ NAME↑                                                        READY                        UP-TO-DATE                        AVAILABLE                         CLUSTERS AGE                           │
 │ api                                                            7/8                                 7                                7                                3 ~age                          │
@@ -45,5 +39,11 @@
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  <deployment>
+ deployment

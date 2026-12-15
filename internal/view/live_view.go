@@ -64,7 +64,7 @@ func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
 		maxRegions:    0,
 		cmdBuff:       model.NewFishBuff('/', model.FilterBuffer),
 		model:         m,
-		autoRefresh:   app.Config.K9s.LiveViewAutoRefresh,
+		autoRefresh:   app.Config.Bosun.LiveViewAutoRefresh,
 	}
 	v.AddItem(v.text, 0, 1, true)
 
@@ -90,7 +90,7 @@ func (v *LiveView) Init(_ context.Context) error {
 
 	v.app.Styles.AddListener(v)
 	v.StylesChanged(v.app.Styles)
-	v.setFullScreen(v.app.Config.K9s.UI.DefaultsToFullScreen)
+	v.setFullScreen(v.app.Config.Bosun.UI.DefaultsToFullScreen)
 
 	v.app.Prompt().SetModel(v.cmdBuff)
 	v.cmdBuff.AddListener(v)
@@ -460,7 +460,7 @@ func (v *LiveView) saveName() string {
 
 func (v *LiveView) saveCmd(*tcell.EventKey) *tcell.EventKey {
 	name := v.saveName()
-	if _, err := saveYAML(v.app.Config.K9s.ContextScreenDumpDir(), name, sanitizeEsc(v.text.GetText(true))); err != nil {
+	if _, err := saveYAML(v.app.Config.Bosun.ContextScreenDumpDir(), name, sanitizeEsc(v.text.GetText(true))); err != nil {
 		v.app.Flash().Err(err)
 	} else {
 		v.app.Flash().Infof("File %q saved successfully!", name)

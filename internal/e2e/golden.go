@@ -60,7 +60,7 @@ func Normalize(screen string) string {
 }
 
 // flashFaces start the flash line, which comes and goes on its own time.
-var flashFaces = []string{"😎", "😗", "😡"}
+var flashFaces = []string{"● ", "▲ ", "✖ "}
 
 func isFlash(line string) bool {
 	t := strings.TrimSpace(line)

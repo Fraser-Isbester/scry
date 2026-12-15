@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	emoHappy = "😎"
-	emoDoh   = "😗"
-	emoRed   = "😡"
+	glyphInfo = "●"
+	glyphWarn = "▲"
+	glyphErr  = "✖"
 )
 
 // Flash represents a flash message indicator.
@@ -33,7 +33,8 @@ func NewFlash(app *App) *Flash {
 		app:      app,
 		TextView: tview.NewTextView(),
 	}
-	f.SetTextColor(tcell.ColorAqua)
+	f.SetBackgroundColor(app.Styles.BgColor())
+	f.SetTextColor(app.Styles.Frame().Status.NewColor.Color())
 	f.SetDynamicColors(true)
 	f.SetTextAlign(tview.AlignCenter)
 	f.SetBorderPadding(0, 0, 1, 1)
@@ -73,8 +74,12 @@ func (f *Flash) SetMessage(m model.LevelMessage) {
 			f.Clear()
 			return
 		}
-		f.SetTextColor(flashColor(m.Level))
-		f.SetText(f.flashEmoji(m.Level) + " " + m.Text)
+		f.SetTextColor(f.flashColor(m.Level))
+		if glyph := f.flashGlyph(m.Level); glyph != "" {
+			f.SetText(glyph + " " + m.Text)
+		} else {
+			f.SetText(m.Text)
+		}
 	}
 
 	if f.testMode {
@@ -84,31 +89,30 @@ func (f *Flash) SetMessage(m model.LevelMessage) {
 	}
 }
 
-func (f *Flash) flashEmoji(l model.FlashLevel) string {
-	if f.app.Config.K9s.UI.NoIcons {
+func (f *Flash) flashGlyph(l model.FlashLevel) string {
+	if f.app.Config.Bosun.UI.NoIcons {
 		return ""
 	}
 	//nolint:exhaustive
 	switch l {
 	case model.FlashWarn:
-		return emoDoh
+		return glyphWarn
 	case model.FlashErr:
-		return emoRed
+		return glyphErr
 	default:
-		return emoHappy
+		return glyphInfo
 	}
 }
 
-// Helpers...
-
-func flashColor(l model.FlashLevel) tcell.Color {
+func (f *Flash) flashColor(l model.FlashLevel) tcell.Color {
+	status := f.app.Styles.Frame().Status
 	//nolint:exhaustive
 	switch l {
 	case model.FlashWarn:
-		return tcell.ColorOrange
+		return status.PendingColor.Color()
 	case model.FlashErr:
-		return tcell.ColorOrangeRed
+		return status.ErrorColor.Color()
 	default:
-		return tcell.ColorNavajoWhite
+		return status.NewColor.Color()
 	}
 }

@@ -1,6 +1,0 @@
-k9s:
-  agent:
-    provider: anthropic
-    model: test-model
-    apiKeyEnv: TEST_AGENT_KEY
-    apiKeyCommand: "pass show agent/key"

@@ -207,7 +207,7 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 							s.Logo().Warn("Bosun config reload failed!")
 						}
 					} else {
-						if err := c.Config.K9s.Reload(); err != nil {
+						if err := c.Config.Bosun.Reload(); err != nil {
 							slog.Error("Bosun context config reload failed", slogs.Error, err)
 							s.Flash().Warn("Context config reload failed. Check bosun logs!")
 							s.Logo().Warn("Context config reload failed!")
@@ -247,7 +247,7 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 
 func (c *Configurator) activeSkin() (string, bool) {
 	var skin string
-	if c.Config == nil || c.Config.K9s == nil {
+	if c.Config == nil || c.Config.Bosun == nil {
 		return skin, false
 	}
 
@@ -259,18 +259,18 @@ func (c *Configurator) activeSkin() (string, bool) {
 		}
 	}
 
-	if ct, err := c.Config.K9s.ActiveContext(); err == nil && ct.Skin != "" {
+	if ct, err := c.Config.Bosun.ActiveContext(); err == nil && ct.Skin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(ct.Skin)); err == nil {
 			skin = ct.Skin
 			slog.Debug("Loading context skin",
 				slogs.Skin, skin,
-				slogs.Context, c.Config.K9s.ActiveContextName(),
+				slogs.Context, c.Config.Bosun.ActiveContextName(),
 			)
 			return skin, true
 		}
 	}
 
-	if sk := c.Config.K9s.UI.Skin; sk != "" {
+	if sk := c.Config.Bosun.UI.Skin; sk != "" {
 		if _, err := os.Stat(config.SkinFileFromName(sk)); err == nil {
 			skin = sk
 			slog.Debug("Loading global skin", slogs.Skin, skin)
@@ -282,14 +282,14 @@ func (c *Configurator) activeSkin() (string, bool) {
 }
 
 func (c *Configurator) activeConfig() (cluster, contxt string, ok bool) {
-	if c.Config == nil || c.Config.K9s == nil {
+	if c.Config == nil || c.Config.Bosun == nil {
 		return
 	}
-	ct, err := c.Config.K9s.ActiveContext()
+	ct, err := c.Config.Bosun.ActiveContext()
 	if err != nil {
 		return
 	}
-	cluster, contxt = ct.GetClusterName(), c.Config.K9s.ActiveContextName()
+	cluster, contxt = ct.GetClusterName(), c.Config.Bosun.ActiveContextName()
 	if cluster != "" && contxt != "" {
 		ok = true
 	}
@@ -300,9 +300,9 @@ func (c *Configurator) activeConfig() (cluster, contxt string, ok bool) {
 // RefreshStyles load for skin configuration changes.
 func (c *Configurator) RefreshStyles(s synchronizer) {
 	s.UpdateClusterInfo()
-	if c.Config != nil && c.Config.K9s != nil {
+	if c.Config != nil && c.Config.Bosun != nil {
 		if l := s.Logo(); l != nil {
-			l.SetLogo(c.Config.K9s.Logo())
+			l.SetLogo(c.Config.Bosun.Logo())
 		}
 	}
 	if c.Styles == nil {
@@ -312,7 +312,7 @@ func (c *Configurator) RefreshStyles(s synchronizer) {
 }
 
 func (c *Configurator) loadSkinFile(synchronizer) {
-	invert := c.Config.K9s.IsInvert()
+	invert := c.Config.Bosun.IsInvert()
 	skin, ok := c.activeSkin()
 	if !ok {
 		slog.Debug("No custom skin found. Using stock skin")

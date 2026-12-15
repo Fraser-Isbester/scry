@@ -1,0 +1,28 @@
+/* Bosun - Kubernetes Ops Harness Theme Tokens (@retro_arcade_pixel) */
+:root {
+  /* Core Palette */
+  --bosun-yellow: #FFC21A;
+  --bosun-orange: #E25817;
+  --bosun-navy: #0B2034;
+  --bosun-navy-surface: #102A43;
+  --bosun-navy-elevated: #163854;
+  --bosun-teal: #176078;
+  --bosun-cyan: #34C8DA;
+
+  /* Semantic */
+  --bosun-bg: var(--bosun-navy);
+  --bosun-fg: #F0F4F8;
+  --bosun-fg-muted: #829AB1;
+  --bosun-status-ok: var(--bosun-cyan);
+  --bosun-status-warn: var(--bosun-yellow);
+  --bosun-status-err: var(--bosun-orange);
+
+  /* Typography */
+  --bosun-font-display: "Press Start 2P", "Silkscreen", monospace;
+  --bosun-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+
+  /* Pixel / Arcade Geometry */
+  --bosun-radius: 0px;
+  --bosun-border: 2px solid var(--bosun-teal);
+  --bosun-shadow: 4px 4px 0px #05111C;
+}

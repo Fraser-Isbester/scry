@@ -119,8 +119,8 @@ func TestAgentServerDefaults(t *testing.T) {
 	assert.Equal(t, 2*time.Minute, a.MCPServers[1].CallTimeout())
 }
 
-func TestK9sAgentConfig(t *testing.T) {
-	k := new(config.K9s)
+func TestBosunAgentConfig(t *testing.T) {
+	k := new(config.Bosun)
 	assert.Nil(t, k.AgentConfig())
 	require.NoError(t, k.AgentError())
 
@@ -144,8 +144,8 @@ func TestK9sAgentConfig(t *testing.T) {
 	assert.True(t, *k.Agent.Writes)
 }
 
-func TestK9sAgentValidateKeepsError(t *testing.T) {
-	k := mock.NewMockConfig(t).K9s
+func TestBosunAgentValidateKeepsError(t *testing.T) {
+	k := mock.NewMockConfig(t).Bosun
 	k.Agent = &config.Agent{Provider: "other", Model: "test-model"}
 	k.Validate(mock.NewMockConnection(), "", "")
 
@@ -159,9 +159,9 @@ func TestK9sAgentValidateKeepsError(t *testing.T) {
 	assert.Equal(t, config.DefaultAgentMaxSteps, k.AgentConfig().MaxSteps)
 }
 
-func TestK9sAgentMerge(t *testing.T) {
-	a := new(config.K9s)
-	b := new(config.K9s)
+func TestBosunAgentMerge(t *testing.T) {
+	a := new(config.Bosun)
+	b := new(config.Bosun)
 	a.Merge(b)
 	assert.Nil(t, a.Agent)
 
@@ -183,7 +183,7 @@ agent:
       command: /bin/true
       passEnv: [HOME]
 `
-	var k config.K9s
+	var k config.Bosun
 	require.NoError(t, yaml.Unmarshal([]byte(doc), &k))
 	require.NotNil(t, k.Agent)
 	assert.Equal(t, "pass show agent/key", k.Agent.APIKeyCommand)

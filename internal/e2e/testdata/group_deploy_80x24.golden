@@ -1,10 +1,4 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all
- Current: alpha                                    <1> default
- K9r Rev: ~ver
- CPU:     n/a
- MEM:     n/a
-
-
+ BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
 ┌───────────────────── deployments(default)[5] live · 3/3 ─────────────────────┐
 │ NAME↑                READY    UP-TO-DATE    AVAILABLE     CLUSTERS AGE       │
 │ api                    7/8             7            7            3 ~age      │
@@ -19,5 +13,11 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
-  <deployment>
+ deployment

@@ -43,7 +43,7 @@ func (k kubeResource) can(verb string) bool {
 }
 
 // resources lists what a cluster serves, discovering it first if needed.
-// Resources k9s makes up (pulses, helm, rbac views) are left out.
+// Resources bosun makes up (pulses, helm, rbac views) are left out.
 func resources(sess *fleet.Session) ([]kubeResource, error) {
 	list := func() []kubeResource {
 		meta := sess.Meta()

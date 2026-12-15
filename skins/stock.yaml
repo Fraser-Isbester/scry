@@ -1,91 +1,121 @@
 # -----------------------------------------------------------------------------
-# Stock skin
+# Bosun stock skin — dark navy canvas, restrained yellow/orange accents
 # -----------------------------------------------------------------------------
 
-# Skin...
-k9s:
+bosun:
   body:
-    fgColor: dodgerblue
-    bgColor: black
-    logoColor: orange
+    fgColor: "#f0f4f8"
+    bgColor: "#0b2034"
+    logoColor: "#34c8da"
+    logoColorMsg: "#0b2034"
+    logoColorInfo: "#34c8da"
+    logoColorWarn: "#ffc21a"
+    logoColorError: "#e25817"
   prompt:
-    fgColor: cadetblue
-    bgColor: black
-    suggestColor: dodgerblue
-  info:
-    fgColor: orange
-    sectionColor: white
-  dialog:
-    fgColor: dodgerblue
-    bgColor: black
-    buttonFgColor: black
-    buttonBgColor: dodgerblue
-    buttonFocusFgColor: white
-    buttonFocusBgColor: fuchsia
-    labelFgColor: fuchsia
-    fieldFgColor: dodgerblue
-  frame:
+    fgColor: "#f0f4f8"
+    bgColor: "#0b2034"
+    suggestColor: "#829ab1"
     border:
-      fgColor: dodgerblue
-      focusColor: aqua
-    menu:
-      fgColor: white
-      fgStyle: dim
-      keyColor: dodgerblue
-      numKeyColor: fuchsia
-    crumbs:
-      fgColor: black
-      bgColor: steelblue
-      activeColor: orange
-    status:
-      newColor: lightskyblue
-      modifyColor: greenyellow
-      addColor: white
-      errorColor: orangered
-      pendingColor: darkorange
-      highlightColor: aqua
-      killColor: mediumpurple
-      completedColor: gray
+      command: "#34c8da"
+      default: "#ffc21a"
+  help:
+    fgColor: "#f0f4f8"
+    bgColor: "#0b2034"
+    sectionColor: "#34c8da"
+    keyColor: "#829ab1"
+    numKeyColor: "#34c8da"
+  frame:
     title:
-      fgColor: aqua
-      highlightColor: fuchsia
-      counterColor: papayawhip
-      filterColor: steelblue
+      fgColor: "#f0f4f8"
+      bgColor: "#0b2034"
+      highlightColor: "#34c8da"
+      counterColor: "#829ab1"
+      filterColor: "#ffc21a"
+    border:
+      fgColor: "#176078"
+      focusColor: "#34c8da"
+    menu:
+      fgColor: "#829ab1"
+      keyColor: "#f0f4f8"
+      numKeyColor: "#34c8da"
+    crumbs:
+      fgColor: "#f0f4f8"
+      bgColor: "#102a43"
+      activeColor: "#163854"
+    status:
+      newColor: "#34c8da"
+      modifyColor: "#ffc21a"
+      addColor: "#34c8da"
+      pendingColor: "#ffc21a"
+      errorColor: "#e25817"
+      highlightColor: "#34c8da"
+      killColor: "#e25817"
+      completedColor: "#829ab1"
+  info:
+    sectionColor: "#f0f4f8"
+    fgColor: "#829ab1"
+    cpuColor: "#34c8da"
+    memColor: "#34c8da"
+    bosunRevColor: "#829ab1"
   views:
-    # Charts skins...
-    charts:
-      bgColor: black
-      defaultDialColors:
-        - linegreen
-        - orangered
-      defaultChartColors:
-        - linegreen
-        - orangered
     table:
-      fgColor: blue
-      bgColor: black
-      cursorFgColor: black
-      cursorBgColor: aqua
-      markColor: darkgoldenrod
+      fgColor: "#f0f4f8"
+      bgColor: "#0b2034"
+      cursorFgColor: "#0b2034"
+      cursorBgColor: "#ffc21a"
+      markColor: "#e25817"
       header:
-        fgColor: white
-        bgColor: black
-        sorterColor: orange
+        fgColor: "#829ab1"
+        bgColor: "#102a43"
+        sorterColor: "#ffc21a"
+        selectedSortColumnColor: "#f0f4f8"
     xray:
-      fgColor: blue
-      bgColor: black
-      cursorColor: aqua
-      graphicColor: darkgoldenrod
-      showIcons: false
+      fgColor: "#f0f4f8"
+      bgColor: "#0b2034"
+      cursorColor: "#163854"
+      cursorTextColor: "#f0f4f8"
+      graphicColor: "#176078"
+    charts:
+      bgColor: "#0b2034"
+      dialBgColor: "#0b2034"
+      chartBgColor: "#0b2034"
+      focusFgColor: "#0b2034"
+      focusBgColor: "#ffc21a"
+      defaultDialColors:
+        - "#34c8da"
+        - "#e25817"
+      defaultChartColors:
+        - "#34c8da"
+        - "#ffc21a"
+      resourceColors:
+        cpu:
+          - "#34c8da"
+          - "#176078"
+        mem:
+          - "#ffc21a"
+          - "#e25817"
     yaml:
-      keyColor: steelblue
-      colonColor: white
-      valueColor: papayawhip
+      keyColor: "#34c8da"
+      valueColor: "#f0f4f8"
+      colonColor: "#829ab1"
+    picker:
+      mainColor: "#f0f4f8"
+      focusColor: "#ffc21a"
+      shortcutColor: "#34c8da"
     logs:
-      fgColor: white
-      bgColor: black
+      fgColor: "#f0f4f8"
+      bgColor: "#0b2034"
       indicator:
-        fgColor: dodgerblue
-        bgColor: black
-        toggleOnColor: papayawhip
-        toggleOffColor: steelblue
+        fgColor: "#f0f4f8"
+        bgColor: "#102a43"
+        toggleOnColor: "#34c8da"
+        toggleOffColor: "#829ab1"
+  dialog:
+    fgColor: "#f0f4f8"
+    bgColor: "#102a43"
+    buttonFgColor: "#f0f4f8"
+    buttonBgColor: "#176078"
+    buttonFocusFgColor: "#0b2034"
+    buttonFocusBgColor: "#ffc21a"
+    labelFgColor: "#829ab1"
+    fieldFgColor: "#f0f4f8"

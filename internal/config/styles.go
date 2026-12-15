@@ -34,15 +34,18 @@ const (
 	TextStyleDim TextStyle = "dim"
 
 	// Default color palette values used to build the default skin.
-	colorBlack        = "black"
-	colorWhite        = "white"
-	colorAqua         = "aqua"
-	colorCadetBlue    = "cadetblue"
-	colorDodgerBlue   = "dodgerblue"
-	colorFuchsia      = "fuchsia"
-	colorGreen        = "green"
-	colorLightSkyBlue = "lightskyblue"
-	colorOrange       = "orange"
+	colorDeepNavy     = "#0b2034"
+	colorNavySurface  = "#102a43"
+	colorNavyElevated = "#163854"
+	colorOceanTeal    = "#176078"
+	colorElectricCyan = "#34c8da"
+	colorIceWhite     = "#f0f4f8"
+	colorSlateSteel   = "#829ab1"
+	colorGoldenYellow = "#ffc21a"
+	colorBurntOrange  = "#e25817"
+
+	// Shared named color used by threshold severity reporting.
+	colorGreen = "green"
 )
 
 // ToShortString returns a short string representation of the text style.
@@ -60,13 +63,13 @@ func (ts TextStyle) ToShortString() string {
 }
 
 type (
-	// Styles tracks K9s styling options.
+	// Styles tracks Bosun styling options.
 	Styles struct {
-		K9s       Style `json:"k9s" yaml:"k9s"`
+		Bosun     Style `json:"bosun" yaml:"bosun"`
 		listeners []StyleListener
 	}
 
-	// Style tracks K9s styles.
+	// Style tracks Bosun styles.
 	Style struct {
 		Body   Body   `json:"body" yaml:"body"`
 		Prompt Prompt `json:"prompt" yaml:"prompt"`
@@ -194,11 +197,11 @@ type (
 
 	// Info tracks info styles.
 	Info struct {
-		SectionColor Color `json:"sectionColor" yaml:"sectionColor"`
-		FgColor      Color `json:"fgColor" yaml:"fgColor"`
-		CPUColor     Color `json:"cpuColor" yaml:"cpuColor"`
-		MEMColor     Color `json:"memColor" yaml:"memColor"`
-		K9sRevColor  Color `json:"k9sRevColor" yaml:"k9sRevColor"`
+		SectionColor  Color `json:"sectionColor" yaml:"sectionColor"`
+		FgColor       Color `json:"fgColor" yaml:"fgColor"`
+		CPUColor      Color `json:"cpuColor" yaml:"cpuColor"`
+		MEMColor      Color `json:"memColor" yaml:"memColor"`
+		BosunRevColor Color `json:"bosunRevColor" yaml:"bosunRevColor"`
 	}
 
 	// Border tracks border styles.
@@ -276,42 +279,42 @@ func newStyle() Style {
 
 func newDialog() Dialog {
 	return Dialog{
-		FgColor:            colorCadetBlue,
-		BgColor:            colorBlack,
-		ButtonBgColor:      "darkslateblue",
-		ButtonFgColor:      colorBlack,
-		ButtonFocusBgColor: colorDodgerBlue,
-		ButtonFocusFgColor: colorBlack,
-		LabelFgColor:       colorWhite,
-		FieldFgColor:       colorWhite,
+		FgColor:            colorIceWhite,
+		BgColor:            colorNavySurface,
+		ButtonBgColor:      colorOceanTeal,
+		ButtonFgColor:      colorIceWhite,
+		ButtonFocusBgColor: colorGoldenYellow,
+		ButtonFocusFgColor: colorDeepNavy,
+		LabelFgColor:       colorSlateSteel,
+		FieldFgColor:       colorIceWhite,
 	}
 }
 
 func newPrompt() Prompt {
 	return Prompt{
-		FgColor:      colorCadetBlue,
-		BgColor:      colorBlack,
-		SuggestColor: colorDodgerBlue,
+		FgColor:      colorIceWhite,
+		BgColor:      colorDeepNavy,
+		SuggestColor: colorSlateSteel,
 		Border: PromptBorder{
-			DefaultColor: "seagreen",
-			CommandColor: colorAqua,
+			DefaultColor: colorGoldenYellow,
+			CommandColor: colorElectricCyan,
 		},
 	}
 }
 
 func newCharts() Charts {
 	return Charts{
-		BgColor:            colorBlack,
-		DialBgColor:        colorBlack,
-		ChartBgColor:       colorBlack,
-		DefaultDialColors:  Colors{Color("palegreen"), Color("orangered")},
-		DefaultChartColors: Colors{Color("palegreen"), Color("orangered")},
+		BgColor:            colorDeepNavy,
+		DialBgColor:        colorDeepNavy,
+		ChartBgColor:       colorDeepNavy,
+		DefaultDialColors:  Colors{Color(colorElectricCyan), Color(colorBurntOrange)},
+		DefaultChartColors: Colors{Color(colorElectricCyan), Color(colorGoldenYellow)},
 		ResourceColors: map[string]Colors{
-			CPU: {Color(colorDodgerBlue), Color("darkslateblue")},
-			MEM: {Color("yellow"), Color("goldenrod")},
+			CPU:   {Color(colorElectricCyan), Color(colorOceanTeal)},
+			"mem": {Color(colorGoldenYellow), Color(colorBurntOrange)},
 		},
-		FocusFgColor: colorWhite,
-		FocusBgColor: colorOrange,
+		FocusFgColor: colorDeepNavy,
+		FocusBgColor: colorGoldenYellow,
 	}
 }
 
@@ -338,142 +341,142 @@ func newFrame() Frame {
 
 func newHelp() Help {
 	return Help{
-		FgColor:      colorCadetBlue,
-		BgColor:      colorBlack,
-		SectionColor: colorGreen,
-		KeyColor:     colorDodgerBlue,
-		NumKeyColor:  colorFuchsia,
+		FgColor:      colorIceWhite,
+		BgColor:      colorDeepNavy,
+		SectionColor: colorElectricCyan,
+		KeyColor:     colorSlateSteel,
+		NumKeyColor:  colorElectricCyan,
 	}
 }
 
 func newBody() Body {
 	return Body{
-		FgColor:        colorCadetBlue,
-		BgColor:        colorBlack,
-		LogoColor:      colorOrange,
-		LogoColorMsg:   colorWhite,
-		LogoColorInfo:  colorGreen,
-		LogoColorWarn:  "mediumvioletred",
-		LogoColorError: "red",
+		FgColor:        colorIceWhite,
+		BgColor:        colorDeepNavy,
+		LogoColor:      colorElectricCyan,
+		LogoColorMsg:   colorDeepNavy,
+		LogoColorInfo:  colorElectricCyan,
+		LogoColorWarn:  colorGoldenYellow,
+		LogoColorError: colorBurntOrange,
 	}
 }
 
 func newStatus() Status {
 	return Status{
-		NewColor:       colorLightSkyBlue,
-		ModifyColor:    "greenyellow",
-		AddColor:       colorDodgerBlue,
-		PendingColor:   "darkorange",
-		ErrorColor:     "orangered",
-		HighlightColor: colorAqua,
-		KillColor:      "mediumpurple",
-		CompletedColor: "lightslategray",
+		NewColor:       colorElectricCyan,
+		ModifyColor:    colorGoldenYellow,
+		AddColor:       colorElectricCyan,
+		PendingColor:   colorGoldenYellow,
+		ErrorColor:     colorBurntOrange,
+		HighlightColor: colorElectricCyan,
+		KillColor:      colorBurntOrange,
+		CompletedColor: colorSlateSteel,
 	}
 }
 
 func newPicker() Picker {
 	return Picker{
-		MainColor:     colorWhite,
-		FocusColor:    colorAqua,
-		ShortcutColor: colorAqua,
+		MainColor:     colorIceWhite,
+		FocusColor:    colorGoldenYellow,
+		ShortcutColor: colorElectricCyan,
 	}
 }
 
 func newLog() Log {
 	return Log{
-		FgColor:   colorLightSkyBlue,
-		BgColor:   colorBlack,
+		FgColor:   colorIceWhite,
+		BgColor:   colorDeepNavy,
 		Indicator: newLogIndicator(),
 	}
 }
 
 func newLogIndicator() LogIndicator {
 	return LogIndicator{
-		FgColor:        colorDodgerBlue,
-		BgColor:        colorBlack,
-		ToggleOnColor:  "limegreen",
-		ToggleOffColor: "gray",
+		FgColor:        colorIceWhite,
+		BgColor:        colorNavySurface,
+		ToggleOnColor:  colorElectricCyan,
+		ToggleOffColor: colorSlateSteel,
 	}
 }
 
 func newYaml() Yaml {
 	return Yaml{
-		KeyColor:   "steelblue",
-		ColonColor: colorWhite,
-		ValueColor: "papayawhip",
+		KeyColor:   colorElectricCyan,
+		ColonColor: colorSlateSteel,
+		ValueColor: colorIceWhite,
 	}
 }
 
 func newTitle() Title {
 	return Title{
-		FgColor:        colorAqua,
-		BgColor:        colorBlack,
-		HighlightColor: colorFuchsia,
-		CounterColor:   "papayawhip",
-		FilterColor:    "seagreen",
+		FgColor:        colorIceWhite,
+		BgColor:        colorDeepNavy,
+		HighlightColor: colorElectricCyan,
+		CounterColor:   colorSlateSteel,
+		FilterColor:    colorGoldenYellow,
 	}
 }
 
 func newInfo() Info {
 	return Info{
-		SectionColor: colorWhite,
-		FgColor:      colorOrange,
-		CPUColor:     "lawngreen",
-		MEMColor:     "darkturquoise",
-		K9sRevColor:  colorAqua,
+		SectionColor:  colorIceWhite,
+		FgColor:       colorSlateSteel,
+		CPUColor:      colorElectricCyan,
+		MEMColor:      colorElectricCyan,
+		BosunRevColor: colorSlateSteel,
 	}
 }
 
 func newXray() Xray {
 	return Xray{
-		FgColor:         colorAqua,
-		BgColor:         colorBlack,
-		CursorColor:     colorDodgerBlue,
-		CursorTextColor: colorBlack,
-		GraphicColor:    colorCadetBlue,
+		FgColor:         colorIceWhite,
+		BgColor:         colorDeepNavy,
+		CursorColor:     colorNavyElevated,
+		CursorTextColor: colorIceWhite,
+		GraphicColor:    colorOceanTeal,
 	}
 }
 
 func newTable() Table {
 	return Table{
-		FgColor:       colorAqua,
-		BgColor:       colorBlack,
-		CursorFgColor: colorBlack,
-		CursorBgColor: colorAqua,
-		MarkColor:     "palegreen",
+		FgColor:       colorIceWhite,
+		BgColor:       colorDeepNavy,
+		CursorFgColor: colorDeepNavy,
+		CursorBgColor: colorGoldenYellow,
+		MarkColor:     colorBurntOrange,
 		Header:        newTableHeader(),
 	}
 }
 
 func newTableHeader() TableHeader {
 	return TableHeader{
-		FgColor:                 colorWhite,
-		BgColor:                 colorBlack,
-		SorterColor:             colorAqua,
-		SelectedSortColumnColor: colorLightSkyBlue,
+		FgColor:                 colorSlateSteel,
+		BgColor:                 colorNavySurface,
+		SorterColor:             colorGoldenYellow,
+		SelectedSortColumnColor: colorIceWhite,
 	}
 }
 
 func newCrumb() Crumb {
 	return Crumb{
-		FgColor:     colorBlack,
-		BgColor:     colorAqua,
-		ActiveColor: colorOrange,
+		FgColor:     colorIceWhite,
+		BgColor:     colorNavySurface,
+		ActiveColor: colorNavyElevated,
 	}
 }
 
 func newBorder() Border {
 	return Border{
-		FgColor:    colorDodgerBlue,
-		FocusColor: colorLightSkyBlue,
+		FgColor:    colorOceanTeal,
+		FocusColor: colorElectricCyan,
 	}
 }
 
 func newMenu() Menu {
 	return Menu{
-		FgColor:     colorWhite,
-		KeyColor:    colorDodgerBlue,
-		NumKeyColor: colorFuchsia,
+		FgColor:     colorSlateSteel,
+		KeyColor:    colorIceWhite,
+		NumKeyColor: colorElectricCyan,
 	}
 }
 
@@ -485,17 +488,17 @@ func NewStyles() *Styles {
 	}
 
 	return &Styles{
-		K9s: newStyle(),
+		Bosun: newStyle(),
 	}
 }
 
 // Reset resets styles.
 func (s *Styles) Reset(invert bool) {
 	if err := yaml.Unmarshal(stockSkinTpl, s); err != nil {
-		s.K9s = newStyle()
+		s.Bosun = newStyle()
 	}
 	if invert {
-		s.K9s.Invert()
+		s.Bosun.Invert()
 	}
 }
 
@@ -537,17 +540,17 @@ func (s *Styles) fireStylesChanged() {
 
 // Body returns body styles.
 func (s *Styles) Body() Body {
-	return s.K9s.Body
+	return s.Bosun.Body
 }
 
 // Prompt returns prompt styles.
 func (s *Styles) Prompt() Prompt {
-	return s.K9s.Prompt
+	return s.Bosun.Prompt
 }
 
 // Frame returns frame styles.
 func (s *Styles) Frame() Frame {
-	return s.K9s.Frame
+	return s.Bosun.Frame
 }
 
 // Crumb returns crumb styles.
@@ -562,27 +565,27 @@ func (s *Styles) Title() Title {
 
 // Charts returns charts styles.
 func (s *Styles) Charts() Charts {
-	return s.K9s.Views.Charts
+	return s.Bosun.Views.Charts
 }
 
 // Dialog returns dialog styles.
 func (s *Styles) Dialog() Dialog {
-	return s.K9s.Dialog
+	return s.Bosun.Dialog
 }
 
 // Table returns table styles.
 func (s *Styles) Table() Table {
-	return s.K9s.Views.Table
+	return s.Bosun.Views.Table
 }
 
 // Xray returns xray styles.
 func (s *Styles) Xray() Xray {
-	return s.K9s.Views.Xray
+	return s.Bosun.Views.Xray
 }
 
 // Views returns views styles.
 func (s *Styles) Views() Views {
-	return s.K9s.Views
+	return s.Bosun.Views
 }
 
 // Invert inverts all colors in the Style.
@@ -698,7 +701,7 @@ func (i *Info) Invert() {
 	i.FgColor = i.FgColor.InvertColor()
 	i.CPUColor = i.CPUColor.InvertColor()
 	i.MEMColor = i.MEMColor.InvertColor()
-	i.K9sRevColor = i.K9sRevColor.InvertColor()
+	i.BosunRevColor = i.BosunRevColor.InvertColor()
 }
 
 // Invert inverts all colors in Views.
@@ -781,7 +784,7 @@ func (l *LogIndicator) Invert() {
 	l.ToggleOffColor = l.ToggleOffColor.InvertColor()
 }
 
-// Load K9s configuration from file.
+// Load Bosun configuration from file.
 func (s *Styles) Load(path string, invert bool) error {
 	bb, err := os.ReadFile(path)
 	if err != nil {
@@ -795,7 +798,7 @@ func (s *Styles) Load(path string, invert bool) error {
 	}
 
 	if invert {
-		s.K9s.Invert()
+		s.Bosun.Invert()
 	}
 
 	return nil
@@ -807,8 +810,8 @@ func (s *Styles) Update() {
 	tview.Styles.ContrastBackgroundColor = s.BgColor()
 	tview.Styles.MoreContrastBackgroundColor = s.BgColor()
 	tview.Styles.PrimaryTextColor = s.FgColor()
-	tview.Styles.BorderColor = s.K9s.Frame.Border.FgColor.Color()
-	tview.Styles.FocusColor = s.K9s.Frame.Border.FocusColor.Color()
+	tview.Styles.BorderColor = s.Bosun.Frame.Border.FgColor.Color()
+	tview.Styles.FocusColor = s.Bosun.Frame.Border.FocusColor.Color()
 	tview.Styles.TitleColor = s.FgColor()
 	tview.Styles.GraphicsColor = s.FgColor()
 	tview.Styles.SecondaryTextColor = s.FgColor()

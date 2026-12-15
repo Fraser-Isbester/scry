@@ -126,16 +126,16 @@ func TestValidateSkin(t *testing.T) {
 	}
 }
 
-func TestValidateK9s(t *testing.T) {
+func TestValidateBosun(t *testing.T) {
 	uu := map[string]struct {
 		f   string
 		err string
 	}{
 		"happy": {
-			f: "testdata/k9s/cool.yaml",
+			f: "testdata/bosun/cool.yaml",
 		},
 		"toast": {
-			f:   "testdata/k9s/toast.yaml",
+			f:   "testdata/bosun/toast.yaml",
 			err: `Additional property shellPods is not allowed`,
 		},
 	}
@@ -146,51 +146,51 @@ func TestValidateK9s(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			bb, err := os.ReadFile(u.f)
 			require.NoError(t, err)
-			if err := v.Validate(json.K9sSchema, bb); err != nil {
+			if err := v.Validate(json.BosunSchema, bb); err != nil {
 				assert.Equal(t, u.err, err.Error())
 			}
 		})
 	}
 }
 
-func TestValidateK9sFleets(t *testing.T) {
+func TestValidateBosunFleets(t *testing.T) {
 	uu := map[string]struct {
 		f   string
 		err string
 	}{
 		"happy": {
-			f: "testdata/k9s/fleets.yaml",
+			f: "testdata/bosun/fleets.yaml",
 		},
 		"no-contexts": {
-			f:   "testdata/k9s/fleets_no_contexts.yaml",
+			f:   "testdata/bosun/fleets_no_contexts.yaml",
 			err: "contexts is required",
 		},
 		"empty-contexts": {
-			f:   "testdata/k9s/fleets_empty_contexts.yaml",
+			f:   "testdata/bosun/fleets_empty_contexts.yaml",
 			err: "Array must have at least 1 items",
 		},
 		"dup-contexts": {
-			f:   "testdata/k9s/fleets_dup_contexts.yaml",
+			f:   "testdata/bosun/fleets_dup_contexts.yaml",
 			err: "must be unique",
 		},
 		"blank-context": {
-			f:   "testdata/k9s/fleets_blank_context.yaml",
+			f:   "testdata/bosun/fleets_blank_context.yaml",
 			err: "String length must be greater than or equal to 1",
 		},
 		"empty-name": {
-			f:   "testdata/k9s/fleets_empty_name.yaml",
+			f:   "testdata/bosun/fleets_empty_name.yaml",
 			err: "String length must be greater than or equal to 1",
 		},
 		"bad-alias": {
-			f:   "testdata/k9s/fleets_bad_alias.yaml",
+			f:   "testdata/bosun/fleets_bad_alias.yaml",
 			err: "Invalid type. Expected: string, given: integer",
 		},
 		"bad-colors": {
-			f:   "testdata/k9s/fleets_bad_colors.yaml",
+			f:   "testdata/bosun/fleets_bad_colors.yaml",
 			err: "Invalid type. Expected: object, given: array",
 		},
 		"extra-key": {
-			f:   "testdata/k9s/fleets_extra_key.yaml",
+			f:   "testdata/bosun/fleets_extra_key.yaml",
 			err: "Additional property members is not allowed",
 		},
 	}
@@ -201,7 +201,7 @@ func TestValidateK9sFleets(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			bb, err := os.ReadFile(u.f)
 			require.NoError(t, err)
-			err = v.Validate(json.K9sSchema, bb)
+			err = v.Validate(json.BosunSchema, bb)
 			if u.err == "" {
 				require.NoError(t, err)
 				return
@@ -299,7 +299,7 @@ columns is required`,
 }
 
 func TestValidateSkinStatusAddColorType(t *testing.T) {
-	bb := []byte("k9s:\n  frame:\n    status:\n      addColor: 1\n")
+	bb := []byte("bosun:\n  frame:\n    status:\n      addColor: 1\n")
 
 	err := json.NewValidator().Validate(json.SkinSchema, bb)
 	require.Error(t, err)
@@ -308,11 +308,11 @@ func TestValidateSkinStatusAddColorType(t *testing.T) {
 
 func TestValidateSkinViewsTypes(t *testing.T) {
 	uu := map[string]string{
-		"table":  "k9s:\n  views:\n    table:\n      fgColor: 1\n",
-		"header": "k9s:\n  views:\n    table:\n      header:\n        sorterColor: 1\n",
-		"xray":   "k9s:\n  views:\n    xray:\n      cursorColor: 1\n",
-		"yaml":   "k9s:\n  views:\n    yaml:\n      keyColor: 1\n",
-		"logs":   "k9s:\n  views:\n    logs:\n      indicator:\n        toggleOnColor: 1\n",
+		"table":  "bosun:\n  views:\n    table:\n      fgColor: 1\n",
+		"header": "bosun:\n  views:\n    table:\n      header:\n        sorterColor: 1\n",
+		"xray":   "bosun:\n  views:\n    xray:\n      cursorColor: 1\n",
+		"yaml":   "bosun:\n  views:\n    yaml:\n      keyColor: 1\n",
+		"logs":   "bosun:\n  views:\n    logs:\n      indicator:\n        toggleOnColor: 1\n",
 	}
 
 	for k, raw := range uu {

@@ -83,7 +83,7 @@ func newWireEnv(t *testing.T, withAgent bool) *wireEnv {
 	t.Helper()
 	cfg := mock.NewMockConfig(t)
 	if withAgent {
-		cfg.K9s.Agent = &config.Agent{Provider: config.AgentProviderAnthropic, Model: "m"}
+		cfg.Bosun.Agent = &config.Agent{Provider: config.AgentProviderAnthropic, Model: "m"}
 	}
 	e := &wireEnv{t: t, conv: agenttest.NewConversation(testInfo()), pump: newPump()}
 	a := NewApp(cfg)

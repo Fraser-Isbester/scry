@@ -54,14 +54,14 @@ func TestIsReadOnlyFor(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
-			_, err := cfg.K9s.ActivateContext("ct-1-1")
+			_, err := cfg.Bosun.ActivateContext("ct-1-1")
 			require.NoError(t, err)
-			cfg.K9s.ReadOnly = u.global
+			cfg.Bosun.ReadOnly = u.global
 			if u.ctxRO != nil {
 				saveContextRO(t, "ct-1-2", u.ctxRO)
 			}
 			if u.cli != nil {
-				cfg.K9s.Override(u.cli)
+				cfg.Bosun.Override(u.cli)
 			}
 
 			assert.Equal(t, u.expected, cfg.IsReadOnlyFor(u.other))
@@ -71,7 +71,7 @@ func TestIsReadOnlyFor(t *testing.T) {
 
 func TestIsReadOnlyForDoesNotGenerate(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	_, err := cfg.K9s.ActivateContext("ct-1-1")
+	_, err := cfg.Bosun.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 
 	assert.False(t, cfg.IsReadOnlyFor("ct-1-3"))

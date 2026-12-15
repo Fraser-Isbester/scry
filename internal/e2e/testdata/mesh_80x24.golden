@@ -1,10 +1,4 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <?> Help
- Current: alpha
- K9r Rev: ~ver
- CPU:     n/a
- MEM:     n/a
-
-
+ BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
 ┌──────────────────────────────── mesh(all)[3] ────────────────────────────────┐
 │ CLUSTER↑  HEALTH EW  PEERS NETWORK      ISTIO              REGION            │
 │ alpha     live   ok  0     net-alpha    1.22.3 (default)   us-east-1         │
@@ -19,5 +13,11 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
-  <mesh>
+ mesh

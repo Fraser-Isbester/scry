@@ -20,9 +20,9 @@ func TestNewMenu(t *testing.T) {
 		{Mnemonic: "0", Description: "zero", Visible: true},
 	})
 
-	assert.Equal(t, " [#ff00ff:-:b]<0> [#ffffff:-:d]zero ", v.GetCell(0, 0).Text)
-	assert.Equal(t, " [#1e90ff:-:b]<a> [#ffffff:-:d]bleeA ", v.GetCell(0, 1).Text)
-	assert.Equal(t, " [#1e90ff:-:b]<b> [#ffffff:-:d]bleeB ", v.GetCell(1, 1).Text)
+	assert.Equal(t, " [#34c8da:-:b]<0> [#829ab1:-:d]zero ", v.GetCell(0, 0).Text)
+	assert.Equal(t, " [#f0f4f8:-:b]<a> [#829ab1:-:d]bleeA ", v.GetCell(0, 1).Text)
+	assert.Equal(t, " [#f0f4f8:-:b]<b> [#829ab1:-:d]bleeB ", v.GetCell(1, 1).Text)
 }
 
 func TestMenuPin(t *testing.T) {

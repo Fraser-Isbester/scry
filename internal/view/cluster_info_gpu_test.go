@@ -38,7 +38,8 @@ func TestClusterInfoFleetGPU(t *testing.T) {
 	t.Run("idle GPUs are told, in color", func(t *testing.T) {
 		curr.Fleet.GPU = &model.GPUMeta{Alloc: 37, Total: 64, Util: 41, UtilKnown: true, Idle: 9, IdleKnown: true, Reporting: 3}
 		ci.render(prev, curr)
-		assert.Equal(t, "GPU:|alloc 37/64 · util 41% · [mediumvioletred::b]9 idle[-::-]", texts(ci)[5])
+		pendingCol := ci.styles.Frame().Status.PendingColor.String()
+		assert.Equal(t, "GPU:|alloc 37/64 · util 41% · ["+pendingCol+"::b]9 idle[-::-]", texts(ci)[5])
 	})
 
 	t.Run("not every cluster told", func(t *testing.T) {
@@ -103,7 +104,7 @@ func headerMeta(t *testing.T, e *fleetEnv) *model.ClusterMeta {
 	t.Helper()
 
 	a := e.app
-	a.Config.K9s.SkipLatestRevCheck = true
+	a.Config.Bosun.SkipLatestRevCheck = true
 	l := new(metaListener)
 	a.clusterModel.AddListener(l)
 	a.clusterModel.SetFleetSource(a.headerFleetView)
@@ -126,7 +127,7 @@ func TestHeaderGPUOfFleet(t *testing.T) {
 
 	t.Run("a cluster that is down is not counted, and said so", func(t *testing.T) {
 		e.clusters["gamma"].SetReachable(false)
-		for range int(e.app.Config.K9s.MaxConnRetry) + 1 {
+		for range int(e.app.Config.Bosun.MaxConnRetry) + 1 {
 			e.app.checkFleet(t.Context())
 		}
 		meta := headerMeta(t, e)

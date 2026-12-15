@@ -71,14 +71,14 @@ func bindProm(a *App, ctxs, noFallback []string) {
 	for _, c := range noFallback {
 		m.Contexts[c] = &data.MetricsBinding{Source: "pn"}
 	}
-	a.Config.K9s.Metrics = m
+	a.Config.Bosun.Metrics = m
 	a.applyMetricsSpecs()
 }
 
 func fleetHeaderOf(t *testing.T, a *App) (*ClusterInfo, *metaListener) {
 	t.Helper()
 
-	a.Config.K9s.SkipLatestRevCheck = true
+	a.Config.Bosun.SkipLatestRevCheck = true
 	l := new(metaListener)
 	a.clusterModel.AddListener(l)
 	a.clusterModel.SetFleetSource(a.fleetView)
@@ -128,7 +128,7 @@ func TestFleetHeaderCountsEveryKindOfSource(t *testing.T) {
 	prev, _ := singleMeta()
 	ci.render(prev, meta)
 	got := texts(ci)
-	require.Len(t, got, 6, "fleet, current context, k9s, cpu, mem, metrics")
+	require.Len(t, got, 6, "fleet, current context, bosun, cpu, mem, metrics")
 	assert.Contains(t, got[3], "37%")
 	assert.Contains(t, got[3], "(2/3)", "how many members the figure is about")
 	assert.Contains(t, got[4], "(2/3)")

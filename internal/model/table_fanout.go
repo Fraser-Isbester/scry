@@ -151,7 +151,7 @@ func (t *Table) ClusterStatuses() []ClusterStatus {
 }
 
 // IsClusterResource returns true if gvr is listed from the Kubernetes API, or
-// from what each cluster's session holds. Other resources k9s makes up
+// from what each cluster's session holds. Other resources bosun makes up
 // (contexts, aliases, helm...) are tagged as such in the resource metadata and
 // can't be merged across clusters.
 func IsClusterResource(gvr *client.GVR) bool {

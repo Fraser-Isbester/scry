@@ -47,7 +47,7 @@ func NewApp(cfg *config.Config, _ string) *App {
 	a.views = map[string]tview.Primitive{
 		"menu":   NewMenu(a.Styles),
 		"logo":   NewLogo(a.Styles),
-		"prompt": NewPrompt(&a, a.Config.K9s.UI.NoIcons, a.Styles),
+		"prompt": NewPrompt(&a, a.Config.Bosun.UI.NoIcons, a.Styles),
 		"crumbs": NewCrumbs(a.Styles),
 	}
 
@@ -61,7 +61,7 @@ func (a *App) Init() {
 	a.cmdBuff.AddListener(a)
 	a.Styles.AddListener(a)
 
-	a.SetRoot(a.Main, true).EnableMouse(a.Config.K9s.UI.EnableMouse)
+	a.SetRoot(a.Main, true).EnableMouse(a.Config.Bosun.UI.EnableMouse)
 	a.SetBeforeDrawFunc(func(screen tcell.Screen) bool {
 		w, _ := screen.Size()
 		a.screenW.Store(int32(w))
@@ -148,7 +148,7 @@ func (a *App) StylesChanged(s *config.Styles) {
 	a.Main.SetBackgroundColor(s.BgColor())
 	if f, ok := a.Main.GetPrimitive("main").(*tview.Flex); ok {
 		f.SetBackgroundColor(s.BgColor())
-		if !a.Config.K9s.IsHeadless() {
+		if !a.Config.Bosun.IsHeadless() {
 			if h, ok := f.ItemAt(0).(*tview.Flex); ok {
 				h.SetBackgroundColor(s.BgColor())
 			} else {

@@ -222,8 +222,8 @@ func useFleet(app *App, sel config.FleetSelection) (err error) {
 		}()
 	}
 
-	app.Config.K9s.ToggleContextSwitch(true)
-	defer app.Config.K9s.ToggleContextSwitch(false)
+	app.Config.Bosun.ToggleContextSwitch(true)
+	defer app.Config.Bosun.ToggleContextSwitch(false)
 
 	// Save config prior to context switch...
 	if err := app.Config.Save(true); err != nil {

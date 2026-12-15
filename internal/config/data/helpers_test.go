@@ -71,7 +71,7 @@ func TestHelperInList(t *testing.T) {
 func TestEnsureDirPathNone(t *testing.T) {
 	const mod = 0744
 
-	dir := filepath.Join(t.TempDir(), "k9s-test")
+	dir := filepath.Join(t.TempDir(), "bosun-test")
 	_ = os.Remove(dir)
 
 	path := filepath.Join(dir, "duh.yaml")
@@ -107,7 +107,7 @@ func TestSaveYAML(t *testing.T) {
 
 func TestEnsureDirPathNoOpt(t *testing.T) {
 	var mod os.FileMode = 0744
-	dir := filepath.Join(t.TempDir(), "k9s-test")
+	dir := filepath.Join(t.TempDir(), "bosun-test")
 	require.NoError(t, os.RemoveAll(dir))
 	require.NoError(t, os.Mkdir(dir, mod))
 

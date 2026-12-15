@@ -35,7 +35,7 @@ follows is what to check in review.
   steps and what runs between them.
 - Do not report style that the linter owns, naming preferences, or missing
   comments.
-- Config keys and cluster-side identifiers that read `k9s` are intentional. Do
-  not ask for them to be renamed.
+- Config keys and cluster-side identifiers use Bosun naming (`bosun:`,
+  `bosun.io/*`, `bosun-agent`).
 - Do not name or link the project this one grew out of; it is "the base
   project".

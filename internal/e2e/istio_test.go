@@ -72,7 +72,7 @@ func TestFleetLook80x24(t *testing.T) {
 		Cols: 80, Rows: 24, Seed: seedWorkloads,
 	})
 
-	h.WaitFor("(3/3 ready)", time.Minute)
+	h.WaitFor("(3/3)", time.Minute)
 	s := h.WaitFor("web-charlie-3")
 	require.Contains(t, s, "CLUSTER")
 	h.Golden("fleet_80x24")

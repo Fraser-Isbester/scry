@@ -16,7 +16,7 @@ import (
 
 const (
 	defaultPrompt = "%c%c [::b]%s"
-	defaultSpacer = 4
+	defaultSpacer = 3
 )
 
 var (
@@ -97,9 +97,6 @@ func NewPrompt(app *App, noIcons bool, styles *config.Styles) *Prompt {
 		noIcons:  noIcons,
 		TextView: tview.NewTextView(),
 		spacer:   defaultSpacer,
-	}
-	if noIcons {
-		p.spacer--
 	}
 	p.SetWordWrap(true)
 	p.SetWrap(true)
@@ -195,8 +192,8 @@ func (p *Prompt) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 // StylesChanged notifies skin changed.
 func (p *Prompt) StylesChanged(s *config.Styles) {
 	p.styles = s
-	p.SetBackgroundColor(s.K9s.Prompt.BgColor.Color())
-	p.SetTextColor(s.K9s.Prompt.FgColor.Color())
+	p.SetBackgroundColor(s.Bosun.Prompt.BgColor.Color())
+	p.SetTextColor(s.Bosun.Prompt.FgColor.Color())
 }
 
 // InCmdMode returns true if command is active, false otherwise.
@@ -291,9 +288,9 @@ func (p *Prompt) prefixesFor(k model.BufferKind) (ic, prefix rune) {
 	//nolint:exhaustive
 	switch k {
 	case model.CommandBuffer:
-		return '🐶', '>'
+		return '›', ':'
 	default:
-		return '🐩', '/'
+		return '›', '/'
 	}
 }
 

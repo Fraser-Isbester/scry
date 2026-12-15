@@ -1,5 +1,5 @@
 language: go
-go_import_path: github.com/derailed/k9s
+go_import_path: github.com/fraser-isbester/bosun
 go:
   - "1.23"
 

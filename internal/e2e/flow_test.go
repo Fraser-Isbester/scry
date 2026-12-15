@@ -22,7 +22,7 @@ import (
 // flowConfig binds alpha and bravo to a Prometheus behind the API server, and
 // samples every second. charlie has no source. A source that fails is given up
 // on after two seconds, so that a lane goes to no data within a test.
-const flowConfig = `k9s:
+const flowConfig = `bosun:
   skipLatestRevCheck: true
   refreshRate: 1
   metrics:

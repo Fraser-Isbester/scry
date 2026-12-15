@@ -3,8 +3,8 @@
 # -----------------------------------------------------------------------------
 
 # Skin...
-k9s:
-  # General K9s styles
+bosun:
+  # General Bosun styles
   body:
     fgColor: "#97979b"
     bgColor: "#282a36"

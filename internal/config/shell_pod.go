@@ -12,7 +12,7 @@ const defaultDockerShellImage = "busybox:1.37.0"
 // Limits represents resource limits.
 type Limits map[v1.ResourceName]string
 
-// ShellPod represents k9s shell configuration.
+// ShellPod represents bosun shell configuration.
 type ShellPod struct {
 	Image            string                    `json:"image" yaml:"image"`
 	Command          []string                  `json:"command,omitempty" yaml:"command,omitempty"`

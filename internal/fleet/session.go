@@ -19,7 +19,7 @@ import (
 // For now it equals the kube context name.
 type ClusterName string
 
-// Session bundles everything k9s knows about one cluster: its connection, the
+// Session bundles everything bosun knows about one cluster: its connection, the
 // informer factory feeding on it, the resource metadata discovered on it and
 // its health.
 //

@@ -1,7 +1,38 @@
-# Skin Gallery
+# Bosun Skins
 
-## Index
+Bosun ships with a built-in dark-navy default skin ([`skins/bosun.yaml`](skins/bosun.yaml)), grounded in the design tokens defined in [`assets/design/DESIGN.md`](assets/design/DESIGN.md).
 
+## Using a skin
+
+1. Copy a skin file from [`skins/`](skins/) into `$XDG_CONFIG_HOME/bosun/skins/` (default `~/.config/bosun/skins/`).
+2. Select it in `$XDG_CONFIG_HOME/bosun/config.yaml` under the `bosun:` root key:
+
+```yaml
+bosun:
+  ui:
+    skin: bosun
+```
+
+You can also override the skin per context in `$XDG_DATA_HOME/bosun/clusters/<cluster>/<context>/config.yaml` (`bosun.skin`), or for a single session via `BOSUN_SKIN=<name>`.
+
+Every skin file uses `bosun:` as its root key. See [`skins/bosun.yaml`](skins/bosun.yaml) for the complete reference schema.
+
+## Default Palette (`bosun`)
+
+| Role | Name | Hex | Usage |
+| :--- | :--- | :--- | :--- |
+| Background | Deep Navy | `#0B2034` | Primary canvas background |
+| Surface | Navy Surface | `#102A43` | Table headers, Bridge Bar, dialogs, crumbs |
+| Accent | Ocean Teal | `#176078` | Inactive borders, secondary accents |
+| Highlight / Info | Electric Cyan | `#34C8DA` | Active borders, healthy states, YAML keys, telemetry |
+| Text Primary | Ice White | `#F0F4F8` | Primary readable text |
+| Text Muted | Slate Steel | `#829AB1` | Metadata, timestamps, completed states, hints |
+| Attention | Golden Yellow | `#FFC21A` | Active focus, active sort, warnings, pending states |
+| Alert | Burnt Orange | `#E25817` | Errors, marks, destructive actions |
+
+## Gallery
+
+- [bosun](#bosun) (default)
 - [911](#911)
 - [axual](#axual)
 - [black-and-wtf](#black-and-wtf)
@@ -46,6 +77,10 @@
 - [stock](#stock)
 - [transparent](#transparent)
 - [vercel](#vercel)
+
+## bosun
+
+[`bosun.yaml`](skins/bosun.yaml) — Built-in default dark-navy skin. See [`assets/design/DESIGN.md`](assets/design/DESIGN.md) for the full design system.
 
 ## 911
 

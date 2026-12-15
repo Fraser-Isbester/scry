@@ -24,13 +24,13 @@ func TestCmdNew(t *testing.T) {
 			mode:   ':',
 			noIcon: true,
 			kind:   model.CommandBuffer,
-			e:      " > [::b]blee\n",
+			e:      " : [::b]blee\n",
 		},
 
 		"cmd-ic": {
 			mode: ':',
 			kind: model.CommandBuffer,
-			e:    "🐶> [::b]blee\n",
+			e:    "›: [::b]blee\n",
 		},
 
 		"search": {
@@ -43,7 +43,7 @@ func TestCmdNew(t *testing.T) {
 		"search-ic": {
 			mode: '/',
 			kind: model.FilterBuffer,
-			e:    "🐩/ [::b]blee\n",
+			e:    "›/ [::b]blee\n",
 		},
 	}
 
@@ -145,7 +145,7 @@ func TestPromptStyleChanged(t *testing.T) {
 	app := ui.App{}
 	styles := config.NewStyles()
 	newStyles := config.NewStyles()
-	newStyles.K9s.Prompt.Border = config.PromptBorder{
+	newStyles.Bosun.Prompt.Border = config.PromptBorder{
 		DefaultColor: "green",
 		CommandColor: "yellow",
 	}

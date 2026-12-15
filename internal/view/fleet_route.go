@@ -116,7 +116,7 @@ func (a *App) ref(path string) (rowRef, error) {
 		if cluster == "" && errors.Is(err, errNoSession) && a.factory != nil {
 			return rowRef{
 				Path:    plain,
-				Context: a.Config.K9s.ActiveContextName(),
+				Context: a.Config.Bosun.ActiveContextName(),
 				Factory: a.factory,
 				Conn:    a.Conn(),
 			}, nil

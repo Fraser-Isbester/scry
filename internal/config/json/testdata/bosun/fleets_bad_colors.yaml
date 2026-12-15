@@ -1,0 +1,5 @@
+bosun:
+  fleets:
+    prod:
+      contexts: [a]
+      colors: [red]

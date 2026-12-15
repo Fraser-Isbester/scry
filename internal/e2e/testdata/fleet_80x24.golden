@@ -1,10 +1,4 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all
- Current: alpha                                    <1> default
- K9r Rev: ~ver
- CPU:     n/a
- MEM:     n/a
-
-
+ BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
 ┌──────────────────────── pods(default)[9] live · 3/3 ─────────────────────────┐
 │ NAME↑          PF READY STATUS   RESTARTS IP        NODE    CLUSTER   AGE    │
 │ web-alpha-1    ●  1/1   Running         0 10.0.0.1  node-1  alpha     ~age   │
@@ -19,5 +13,11 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
-  <pod>
+ pod

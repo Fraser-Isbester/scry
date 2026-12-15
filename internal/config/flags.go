@@ -12,9 +12,16 @@ const (
 
 	// DefaultCommand represents the default command to run.
 	DefaultCommand = ""
+
+	// DefaultHeadless turns the expanded 7-row header off by default in favor of
+	// the compact 1-row bridge bar.
+	DefaultHeadless = true
+
+	// DefaultSplashless skips the startup splash screen by default.
+	DefaultSplashless = true
 )
 
-// Flags represents K9s configuration flags.
+// Flags represents Bosun configuration flags.
 type Flags struct {
 	RefreshRate   *float32
 	LogLevel      *string
@@ -41,14 +48,14 @@ func NewFlags() *Flags {
 		RefreshRate:   float32Ptr(DefaultRefreshRate),
 		LogLevel:      strPtr(DefaultLogLevel),
 		LogFile:       strPtr(AppLogFile),
-		Headless:      boolPtr(false),
+		Headless:      boolPtr(DefaultHeadless),
 		Logoless:      boolPtr(false),
 		Command:       strPtr(DefaultCommand),
 		AllNamespaces: boolPtr(false),
 		ReadOnly:      boolPtr(false),
 		Write:         boolPtr(false),
 		Crumbsless:    boolPtr(false),
-		Splashless:    boolPtr(false),
+		Splashless:    boolPtr(DefaultSplashless),
 		Invert:        boolPtr(false),
 		ScreenDumpDir: strPtr(AppDumpsDir),
 		Contexts:      &[]string{},

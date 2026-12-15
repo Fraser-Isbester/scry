@@ -23,12 +23,19 @@ func init() {
 }
 
 func TestNewCrumbs(t *testing.T) {
-	v := ui.NewCrumbs(config.NewStyles())
+	styles := config.NewStyles()
+	v := ui.NewCrumbs(styles)
 	v.StackPushed(makeComponent("c1"))
 	v.StackPushed(makeComponent("c2"))
 	v.StackPushed(makeComponent("c3"))
 
-	assert.Equal(t, "[#000000:#00ffff:b] <c1> [-:#000000:-] [#000000:#00ffff:b] <c2> [-:#000000:-] [#000000:#ffa500:b] <c3> [-:#000000:-] \n", v.GetText(false))
+	muted := styles.Bosun.Info.FgColor.String()
+	active := styles.Frame().Crumb.FgColor.String()
+	bg := styles.Body().BgColor.String()
+	want := "[" + muted + ":" + bg + ":-]c1 › " +
+		"[" + muted + ":" + bg + ":-]c2 › " +
+		"[" + active + ":" + bg + ":b]c3[-:" + bg + ":-]\n"
+	assert.Equal(t, want, v.GetText(false))
 }
 
 // Helpers...

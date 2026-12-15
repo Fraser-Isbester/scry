@@ -62,13 +62,13 @@ func TestDriftKeys(t *testing.T) {
 	assert.Contains(t, s, "api")
 }
 
-// Without k9s.agent the panel still opens: it looks for model credentials, and
+// Without bosun.agent the panel still opens: it looks for model credentials, and
 // without any says how to set one up. Esc gives the keyboard back to the views.
 // The harness keeps the host's own model credentials out of the child.
 func TestAgentWithoutConfigOrCredentials(t *testing.T) {
 	t.Parallel()
 
-	h := startFleet(t, e2e.Options{})
+	h := startFleet(t, e2e.Options{Args: []string{"--headless=false"}})
 	allReady(h)
 
 	s := h.Screen()

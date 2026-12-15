@@ -75,10 +75,10 @@ func TestHeaderIndex(t *testing.T) {
 func TestTableSave(t *testing.T) {
 	v := NewTable(client.NewGVR("test"))
 	require.NoError(t, v.Init(makeContext(t)))
-	v.SetTitle("k9s-test")
+	v.SetTitle("bosun-test")
 
 	require.NoError(t, ensureDumpDir("/tmp/test-dumps"))
-	dir := v.app.Config.K9s.ContextScreenDumpDir()
+	dir := v.app.Config.Bosun.ContextScreenDumpDir()
 	c1, _ := os.ReadDir(dir)
 	v.saveCmd(nil)
 

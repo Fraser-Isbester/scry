@@ -55,7 +55,7 @@ func ShowPortForwards(v ResourceViewer, path string, ports port.ContainerPortSpe
 		p2 = p
 	})
 	loField.SetPlaceholder("Enter a local port")
-	address := v.App().Config.K9s.PortForwardAddress
+	address := v.App().Config.Bosun.PortForwardAddress
 	f.AddInputField("Address:", address, fieldLen, nil, func(h string) {
 		address = h
 	})

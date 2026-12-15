@@ -1,12 +1,16 @@
-# bosun
+<p align="center">
+  <img src="assets/bosun-emblem.png" alt="Bosun emblem" width="96" />
+  <br />
+  <img src="assets/bosun-wordmark.png" alt="BOSUN" width="360" />
+</p>
 
-**The Operational Kubernetes Harness**
+<p align="center">
+  <strong>The Operational Kubernetes Harness</strong>
+</p>
 
-Pronounced "K Niner".
+Bosun is a terminal UI for operating Kubernetes clusters and fleets from a single keyboard-first deck. Connect to one cluster or merge an entire fleet into one table—every action routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that reads what is on screen and modifies clusters only with your explicit approval.
 
-<!-- logo: aviator dog, to come -->
-
-Every good flight starts at the instrument panel. bosun is a terminal UI for Kubernetes that keeps the whole panel in view: one cluster for a short hop, or a squadron of them in a single session, with the rows of every cluster merged into one table and each action sent to the cluster of the row you are on. In the right-hand seat sits an agent that reads what you read and changes things only when you clear it. Run your preflight checks, file the flight plan, and take the controls.
+By default, Bosun starts directly into the resource table with no splash screen, a compact 1-row **Bridge Bar** (`Ctrl-E` toggles the expanded deck), and a restrained dark-navy palette ([`skins/bosun.yaml`](skins/bosun.yaml)) where Golden Yellow and Burnt Orange appear only for active focus, warnings, and destructive actions.
 
 ## What it does
 
@@ -63,7 +67,7 @@ make build        # writes execs/bosun
 ./execs/bosun
 ```
 
-## Preflight
+## Prerequisites
 
 - bosun uses a 256 colors terminal mode. On \*nix systems make sure `TERM` is set accordingly:
 
@@ -116,20 +120,6 @@ bosun mcp --fleet prod
 ```
 
 Press `?` for the keys of the current view, and `:` to type a resource name, an alias or a command (`:pods`, `:dp`, `:ctx`, `:q`).
-
-## Coming from k9s
-
-On startup bosun seeds its own configuration from the one the previous app name left behind, so your skins, plugins, hotkeys, aliases and per-context settings are there on the first run. This is what it does, and does not do:
-
-- It looks at two directories, one at a time: `$XDG_CONFIG_HOME/k9s` is copied to `$XDG_CONFIG_HOME/bosun` unless `$XDG_CONFIG_HOME/bosun/config.yaml` already exists, and `$XDG_DATA_HOME/k9s` is copied to `$XDG_DATA_HOME/bosun` unless `$XDG_DATA_HOME/bosun/clusters` already exists. Once that file or directory exists, nothing is copied into it.
-- It copies regular files, with their permissions, keeping the directory layout.
-- It does not copy `*.log` files, `screen-dumps` directories, symbolic links and other special files. The state directory (`$XDG_STATE_HOME/k9s`: logs, screen dumps) is not touched.
-- A file that already exists in the bosun directory is kept, never overwritten.
-- It only reads the old directories. It never modifies, moves or deletes anything in them.
-- It is skipped when `BOSUN_CONFIG_DIR` is set.
-- A failure is logged and ignored: bosun starts, possibly with part of your settings.
-
-The environment variables are `BOSUN_*` (see [Configuration](#configuration)); the `K9S_*` ones are not read. Configuration lives under `$XDG_CONFIG_HOME/bosun` and `$XDG_DATA_HOME/bosun`. The top-level YAML key of the configuration files is still `k9s:` and the port-forward annotations still use `k9scli.io/`: both are intentional, so that existing files keep working.
 
 ## Multi-cluster
 
@@ -227,7 +217,7 @@ bosun uses aliases to navigate most Kubernetes resources. `?` shows the keys of 
 | Save the view to a file                                      | `ctrl-s`                 | In the screen dump directory (`bosun info`)                              |
 | Toggle faults/error display                                  | `ctrl-z`                 |                                                                        |
 | Toggle wide columns                                          | `ctrl-w`                 |                                                                        |
-| Toggle header                                                | `ctrl-e`                 |                                                                        |
+| Toggle expanded deck (1-row Bridge Bar vs. full header)      | `ctrl-e`                 | Compact Bridge Bar is on by default                                    |
 | Toggle breadcrumbs                                           | `ctrl-g`                 |                                                                        |
 | Move the selected column left / right                        | `shift-left` / `shift-right` |                                                                    |
 | Sort by the selected column                                  | `shift-o`                |                                                                        |
@@ -294,7 +284,7 @@ Environment variables:
 
 | Variable                          | Effect                                                                                           |
 |-----------------------------------|--------------------------------------------------------------------------------------------------|
-| `BOSUN_CONFIG_DIR`                  | Use this directory for everything that is configuration: `config.yaml`, the other files, `skins/`, `clusters/` and `screen-dumps/`. The logs then go to a temporary directory, unless `BOSUN_LOGS_DIR` is set. [The k9s copy](#coming-from-k9s) is skipped. |
+| `BOSUN_CONFIG_DIR`                  | Use this directory for everything that is configuration: `config.yaml`, the other files, `skins/`, `clusters/` and `screen-dumps/`. The logs then go to a temporary directory, unless `BOSUN_LOGS_DIR` is set. |
 | `BOSUN_LOGS_DIR`                    | The directory of `bosun.log`.                                                                      |
 | `BOSUN_SKIN`                        | The name of the skin to use, when its file exists in the skins directory.                        |
 | `BOSUN_EDITOR`                      | The editor used to edit resources. Takes precedence over `KUBE_EDITOR` and `EDITOR`.             |
@@ -309,7 +299,7 @@ The main configuration file, with its defaults. Every key is optional. The `flee
 
 ```yaml
 # $XDG_CONFIG_HOME/bosun/config.yaml
-k9s:
+bosun:
   # Enable periodic refresh of resource browser windows. Default false
   liveViewAutoRefresh: false
   # Extends the list of supported GPU vendors. The key is the vendor name, the value must correspond to the k8s resource name.
@@ -347,20 +337,20 @@ k9s:
   ui:
     # Enable mouse support. Default false
     enableMouse: false
-    # Set to true to hide the header. Default false
-    headless: false
-    # Set to true to hide the logo. Default false
+    # Use the compact 1-row Bridge Bar by default (Ctrl-E toggles the expanded deck). Default true
+    headless: true
+    # Set to true to hide the logo in the expanded deck. Default false
     logoless: false
     # Set to true to hide the crumbs. Default false
     crumbsless: false
-    # Set to true to suppress the splash screen on start. Default false. Note that for larger clusters or higher latency connections, there may be no resources visible initially until local caches have finished populating.
-    splashless: false
+    # Start directly into the resource view without a splash screen. Default true. Set to false (or --splashless=false) to show the splash screen on start.
+    splashless: true
     # Toggles icons display as not all terminals support these chars. Default: true
     noIcons: false
     # Toggles reactive UI. This option provides for watching on disk artifacts changes and updating the UI live. Default false.
     reactive: false
-    # By default all contexts will use the dracula skin unless explicitly overridden in the context config file.
-    skin: dracula # => assumes the file skins/dracula.yaml is present in the $XDG_CONFIG_HOME/bosun/skins directory. Can be overridden with BOSUN_SKIN.
+    # Built-in default is the dark-navy Bosun palette (skins/bosun.yaml). Set a skin name from $XDG_CONFIG_HOME/bosun/skins/ to override, or use BOSUN_SKIN.
+    skin: bosun
     # Replaces the header logo with custom ascii art. Can be overridden per context.
     logo: |
       MY
@@ -408,7 +398,7 @@ k9s:
 A fleet is a named set of kube contexts that bosun connects to in a single session. Define fleets in your bosun `config.yaml`:
 
 ```yaml
-k9s:
+bosun:
   fleets:
     prod:
       contexts: [prod-use1, prod-euw1, prod-apse2]
@@ -448,7 +438,7 @@ Members can also be added and removed one at a time, without dialing again the c
 
 Names are contexts or the aliases of members. Adding a member, or removing a context that is not one, changes nothing and says so. Removing the current context moves it to the next member in the listed order, and the flash says which. Removing every member is refused, and so is an unknown context. Quote a context whose name starts with a sign, as in `@"+odd"`.
 
-Save the fleet you built with `:fleet save <name>`: it is written to `k9s.fleets.<name>` in `config.yaml`, with the contexts in their current order and the aliases and colors they already had, and the header shows the name instead of `ad-hoc`. A name that is already used asks before it is replaced; names are letters, digits, `.`, `_` and `-`. `:fleet` lists the fleets of the config (the active one is marked, `enter` uses one, `ctrl-d` or `:fleet rm <name>` deletes it once confirmed).
+Save the fleet you built with `:fleet save <name>`: it is written to `bosun.fleets.<name>` in `config.yaml`, with the contexts in their current order and the aliases and colors they already had, and the header shows the name instead of `ad-hoc`. A name that is already used asks before it is replaced; names are letters, digits, `.`, `_` and `-`. `:fleet` lists the fleets of the config (the active one is marked, `enter` uses one, `ctrl-d` or `:fleet rm <name>` deletes it once confirmed).
 
 In the Contexts view (`:ctx`), mark contexts with `space` and press `u` ("Use as Fleet") to make them the fleet. The context under the cursor becomes the current context if marked, else the current one if marked, else the first marked. The `FLEET` and `HEALTH` columns show membership and session health. Members can't be deleted or renamed. An unknown context or fleet is reported and changes nothing.
 
@@ -477,10 +467,10 @@ A deployment, stateful set, daemon set, service or namespace that lives on sever
 
 What changes a cluster (delete, edit, scale, restart, set image, port-forward, shell...) is refused on such a row with `<Action> acts on one cluster: Shift-G shows a row per cluster`, and nothing reaches any cluster. With a row per cluster, every action goes to the cluster of its row.
 
-The grouped view is on by default. `k9s.fleetView.grouped: false` turns it off, and `k9s.fleetView.ungrouped` lists more resources whose rows stay one per cluster:
+The grouped view is on by default. `bosun.fleetView.grouped: false` turns it off, and `bosun.fleetView.ungrouped` lists more resources whose rows stay one per cluster:
 
 ```yaml
-k9s:
+bosun:
   fleetView:
     grouped: true
     ungrouped: [events]
@@ -493,7 +483,7 @@ k9s:
 - `:drift [ns]`, or `Shift-D` on deployments, statefulsets and daemonsets of a fleet, lists the workloads present in several clusters and what differs: `missing`, `image`, `replicas` (not flagged when an HPA targets it, shown as `~3|3|5`), `rev` (Istio revision) and `spec` (the rest of the pod template, ignoring what legitimately differs per cluster). `enter` shows the workload of every cluster, `d` diffs the pod templates, `t` shows the drifted ones only. The title reads `drift(ns)[drifted/total]`.
 - `:traffic [ns]` (alias `:tf`), or `Shift-T` on a service of a fleet, shows where traffic to a service can go across the clusters: `ENDPOINTS` ready/total, `LOCALITIES` of the ready endpoints, `FAILOVER` (`locality`, `outlier` or `none`, per cluster when they disagree) and the `VS` count, one `|`-separated slot per cluster in fleet order (summed up beyond four clusters). `FLAGS` come after where traffic can go, so that a narrow screen cuts them first. They list `no-endpoints`, `single-cluster`, `no-outlier` (locality failover without outlier detection), `dr-drift` / `vs-drift` (DestinationRules or VirtualServices that differ), `global-off` (exported to its own namespace only) and `ew-down` (a cluster holding the service has no working east-west gateway, and peers in another Istio network need one to reach it). `enter` shows the service of every cluster, `d` diffs the rules, `t` shows the flagged ones only. `:mesh` has an `EW` column for the east-west gateway of each cluster.
 - `:flow <ns>/<svc>` (alias `:inbound`), or `Shift-I` on a service of a fleet, follows the requests a service serves, one lane per cluster: a share bar, requests per second, the share of 5xx, the median and 99th percentile latency, a trend, and a cell per pod coloured by the load it serves. A table below it says which cluster calls which. See [Flow](#flow).
-- The Istio root namespace defaults to `istio-system`: `k9s.istio.rootNamespace` changes it.
+- The Istio root namespace defaults to `istio-system`: `bosun.istio.rootNamespace` changes it.
 - bosun never uses the credentials of a remote secret: they are istiod's. Only the API server URL is read from them, and a peer is only used if one of your own contexts reaches the same server.
 
 ### Flow
@@ -533,10 +523,10 @@ source of each cluster (such as `cluster="${context}"`), or the cluster says `ma
 figures that may be another cluster's. Only the clusters of the fleet are checked: if the Prometheus also holds
 a cluster outside the fleet that reports the same ID, nothing tells the two apart, and `matchers` are the only way to.
 
-How the service is sampled is tuned under `k9s.metrics.traffic`, every key optional:
+How the service is sampled is tuned under `bosun.metrics.traffic`, every key optional:
 
 ```yaml
-k9s:
+bosun:
   metrics:
     traffic:
       interval: 5s     # time between two samples
@@ -598,7 +588,7 @@ configured, metrics-server is used.
 Define sources and bind them to contexts in `$XDG_CONFIG_HOME/bosun/config.yaml`:
 
 ```yaml
-k9s:
+bosun:
   metrics:
     # Source of the contexts nothing else binds. Blank means metrics-server.
     default: ""
@@ -633,7 +623,7 @@ k9s:
 A context can bind its own source in `$XDG_DATA_HOME/bosun/clusters/<cluster>/<context>/config.yaml`:
 
 ```yaml
-k9s:
+bosun:
   metrics: {source: thanos, matchers: 'cluster="lab-1"'}
 ```
 
@@ -644,7 +634,7 @@ Per source, the other settings and their defaults are: `profile` (`cadvisor`, or
 endpoint), `timeout: 3s` (one query), `wait: 1s` (the longest a table refresh waits for Prometheus), `ttl: 15s` (answers
 are cached and shared), `staleAfter: 2×ttl`, `rateWindow: 2m`, `fallback: metrics-server`, and `queries`/`labels` to
 adapt the PromQL to your series (`${matchers}`, `${window}`, `${namespace}` and `${selector}` are expanded in the queries).
-The `gpu` section of `k9s.metrics` (also per source) names the series of a GPU exporter, DCGM by default.
+The `gpu` section of `bosun.metrics` (also per source) names the series of a GPU exporter, DCGM by default.
 
 - **RBAC:** through a `service`, your user needs `get` on `services/proxy` in the Prometheus namespace, for example
   ```yaml
@@ -680,7 +670,7 @@ and `gpu.intel.com/i915` resources. How busy they are comes from a GPU exporter 
 unless told otherwise. metrics-server knows nothing of GPUs, so a context bound to it shows allocation only.
 
 ```yaml
-k9s:
+bosun:
   metrics:
     sources:
       prom:
@@ -754,11 +744,11 @@ named in the title, as `!name`.
 
 ## Node shell
 
-By enabling the `nodeShell` feature gate on a given cluster, bosun allows you to shell into your cluster nodes. Once enabled, you will have a new `s` for `shell` menu option while in node view. bosun launches a pod on the selected node, named `k9s-shell-<pid>`, and removes it when the shell exits. You can refine the shell pod by using a custom image preloaded with the shell tools you love. By default bosun uses a BusyBox image (`busybox:1.37.0`), and you can configure it as follows:
+By enabling the `nodeShell` feature gate on a given cluster, bosun allows you to shell into your cluster nodes. Once enabled, you will have a new `s` for `shell` menu option while in node view. bosun launches a pod on the selected node, named `bosun-shell-<pid>`, and removes it when the shell exits. You can refine the shell pod by using a custom image preloaded with the shell tools you love. By default bosun uses a BusyBox image (`busybox:1.37.0`), and you can configure it as follows:
 
 ```yaml
 # $XDG_CONFIG_HOME/bosun/config.yaml
-k9s:
+bosun:
   # You can also further tune the shell pod specification
   shellPod:
     image: cool_kid_admin:42
@@ -779,7 +769,7 @@ Then enable the feature gate in your cluster configuration file:
 
 ```yaml
 # $XDG_DATA_HOME/bosun/clusters/cluster-1/context-1/config.yaml
-k9s:
+bosun:
   cluster: cluster-1
   readOnly: false
   namespace:
@@ -801,7 +791,7 @@ The environment variable `BOSUN_FEATURE_GATE_NODE_SHELL=true|false` sets the def
 You can also add a `hostPathVolume` to your shell pod, to mount a directory or file of the node into it. For example, to mount the Docker socket:
 
 ```yaml
-k9s:
+bosun:
   shellPod:
     hostPathVolume:
     - name: docker-socket
@@ -884,11 +874,11 @@ Press `ctrl-x`. No configuration is needed: the first time the panel opens, bosu
 
 With one set of credentials the panel starts at once; with several, it asks which to use; with none, it says how to set one up. The choice holds until bosun exits; `:agent use` picks again. Keys are read where they are, never copied.
 
-To fix the choice, or to use another endpoint, add `k9s.agent` to your `config.yaml`:
+To fix the choice, or to use another endpoint, add `bosun.agent` to your `config.yaml`:
 
 ```yaml
 # $XDG_CONFIG_HOME/bosun/config.yaml
-k9s:
+bosun:
   agent:
     provider: anthropic          # anthropic (Messages API) or openai (Chat Completions API)
     model: claude-opus-5-5
@@ -993,9 +983,9 @@ To disable Websocket support, set `KUBECTL_PORT_FORWARD_WEBSOCKETS=false`
 
 The `FastForwards` feature tells bosun how to default port-forwards. In situations where you are dealing with multiple containers or containers exposing multiple ports, it can be cumbersome to specify the desired port-forward from the dialog as in most cases, you already know which container/port tuple you desire. For these use cases, you can now annotate your manifests with the following annotations:
 
-@ `k9scli.io/auto-port-forwards`
+@ `bosun.io/auto-port-forwards`
   activates one or more port-forwards directly bypassing the port-forward dialog all together.
-@ `k9scli.io/port-forwards`
+@ `bosun.io/port-forwards`
   pre-selects one or more port-forwards when launching the port-forward dialog.
 
 The annotation value takes on the shape `container-name::[local-port:]container-port`
@@ -1011,9 +1001,9 @@ kind: Pod
 metadata:
   name: fred
   annotations:
-    k9scli.io/auto-port-forwards: zorg::5556        # => will default to container zorg port 5556 and local port 5556. No port-forward dialog will be shown.
+    bosun.io/auto-port-forwards: zorg::5556        # => will default to container zorg port 5556 and local port 5556. No port-forward dialog will be shown.
     # Or...
-    k9scli.io/port-forwards: bozo::9090:p1          # => launches the port-forward dialog selecting default port-forward on container bozo port named p1(8081)
+    bosun.io/port-forwards: bozo::9090:p1          # => launches the port-forward dialog selecting default port-forward on container bozo port named p1(8081)
                                                     # mapping to local port 9090.
     ...
 spec:
@@ -1465,8 +1455,9 @@ roleRef:
 
 ## Skins
 
-Skins are YAML files that change the bosun presentation layer. See the [`skins`](skins) directory for examples, or browse the [skin gallery](SKINS.md) for a preview of each one.
-You can set a default skin with the `k9s.ui.skin` attribute. You can also change the skin per context: set a `skin` field in the context config, e.g. `skin: dracula` (just the name of the skin file without the extension), and copy `skins/dracula.yaml` to the `$XDG_CONFIG_HOME/bosun/skins/` directory. You can also pick the skin by setting `BOSUN_SKIN` in the environment, e.g. `export BOSUN_SKIN="dracula"`.
+Skins are YAML files that change the bosun presentation layer. By default, bosun uses its built-in dark-navy palette ([`skins/bosun.yaml`](skins/bosun.yaml)), defined in [`assets/design/DESIGN.md`](assets/design/DESIGN.md). See the [`skins`](skins) directory for more examples, or browse the [skin gallery](SKINS.md).
+
+You can set a default skin with the `bosun.ui.skin` attribute. You can also change the skin per context: set a `skin` field in the context config, e.g. `skin: dracula` (just the name of the skin file without the extension), and copy `skins/dracula.yaml` to the `$XDG_CONFIG_HOME/bosun/skins/` directory. You can also pick the skin by setting `BOSUN_SKIN` in the environment, e.g. `export BOSUN_SKIN="dracula"`.
 
 In the case where your cluster spans several contexts, you can add a skin context configuration to your context configuration.
 This is a collection of {context_name, skin} tuples (see the example below)
@@ -1476,7 +1467,7 @@ Colors can be defined by name or using a hex representation. A color named `defa
 Custom header logos use a fixed area of 26 terminal columns and six art rows, with a
 status row underneath. Extra columns and lines are clipped from the right and
 bottom; tabs expand to four spaces and bracketed text is displayed literally.
-Context logos override `k9s.ui.logo`; an empty or whitespace-only context logo
+Context logos override `bosun.ui.logo`; an empty or whitespace-only context logo
 falls back to the global logo, and an empty global logo uses the stock art.
 Stock and custom logos use the same layout; logo configuration does not resize
 the resource view, prompt, or footer.
@@ -1485,17 +1476,17 @@ To skin a specific context, give its configuration file a `skin` (the name of a 
 
 ```yaml
 # $XDG_DATA_HOME/bosun/clusters/clusterX/contextY/config.yaml
-k9s:
+bosun:
   cluster: clusterX
-  skin: in-the-navy
+  skin: bosun
   logo: |
     PROD
     CLUSTER
 ```
 
-The default skin for all contexts is `k9s.ui.skin` in the root configuration (see [Configuration](#configuration)).
+The default skin for all contexts is `bosun.ui.skin` in the root configuration (see [Configuration](#configuration)).
 
-A skin file has `k9s:` as its root key, with sections such as `body`, `prompt`, `info`, `dialog`, `frame` (`border`, `menu`, `crumbs`, `status`, `title`) and `views` (`table`, `yaml`, `logs`...). [`skins/in-the-navy.yaml`](skins/in-the-navy.yaml) is a complete example; copy a skin and edit it.
+A skin file has `bosun:` as its root key, with sections such as `body`, `prompt`, `info`, `dialog`, `frame` (`border`, `menu`, `crumbs`, `status`, `title`) and `views` (`table`, `yaml`, `logs`...). [`skins/bosun.yaml`](skins/bosun.yaml) is the complete reference; copy a skin and edit it.
 
 ## Development
 

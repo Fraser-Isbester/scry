@@ -11,13 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestValidateK9sMetrics(t *testing.T) {
+func TestValidateBosunMetrics(t *testing.T) {
 	uu := map[string]struct {
 		yaml string
 		err  string
 	}{
 		"happy": {yaml: `
-k9s:
+bosun:
   metrics:
     default: thanos
     discover: true
@@ -64,19 +64,19 @@ k9s:
       metrics: {source: thanos}
 `},
 		"port is a name": {yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       p: {service: {namespace: m, name: p, port: web}}
 `},
 		"no target": {err: "url is required", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       thanos: {type: prometheus}
 `},
 		"both targets": {err: "Must validate one and only one schema", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       thanos:
@@ -85,90 +85,90 @@ k9s:
         service: {namespace: m, name: p, port: 9090}
 `},
 		"bad url": {err: "Does not match pattern", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       thanos: {url: prom.example.com}
 `},
 		"reserved name": {err: "Must not validate the schema (not)", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       metrics-server: {url: https://p}
 `},
 		"bad fallback": {err: "fallback must be one of", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       thanos: {url: https://p, fallback: elsewhere}
 `},
 		"bad profile": {err: "profile must be one of", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       thanos: {url: https://p, profile: x}
 `},
 		"extra key": {err: "Additional property token is not allowed", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       thanos: {url: https://p, token: abc}
 `},
 		"service without port": {err: "port is required", yaml: `
-k9s:
+bosun:
   metrics:
     sources:
       thanos: {service: {namespace: m, name: p}}
 `},
 		"binding without source": {err: "source is required", yaml: `
-k9s:
+bosun:
   metrics:
     contexts:
       prod-eu: {matchers: 'cluster="x"'}
 `},
 		"fleet binding without source": {err: "source is required", yaml: `
-k9s:
+bosun:
   fleets:
     f:
       contexts: [a]
       metrics: {matchers: 'x="y"'}
 `},
 		"bad memory unit": {err: "memUnit must be one of", yaml: `
-k9s:
+bosun:
   metrics:
     gpu:
       metrics: {memUnit: GiB}
 `},
 		"empty label list": {err: "Array must have at least 1 items", yaml: `
-k9s:
+bosun:
   metrics:
     gpu:
       labels: {node: []}
 `},
 		"traffic extra key": {err: "Additional property pods is not allowed", yaml: `
-k9s:
+bosun:
   metrics:
     traffic: {pods: 3}
 `},
 		"traffic history": {err: "Must be greater than or equal to 1", yaml: `
-k9s:
+bosun:
   metrics:
     traffic: {history: 0}
 `},
 		"traffic metric name": {err: "Does not match pattern", yaml: `
-k9s:
+bosun:
   metrics:
     traffic:
       metrics: {requests: 'a{b}'}
 `},
 		"traffic empty label list": {err: "Array must have at least 1 items", yaml: `
-k9s:
+bosun:
   metrics:
     traffic:
       labels: {pod: []}
 `},
 		"idle threshold": {err: "Must be less than or equal to 100", yaml: `
-k9s:
+bosun:
   metrics:
     gpu:
       idle: {threshold: 101}
@@ -179,7 +179,7 @@ k9s:
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			err := v.Validate(json.K9sSchema, []byte(u.yaml))
+			err := v.Validate(json.BosunSchema, []byte(u.yaml))
 			if u.err == "" {
 				require.NoError(t, err)
 				return
@@ -196,19 +196,19 @@ func TestValidateContextMetrics(t *testing.T) {
 		err  string
 	}{
 		"happy": {yaml: `
-k9s:
+bosun:
   cluster: kind
   metrics:
     source: thanos
     matchers: 'cluster="lab-1"'
 `},
 		"no source": {err: "source is required", yaml: `
-k9s:
+bosun:
   metrics:
     matchers: 'cluster="lab-1"'
 `},
 		"extra key": {err: "Additional property url is not allowed", yaml: `
-k9s:
+bosun:
   metrics:
     source: thanos
     url: https://p

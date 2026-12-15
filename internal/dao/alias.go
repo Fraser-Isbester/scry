@@ -92,7 +92,7 @@ func (a *Alias) load(path string) error {
 		if err != nil {
 			return err
 		}
-		if IsK9sMeta(meta) {
+		if IsBosunMeta(meta) {
 			continue
 		}
 		if IsCRD(meta) {

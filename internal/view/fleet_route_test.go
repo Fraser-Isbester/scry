@@ -47,7 +47,7 @@ type routeEnv struct {
 }
 
 // asK8sMeta makes the metadata of resources, which other tests in this package
-// register as k9s views in the factory-less registry, look like the cluster
+// register as bosun views in the factory-less registry, look like the cluster
 // resources they are for the duration of a test.
 func asK8sMeta(t *testing.T, gvrs ...*client.GVR) {
 	t.Helper()
@@ -112,11 +112,11 @@ func newRouteEnv(t *testing.T, tweaks ...func(name string, c *fakecluster.Cluste
 	cfg.SetFleetSelection(config.FleetSelection{Contexts: []string{cA, cB}, Current: cA})
 	// What these tests are about is rows of a cluster each, see TestGroupedRows.
 	perCluster := false
-	cfg.K9s.FleetView = &config.FleetView{Grouped: &perCluster}
+	cfg.Bosun.FleetView = &config.FleetView{Grouped: &perCluster}
 
 	a := NewApp(cfg)
 	a.factory = watch.NewFactory(conn)
-	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.K9s)
+	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Bosun)
 	a.command = NewCommand(a)
 	log := new(flashLog)
 	a.flashFn = log.add
@@ -598,7 +598,7 @@ func TestReadOnlyPerContext(t *testing.T) {
 	t.Run("cli-readonly-refuses-both", func(t *testing.T) {
 		e := newRouteEnv(t)
 		ro := true
-		e.app.Config.K9s.Override(&config.Flags{ReadOnly: &ro})
+		e.app.Config.Bosun.Override(&config.Flags{ReadOnly: &ro})
 		b := e.browser(t, client.PodGVR)
 
 		errs := b.deleteRows([]string{pathOf(cA, "default/web"), pathOf(cB, "default/web")}, nil, dao.DefaultGrace)
@@ -611,7 +611,7 @@ func TestReadOnlyPerContext(t *testing.T) {
 		e := newRouteEnv(t)
 		e.setContextRO(t, cB, true)
 		w := true
-		e.app.Config.K9s.Override(&config.Flags{Write: &w})
+		e.app.Config.Bosun.Override(&config.Flags{Write: &w})
 		_, err := e.app.mutate("edit", pathOf(cB, "default/web"))
 		require.NoError(t, err)
 	})

@@ -70,10 +70,10 @@ type App struct {
 	agentState
 }
 
-// NewApp returns a K9s app instance.
+// NewApp returns a Bosun app instance.
 func NewApp(cfg *config.Config) *App {
 	a := App{
-		App:           ui.NewApp(cfg, cfg.K9s.ActiveContextName()),
+		App:           ui.NewApp(cfg, cfg.Bosun.ActiveContextName()),
 		cmdHistory:    model.NewHistory(model.MaxHistory),
 		filterHistory: model.NewHistory(model.MaxHistory),
 		Content:       NewPageStack(),
@@ -146,7 +146,7 @@ func (a *App) Init(version string, _ int) error {
 		a.initFleet()
 		a.initFactory(ns)
 
-		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.K9s)
+		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.Bosun)
 		a.clusterModel.SetFleetSource(a.headerFleetView)
 		a.clusterModel.AddListener(a.clusterInfo())
 		a.clusterModel.AddListener(a.statusIndicator())
@@ -185,14 +185,14 @@ func (a *App) layout(ctx context.Context) {
 	main := tview.NewFlex().SetDirection(tview.FlexRow)
 	main.AddItem(a.statusIndicator(), 1, 1, false)
 	main.AddItem(a.bodyView(), 0, 10, true)
-	if !a.Config.K9s.IsCrumbsless() {
+	if !a.Config.Bosun.IsCrumbsless() {
 		main.AddItem(a.Crumbs(), 1, 1, false)
 	}
 	main.AddItem(flash, 1, 1, false)
 
 	a.Main.AddPage("main", main, true, false)
-	a.toggleHeader(!a.Config.K9s.IsHeadless(), !a.Config.K9s.IsLogoless())
-	if !a.Config.K9s.IsSplashless() {
+	a.toggleHeader(!a.Config.Bosun.IsHeadless(), !a.Config.Bosun.IsLogoless())
+	if !a.Config.Bosun.IsSplashless() {
 		a.Main.AddPage("splash", ui.NewSplash(a.Styles, a.version), true, true)
 	}
 }
@@ -394,7 +394,7 @@ func (a *App) Resume() {
 		a.refreshWhenDialed(ctx)
 	}()
 
-	if a.Config.K9s.UI.Reactive {
+	if a.Config.Bosun.UI.Reactive {
 		if err := a.ConfigWatcher(ctx, a); err != nil {
 			slog.Warn("ConfigWatcher failed", slogs.Error, err)
 		}
@@ -461,7 +461,7 @@ func (a *App) refreshCluster(ctx context.Context) error {
 	c := a.Content.Top()
 	prev := sess.Health()
 	state := sess.Check()
-	maxConnRetry := a.Config.K9s.MaxConnRetry
+	maxConnRetry := a.Config.Bosun.MaxConnRetry
 	count := sess.Failures()
 
 	switch state {
@@ -574,7 +574,7 @@ func (a *App) BailOut(exitCode int) {
 		}
 	}()
 
-	if err := nukeK9sShell(a); err != nil {
+	if err := nukeBosunShell(a); err != nil {
 		slog.Error("Unable to nuke bosun shell pod", slogs.Error, err)
 	}
 
@@ -588,7 +588,7 @@ func (a *App) Run() error {
 	a.Resume()
 
 	go func() {
-		if !a.Config.K9s.IsSplashless() {
+		if !a.Config.Bosun.IsSplashless() {
 			<-time.After(splashDelay)
 		}
 		a.QueueUpdateDraw(func() {
@@ -709,7 +709,7 @@ func (a *App) cowCmd(msg string) {
 }
 
 func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {
-	noExit := a.Config.K9s.NoExitOnCtrlC
+	noExit := a.Config.Bosun.NoExitOnCtrlC
 	if a.InCmdMode() {
 		if isBailoutEvt(evt) && noExit {
 			return nil

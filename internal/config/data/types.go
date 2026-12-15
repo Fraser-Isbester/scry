@@ -16,10 +16,10 @@ import (
 var JSONValidator = json.NewValidator()
 
 const (
-	// DefaultDirMod default unix perms for k9s directory.
+	// DefaultDirMod default unix perms for bosun directory.
 	DefaultDirMod os.FileMode = 0744
 
-	// DefaultFileMod default unix perms for k9s files.
+	// DefaultFileMod default unix perms for bosun files.
 	DefaultFileMod os.FileMode = 0600
 
 	// MainConfigFile track main configuration file.

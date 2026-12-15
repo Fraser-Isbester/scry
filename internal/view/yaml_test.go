@@ -17,48 +17,48 @@ func TestYaml(t *testing.T) {
 		{
 			`api: fred
 		   version: v1`,
-			`[#4682b4::b]api[#ffffff::-]: [#ffefd5::]fred
-		   [#4682b4::b]version[#ffffff::-]: [#ffefd5::]v1`,
+			`[#34c8da::b]api[#829ab1::-]: [#f0f4f8::]fred
+		   [#34c8da::b]version[#829ab1::-]: [#f0f4f8::]v1`,
 		},
 		{
 			`api: <<<"search_0">>>fred<<<"">>>
 		   version: v1`,
-			`[#4682b4::b]api[#ffffff::-]: [#ffefd5::]["search_0"]fred[""]
-		   [#4682b4::b]version[#ffffff::-]: [#ffefd5::]v1`,
+			`[#34c8da::b]api[#829ab1::-]: [#f0f4f8::]["search_0"]fred[""]
+		   [#34c8da::b]version[#829ab1::-]: [#f0f4f8::]v1`,
 		},
 		{
 			`api:
 			version: v1`,
-			`[#4682b4::b]api[#ffffff::-]:
-			[#4682b4::b]version[#ffffff::-]: [#ffefd5::]v1`,
+			`[#34c8da::b]api[#829ab1::-]:
+			[#34c8da::b]version[#829ab1::-]: [#f0f4f8::]v1`,
 		},
 		{
 			"      fred:blee",
-			"[#ffefd5::]      fred:blee",
+			"[#f0f4f8::]      fred:blee",
 		},
 		{
 			"fred blee: blee",
-			"[#4682b4::b]fred blee[#ffffff::-]: [#ffefd5::]blee",
+			"[#34c8da::b]fred blee[#829ab1::-]: [#f0f4f8::]blee",
 		},
 		{
 			"Node-Selectors:  <none>",
-			"[#4682b4::b]Node-Selectors[#ffffff::-]: [#ffefd5::] <none>",
+			"[#34c8da::b]Node-Selectors[#829ab1::-]: [#f0f4f8::] <none>",
 		},
 		{
 			"fred.blee:  <none>",
-			"[#4682b4::b]fred.blee[#ffffff::-]: [#ffefd5::] <none>",
+			"[#34c8da::b]fred.blee[#829ab1::-]: [#f0f4f8::] <none>",
 		},
 		{
 			"certmanager.k8s.io/cluster-issuer: nameOfClusterIssuer",
-			"[#4682b4::b]certmanager.k8s.io/cluster-issuer[#ffffff::-]: [#ffefd5::]nameOfClusterIssuer",
+			"[#34c8da::b]certmanager.k8s.io/cluster-issuer[#829ab1::-]: [#f0f4f8::]nameOfClusterIssuer",
 		},
 		{
 			"Message: Pod The node was low on resource: [DiskPressure].",
-			"[#4682b4::b]Message[#ffffff::-]: [#ffefd5::]Pod The node was low on resource: [DiskPressure[].",
+			"[#34c8da::b]Message[#829ab1::-]: [#f0f4f8::]Pod The node was low on resource: [DiskPressure[].",
 		},
 		{
 			`data: "<<<"`,
-			`[#4682b4::b]data[#ffffff::-]: [#ffefd5::]"<<<"`,
+			`[#34c8da::b]data[#829ab1::-]: [#f0f4f8::]"<<<"`,
 		},
 	}
 

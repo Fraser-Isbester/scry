@@ -19,7 +19,7 @@ const (
 )
 
 // ContextSnapshot captures what the user is currently looking at across any
-// k9s view (tables, logs, YAML/describe, GPU, Drift, Flow).
+// bosun view (tables, logs, YAML/describe, GPU, Drift, Flow).
 type ContextSnapshot struct {
 	Kind      string // "table", "logs", "yaml", "text", "gpu", "drift", "flow"
 	Command   string // e.g. "pods", "logs", "yaml", "describe", "gpu", "drift", "flow"
@@ -254,7 +254,7 @@ func (v *LiveView) AgentContext() ContextSnapshot {
 	if v.cmdBuff != nil && !v.cmdBuff.Empty() {
 		snap.Filter = v.cmdBuff.GetText()
 	}
-	revealSecrets := v.app != nil && v.app.Config != nil && v.app.Config.K9s.Agent.RevealSecrets
+	revealSecrets := v.app != nil && v.app.Config != nil && v.app.Config.Bosun.Agent.RevealSecrets
 	if v.text != nil {
 		if isSecret && !revealSecrets {
 			snap.Excerpt = "[redacted: secret content]"
@@ -285,7 +285,7 @@ func (d *Details) AgentContext() ContextSnapshot {
 		snap.Filter = d.cmdBuff.GetText()
 	}
 	isSecret := strings.Contains(cmdName, "secret") || strings.Contains(cmdName, "decoder")
-	revealSecrets := d.app != nil && d.app.Config != nil && d.app.Config.K9s.Agent.RevealSecrets
+	revealSecrets := d.app != nil && d.app.Config != nil && d.app.Config.Bosun.Agent.RevealSecrets
 	if d.text != nil {
 		if isSecret && !revealSecrets {
 			snap.Excerpt = "[redacted: secret content]"

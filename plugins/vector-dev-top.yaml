@@ -4,7 +4,7 @@
 
 plugins:
   vector-top:
-    # t hotkey is already used for "transfer" by k9s.
+    # t hotkey is already used for "transfer" by bosun.
     # Using h because of health.
     shortCut: h
     confirm: false
@@ -14,13 +14,13 @@ plugins:
     command: sh
     background: false
     args:
-      # Both works. I have not read through https://github.com/derailed/k9s/issues/1852 yet.
+      # Both work.
       # - -ic
       - -c
       - "kubectl exec --context=$CONTEXT --namespace=$NAMESPACE --stdin --tty $NAME -- vector top"
 
   vector-top-container:
-    # t hotkey is already used for "transfer" by k9s.
+    # t hotkey is already used for "transfer" by bosun.
     shortCut: h
     confirm: false
     description: "Execute `vector top`"

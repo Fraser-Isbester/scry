@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	fieldManager = "k9s-agent"
+	fieldManager = "bosun-agent"
 	restartedAt  = "kubectl.kubernetes.io/restartedAt"
 
 	patchMerge     = "merge"

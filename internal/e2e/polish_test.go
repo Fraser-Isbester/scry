@@ -20,7 +20,7 @@ import (
 
 var (
 	// logoArt is a line of the logo.
-	logoArt = regexp.MustCompile(`____ {2}__ _{8}`)
+	logoArt = regexp.MustCompile(`\| _ \)/ _ \\/ __\| \| \| \| \\\| \|`)
 	// cutHint is a key hint that ends in the ellipsis of a cut.
 	cutHint = regexp.MustCompile(`<[^>\s]*…`)
 )
@@ -30,17 +30,30 @@ var (
 func TestHeaderFitsTheScreen(t *testing.T) {
 	t.Parallel()
 
+	t.Run("default bridge bar", func(t *testing.T) {
+		h := e2e.Start(t, e2e.Options{
+			Clusters: 3, Args: []string{"--contexts", e2e.ContextList(3)},
+			Cols: 120, Rows: 35, Seed: seedWorkloads,
+		})
+		h.WaitFor("web-alpha-2")
+		s := h.WaitFor("BOSUN")
+		hdr := headerOf(s)
+		assert.Contains(t, hdr, "BOSUN")
+		assert.LessOrEqual(t, strings.Count(hdr, "\n"), 1, "default launch shows the 1-row Bridge Bar:\n%s", hdr)
+		assert.False(t, logoArt.MatchString(hdr), "default Bridge Bar does not show the ASCII logo:\n%s", hdr)
+	})
+
 	for _, sz := range []struct {
 		name       string
 		args       []string
 		cols, rows int
 		logo       bool
 	}{
-		{"fleet 80x24", []string{"--contexts", e2e.ContextList(3)}, 80, 24, false},
-		{"fleet 100x30", []string{"--contexts", e2e.ContextList(3)}, 100, 30, false},
-		{"fleet 120x35", []string{"--contexts", e2e.ContextList(3)}, 120, 35, true},
-		{"single 80x24", []string{"--context", "alpha"}, 80, 24, false},
-		{"single 120x35", []string{"--context", "alpha"}, 120, 35, true},
+		{"fleet 80x24", []string{"--headless=false", "--contexts", e2e.ContextList(3)}, 80, 24, false},
+		{"fleet 100x30", []string{"--headless=false", "--contexts", e2e.ContextList(3)}, 100, 30, false},
+		{"fleet 120x35", []string{"--headless=false", "--contexts", e2e.ContextList(3)}, 120, 35, true},
+		{"single 80x24", []string{"--headless=false", "--context", "alpha"}, 80, 24, false},
+		{"single 120x35", []string{"--headless=false", "--context", "alpha"}, 120, 35, true},
 	} {
 		t.Run(sz.name, func(t *testing.T) {
 			h := e2e.Start(t, e2e.Options{Clusters: 3, Args: sz.args, Cols: sz.cols, Rows: sz.rows, Seed: seedWorkloads})
@@ -105,7 +118,7 @@ func TestTrafficColumnsFitSmallScreens(t *testing.T) {
 func TestMenuHintsOfFleetViews(t *testing.T) {
 	t.Parallel()
 
-	h := startFleet(t, e2e.Options{Seed: seedMesh})
+	h := startFleet(t, e2e.Options{Args: []string{"--headless=false"}, Seed: seedMesh})
 	allReady(h)
 
 	for _, v := range []struct{ cmd, wait, hint string }{
@@ -137,7 +150,7 @@ func TestClusterColorsInTrafficAndContexts(t *testing.T) {
 		Clusters: 3, Args: []string{"--fleet", "prod"}, Config: coloredFleet, Seed: seedMesh,
 	})
 	h.WaitFor("web-charlie-3")
-	h.WaitFor("(3/3 ready)", time.Minute)
+	h.WaitFor("(3/3)", time.Minute)
 
 	// It opens on the pods, filled in as the clusters answer.
 	var podsANSI string

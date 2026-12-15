@@ -1,10 +1,4 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all       <a>       Attach       <ctrl-k>  Kill            <s> Shell                                                  ____  __ ________
- Current: alpha                                    <1> default   <ctrl-d>  Delete       <l>       Logs            <o> Show Node                                             |    |/  /   __   \_______
- K9r Rev: ~ver                                                   <d>       Describe     <shift-m> Logs Fleet      <f> Show PortForward                                      |       /\____    /\_  __ \
- CPU:     n/a                                                    <e>       Edit         <p>       Logs Previous   <t> Transfer                                              |    \   \  /    /  |  | \/
- MEM:     n/a                                                    <?>       Help         <shift-f> Port-Forward    <w> Warp To Namespace                                     |____|\__ \/____/   |__|
-                                                                 <shift-j> Jump Owner   <z>       Sanitize        <y> YAML                                                           \/
-
+ BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
 ┌──────────────────────────────────────────────────────────────────────────────────── pods(default)[9] live · 3/3 ─────────────────────────────────────────────────────────────────────────────────────┐
 │ NAME↑                       PF              READY              STATUS                              RESTARTS IP                      NODE                  CLUSTER                AGE                 │
 │ web-alpha-1                 ●               1/1                Running                                    0 10.0.0.1                node-1                alpha                  ~age                │
@@ -45,5 +39,11 @@
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  <pod>
+ pod

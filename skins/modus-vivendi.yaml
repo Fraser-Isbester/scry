@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Vivendi skin for k9s
+# Modus Vivendi skin for bosun
 #
 # Protesilaos Stavrou's main dark theme (WCAG AAA contrast).
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#fec43f"
 killColor: &kill "#b6a0ff"
 
 # Skin...
-k9s:
+bosun:
   body:
     fgColor: *foreground
     bgColor: *background
