@@ -459,12 +459,12 @@ func (k *Bosun) Override(bosunFlags *Flags) {
 		k.manualRefreshRate = float32(*bosunFlags.RefreshRate)
 	}
 
-	if bosunFlags.Headless != nil && *bosunFlags.Headless != DefaultHeadless {
+	if bosunFlags.Headless != nil && (bosunFlags.HeadlessSet || *bosunFlags.Headless != DefaultHeadless) {
 		k.UI.manualHeadless = bosunFlags.Headless
 	}
 	k.UI.manualLogoless = bosunFlags.Logoless
 	k.UI.manualCrumbsless = bosunFlags.Crumbsless
-	if bosunFlags.Splashless != nil && *bosunFlags.Splashless != DefaultSplashless {
+	if bosunFlags.Splashless != nil && (bosunFlags.SplashlessSet || *bosunFlags.Splashless != DefaultSplashless) {
 		k.UI.manualSplashless = bosunFlags.Splashless
 	}
 	k.UI.manualInvert = bosunFlags.Invert

@@ -27,6 +27,7 @@ type Flags struct {
 	LogLevel      *string
 	LogFile       *string
 	Headless      *bool
+	HeadlessSet   bool
 	Logoless      *bool
 	Command       *string
 	AllNamespaces *bool
@@ -34,6 +35,7 @@ type Flags struct {
 	Write         *bool
 	Crumbsless    *bool
 	Splashless    *bool
+	SplashlessSet bool
 	Invert        *bool
 	ScreenDumpDir *string
 	// Contexts is the ad-hoc fleet from --contexts.

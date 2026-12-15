@@ -160,3 +160,25 @@ func Test_screenDumpDirOverride(t *testing.T) {
 		})
 	}
 }
+
+func Test_bosunExplicitFlagOverrides(t *testing.T) {
+	b := &Bosun{
+		UI: UI{
+			Headless:   false,
+			Splashless: false,
+		},
+	}
+
+	// Unset default flags must preserve config's false values.
+	f := NewFlags()
+	b.Override(f)
+	assert.False(t, b.IsHeadless())
+	assert.False(t, b.IsSplashless())
+
+	// Explicitly setting --headless=true and --splashless=true overrides config.
+	f.HeadlessSet = true
+	f.SplashlessSet = true
+	b.Override(f)
+	assert.True(t, b.IsHeadless())
+	assert.True(t, b.IsSplashless())
+}

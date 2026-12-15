@@ -82,7 +82,7 @@ func Execute() {
 	}
 }
 
-func run(*cobra.Command, []string) error {
+func run(c *cobra.Command, _ []string) error {
 	if err := config.InitLocs(); err != nil {
 		return err
 	}
@@ -115,6 +115,8 @@ func run(*cobra.Command, []string) error {
 	})))
 
 	slog.Info("🐶 Bosun starting up...")
+	bosunFlags.HeadlessSet = c.Flags().Changed("headless")
+	bosunFlags.SplashlessSet = c.Flags().Changed("splashless")
 	cfg, err := loadConfiguration()
 	if cfg == nil {
 		// Fleet selection errors can't be recovered from.

@@ -31,7 +31,7 @@ func TestFleetMembership(t *testing.T) {
 	h.Type(":ctx -bravo\n")
 	h.WaitFor("(2/2)")
 	h.WaitFlash("Removed bravo")
-	s := h.Screen()
+	s := h.WaitGone("web-bravo")
 	assert.NotContains(t, s, "web-bravo", "a removed member has no rows left")
 
 	h.Type(":ctx +bravo\n")

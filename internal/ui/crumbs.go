@@ -64,7 +64,7 @@ func (c *Crumbs) refresh(crumbs []string) {
 	c.Clear()
 	last := len(crumbs) - 1
 	muted := c.styles.Bosun.Info.FgColor
-	active := c.styles.Frame().Crumb.FgColor
+	active := c.styles.Body().FgColor
 	bg := c.styles.Body().BgColor
 	for i, crumb := range crumbs {
 		name := strings.ReplaceAll(strings.ToLower(client.ScrubClusterSep(crumb)), " ", "")

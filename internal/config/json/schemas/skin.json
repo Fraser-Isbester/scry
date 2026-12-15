@@ -3,6 +3,7 @@
   "title": "Bosun skin schema",
   "type": "object",
   "additionalProperties": true,
+  "required": ["bosun"],
   "properties": {
     "bosun": {
       "type": "object",
