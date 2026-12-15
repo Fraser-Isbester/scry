@@ -3,7 +3,7 @@
 
 package render
 
-import "github.com/fraser-isbester/k9r/internal/model1"
+import "github.com/fraser-isbester/bosun/internal/model1"
 
 // The renderers below tell how the rows of an object that lives on several
 // clusters are folded into one, see model1.GroupSpecer. What they do not

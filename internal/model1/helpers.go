@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"github.com/fvbommel/sortorder"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

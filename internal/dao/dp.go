@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/render"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

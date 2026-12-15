@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/fraser-isbester/k9r/internal/config/json"
+	"github.com/fraser-isbester/bosun/internal/config/json"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 

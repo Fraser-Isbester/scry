@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/flow"
+	"github.com/fraser-isbester/bosun/internal/flow"
 	"github.com/rivo/uniseg"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

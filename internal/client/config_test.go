@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -406,11 +406,11 @@ func TestConfigRestConfigUserAgent(t *testing.T) {
 	}{
 		"release": {
 			version: "v1.2.3-test",
-			e:       fmt.Sprintf("k9r/v1.2.3-test (%s/%s)", runtime.GOOS, runtime.GOARCH),
+			e:       fmt.Sprintf("bosun/v1.2.3-test (%s/%s)", runtime.GOOS, runtime.GOARCH),
 		},
 		"dev": {
 			version: "dev",
-			e:       fmt.Sprintf("k9r/dev (%s/%s)", runtime.GOOS, runtime.GOARCH),
+			e:       fmt.Sprintf("bosun/dev (%s/%s)", runtime.GOOS, runtime.GOARCH),
 		},
 	}
 

@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
 const pluginInputsKey = "pluginInputs"

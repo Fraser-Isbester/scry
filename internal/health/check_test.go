@@ -6,8 +6,8 @@ package health_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/health"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/health"
 	"github.com/stretchr/testify/assert"
 )
 

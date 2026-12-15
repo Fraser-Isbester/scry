@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"github.com/fvbommel/sortorder"
 	"gopkg.in/yaml.v3"
 	apiext "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"

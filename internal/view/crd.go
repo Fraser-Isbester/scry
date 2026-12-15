@@ -4,8 +4,8 @@
 package view
 
 import (
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
 // CRD represents a crd viewer.

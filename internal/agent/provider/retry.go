@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/cenkalti/backoff/v4"
-	"github.com/fraser-isbester/k9r/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent"
 )
 
 const (

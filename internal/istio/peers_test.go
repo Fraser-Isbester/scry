@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/fakecluster"
-	"github.com/fraser-isbester/k9r/internal/istio"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/istio"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"

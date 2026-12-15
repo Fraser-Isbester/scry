@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/gpu/count"
-	"github.com/fraser-isbester/k9r/internal/render"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/gpu/count"
+	"github.com/fraser-isbester/bosun/internal/render"
 	"github.com/fvbommel/sortorder"
 )
 

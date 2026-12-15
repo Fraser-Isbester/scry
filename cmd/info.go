@@ -8,10 +8,10 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/fraser-isbester/k9r/internal/color"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/color"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -19,7 +19,7 @@ import (
 func infoCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "info",
-		Short: "List K9r configurations info",
+		Short: "List Bosun configurations info",
 		RunE:  printInfo,
 	}
 }
@@ -61,13 +61,13 @@ func getScreenDumpDirForInfo() string {
 
 	f, err := os.ReadFile(config.AppConfigFile)
 	if err != nil {
-		slog.Error("Unable to reads k9r config file", slogs.Error, err)
+		slog.Error("Unable to reads bosun config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
 
 	var cfg config.Config
 	if err := yaml.Unmarshal(f, &cfg); err != nil {
-		slog.Error("Unable to unmarshal k9r config file", slogs.Error, err)
+		slog.Error("Unable to unmarshal bosun config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
 	if cfg.K9s == nil {

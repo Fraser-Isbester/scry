@@ -10,7 +10,7 @@ set -euo pipefail
 version=${1:?version, as tagged}
 sums=${2:?checksums file}
 tap=${TAP:-Fraser-Isbester/homebrew-tap}
-base="https://github.com/$tap/releases/download/k9r-$version"
+base="https://github.com/$tap/releases/download/bosun-$version"
 
 sum() {
   local s
@@ -21,13 +21,13 @@ sum() {
 
 # Resolved first: a missing checksum must fail the script, and a failure
 # inside the heredoc would not.
-darwin_arm64=$(sum k9r_Darwin_arm64.tar.gz)
-darwin_amd64=$(sum k9r_Darwin_amd64.tar.gz)
-linux_arm64=$(sum k9r_Linux_arm64.tar.gz)
-linux_amd64=$(sum k9r_Linux_amd64.tar.gz)
+darwin_arm64=$(sum bosun_Darwin_arm64.tar.gz)
+darwin_amd64=$(sum bosun_Darwin_amd64.tar.gz)
+linux_arm64=$(sum bosun_Linux_arm64.tar.gz)
+linux_amd64=$(sum bosun_Linux_amd64.tar.gz)
 
 cat <<FORMULA
-class K9r < Formula
+class Bosun < Formula
   desc "Operational Kubernetes harness for fleets of clusters"
   homepage "https://github.com/$tap"
   version "${version#v}"
@@ -35,32 +35,32 @@ class K9r < Formula
 
   on_macos do
     on_arm do
-      url "$base/k9r_Darwin_arm64.tar.gz"
+      url "$base/bosun_Darwin_arm64.tar.gz"
       sha256 "$darwin_arm64"
     end
     on_intel do
-      url "$base/k9r_Darwin_amd64.tar.gz"
+      url "$base/bosun_Darwin_amd64.tar.gz"
       sha256 "$darwin_amd64"
     end
   end
 
   on_linux do
     on_arm do
-      url "$base/k9r_Linux_arm64.tar.gz"
+      url "$base/bosun_Linux_arm64.tar.gz"
       sha256 "$linux_arm64"
     end
     on_intel do
-      url "$base/k9r_Linux_amd64.tar.gz"
+      url "$base/bosun_Linux_amd64.tar.gz"
       sha256 "$linux_amd64"
     end
   end
 
   def install
-    bin.install "k9r"
+    bin.install "bosun"
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/k9r version -s")
+    assert_match version.to_s, shell_output("#{bin}/bosun version -s")
   end
 end
 FORMULA

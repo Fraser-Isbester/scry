@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 

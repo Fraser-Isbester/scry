@@ -11,12 +11,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/flow"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/view/cmd"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/sets"
 )

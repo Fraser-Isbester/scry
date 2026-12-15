@@ -12,14 +12,14 @@ import (
 	"sync"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/model1"
-	"github.com/fraser-isbester/k9r/internal/render"
-	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/ui"
-	"github.com/fraser-isbester/k9r/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/view/cmd"
 )
 
 // Table represents a table viewer.

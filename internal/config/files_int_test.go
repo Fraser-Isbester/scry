@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/k9r/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -41,15 +41,15 @@ func Test_initXDGLocs(t *testing.T) {
 		hkFile             string
 	}{
 		"check-env": {
-			configDir:          filepath.Join(tmp, "k9s-xdg", "config", "k9r"),
-			configFile:         filepath.Join(tmp, "k9s-xdg", "config", "k9r", data.MainConfigFile),
-			benchmarksDir:      filepath.Join(tmp, "k9s-xdg", "state", "k9r", "benchmarks"),
-			contextsDir:        filepath.Join(tmp, "k9s-xdg", "data", "k9r", "clusters"),
-			contextHotkeysFile: filepath.Join(tmp, "k9s-xdg", "data", "k9r", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
-			contextConfig:      filepath.Join(tmp, "k9s-xdg", "data", "k9r", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
-			dumpsDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9r", "screen-dumps", "cl-1", "ct-1-1"),
-			benchDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9r", "benchmarks", "cl-1", "ct-1-1"),
-			hkFile:             filepath.Join(tmp, "k9s-xdg", "config", "k9r", "hotkeys.yaml"),
+			configDir:          filepath.Join(tmp, "k9s-xdg", "config", "bosun"),
+			configFile:         filepath.Join(tmp, "k9s-xdg", "config", "bosun", data.MainConfigFile),
+			benchmarksDir:      filepath.Join(tmp, "k9s-xdg", "state", "bosun", "benchmarks"),
+			contextsDir:        filepath.Join(tmp, "k9s-xdg", "data", "bosun", "clusters"),
+			contextHotkeysFile: filepath.Join(tmp, "k9s-xdg", "data", "bosun", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
+			contextConfig:      filepath.Join(tmp, "k9s-xdg", "data", "bosun", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
+			dumpsDir:           filepath.Join(tmp, "k9s-xdg", "state", "bosun", "screen-dumps", "cl-1", "ct-1-1"),
+			benchDir:           filepath.Join(tmp, "k9s-xdg", "state", "bosun", "benchmarks", "cl-1", "ct-1-1"),
+			hkFile:             filepath.Join(tmp, "k9s-xdg", "config", "bosun", "hotkeys.yaml"),
 		},
 	}
 

@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/fraser-isbester/k9r/internal/agent"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/config"
 )
 
 const (

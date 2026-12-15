@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/port"
-	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/port"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
 const portForwardKey = "portforward"

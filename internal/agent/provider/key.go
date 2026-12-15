@@ -16,7 +16,7 @@ import (
 
 	"cloud.google.com/go/auth"
 	"cloud.google.com/go/auth/credentials"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/google/shlex"
 )
 

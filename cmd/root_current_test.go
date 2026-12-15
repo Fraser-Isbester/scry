@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -96,7 +96,7 @@ func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
 				cfg     *config.Config
 				loadErr error
 			)
-			rootCmd = &cobra.Command{Use: "k9r", RunE: func(*cobra.Command, []string) error {
+			rootCmd = &cobra.Command{Use: "bosun", RunE: func(*cobra.Command, []string) error {
 				cfg, loadErr = loadConfiguration()
 				return nil
 			}}

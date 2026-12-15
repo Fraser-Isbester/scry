@@ -16,9 +16,9 @@ import (
 	"strings"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/config/json"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/config/json"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"github.com/karrick/godirwalk"
 	"gopkg.in/yaml.v3"
 )
@@ -136,9 +136,9 @@ func (p Plugins) Load(path string, loadExtra bool) error {
 		return errs
 	}
 	// Load from XDG dirs
-	const k9rPluginsDir = "k9r/plugins"
+	const bosunPluginsDir = "bosun/plugins"
 	for _, dir := range append(xdg.DataDirs, xdg.DataHome, xdg.ConfigHome) {
-		path := filepath.Join(dir, k9rPluginsDir)
+		path := filepath.Join(dir, bosunPluginsDir)
 		if err := p.loadDir(path); err != nil {
 			errs = errors.Join(errs, err)
 		}

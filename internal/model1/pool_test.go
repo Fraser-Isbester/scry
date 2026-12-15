@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/model1"
+	"github.com/fraser-isbester/bosun/internal/model1"
 	"github.com/stretchr/testify/assert"
 )
 

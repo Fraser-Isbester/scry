@@ -11,10 +11,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/model1"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -202,14 +202,14 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 					slog.Debug("ConfigWatcher file changed", slogs.FileName, evt.Name)
 					if evt.Name == config.AppConfigFile {
 						if err := c.Config.Load(evt.Name, false); err != nil {
-							slog.Error("K9r config reload failed", slogs.Error, err)
-							s.Flash().Warn("k9r config reload failed. Check k9r logs!")
-							s.Logo().Warn("K9r config reload failed!")
+							slog.Error("Bosun config reload failed", slogs.Error, err)
+							s.Flash().Warn("bosun config reload failed. Check bosun logs!")
+							s.Logo().Warn("Bosun config reload failed!")
 						}
 					} else {
 						if err := c.Config.K9s.Reload(); err != nil {
-							slog.Error("K9r context config reload failed", slogs.Error, err)
-							s.Flash().Warn("Context config reload failed. Check k9r logs!")
+							slog.Error("Bosun context config reload failed", slogs.Error, err)
+							s.Flash().Warn("Context config reload failed. Check bosun logs!")
 							s.Logo().Warn("Context config reload failed!")
 						}
 					}
@@ -251,7 +251,7 @@ func (c *Configurator) activeSkin() (string, bool) {
 		return skin, false
 	}
 
-	if env_skin := os.Getenv("K9R_SKIN"); env_skin != "" {
+	if env_skin := os.Getenv("BOSUN_SKIN"); env_skin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(env_skin)); err == nil {
 			skin = env_skin
 			slog.Debug("Loading env skin", slogs.Skin, skin)

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
 const drainKey = "drain"

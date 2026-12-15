@@ -10,10 +10,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"k8s.io/apimachinery/pkg/labels"
 )
 

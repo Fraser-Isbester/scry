@@ -1,4 +1,4 @@
-name: K9r Lint
+name: Bosun Lint
 
 on:
   pull_request:

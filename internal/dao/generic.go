@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/client"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/client"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"

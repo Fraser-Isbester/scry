@@ -37,10 +37,10 @@ tree)
 esac
 
 # Not started via k9s-kcp: fall back to the manual reconnect.
-if [[ -z ${K9R_KCP_RESTART_FILE:-} || $(ps -o ppid= -p "$PPID" | tr -d ' ') != "${K9R_KCP_PID:-}" ]]; then
+if [[ -z ${BOSUN_KCP_RESTART_FILE:-} || $(ps -o ppid= -p "$PPID" | tr -d ' ') != "${BOSUN_KCP_PID:-}" ]]; then
 	pause "Reconnect via :ctx -> workspace.kcp.io/current. Press any key..."
 	exit 0
 fi
 
-printf '%s\n' "$view" >"$K9R_KCP_RESTART_FILE"
+printf '%s\n' "$view" >"$BOSUN_KCP_RESTART_FILE"
 kill -HUP "$PPID"

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/auth"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -101,11 +101,11 @@ func TestVertexConfig(t *testing.T) {
 }
 
 func TestAuthScheme(t *testing.T) {
-	t.Setenv("K9R_TEST_TOKEN", "tok")
+	t.Setenv("BOSUN_TEST_TOKEN", "tok")
 	rp := newReplay(t, fixture("anthropic_text.sse"))
 	c := &config.Agent{ //nolint:gosec // G101: names a variable or a command, holds no credential
 		Provider: config.AgentProviderAnthropic, Model: "m", BaseURL: rp.srv.URL,
-		APIKeyEnv: "K9R_TEST_TOKEN", AuthHeader: "Authorization", AuthScheme: "Bearer",
+		APIKeyEnv: "BOSUN_TEST_TOKEN", AuthHeader: "Authorization", AuthScheme: "Bearer",
 	}
 	require.NoError(t, c.Validate())
 

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
 	version "k8s.io/apimachinery/pkg/version"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 	disk "k8s.io/client-go/discovery/cached/disk"
@@ -44,7 +44,7 @@ func NewMockConfig(t testing.TB) *config.Config {
 	// parallel and must not share it; the global is written once because
 	// goroutines left behind by earlier tests may still read it.
 	contextsDir.Do(func() {
-		d, err := os.MkdirTemp("", "k9r-test-contexts-")
+		d, err := os.MkdirTemp("", "bosun-test-contexts-")
 		if err != nil {
 			t.Fatalf("contexts dir: %s", err)
 		}

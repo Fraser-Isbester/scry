@@ -18,12 +18,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/fleet"
-	"github.com/fraser-isbester/k9r/internal/gpu"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/gpu"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 	"k8s.io/apimachinery/pkg/util/cache"
 )
 
@@ -40,7 +40,7 @@ const (
 	// released there, among those of other tools.
 	releasesURL = "https://api.github.com/repos/Fraser-Isbester/homebrew-tap/releases?per_page=30"
 	// releaseTagPrefix marks the releases that are of this tool.
-	releaseTagPrefix = "k9r-"
+	releaseTagPrefix = "bosun-"
 	cacheSize        = 10
 	cacheExpiry      = 1 * time.Hour
 	k9sLatestRevKey  = "k9sRev"
@@ -357,7 +357,7 @@ func (c *ClusterInfo) fetchK9sLatestRev() string {
 
 	latestRev, err := fetchLatestRev()
 	if err != nil {
-		slog.Warn("k9r latest rev fetch failed", slogs.Error, err)
+		slog.Warn("bosun latest rev fetch failed", slogs.Error, err)
 	} else {
 		c.cache.Add(k9sLatestRevKey, latestRev, cacheExpiry)
 	}
@@ -834,7 +834,7 @@ func (c *ClusterInfo) fireNoMetaChanged(data *ClusterMeta) {
 // Helpers...
 
 func fetchLatestRev() (string, error) {
-	slog.Debug("Fetching latest k9r rev...")
+	slog.Debug("Fetching latest bosun rev...")
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
@@ -858,7 +858,7 @@ func fetchLatestRev() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	slog.Debug("K9r latest rev", slogs.Revision, v)
+	slog.Debug("Bosun latest rev", slogs.Revision, v)
 
 	return v, nil
 }

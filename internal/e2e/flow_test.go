@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client/prom"
-	"github.com/fraser-isbester/k9r/internal/e2e"
-	"github.com/fraser-isbester/k9r/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/client/prom"
+	"github.com/fraser-isbester/bosun/internal/e2e"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )

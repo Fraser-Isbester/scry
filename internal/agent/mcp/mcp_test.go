@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/agent"
-	"github.com/fraser-isbester/k9r/internal/agent/agenttest"
-	"github.com/fraser-isbester/k9r/internal/agent/mcp"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
+	"github.com/fraser-isbester/bosun/internal/agent/mcp"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-const envServer = "K9R_TEST_MCP_SERVER"
+const envServer = "BOSUN_TEST_MCP_SERVER"
 
 // TestMain lets the test binary act as an MCP server over its own stdio: the
 // subprocess tests start it again.

@@ -1,4 +1,4 @@
-# k9r
+# bosun
 
 **The Operational Kubernetes Harness**
 
@@ -6,7 +6,7 @@ Pronounced "K Niner".
 
 <!-- logo: aviator dog, to come -->
 
-Every good flight starts at the instrument panel. k9r is a terminal UI for Kubernetes that keeps the whole panel in view: one cluster for a short hop, or a squadron of them in a single session, with the rows of every cluster merged into one table and each action sent to the cluster of the row you are on. In the right-hand seat sits an agent that reads what you read and changes things only when you clear it. Run your preflight checks, file the flight plan, and take the controls.
+Every good flight starts at the instrument panel. bosun is a terminal UI for Kubernetes that keeps the whole panel in view: one cluster for a short hop, or a squadron of them in a single session, with the rows of every cluster merged into one table and each action sent to the cluster of the row you are on. In the right-hand seat sits an agent that reads what you read and changes things only when you clear it. Run your preflight checks, file the flight plan, and take the controls.
 
 ## What it does
 
@@ -16,127 +16,127 @@ Every good flight starts at the instrument panel. k9r is a terminal UI for Kuber
 - [Flow](#flow): follow the requests a service serves, cluster by cluster, from the sidecars or from Prometheus.
 - [Metrics sources](#metrics-sources): read CPU and memory from Prometheus, Thanos and the like, per context or per fleet, instead of metrics-server.
 - [GPU](#gpu): see which GPUs pods ask for, how busy they are, and which ones idle.
-- [Agent and MCP server](#agent): a chat panel that answers questions about the clusters on screen and can change them after asking, and [`k9r mcp`](#k9r-mcp-the-same-tools-for-another-client), which serves the same tools to any MCP client.
+- [Agent and MCP server](#agent): a chat panel that answers questions about the clusters on screen and can change them after asking, and [`bosun mcp`](#bosun-mcp-the-same-tools-for-another-client), which serves the same tools to any MCP client.
 
 ## Install
 
 ### Homebrew
 
 ```shell
-brew install fraser-isbester/tap/k9r
+brew install fraser-isbester/tap/bosun
 ```
 
 ### Release binaries
 
-Binaries are published as releases of [Fraser-Isbester/homebrew-tap](https://github.com/Fraser-Isbester/homebrew-tap/releases). Releases are tagged `k9r-<version>` (for example `k9r-v1.2.3`). Each one holds one archive per platform, named `k9r_<Os>_<arch>`, with `<Os>` one of `Linux`, `Darwin` or `Windows` and `<arch>` one of `amd64` or `arm64`: `k9r_Linux_amd64.tar.gz`, `k9r_Darwin_arm64.tar.gz`, and so on. Windows archives are `.zip`. A `checksums.sha256` file lists the checksums.
+Binaries are published as releases of [Fraser-Isbester/homebrew-tap](https://github.com/Fraser-Isbester/homebrew-tap/releases). Releases are tagged `bosun-<version>` (for example `bosun-v1.2.3`). Each one holds one archive per platform, named `bosun_<Os>_<arch>`, with `<Os>` one of `Linux`, `Darwin` or `Windows` and `<arch>` one of `amd64` or `arm64`: `bosun_Linux_amd64.tar.gz`, `bosun_Darwin_arm64.tar.gz`, and so on. Windows archives are `.zip`. A `checksums.sha256` file lists the checksums.
 
 ### Container image
 
 ```shell
-docker run --rm -it -v ~/.kube/config:/root/.kube/config ghcr.io/fraser-isbester/k9r
+docker run --rm -it -v ~/.kube/config:/root/.kube/config ghcr.io/fraser-isbester/bosun
 ```
 
-The image is `ghcr.io/fraser-isbester/k9r`, for `linux/amd64` and `linux/arm64`, with `kubectl` included. It is tagged with the release version (for example `v1.2.3`), with `latest` for stable releases, and with `edge` for the latest commit of the default branch.
+The image is `ghcr.io/fraser-isbester/bosun`, for `linux/amd64` and `linux/arm64`, with `kubectl` included. It is tagged with the release version (for example `v1.2.3`), with `latest` for stable releases, and with `edge` for the latest commit of the default branch.
 
 To build your own, use the [Dockerfile](Dockerfile). The `KUBECTL_VERSION` build argument sets the `kubectl` it bundles:
 
 ```shell
-docker build --build-arg KUBECTL_VERSION=$(make kubectl-stable-version 2>/dev/null) -t k9r .
+docker build --build-arg KUBECTL_VERSION=$(make kubectl-stable-version 2>/dev/null) -t bosun .
 ```
 
 `make imgx` builds the multi-platform image (`linux/amd64,linux/arm64`, through Docker buildx) and tags it with `latest` and the explicit `VERSION`; `make pushx` builds and pushes it. Override `BUILD_PLATFORMS`, `IMG_NAME` and `VERSION` as needed:
 
 ```shell
-make imgx IMG_NAME=your-org/k9r VERSION=v0.0.1
+make imgx IMG_NAME=your-org/bosun VERSION=v0.0.1
 ```
 
 Cross-architecture builds rely on QEMU emulation. Docker Desktop includes it; on a plain Docker Engine, see the [buildx multi-platform docs](https://docs.docker.com/build/building/multi-platform/).
 
 ### From source
 
-k9r needs Go 1.26.10 or later (see `go.mod`).
+bosun needs Go 1.26.10 or later (see `go.mod`).
 
 ```shell
-git clone https://github.com/Fraser-Isbester/k9r.git
-cd k9r
-make build        # writes execs/k9r
-./execs/k9r
+git clone https://github.com/Fraser-Isbester/bosun.git
+cd bosun
+make build        # writes execs/bosun
+./execs/bosun
 ```
 
 ## Preflight
 
-- k9r uses a 256 colors terminal mode. On \*nix systems make sure `TERM` is set accordingly:
+- bosun uses a 256 colors terminal mode. On \*nix systems make sure `TERM` is set accordingly:
 
   ```shell
   export TERM=xterm-256color
   ```
 
-- To edit resources, set an editor: k9r looks at `K9R_EDITOR`, `KUBE_EDITOR` and `EDITOR`, in that order, and the value may carry arguments (`code -w`).
+- To edit resources, set an editor: bosun looks at `BOSUN_EDITOR`, `KUBE_EDITOR` and `EDITOR`, in that order, and the value may carry arguments (`code -w`).
 
   ```shell
   export KUBE_EDITOR=my_fav_editor
   ```
 
 - A few actions run `kubectl`, for instance editing a resource or copying files to a container: keep it in your `PATH`.
-- k9r is built with `k8s.io/client-go` v0.37 and reads your kubeconfig as `kubectl` does (`--kubeconfig`, `KUBECONFIG`, `--context`).
+- bosun is built with `k8s.io/client-go` v0.37 and reads your kubeconfig as `kubectl` does (`--kubeconfig`, `KUBECONFIG`, `--context`).
 
 ## Quick start
 
 ```shell
 # Open the current context of your kubeconfig
-k9r
+bosun
 
 # Print the version and build info
-k9r version
+bosun version
 
-# Print where k9r keeps its configuration, logs and other files
-k9r info
+# Print where bosun keeps its configuration, logs and other files
+bosun info
 
 # List all available CLI options
-k9r help
+bosun help
 
 # Run in a given namespace
-k9r -n mycoolns
+bosun -n mycoolns
 
 # Start in an existing kubeconfig context
-k9r --context coolCtx
+bosun --context coolCtx
 
 # Start in readonly mode, with all cluster modification commands disabled
-k9r --readonly
+bosun --readonly
 
 # Start on a given resource, in all namespaces
-k9r -c deployments -A
+bosun -c deployments -A
 
 # Connect to several clusters at once (see Multi-cluster)
-k9r --contexts prod-use1,prod-euw1
-k9r --fleet prod
+bosun --contexts prod-use1,prod-euw1
+bosun --fleet prod
 
 # Serve the clusters of a fleet as MCP tools over stdio (see the Agent section)
-k9r mcp --fleet prod
+bosun mcp --fleet prod
 ```
 
 Press `?` for the keys of the current view, and `:` to type a resource name, an alias or a command (`:pods`, `:dp`, `:ctx`, `:q`).
 
 ## Coming from k9s
 
-On startup k9r seeds its own configuration from the one the previous app name left behind, so your skins, plugins, hotkeys, aliases and per-context settings are there on the first run. This is what it does, and does not do:
+On startup bosun seeds its own configuration from the one the previous app name left behind, so your skins, plugins, hotkeys, aliases and per-context settings are there on the first run. This is what it does, and does not do:
 
-- It looks at two directories, one at a time: `$XDG_CONFIG_HOME/k9s` is copied to `$XDG_CONFIG_HOME/k9r` unless `$XDG_CONFIG_HOME/k9r/config.yaml` already exists, and `$XDG_DATA_HOME/k9s` is copied to `$XDG_DATA_HOME/k9r` unless `$XDG_DATA_HOME/k9r/clusters` already exists. Once that file or directory exists, nothing is copied into it.
+- It looks at two directories, one at a time: `$XDG_CONFIG_HOME/k9s` is copied to `$XDG_CONFIG_HOME/bosun` unless `$XDG_CONFIG_HOME/bosun/config.yaml` already exists, and `$XDG_DATA_HOME/k9s` is copied to `$XDG_DATA_HOME/bosun` unless `$XDG_DATA_HOME/bosun/clusters` already exists. Once that file or directory exists, nothing is copied into it.
 - It copies regular files, with their permissions, keeping the directory layout.
 - It does not copy `*.log` files, `screen-dumps` directories, symbolic links and other special files. The state directory (`$XDG_STATE_HOME/k9s`: logs, screen dumps) is not touched.
-- A file that already exists in the k9r directory is kept, never overwritten.
+- A file that already exists in the bosun directory is kept, never overwritten.
 - It only reads the old directories. It never modifies, moves or deletes anything in them.
-- It is skipped when `K9R_CONFIG_DIR` is set.
-- A failure is logged and ignored: k9r starts, possibly with part of your settings.
+- It is skipped when `BOSUN_CONFIG_DIR` is set.
+- A failure is logged and ignored: bosun starts, possibly with part of your settings.
 
-The environment variables are `K9R_*` (see [Configuration](#configuration)); the `K9S_*` ones are not read. Configuration lives under `$XDG_CONFIG_HOME/k9r` and `$XDG_DATA_HOME/k9r`. The top-level YAML key of the configuration files is still `k9s:` and the port-forward annotations still use `k9scli.io/`: both are intentional, so that existing files keep working.
+The environment variables are `BOSUN_*` (see [Configuration](#configuration)); the `K9S_*` ones are not read. Configuration lives under `$XDG_CONFIG_HOME/bosun` and `$XDG_DATA_HOME/bosun`. The top-level YAML key of the configuration files is still `k9s:` and the port-forward annotations still use `k9scli.io/`: both are intentional, so that existing files keep working.
 
 ## Multi-cluster
 
-k9r connects to several clusters in one session. Tables merge the rows of every cluster, and every action (describe, logs, edit, delete, scale, shell...) goes to the cluster of the row it is run on.
+bosun connects to several clusters in one session. Tables merge the rows of every cluster, and every action (describe, logs, edit, delete, scale, shell...) goes to the cluster of the row it is run on.
 
 ```shell
-k9r --contexts prod-use1,prod-euw1,prod-apse2   # or --fleet <name>, or @a,b / @* / @istio from inside
+bosun --contexts prod-use1,prod-euw1,prod-apse2   # or --fleet <name>, or @a,b / @* / @istio from inside
 ```
 
 - The cluster is a detail of a row, not its first column. A `CLUSTER` column sits just before `AGE` (last if there is no `AGE`), so `NAME` starts the row; a custom `CLUSTER` column in `views.yaml` goes where you put it. Rows sort by name, then cluster.
@@ -152,50 +152,50 @@ To try it on a laptop, `hack/fleet-kind.sh up 3` creates three [kind](https://ki
 
 ## Logs and debug logs
 
-k9r writes its own logs to a file. `k9r info` prints where it is, along with the other locations in use:
+bosun writes its own logs to a file. `bosun info` prints where it is, along with the other locations in use:
 
 ```shell
-k9r info
+bosun info
 ```
 
 ```text
 Version:           vX.Y.Z
-Config:            /home/me/.config/k9r/config.yaml
-Custom Views:      /home/me/.config/k9r/views.yaml
-Custom Jumps:      /home/me/.config/k9r/jumps.yaml
-Plugins:           /home/me/.config/k9r/plugins.yaml
-Hotkeys:           /home/me/.config/k9r/hotkeys.yaml
-Aliases:           /home/me/.config/k9r/aliases.yaml
-Skins:             /home/me/.config/k9r/skins
-Context Configs:   /home/me/.local/share/k9r/clusters
-Logs:              /home/me/.local/state/k9r/k9r.log
-ScreenDumps:       /home/me/.local/state/k9r/screen-dumps
+Config:            /home/me/.config/bosun/config.yaml
+Custom Views:      /home/me/.config/bosun/views.yaml
+Custom Jumps:      /home/me/.config/bosun/jumps.yaml
+Plugins:           /home/me/.config/bosun/plugins.yaml
+Hotkeys:           /home/me/.config/bosun/hotkeys.yaml
+Aliases:           /home/me/.config/bosun/aliases.yaml
+Skins:             /home/me/.config/bosun/skins
+Context Configs:   /home/me/.local/share/bosun/clusters
+Logs:              /home/me/.local/state/bosun/bosun.log
+ScreenDumps:       /home/me/.local/state/bosun/screen-dumps
 ```
 
-Follow the log, and start k9r in debug mode:
+Follow the log, and start bosun in debug mode:
 
 ```shell
-tail -f ~/.local/state/k9r/k9r.log
-k9r -l debug
+tail -f ~/.local/state/bosun/bosun.log
+bosun -l debug
 ```
 
 Override the log file with the `--logFile` argument:
 
 ```shell
-k9r --logFile /tmp/k9r.log
-less /tmp/k9r.log
+bosun --logFile /tmp/bosun.log
+less /tmp/bosun.log
 ```
 
-Or set the log directory with the `K9R_LOGS_DIR` environment variable (the file is still named `k9r.log`):
+Or set the log directory with the `BOSUN_LOGS_DIR` environment variable (the file is still named `bosun.log`):
 
 ```shell
-K9R_LOGS_DIR=/var/log k9r
-less /var/log/k9r.log
+BOSUN_LOGS_DIR=/var/log bosun
+less /var/log/bosun.log
 ```
 
 ## Key bindings
 
-k9r uses aliases to navigate most Kubernetes resources. `?` shows the keys of the view you are on, and `ctrl-a` the resource aliases.
+bosun uses aliases to navigate most Kubernetes resources. `?` shows the keys of the view you are on, and `ctrl-a` the resource aliases.
 
 | Action                                                       | Command                  | Comment                                                                |
 |--------------------------------------------------------------|--------------------------|------------------------------------------------------------------------|
@@ -224,7 +224,7 @@ k9r uses aliases to navigate most Kubernetes resources. `?` shows the keys of th
 | Mark a resource                                              | `space`                  |                                                                        |
 | Mark a range of resources                                    | `ctrl-space`             |                                                                        |
 | Clear all marks                                              | `ctrl-\`                 |                                                                        |
-| Save the view to a file                                      | `ctrl-s`                 | In the screen dump directory (`k9r info`)                              |
+| Save the view to a file                                      | `ctrl-s`                 | In the screen dump directory (`bosun info`)                              |
 | Toggle faults/error display                                  | `ctrl-z`                 |                                                                        |
 | Toggle wide columns                                          | `ctrl-w`                 |                                                                        |
 | Toggle header                                                | `ctrl-e`                 |                                                                        |
@@ -280,35 +280,35 @@ The fleet keys are in [Fleets](#fleets), the GPU ones in [GPU](#gpu), the Flow o
 
 ## Configuration
 
-k9r keeps its configuration as YAML files in a `k9r` directory. It uses [XDG](https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html) to locate them, and `k9r info` prints where. On Linux, the defaults are:
+bosun keeps its configuration as YAML files in a `bosun` directory. It uses [XDG](https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html) to locate them, and `bosun info` prints where. On Linux, the defaults are:
 
 | What                                                                               | Where                                                              |
 |------------------------------------------------------------------------------------|--------------------------------------------------------------------|
-| `config.yaml`, `views.yaml`, `jumps.yaml`, `aliases.yaml`, `hotkeys.yaml`, `plugins.yaml`, `skins/` | `$XDG_CONFIG_HOME/k9r` (`~/.config/k9r`)             |
-| Per-context `config.yaml`, `aliases.yaml`, `hotkeys.yaml`, `plugins.yaml`           | `$XDG_DATA_HOME/k9r/clusters/<cluster>/<context>` (`~/.local/share/k9r/clusters/...`) |
-| Logs (`k9r.log`), screen dumps (`screen-dumps/`)                                   | `$XDG_STATE_HOME/k9r` (`~/.local/state/k9r`)                       |
+| `config.yaml`, `views.yaml`, `jumps.yaml`, `aliases.yaml`, `hotkeys.yaml`, `plugins.yaml`, `skins/` | `$XDG_CONFIG_HOME/bosun` (`~/.config/bosun`)             |
+| Per-context `config.yaml`, `aliases.yaml`, `hotkeys.yaml`, `plugins.yaml`           | `$XDG_DATA_HOME/bosun/clusters/<cluster>/<context>` (`~/.local/share/bosun/clusters/...`) |
+| Logs (`bosun.log`), screen dumps (`screen-dumps/`)                                   | `$XDG_STATE_HOME/bosun` (`~/.local/state/bosun`)                       |
 
-On other systems the locations are those of the XDG library: see `k9r info`.
+On other systems the locations are those of the XDG library: see `bosun info`.
 
 Environment variables:
 
 | Variable                          | Effect                                                                                           |
 |-----------------------------------|--------------------------------------------------------------------------------------------------|
-| `K9R_CONFIG_DIR`                  | Use this directory for everything that is configuration: `config.yaml`, the other files, `skins/`, `clusters/` and `screen-dumps/`. The logs then go to a temporary directory, unless `K9R_LOGS_DIR` is set. [The k9s copy](#coming-from-k9s) is skipped. |
-| `K9R_LOGS_DIR`                    | The directory of `k9r.log`.                                                                      |
-| `K9R_SKIN`                        | The name of the skin to use, when its file exists in the skins directory.                        |
-| `K9R_EDITOR`                      | The editor used to edit resources. Takes precedence over `KUBE_EDITOR` and `EDITOR`.             |
-| `K9R_DEFAULT_PF_ADDRESS`          | The local address port-forwards bind to, for all clusters. Overrides `portForwardAddress`.       |
-| `K9R_FEATURE_GATE_NODE_SHELL`     | `true` or `false`: the default of the `nodeShell` [feature gate](#node-shell) of every context.  |
-| `K9R_CLIPBOARD`                   | `auto` (default), `native` or `osc52`. `auto` tries the native clipboard utilities first, then falls back to OSC52 when available. `native` only uses them (xclip, xsel, wl-clipboard...). `osc52` forces OSC52 writes. |
-| `K9R_OSC52_MAX`                   | The maximum encoded size of an OSC52 payload in bytes, above which the copy is rejected. Default `74994`. |
+| `BOSUN_CONFIG_DIR`                  | Use this directory for everything that is configuration: `config.yaml`, the other files, `skins/`, `clusters/` and `screen-dumps/`. The logs then go to a temporary directory, unless `BOSUN_LOGS_DIR` is set. [The k9s copy](#coming-from-k9s) is skipped. |
+| `BOSUN_LOGS_DIR`                    | The directory of `bosun.log`.                                                                      |
+| `BOSUN_SKIN`                        | The name of the skin to use, when its file exists in the skins directory.                        |
+| `BOSUN_EDITOR`                      | The editor used to edit resources. Takes precedence over `KUBE_EDITOR` and `EDITOR`.             |
+| `BOSUN_DEFAULT_PF_ADDRESS`          | The local address port-forwards bind to, for all clusters. Overrides `portForwardAddress`.       |
+| `BOSUN_FEATURE_GATE_NODE_SHELL`     | `true` or `false`: the default of the `nodeShell` [feature gate](#node-shell) of every context.  |
+| `BOSUN_CLIPBOARD`                   | `auto` (default), `native` or `osc52`. `auto` tries the native clipboard utilities first, then falls back to OSC52 when available. `native` only uses them (xclip, xsel, wl-clipboard...). `osc52` forces OSC52 writes. |
+| `BOSUN_OSC52_MAX`                   | The maximum encoded size of an OSC52 payload in bytes, above which the copy is rejected. Default `74994`. |
 
 Port-forwards over websockets follow the `kubectl` environment variable `KUBECTL_PORT_FORWARD_WEBSOCKETS`; see [Port forwarding over websockets](#port-forwarding-over-websockets).
 
 The main configuration file, with its defaults. Every key is optional. The `fleets`, `istio`, `metrics` and `agent` keys have their own sections below.
 
 ```yaml
-# $XDG_CONFIG_HOME/k9r/config.yaml
+# $XDG_CONFIG_HOME/bosun/config.yaml
 k9s:
   # Enable periodic refresh of resource browser windows. Default false
   liveViewAutoRefresh: false
@@ -320,11 +320,11 @@ k9s:
   #   intel: gpu.intel.com/i915
   gpuVendors:
     bozo: bozo/gpu  # extends the gpu vendors and adds "bozo"
-  # The path to screen dumps. Default: $XDG_STATE_HOME/k9r/screen-dumps (see `k9r info`)
+  # The path to screen dumps. Default: $XDG_STATE_HOME/bosun/screen-dumps (see `bosun info`)
   screenDumpDir: /tmp/dumps
   # Represents ui poll intervals in seconds. Default 2.0 secs. Minimum value is 2.0 - values below will be capped to the minimum.
-  # Resources k9r watches (pods, nodes, deployments...) show changes within a fraction of a second, and are refreshed
-  # at this rate only to move what depends on time (ages, highlights) and as a safety net. Resources k9r can't
+  # Resources bosun watches (pods, nodes, deployments...) show changes within a fraction of a second, and are refreshed
+  # at this rate only to move what depends on time (ages, highlights) and as a safety net. Resources bosun can't
   # watch (custom resources, some views) are polled at this rate.
   refreshRate: 2
   # Overrides the default k8s api server requests timeout. Default 120s
@@ -335,11 +335,11 @@ k9s:
   readOnly: false
   # The default view. Not set by default.
   defaultView: ""
-  # Toggles whether k9r should exit when CTRL-C is pressed. When set to true, you will need to exit via the :quit command. Default is false.
+  # Toggles whether bosun should exit when CTRL-C is pressed. When set to true, you will need to exit via the :quit command. Default is false.
   noExitOnCtrlC: false
-  # The local address port-forwards bind to; localhost when unset. K9R_DEFAULT_PF_ADDRESS, when set, overrides this value.
+  # The local address port-forwards bind to; localhost when unset. BOSUN_DEFAULT_PF_ADDRESS, when set, overrides this value.
   portForwardAddress: localhost
-  # Toggles whether k9r should check for the latest revision from the GitHub repository releases. Default is false.
+  # Toggles whether bosun should check for the latest revision from the GitHub repository releases. Default is false.
   skipLatestRevCheck: false
   # Do not count the pods of each node. Default false
   disablePodCounting: false
@@ -360,11 +360,11 @@ k9s:
     # Toggles reactive UI. This option provides for watching on disk artifacts changes and updating the UI live. Default false.
     reactive: false
     # By default all contexts will use the dracula skin unless explicitly overridden in the context config file.
-    skin: dracula # => assumes the file skins/dracula.yaml is present in the $XDG_CONFIG_HOME/k9r/skins directory. Can be overridden with K9R_SKIN.
+    skin: dracula # => assumes the file skins/dracula.yaml is present in the $XDG_CONFIG_HOME/bosun/skins directory. Can be overridden with BOSUN_SKIN.
     # Replaces the header logo with custom ascii art. Can be overridden per context.
     logo: |
       MY
-      K9R
+      BOSUN
     # Convert dark skins to light, or vice versa, preserving hue. Default: false
     invert: false
     # Sets the fullscreen mode by default on certain views (yaml, helm history, describe, value_extender, details, logs). Default false
@@ -405,7 +405,7 @@ k9s:
 
 ### Fleets
 
-A fleet is a named set of kube contexts that k9r connects to in a single session. Define fleets in your k9r `config.yaml`:
+A fleet is a named set of kube contexts that bosun connects to in a single session. Define fleets in your bosun `config.yaml`:
 
 ```yaml
 k9s:
@@ -421,14 +421,14 @@ k9s:
 Then pick one at launch:
 
 ```shell
-k9r --fleet prod                     # a fleet from config
-k9r --contexts prod-use1,prod-euw1   # ad-hoc fleet, comma separated and/or repeated
-k9r --fleet prod --context prod-euw1 # --context selects the current context, which must be a member
+bosun --fleet prod                     # a fleet from config
+bosun --contexts prod-use1,prod-euw1   # ad-hoc fleet, comma separated and/or repeated
+bosun --fleet prod --context prod-euw1 # --context selects the current context, which must be a member
 ```
 
 Without `--context`, the current context is the first listed one; the kubeconfig current-context plays no part. Unknown contexts, aliases that collide, or keys not listed in `contexts` abort startup with an error.
 
-The fleet can be changed from inside k9r. The `@` argument of a command, and the `:ctx` command, take:
+The fleet can be changed from inside bosun. The `@` argument of a command, and the `:ctx` command, take:
 
 ```text
 :pods @prod-use1                  # one context: switch to it (leaves the fleet)
@@ -443,7 +443,7 @@ Members can also be added and removed one at a time, without dialing again the c
 | Selector                          | Effect                                                                                       |
 |-----------------------------------|----------------------------------------------------------------------------------------------|
 | `@+dev` / `:ctx +dev`             | Add a member. On a single cluster, the fleet is the current context plus `dev`.              |
-| `@-dev` / `:ctx -dev`             | Remove a member. Down to one, k9r leaves fleet mode.                                         |
+| `@-dev` / `:ctx -dev`             | Remove a member. Down to one, bosun leaves fleet mode.                                         |
 | `@+a,-b`                          | Add and remove in one go. Signed and plain names can't be mixed in one selector.             |
 
 Names are contexts or the aliases of members. Adding a member, or removing a context that is not one, changes nothing and says so. Removing the current context moves it to the next member in the listed order, and the flash says which. Removing every member is refused, and so is an unknown context. Quote a context whose name starts with a sign, as in `@"+odd"`.
@@ -494,7 +494,7 @@ k9s:
 - `:traffic [ns]` (alias `:tf`), or `Shift-T` on a service of a fleet, shows where traffic to a service can go across the clusters: `ENDPOINTS` ready/total, `LOCALITIES` of the ready endpoints, `FAILOVER` (`locality`, `outlier` or `none`, per cluster when they disagree) and the `VS` count, one `|`-separated slot per cluster in fleet order (summed up beyond four clusters). `FLAGS` come after where traffic can go, so that a narrow screen cuts them first. They list `no-endpoints`, `single-cluster`, `no-outlier` (locality failover without outlier detection), `dr-drift` / `vs-drift` (DestinationRules or VirtualServices that differ), `global-off` (exported to its own namespace only) and `ew-down` (a cluster holding the service has no working east-west gateway, and peers in another Istio network need one to reach it). `enter` shows the service of every cluster, `d` diffs the rules, `t` shows the flagged ones only. `:mesh` has an `EW` column for the east-west gateway of each cluster.
 - `:flow <ns>/<svc>` (alias `:inbound`), or `Shift-I` on a service of a fleet, follows the requests a service serves, one lane per cluster: a share bar, requests per second, the share of 5xx, the median and 99th percentile latency, a trend, and a cell per pod coloured by the load it serves. A table below it says which cluster calls which. See [Flow](#flow).
 - The Istio root namespace defaults to `istio-system`: `k9s.istio.rootNamespace` changes it.
-- k9r never uses the credentials of a remote secret: they are istiod's. Only the API server URL is read from them, and a peer is only used if one of your own contexts reaches the same server.
+- bosun never uses the credentials of a remote secret: they are istiod's. Only the API server URL is read from them, and a peer is only used if one of your own contexts reaches the same server.
 
 ### Flow
 
@@ -510,7 +510,7 @@ read is in its `SRC` column and in the status corner (`▶ alpha · sidecars`, `
 - `d` goes on to `:traffic` for the service, `Shift-D` to the drift of the workload of the pod under the cursor.
 - `b` shows the bars only, `t` switches to the traffic split, `s` switches the scale between shared and per lane, `r` samples now, `esc` goes back.
 
-`Shift-I` follows a service across clusters, so it is for a fleet only (k9r started with several contexts): it is
+`Shift-I` follows a service across clusters, so it is for a fleet only (bosun started with several contexts): it is
 listed in the hints of the services of a fleet, and works, unlisted, in `:traffic`; with one context it says so.
 
 A cluster that cannot be read says so by name and why, and is never shown as zero, nor as another cluster's figures:
@@ -551,7 +551,7 @@ k9s:
         pod: [pod, kubernetes_pod_name, pod_name]   # the first a series has wins
 ```
 
-Reading the sidecars needs `get` on `pods/proxy` in the namespace of the service, on each cluster (k9r asks the API
+Reading the sidecars needs `get` on `pods/proxy` in the namespace of the service, on each cluster (bosun asks the API
 server for `GET /api/v1/namespaces/<ns>/pods/<pod>:15090/proxy/stats/prometheus`, the Envoy stats in Prometheus text
 format, of the ready pods of that service and of no other, and only through the connection of the cluster that has
 them). For instance:
@@ -559,7 +559,7 @@ them). For instance:
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
-metadata: {name: k9r-flow-sidecars}
+metadata: {name: bosun-flow-sidecars}
 rules:
   - apiGroups: [""]
     resources: ["pods/proxy"]
@@ -570,7 +570,7 @@ Bind it with a `RoleBinding` in the namespaces you want to follow, or with a `Cl
 where it is not allowed says `failed · sidecars: forbidden: needs get on pods/proxy`. It is a read, so a read-only
 context allows it too. Its limits:
 
-- Rates are made by k9r from reads of the counters over `window`, so the first sample of a service says `measuring`,
+- Rates are made by bosun from reads of the counters over `window`, so the first sample of a service says `measuring`,
   and the figure of the second is that of the one interval there is. A pod whose proxy restarted starts over from its
   restart. When every pod fails in a round, the last figures stay as `stale` for as long as Prometheus ones would, and
   then the lane `failed`s with the cause.
@@ -595,7 +595,7 @@ By default the CPU and MEM columns and the header read the in cluster `metrics-s
 them from Prometheus (or Thanos, Mimir, VictoriaMetrics, Google Managed Prometheus...) instead. With nothing
 configured, metrics-server is used.
 
-Define sources and bind them to contexts in `$XDG_CONFIG_HOME/k9r/config.yaml`:
+Define sources and bind them to contexts in `$XDG_CONFIG_HOME/bosun/config.yaml`:
 
 ```yaml
 k9s:
@@ -630,7 +630,7 @@ k9s:
       metrics: {source: thanos}             # members of this fleet that are not bound above
 ```
 
-A context can bind its own source in `$XDG_DATA_HOME/k9r/clusters/<cluster>/<context>/config.yaml`:
+A context can bind its own source in `$XDG_DATA_HOME/bosun/clusters/<cluster>/<context>/config.yaml`:
 
 ```yaml
 k9s:
@@ -655,7 +655,7 @@ The `gpu` section of `k9s.metrics` (also per source) names the series of a GPU e
     verbs: ["get"]
   ```
   Only `GET` is used, never `create`. A `url` source needs no kube permission. Discovery only reads Service objects.
-- **Several clusters in one Prometheus:** without `matchers`, k9r checks the source for a `cluster` label with more than
+- **Several clusters in one Prometheus:** without `matchers`, bosun checks the source for a `cluster` label with more than
   one value and then refuses to show anything (the metrics failed) rather than mix clusters.
 - **Scrape interval:** `rateWindow` must cover at least two scrapes of the kubelet. With a 60s scrape (as on Google
   Managed Prometheus) use `4m`. A pod with no sample shows `n/a`, never `0`.
@@ -663,7 +663,7 @@ The `gpu` section of `k9s.metrics` (also per source) names the series of a GPU e
   and then in the usual places (`monitoring/prometheus-operated`, `monitoring/prometheus-k8s`, `gmp-public/frontend`...),
   and probes it. It is off by default; the result is remembered for 10 minutes.
 
-When a source is not fine, k9r tells so instead of showing something wrong:
+When a source is not fine, bosun tells so instead of showing something wrong:
 
 - Pod, node and container rows with no sample show `n/a` in place of `0`.
 - The header marks the figures: `CPU: 12% ·prom`, `12% ·prom stale` (the last answer is served for up to `staleAfter`),
@@ -674,7 +674,7 @@ When a source is not fine, k9r tells so instead of showing something wrong:
 
 ### GPU
 
-k9r shows the GPUs the pods ask for with no setup: the nodes' `nvidia.com/gpu`, `nvidia.com/gpu.shared`, `amd.com/gpu`
+bosun shows the GPUs the pods ask for with no setup: the nodes' `nvidia.com/gpu`, `nvidia.com/gpu.shared`, `amd.com/gpu`
 and `gpu.intel.com/i915` resources. How busy they are comes from a GPU exporter scraped by a Prometheus source (see
 [Metrics sources](#metrics-sources)). The [DCGM exporter](https://github.com/NVIDIA/dcgm-exporter) is what is expected
 unless told otherwise. metrics-server knows nothing of GPUs, so a context bound to it shows allocation only.
@@ -754,10 +754,10 @@ named in the title, as `!name`.
 
 ## Node shell
 
-By enabling the `nodeShell` feature gate on a given cluster, k9r allows you to shell into your cluster nodes. Once enabled, you will have a new `s` for `shell` menu option while in node view. k9r launches a pod on the selected node, named `k9s-shell-<pid>`, and removes it when the shell exits. You can refine the shell pod by using a custom image preloaded with the shell tools you love. By default k9r uses a BusyBox image (`busybox:1.37.0`), and you can configure it as follows:
+By enabling the `nodeShell` feature gate on a given cluster, bosun allows you to shell into your cluster nodes. Once enabled, you will have a new `s` for `shell` menu option while in node view. bosun launches a pod on the selected node, named `k9s-shell-<pid>`, and removes it when the shell exits. You can refine the shell pod by using a custom image preloaded with the shell tools you love. By default bosun uses a BusyBox image (`busybox:1.37.0`), and you can configure it as follows:
 
 ```yaml
-# $XDG_CONFIG_HOME/k9r/config.yaml
+# $XDG_CONFIG_HOME/bosun/config.yaml
 k9s:
   # You can also further tune the shell pod specification
   shellPod:
@@ -778,7 +778,7 @@ k9s:
 Then enable the feature gate in your cluster configuration file:
 
 ```yaml
-# $XDG_DATA_HOME/k9r/clusters/cluster-1/context-1/config.yaml
+# $XDG_DATA_HOME/bosun/clusters/cluster-1/context-1/config.yaml
 k9s:
   cluster: cluster-1
   readOnly: false
@@ -794,7 +794,7 @@ k9s:
     nodeShell: true # => Enable this feature gate to make nodeShell available on this cluster
 ```
 
-The environment variable `K9R_FEATURE_GATE_NODE_SHELL=true|false` sets the default of the gate for every context.
+The environment variable `BOSUN_FEATURE_GATE_NODE_SHELL=true|false` sets the default of the gate for every context.
 
 ### Customizing the shell pod
 
@@ -816,11 +816,11 @@ This mounts the Docker socket into the shell pod at `/var/run/docker.sock`, read
 
 ## Command aliases
 
-You can define your own command aliases (shortnames) to access your resources, in a file named `aliases.yaml` in `$XDG_CONFIG_HOME/k9r` (or, for one context, in its directory under `$XDG_DATA_HOME/k9r/clusters`).
+You can define your own command aliases (shortnames) to access your resources, in a file named `aliases.yaml` in `$XDG_CONFIG_HOME/bosun` (or, for one context, in its directory under `$XDG_DATA_HOME/bosun/clusters`).
 An alias defines a pair alias:gvr. A gvr (Group/Version/Resource) is a fully qualified Kubernetes resource identifier. Here is an example of an alias file:
 
 ```yaml
-# $XDG_CONFIG_HOME/k9r/aliases.yaml
+# $XDG_CONFIG_HOME/bosun/aliases.yaml
 aliases:
   pp: v1/pods
   crb: rbac.authorization.k8s.io/v1/clusterrolebindings
@@ -834,15 +834,15 @@ Using this aliases file, you can now type `:pp` or `:crb` or `:fred` to activate
 
 Entering the command mode and typing a resource name or alias can be cumbersome for navigating through often used resources. Hotkeys let you define your own key combination to activate your favorite resource views.
 
-You can also define context specific hotkeys, in `$XDG_DATA_HOME/k9r/clusters/clusterX/contextY/hotkeys.yaml`.
+You can also define context specific hotkeys, in `$XDG_DATA_HOME/bosun/clusters/clusterX/contextY/hotkeys.yaml`.
 
 To define hotkeys globally:
 
-1. Create a file named `$XDG_CONFIG_HOME/k9r/hotkeys.yaml`
+1. Create a file named `$XDG_CONFIG_HOME/bosun/hotkeys.yaml`
 2. Add the following to your `hotkeys.yaml`. You can use a resource name or short name to specify a command, i.e. the same as typing it while in command mode.
 
    ```yaml
-   # $XDG_CONFIG_HOME/k9r/hotkeys.yaml
+   # $XDG_CONFIG_HOME/bosun/hotkeys.yaml
    hotKeys:
      # Hitting Shift-0 navigates to your pod view
      shift-0:
@@ -871,8 +871,8 @@ Environment variables can be referenced in hotkeys too. The available ones are l
 
 ## Agent
 
-k9r can open a chat panel beside your views, where a language model answers questions about the clusters you are looking at, and, when you allow it, changes them.
-Press `ctrl-x`. No configuration is needed: the first time the panel opens, k9r looks for model credentials where you already keep them.
+bosun can open a chat panel beside your views, where a language model answers questions about the clusters you are looking at, and, when you allow it, changes them.
+Press `ctrl-x`. No configuration is needed: the first time the panel opens, bosun looks for model credentials where you already keep them.
 
 | Provider               | Found from                                                                                 | Model                      |
 |------------------------|--------------------------------------------------------------------------------------------|----------------------------|
@@ -882,12 +882,12 @@ Press `ctrl-x`. No configuration is needed: the first time the panel opens, k9r 
 | OpenAI                 | `OPENAI_API_KEY` (and `OPENAI_BASE_URL`)                                                   | the newest GPT, or `OPENAI_MODEL` |
 | Gemini                 | `GEMINI_API_KEY` or `GOOGLE_API_KEY`                                                        | the newest Gemini Pro, or `GEMINI_MODEL` |
 
-With one set of credentials the panel starts at once; with several, it asks which to use; with none, it says how to set one up. The choice holds until k9r exits; `:agent use` picks again. Keys are read where they are, never copied.
+With one set of credentials the panel starts at once; with several, it asks which to use; with none, it says how to set one up. The choice holds until bosun exits; `:agent use` picks again. Keys are read where they are, never copied.
 
 To fix the choice, or to use another endpoint, add `k9s.agent` to your `config.yaml`:
 
 ```yaml
-# $XDG_CONFIG_HOME/k9r/config.yaml
+# $XDG_CONFIG_HOME/bosun/config.yaml
 k9s:
   agent:
     provider: anthropic          # anthropic (Messages API) or openai (Chat Completions API)
@@ -902,7 +902,7 @@ k9s:
     # writes: false              # true by default; false makes the agent read-only
 ```
 
-With `vertex`, `provider: anthropic` runs Claude and `provider: openai` runs Gemini (give a Gemini model id). The key is never stored in the file. A bad `agent` section does not stop k9r: the panel opens and says what is wrong.
+With `vertex`, `provider: anthropic` runs Claude and `provider: openai` runs Gemini (give a Gemini model id). The key is never stored in the file. A bad `agent` section does not stop bosun: the panel opens and says what is wrong.
 
 ### Using the panel
 
@@ -918,7 +918,7 @@ With `vertex`, `provider: anthropic` runs Claude and `provider: openai` runs Gem
 | `ctrl-o`   | Change the width of the panel: narrow, wide, full.                                   |
 | `ctrl-l`   | Start a new conversation.                                                            |
 | `shift-tab`| Turn auto mode on or off.                                                            |
-| `ctrl-c`   | Quits k9r, as everywhere.                                                            |
+| `ctrl-c`   | Quits bosun, as everywhere.                                                            |
 
 While the panel has the keyboard, everything you type is text for the agent, `?`, `:`, `/`, `-` and `[` included. Press `esc` to go back to the views while the agent keeps working; a change that needs your approval takes the keyboard in a dialog wherever it is.
 The panel takes 35% of the screen (at least 44 columns), 50% when wide. On a small terminal, where the views would be left with fewer than 60 columns, it covers them instead.
@@ -933,7 +933,7 @@ The agent sees the view you are on, and the row under the cursor, so "why is thi
 | `:agent new`              | Drop the conversation and start another.                                |
 | `:agent use [provider]`   | Pick the credentials to use: `anthropic`, `vertex-claude`, `vertex-gemini`, `openai` or `gemini`. Without one, a list of those found. |
 | `:agent model <id>`       | Switch the model, for a new conversation.                               |
-| `:agent auto [on\|off]`   | Auto mode: changes run without asking, on every cluster that is not read-only. Off by default; kept until k9r exits. |
+| `:agent auto [on\|off]`   | Auto mode: changes run without asking, on every cluster that is not read-only. Off by default; kept until bosun exits. |
 | `:agent trust <cluster>`  | Stop asking before writes to one cluster, until the conversation ends.  |
 | `:agent untrust <cluster>`| Ask again. `untrust all` does it for every cluster.                     |
 
@@ -954,12 +954,12 @@ hotKeys:
 * What the agent reads, from your clusters or your questions, is sent to the endpoint of your configuration. The panel says which one the first time you open it. Secret values are masked before they leave your machine unless you set `revealSecrets: true`.
 * Anything that changes a cluster shows a dialog with what will change, on which cluster, and defaults to Deny. `Esc` denies.
 * Auto mode and `trust` skip that dialog, but never for deletes, exec, or changes to RBAC, Secrets, ServiceAccounts or objects outside a namespace: those always ask. The panel's title says `auto mode` while it is on.
-* Every tool call, allowed or refused, is written to an audit log (by default `agent-audit.log` next to the k9r log, `auditLog` changes it). Results are not stored in it.
+* Every tool call, allowed or refused, is written to an audit log (by default `agent-audit.log` next to the bosun log, `auditLog` changes it). Results are not stored in it.
 * In a read-only cluster, or with `writes: false`, the agent cannot write at all.
 
-### `k9r mcp`: the same tools for another client
+### `bosun mcp`: the same tools for another client
 
-`k9r mcp` serves the clusters of a [fleet](#multi-cluster) as [MCP](https://modelcontextprotocol.io) tools over standard input and output, for any MCP client to start and use. It takes the cluster flags of k9r (`--kubeconfig`, `--context`, `--contexts`, `--fleet`, ...). Every tool needs the cluster it is about by name, starting with `list_clusters`; results are capped and secrets are masked.
+`bosun mcp` serves the clusters of a [fleet](#multi-cluster) as [MCP](https://modelcontextprotocol.io) tools over standard input and output, for any MCP client to start and use. It takes the cluster flags of bosun (`--kubeconfig`, `--context`, `--contexts`, `--fleet`, ...). Every tool needs the cluster it is about by name, starting with `list_clusters`; results are capped and secrets are masked.
 
 It only reads, unless you say which clusters it may change:
 
@@ -968,15 +968,15 @@ It only reads, unless you say which clusters it may change:
 | `--allow-writes ctx1,ctx2`    | List the tools that change a cluster, for these contexts alone. Names only, no patterns, and each must be one of the clusters served. A read-only context stays read-only. |
 | `--allow-exec`                | Also list `exec`, for the same contexts. Needs `--allow-writes`.                                             |
 | `--max-writes N`              | The most changes one run may make (default 25, `0` for no limit).                                            |
-| `--audit-log FILE`            | Where every call is recorded (default `agent-audit.log` next to the k9r log).                                |
+| `--audit-log FILE`            | Where every call is recorded (default `agent-audit.log` next to the bosun log).                                |
 
 No dialog asks you there: the contexts of `--allow-writes` are your approval, so name only the ones you mean, and let the client confirm the calls it makes. A client's configuration looks like this, whatever its exact file is called:
 
 ```json
 {
   "mcpServers": {
-    "k9r": {
-      "command": "k9r",
+    "bosun": {
+      "command": "bosun",
       "args": ["mcp", "--fleet", "prod", "--allow-writes", "prod-staging"]
     }
   }
@@ -985,13 +985,13 @@ No dialog asks you there: the contexts of `--allow-writes` are your approval, so
 
 ## Port Forwarding over websockets
 
-k9r follows `kubectl` feature flag environment variables to enable/disable port-forwarding over websockets.
+bosun follows `kubectl` feature flag environment variables to enable/disable port-forwarding over websockets.
 To disable Websocket support, set `KUBECTL_PORT_FORWARD_WEBSOCKETS=false`
 
 
 ## FastForwards
 
-The `FastForwards` feature tells k9r how to default port-forwards. In situations where you are dealing with multiple containers or containers exposing multiple ports, it can be cumbersome to specify the desired port-forward from the dialog as in most cases, you already know which container/port tuple you desire. For these use cases, you can now annotate your manifests with the following annotations:
+The `FastForwards` feature tells bosun how to default port-forwards. In situations where you are dealing with multiple containers or containers exposing multiple ports, it can be cumbersome to specify the desired port-forward from the dialog as in most cases, you already know which container/port tuple you desire. For these use cases, you can now annotate your manifests with the following annotations:
 
 @ `k9scli.io/auto-port-forwards`
   activates one or more port-forwards directly bypassing the port-forward dialog all together.
@@ -1040,7 +1040,7 @@ The annotation value must specify a container to forward to as well as a local p
 
 ## Custom Views
 
-You can change which columns shows up for a given resource via custom views. To surface this feature, you will need to create a new configuration file, namely `$XDG_CONFIG_HOME/k9r/views.yaml`. This file leverages GVR (Group/Version/Resource) to configure the associated table view columns. If no GVR is found for a view the default rendering will take over (ie what we have now). Going wide will add all the remaining columns that are available on the given resource after your custom columns. To boot, you can edit your views config file and tune your resources views live!
+You can change which columns shows up for a given resource via custom views. To surface this feature, you will need to create a new configuration file, namely `$XDG_CONFIG_HOME/bosun/views.yaml`. This file leverages GVR (Group/Version/Resource) to configure the associated table view columns. If no GVR is found for a view the default rendering will take over (ie what we have now). Going wide will add all the remaining columns that are available on the given resource after your custom columns. To boot, you can edit your views config file and tune your resources views live!
 
 Use `version/resource` for resources in the core API group and
 `group/version/resource` for resources in a named API group. For example,
@@ -1059,7 +1059,7 @@ Similar to `kubectl -o custom-columns` command. This expression is optional.
 > Important: Columns must be valid YAML strings. Thus if your column definition contains non-alpha chars
 > they must figure with either single/double quotes or escaped via `\`
 
-> Note: Be sure to watch k9r logs as any issues with the custom views specification are only surfaced in the logs.
+> Note: Be sure to watch bosun logs as any issues with the custom views specification are only surfaced in the logs.
 
 Additionally, you can specify column attributes to further tailor the column rendering.
 To use this you will need to add a `|` indicator followed by your rendering bits.
@@ -1076,7 +1076,7 @@ You can have one or more of the following attributes:
 Here is a sample views configuration that customize a pods and services views.
 
 ```yaml
-# $XDG_CONFIG_HOME/k9r/views.yaml
+# $XDG_CONFIG_HOME/bosun/views.yaml
 views:
   v1/pods:
     columns:
@@ -1130,16 +1130,16 @@ views:
 
 ## Resource Jumps
 
-k9r allows you to define custom jump shortcuts between Custom Resource Definitions (CRDs) and their related resources. This feature enables you to quickly jump from one CRD to its dependent or associated resources, similar to the built-in "jump to owner" behavior.
+bosun allows you to define custom jump shortcuts between Custom Resource Definitions (CRDs) and their related resources. This feature enables you to quickly jump from one CRD to its dependent or associated resources, similar to the built-in "jump to owner" behavior.
 
-By default, k9r provides built-in jumps for standard Kubernetes resources (e.g., Deployment → Pods, Node → Pods). With custom jumps, you can extend this behavior to your own CRDs.
+By default, bosun provides built-in jumps for standard Kubernetes resources (e.g., Deployment → Pods, Node → Pods). With custom jumps, you can extend this behavior to your own CRDs.
 
-To use this feature, create a configuration file at `$XDG_CONFIG_HOME/k9r/jumps.yaml`. Ready-made rules are in [`jumps/`](jumps).
+To use this feature, create a configuration file at `$XDG_CONFIG_HOME/bosun/jumps.yaml`. Ready-made rules are in [`jumps/`](jumps).
 
 ### Configuration Format
 
 ```yaml
-# $XDG_CONFIG_HOME/k9r/jumps.yaml
+# $XDG_CONFIG_HOME/bosun/jumps.yaml
 jumps:
   # Define jump from source GVR to target GVR
   "myoperator.io/v1/patchplans":
@@ -1169,7 +1169,7 @@ Both `labelSelector` and `fieldSelector` support Go template syntax to dynamical
 * `{{.spec.fieldName}}` - Any field from the source resource spec
 * `{{.status.field}}` - Any field from the source resource status
 
-> **Note:** The template above only controls the selector *value* (the right-hand side, computed from the source resource). For label selectors, the *key* can be any label and is matched server side. For **field selectors**, k9r applies the selector as a **local (client-side) filter** on the target resources, so the key may be any field path present in the target object (e.g. `metadata.name`, `spec.volumeName`), not just the API-selectable fields. This means field-selector jumps work even for resources whose fields are not server-side selectable. Field values are compared as strings, and the path is matched against the target object's manifest. For background on which fields the API server itself treats as selectable, see the Kubernetes docs on [CRD selectable fields](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/#crd-selectable-fields).
+> **Note:** The template above only controls the selector *value* (the right-hand side, computed from the source resource). For label selectors, the *key* can be any label and is matched server side. For **field selectors**, bosun applies the selector as a **local (client-side) filter** on the target resources, so the key may be any field path present in the target object (e.g. `metadata.name`, `spec.volumeName`), not just the API-selectable fields. This means field-selector jumps work even for resources whose fields are not server-side selectable. Field values are compared as strings, and the path is matched against the target object's manifest. For background on which fields the API server itself treats as selectable, see the Kubernetes docs on [CRD selectable fields](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/#crd-selectable-fields).
 
 ### Examples
 
@@ -1205,12 +1205,12 @@ jumps:
 
 ## Plugins
 
-k9r allows you to extend your command line and tooling by defining your very own cluster commands via plugins.
-k9r looks at `$XDG_CONFIG_HOME/k9r/plugins.yaml` and, for the active context, at `$XDG_DATA_HOME/k9r/clusters/<cluster>/<context>/plugins.yaml`. It also scans the following directories for additional plugins:
+bosun allows you to extend your command line and tooling by defining your very own cluster commands via plugins.
+bosun looks at `$XDG_CONFIG_HOME/bosun/plugins.yaml` and, for the active context, at `$XDG_DATA_HOME/bosun/clusters/<cluster>/<context>/plugins.yaml`. It also scans the following directories for additional plugins:
 
-* `$XDG_CONFIG_HOME/k9r/plugins`
-* `$XDG_DATA_HOME/k9r/plugins`
-* `$XDG_DATA_DIRS/k9r/plugins`
+* `$XDG_CONFIG_HOME/bosun/plugins`
+* `$XDG_DATA_HOME/bosun/plugins`
+* `$XDG_DATA_DIRS/bosun/plugins`
 
 The plugin file content can be either a single plugin snippet, a collections of snippets or a complete plugins definition (see examples below...).
 
@@ -1219,7 +1219,7 @@ A plugin is defined as follows:
 * Shortcut option represents the key combination a user would type to activate the plugin. Valid values are [a-z], Shift-[A-Z], Ctrl-[A-Z].
 * Override option make that the default action related to the shortcut will be overridden by the plugin
 * Confirm option (when enabled) lets you see the command that is going to be executed and gives you an option to confirm or prevent execution. It defaults to on for a plugin that defines inputs, off otherwise
-* Description will be printed next to the shortcut in the k9r menu
+* Description will be printed next to the shortcut in the bosun menu
 * Scopes defines a collection of resources names/short-names for the views associated with the plugin. You can specify `all` to provide this shortcut for all views.
 * Command represents ad-hoc commands the plugin runs upon activation
 * Background specifies whether or not the command runs in the background
@@ -1267,7 +1267,7 @@ plugins:
       - >-
         echo "Pod: $NAME in $NAMESPACE ($CONTEXT)" &&
         echo "message=$INPUT_MESSAGE count=$INPUT_COUNT enabled=$INPUT_ENABLED env=$INPUT_ENVIRONMENT" &&
-        read -p "Press Enter to return to k9r..."
+        read -p "Press Enter to return to bosun..."
     inputs:
       - name: message
         label: Enter a message
@@ -1291,7 +1291,7 @@ plugins:
 
 For a real-world example of plugin inputs, see [pvc-resize.yaml](plugins/pvc-resize.yaml) which prompts the user for a new PVC size before resizing. More plugins are in [`plugins/`](plugins).
 
-k9r does provide additional environment variables for you to customize your plugins arguments. Currently, the available environment variables are as follows:
+bosun does provide additional environment variables for you to customize your plugins arguments. Currently, the available environment variables are as follows:
 
 * `$RESOURCE_GROUP` -- the selected resource group
 * `$RESOURCE_VERSION` -- the selected resource api version
@@ -1312,13 +1312,13 @@ Curly braces can be used to embed an environment variable inside another string,
 
 ### Plugin Examples
 
-Define several plugins and host them in a single file. These can live in the k9r root config so that they are available on any cluster. Additionally, you can define cluster/context specific plugins for your clusters of choice by adding a `clusters/clusterA/contextB/plugins.yaml` file under `$XDG_DATA_HOME/k9r`.
+Define several plugins and host them in a single file. These can live in the bosun root config so that they are available on any cluster. Additionally, you can define cluster/context specific plugins for your clusters of choice by adding a `clusters/clusterA/contextB/plugins.yaml` file under `$XDG_DATA_HOME/bosun`.
 
 The following defines a plugin for viewing logs on a selected pod using `ctrl-l` as shortcut.
 
 ```yaml
-# Define several plugins in a single file in the k9r root configuration
-# $XDG_CONFIG_HOME/k9r/plugins.yaml
+# Define several plugins in a single file in the bosun root configuration
+# $XDG_CONFIG_HOME/bosun/plugins.yaml
 plugins:
   # Defines a plugin to provide a `ctrl-l` shortcut to tail the logs while in pod view.
   fred:
@@ -1349,7 +1349,7 @@ The following defines two plugins namely fred and zorg.
 ```yaml
 # Multiple plugins in a single file...
 # Loads plugins fred and zorg
-# $XDG_DATA_HOME/k9r/plugins/misc-plugins/blee.yaml
+# $XDG_DATA_HOME/bosun/plugins/misc-plugins/blee.yaml
 fred:
   shortCut: Shift-B
   description: Bozo
@@ -1368,7 +1368,7 @@ zorg:
 Lastly you can define plugin snippets in their own file. The snippet will be named from the file name. In this case, we define a `bozo` plugin using a plugin snippet.
 
 ```yaml
-# $XDG_DATA_HOME/k9r/plugins/schtuff/bozo.yaml
+# $XDG_DATA_HOME/bosun/plugins/schtuff/bozo.yaml
 shortCut: Shift-B
 description: Bozo
 scopes:
@@ -1378,18 +1378,18 @@ command: bozo
 
 ## RBAC
 
-On RBAC enabled clusters, your users and groups need capabilities to use k9r to explore their Kubernetes cluster. k9r needs minimally read privileges at both the cluster and namespace level to display resources and metrics.
+On RBAC enabled clusters, your users and groups need capabilities to use bosun to explore their Kubernetes cluster. bosun needs minimally read privileges at both the cluster and namespace level to display resources and metrics.
 
 These rules below are just suggestions. You will need to customize them based on your environment policies. Editing or deleting resources needs more permissions. The permissions the metrics sources, [Flow](#flow) and the agent need are listed in their own sections.
 
 ### Cluster RBAC scope
 
 ```yaml
-# k9r Reader ClusterRole
+# bosun Reader ClusterRole
 kind: ClusterRole
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
-  name: k9r
+  name: bosun
 rules:
   # Grants RO access to cluster resources node and namespace
   - apiGroups: [""]
@@ -1408,31 +1408,31 @@ rules:
     resources: ["nodes", "pods"]
     verbs: ["get", "list", "watch"]
 
-# Sample k9r user ClusterRoleBinding
+# Sample bosun user ClusterRoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: k9r
+  name: bosun
 subjects:
   - kind: User
     name: alice
     apiGroup: rbac.authorization.k8s.io
 roleRef:
   kind: ClusterRole
-  name: k9r
+  name: bosun
   apiGroup: rbac.authorization.k8s.io
 ```
 
 ### Namespace RBAC scope
 
-If your users are constrained to certain namespaces, k9r will need to following role to enable read access to namespaced resources.
+If your users are constrained to certain namespaces, bosun will need to following role to enable read access to namespaced resources.
 
 ```yaml
-# k9r Reader Role (default namespace)
+# bosun Reader Role (default namespace)
 kind: Role
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
-  name: k9r
+  name: bosun
   namespace: default
 rules:
   # Grants RO access to most namespaced resources
@@ -1447,11 +1447,11 @@ rules:
       - list
       - watch
 
-# Sample k9r user RoleBinding
+# Sample bosun user RoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: k9r
+  name: bosun
   namespace: default
 subjects:
   - kind: User
@@ -1459,14 +1459,14 @@ subjects:
     apiGroup: rbac.authorization.k8s.io
 roleRef:
   kind: Role
-  name: k9r
+  name: bosun
   apiGroup: rbac.authorization.k8s.io
 ```
 
 ## Skins
 
-Skins are YAML files that change the k9r presentation layer. See the [`skins`](skins) directory for examples, or browse the [skin gallery](SKINS.md) for a preview of each one.
-You can set a default skin with the `k9s.ui.skin` attribute. You can also change the skin per context: set a `skin` field in the context config, e.g. `skin: dracula` (just the name of the skin file without the extension), and copy `skins/dracula.yaml` to the `$XDG_CONFIG_HOME/k9r/skins/` directory. You can also pick the skin by setting `K9R_SKIN` in the environment, e.g. `export K9R_SKIN="dracula"`.
+Skins are YAML files that change the bosun presentation layer. See the [`skins`](skins) directory for examples, or browse the [skin gallery](SKINS.md) for a preview of each one.
+You can set a default skin with the `k9s.ui.skin` attribute. You can also change the skin per context: set a `skin` field in the context config, e.g. `skin: dracula` (just the name of the skin file without the extension), and copy `skins/dracula.yaml` to the `$XDG_CONFIG_HOME/bosun/skins/` directory. You can also pick the skin by setting `BOSUN_SKIN` in the environment, e.g. `export BOSUN_SKIN="dracula"`.
 
 In the case where your cluster spans several contexts, you can add a skin context configuration to your context configuration.
 This is a collection of {context_name, skin} tuples (see the example below)
@@ -1484,7 +1484,7 @@ the resource view, prompt, or footer.
 To skin a specific context, give its configuration file a `skin` (the name of a file in your skins directory) and, if you want, a `logo`:
 
 ```yaml
-# $XDG_DATA_HOME/k9r/clusters/clusterX/contextY/config.yaml
+# $XDG_DATA_HOME/bosun/clusters/clusterX/contextY/config.yaml
 k9s:
   cluster: clusterX
   skin: in-the-navy
@@ -1502,17 +1502,17 @@ A skin file has `k9s:` as its root key, with sections such as `body`, `prompt`, 
 ```shell
 make test        # unit tests
 make lint        # golangci-lint
-make build       # execs/k9r
+make build       # execs/bosun
 ```
 
-`internal/e2e` runs the real k9r binary in a terminal (a private `tmux`) against in-process fake clusters, and asserts on the screen and on what the clusters received. They are behind the `e2e` build tag, so `go test ./...` stays fast:
+`internal/e2e` runs the real bosun binary in a terminal (a private `tmux`) against in-process fake clusters, and asserts on the screen and on what the clusters received. They are behind the `e2e` build tag, so `go test ./...` stays fast:
 
 ```shell
 go test -tags e2e ./internal/e2e/... -timeout 15m   # needs tmux; -update rewrites the golden screens
 ```
 
-A test is a few lines: `h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--contexts", e2e.ContextList(3)}})`, then `h.Type(":pods\n")`, `h.Press("Ctrl-D")`, `h.WaitFor("web-bravo-1")`, `h.Golden("name")`, `h.Cluster("bravo").Requests()`. To look at a feature by hand, `go run -tags e2e ./internal/e2e/cmd/fleetlab -clusters 3 -pods 200` starts seeded fake clusters and prints the kubeconfig and the `k9r` command to run against them, with an isolated configuration. Set `E2E_SCREENS_DIR` to keep the last screen of a failed test as plain text and ANSI.
+A test is a few lines: `h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--contexts", e2e.ContextList(3)}})`, then `h.Type(":pods\n")`, `h.Press("Ctrl-D")`, `h.WaitFor("web-bravo-1")`, `h.Golden("name")`, `h.Cluster("bravo").Requests()`. To look at a feature by hand, `go run -tags e2e ./internal/e2e/cmd/fleetlab -clusters 3 -pods 200` starts seeded fake clusters and prints the kubeconfig and the `bosun` command to run against them, with an isolated configuration. Set `E2E_SCREENS_DIR` to keep the last screen of a failed test as plain text and ANSI.
 
 ## License
 
-k9r is licensed under the [Apache License 2.0](LICENSE). It is a modified work derived from another project: see [NOTICE](NOTICE) for the attribution, and [LICENSE](LICENSE) for the terms.
+bosun is licensed under the [Apache License 2.0](LICENSE). It is a modified work derived from another project: see [NOTICE](NOTICE) for the attribution, and [LICENSE](LICENSE) for the terms.

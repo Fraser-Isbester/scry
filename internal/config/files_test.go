@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,16 +23,16 @@ func TestInitLogLoc(t *testing.T) {
 		e   string
 	}{
 		"log-env": {
-			dir: "/tmp/test/k9r/logs",
-			e:   "/tmp/test/k9r/logs/k9r.log",
+			dir: "/tmp/test/bosun/logs",
+			e:   "/tmp/test/bosun/logs/bosun.log",
 		},
 		"xdg-env": {
 			dir: "/tmp/test/xdg-state",
-			e:   "/tmp/test/xdg-state/k9r/k9r.log",
+			e:   "/tmp/test/xdg-state/bosun/bosun.log",
 		},
 		"cfg-env": {
-			dir: "/tmp/test/k9r-test",
-			e:   filepath.Join(tmp, "k9r.log"),
+			dir: "/tmp/test/bosun-test",
+			e:   filepath.Join(tmp, "bosun.log"),
 		},
 	}
 

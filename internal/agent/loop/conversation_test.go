@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/agent"
-	"github.com/fraser-isbester/k9r/internal/agent/agenttest"
-	"github.com/fraser-isbester/k9r/internal/agent/loop"
+	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
+	"github.com/fraser-isbester/bosun/internal/agent/loop"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -442,7 +442,7 @@ func TestContextBlockInjectedInDynamicSystemPrompt(t *testing.T) {
 		o.System = "base system"
 		o.Context = func(context.Context) string {
 			turnNum++
-			return "<k9r>turn:" + string(rune('0'+turnNum)) + "</k9r>"
+			return "<bosun>turn:" + string(rune('0'+turnNum)) + "</bosun>"
 		}
 	})
 	require.NoError(t, c.Submit("hi"))
@@ -454,11 +454,11 @@ func TestContextBlockInjectedInDynamicSystemPrompt(t *testing.T) {
 	reqs := p.Requests()
 	require.Len(t, reqs, 2)
 	assert.Contains(t, reqs[0].System, "base system")
-	assert.Contains(t, reqs[0].System, "<k9r>turn:1</k9r>")
+	assert.Contains(t, reqs[0].System, "<bosun>turn:1</bosun>")
 	assert.Equal(t, "hi", reqs[0].Messages[0].Blocks[0].Text)
 
-	assert.Contains(t, reqs[1].System, "<k9r>turn:2</k9r>")
-	assert.NotContains(t, reqs[1].System, "<k9r>turn:1</k9r>")
+	assert.Contains(t, reqs[1].System, "<bosun>turn:2</bosun>")
+	assert.NotContains(t, reqs[1].System, "<bosun>turn:1</bosun>")
 	assert.Equal(t, "hi", reqs[1].Messages[0].Blocks[0].Text)
 	assert.Equal(t, "next", reqs[1].Messages[2].Blocks[0].Text)
 }
@@ -618,12 +618,12 @@ func TestCloseRunsHook(t *testing.T) {
 
 func TestSystemPrompt(t *testing.T) {
 	def := loop.SystemPrompt("")
-	assert.Contains(t, def, "k9r")
+	assert.Contains(t, def, "bosun")
 	assert.Contains(t, def, `"cluster" argument`)
 
 	custom := loop.SystemPrompt("  You are a terse SRE.  ")
 	assert.True(t, strings.HasPrefix(custom, "You are a terse SRE.\n\nRules:"))
-	assert.NotContains(t, custom, "inside k9r")
+	assert.NotContains(t, custom, "inside bosun")
 }
 
 func TestRepeatedTurnsRace(t *testing.T) {

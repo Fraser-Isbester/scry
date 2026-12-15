@@ -3,8 +3,8 @@ package dao
 import (
 	"log/slog"
 
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
 // accessors maps a resource to a constructor. Every lookup builds a fresh

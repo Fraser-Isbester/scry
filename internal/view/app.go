@@ -19,17 +19,17 @@ import (
 	"github.com/cenkalti/backoff/v4"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/dao"
-	"github.com/fraser-isbester/k9r/internal/fleet"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/ui"
-	"github.com/fraser-isbester/k9r/internal/ui/dialog"
-	"github.com/fraser-isbester/k9r/internal/view/cmd"
-	"github.com/fraser-isbester/k9r/internal/watch"
+	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/ui/dialog"
+	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal/watch"
 )
 
 // ExitStatus indicates UI exit conditions.
@@ -505,7 +505,7 @@ func (a *App) refreshCluster(ctx context.Context) error {
 			if state == fleet.Failed {
 				if prev != fleet.Failed {
 					slog.Error("K8s cluster unreachable", slogs.Retry, count, slogs.MaxRetries, maxConnRetry)
-					a.Flash().Errf("K8s cluster unreachable after %d attempts. k9r will keep retrying", count)
+					a.Flash().Errf("K8s cluster unreachable after %d attempts. bosun will keep retrying", count)
 				}
 				a.Status(model.FlashErr, "K8s unreachable, retrying")
 			} else {
@@ -575,7 +575,7 @@ func (a *App) BailOut(exitCode int) {
 	}()
 
 	if err := nukeK9sShell(a); err != nil {
-		slog.Error("Unable to nuke k9r shell pod", slogs.Error, err)
+		slog.Error("Unable to nuke bosun shell pod", slogs.Error, err)
 	}
 
 	a.closeFleet()

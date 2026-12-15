@@ -5,8 +5,8 @@ package view
 
 import (
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/flow/draw"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/flow/draw"
 )
 
 // paletteFrom derives the palette of the flow renderer from the skin.

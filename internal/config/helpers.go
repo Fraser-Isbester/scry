@@ -9,11 +9,11 @@ import (
 	"os/user"
 	"path/filepath"
 
-	"github.com/fraser-isbester/k9r/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
 const (
-	envPFAddress          = "K9R_DEFAULT_PF_ADDRESS"
+	envPFAddress          = "BOSUN_DEFAULT_PF_ADDRESS"
 	defaultPortFwdAddress = "localhost"
 )
 

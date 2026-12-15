@@ -12,10 +12,10 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/config/data"
-	"github.com/fraser-isbester/k9r/internal/config/mock"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/bosun/internal/config/mock"
 	m "github.com/petergtz/pegomock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -322,7 +322,7 @@ func TestConfigLoader(t *testing.T) {
 		},
 		"toast": {
 			f: "testdata/configs/k9s_toast.yaml",
-			err: `k9r config file "testdata/configs/k9s_toast.yaml" load failed:
+			err: `bosun config file "testdata/configs/k9s_toast.yaml" load failed:
 Additional property disablePodCounts is not allowed
 Additional property shellPods is not allowed
 Invalid type. Expected: boolean, given: string`,

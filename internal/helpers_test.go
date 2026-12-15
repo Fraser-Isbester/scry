@@ -6,7 +6,7 @@ package internal_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal"
+	"github.com/fraser-isbester/bosun/internal"
 	"github.com/stretchr/testify/assert"
 )
 

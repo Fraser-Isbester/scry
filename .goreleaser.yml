@@ -1,6 +1,6 @@
 version: 2
 
-project_name: k9r
+project_name: bosun
 
 before:
   hooks:
@@ -11,8 +11,8 @@ env:
   - CGO_ENABLED=0
 
 builds:
-  - id: k9r
-    binary: k9r
+  - id: bosun
+    binary: bosun
     goos:
       - linux
       - darwin
@@ -23,9 +23,9 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.version=v{{.Version}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.commit={{.Commit}}
-      - -s -w -X github.com/fraser-isbester/k9r/cmd.date={{.Date}}
+      - -s -w -X github.com/fraser-isbester/bosun/cmd.version=v{{.Version}}
+      - -s -w -X github.com/fraser-isbester/bosun/cmd.commit={{.Commit}}
+      - -s -w -X github.com/fraser-isbester/bosun/cmd.date={{.Date}}
 
 archives:
   - name_template: >-

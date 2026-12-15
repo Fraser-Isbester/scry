@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"github.com/fatih/color"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/render"
-	"github.com/fraser-isbester/k9r/internal/slogs"
-	"github.com/fraser-isbester/k9r/internal/ui/dialog"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/ui/dialog"
 	"github.com/google/shlex"
 	v1 "k8s.io/api/core/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
@@ -37,11 +37,11 @@ import (
 const (
 	shellCheck    = `command -v bash >/dev/null && exec bash || exec sh`
 	winShellCheck = `where powershell >nul 2>&1 && powershell || cmd`
-	bannerFmt     = "<<K9r-Shell>> Pod: %s | Container: %s \n"
+	bannerFmt     = "<<Bosun-Shell>> Pod: %s | Container: %s \n"
 	outputPrefix  = "[output]"
 )
 
-var editorEnvVars = []string{"K9R_EDITOR", "KUBE_EDITOR", "EDITOR"}
+var editorEnvVars = []string{"BOSUN_EDITOR", "KUBE_EDITOR", "EDITOR"}
 
 type shellOpts struct {
 	clear, background bool
@@ -255,7 +255,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 	cmd := exec.CommandContext(ctx, opts.binary, opts.args...)
 	slog.Debug("Exec command", slogs.Command, opts)
 
-	if env := os.Getenv("K9R_EDITOR"); env != "" {
+	if env := os.Getenv("BOSUN_EDITOR"); env != "" {
 		// There may be situations where the user sets the editor as the binary
 		// followed by some arguments (e.g. "code -w" to make it work with vscode)
 		//
@@ -505,7 +505,7 @@ func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &pod); err != nil {
 			return err
 		}
-		slog.Debug("Checking k9r shell pod retries",
+		slog.Debug("Checking bosun shell pod retries",
 			slogs.Retry, i,
 			slogs.PodPhase, pod.Status.Phase,
 		)
@@ -658,7 +658,7 @@ func pipe(_ context.Context, opts *shellOpts, statusChan chan<- string, w, e *by
 		close(statusChan)
 
 		if err != nil {
-			err = fmt.Errorf("command failed. Check k9r logs: %w", err)
+			err = fmt.Errorf("command failed. Check bosun logs: %w", err)
 		}
 
 		return err

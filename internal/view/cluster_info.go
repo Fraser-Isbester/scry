@@ -8,11 +8,11 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/render"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
 var _ model.ClusterInfoListener = (*ClusterInfo)(nil)
@@ -67,7 +67,7 @@ func (c *ClusterInfo) layoutSections(sections []string) {
 }
 
 // revCol is the section of the version of k9s.
-const revCol = "K9r Rev"
+const revCol = "Bosun Rev"
 
 var (
 	clusterSections = []string{"Context", "Cluster", "User", revCol, "K8s Rev", cpuCol, memCol}

@@ -40,7 +40,7 @@ env:
 
 jobs:
   meta:
-    if: github.repository == 'Fraser-Isbester/k9r'
+    if: github.repository == 'Fraser-Isbester/bosun'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # For release-please: the release pull request, the tag and the release.
@@ -104,7 +104,7 @@ jobs:
           df -h /
 
       # The published binary, held to the checksum pinned beside its version:
-      # building the release tool from source costs more than building k9r.
+      # building the release tool from source costs more than building bosun.
       - name: Install release tool
         run: |
           url="https://github.com/goreleaser/goreleaser/releases/download/${GORELEASER_VERSION}/goreleaser_Linux_x86_64.tar.gz"
@@ -122,7 +122,7 @@ jobs:
           df -h /
 
       - name: Formula
-        run: ./hack/brew-formula.sh "$VERSION" dist/checksums.sha256 > dist/k9r.rb
+        run: ./hack/brew-formula.sh "$VERSION" dist/checksums.sha256 > dist/bosun.rb
 
       # The tap holds other tools: the tag names this one.
       - name: Publish binaries to the tap
@@ -133,12 +133,12 @@ jobs:
           # There already when this job is run again after it failed past this
           # step: what it left is replaced, so binaries and checksums are of
           # one build.
-          if gh release view "k9r-$VERSION" --repo "$TAP" > /dev/null 2>&1; then
-            gh release upload "k9r-$VERSION" --repo "$TAP" --clobber \
+          if gh release view "bosun-$VERSION" --repo "$TAP" > /dev/null 2>&1; then
+            gh release upload "bosun-$VERSION" --repo "$TAP" --clobber \
               dist/*.tar.gz dist/*.zip dist/checksums.sha256
           else
-            gh release create "k9r-$VERSION" --repo "$TAP" --title "k9r $VERSION" \
-              --notes "Binaries of k9r $VERSION." \
+            gh release create "bosun-$VERSION" --repo "$TAP" --title "bosun $VERSION" \
+              --notes "Binaries of bosun $VERSION." \
               dist/*.tar.gz dist/*.zip dist/checksums.sha256
           fi
 
@@ -149,10 +149,10 @@ jobs:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           # No formula yet answers with an error, whose body is not a sha.
-          sha=$(gh api "repos/$TAP/contents/Formula/k9r.rb" --jq .sha 2>/dev/null) || sha=
-          gh api -X PUT "repos/$TAP/contents/Formula/k9r.rb" \
-            -f message="k9r $VERSION" \
-            -f content="$(base64 -w0 dist/k9r.rb)" \
+          sha=$(gh api "repos/$TAP/contents/Formula/bosun.rb" --jq .sha 2>/dev/null) || sha=
+          gh api -X PUT "repos/$TAP/contents/Formula/bosun.rb" \
+            -f message="bosun $VERSION" \
+            -f content="$(base64 -w0 dist/bosun.rb)" \
             ${sha:+-f sha="$sha"} --silent
 
   # One native runner per architecture: no emulation for the runtime stage.

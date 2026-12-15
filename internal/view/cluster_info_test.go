@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/config"
-	"github.com/fraser-isbester/k9r/internal/fleet"
-	"github.com/fraser-isbester/k9r/internal/model"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -109,7 +109,7 @@ func TestClusterInfoFleetThreeMembersOneFailed(t *testing.T) {
 	assert.Equal(t, []string{
 		"Fleet:|prod [RW] [orangered::b](2/3 ready)[-::-]",
 		"Current:|alpha",
-		"K9r Rev:|v0.50.0 ⚡️[cadetblue::b]v0.51.0",
+		"Bosun Rev:|v0.50.0 ⚡️[cadetblue::b]v0.51.0",
 		"CPU:|[orangered::b]n/a",
 		"MEM:|[orangered::b]n/a",
 	}, texts(ci))

@@ -7,9 +7,9 @@ import (
 	"errors"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/k9r/internal/client"
-	"github.com/fraser-isbester/k9r/internal/flow"
-	"github.com/fraser-isbester/k9r/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
 // FlowExtender adds the action that shows where the traffic of a service comes

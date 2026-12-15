@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"

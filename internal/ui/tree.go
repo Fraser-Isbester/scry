@@ -8,7 +8,7 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/model"
+	"github.com/fraser-isbester/bosun/internal/model"
 )
 
 // KeyListenerFunc listens to key presses.

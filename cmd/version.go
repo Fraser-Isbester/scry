@@ -6,7 +6,7 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/fraser-isbester/k9r/internal/color"
+	"github.com/fraser-isbester/bosun/internal/color"
 	"github.com/spf13/cobra"
 )
 
@@ -22,7 +22,7 @@ func versionCmd() *cobra.Command {
 		},
 	}
 
-	command.PersistentFlags().BoolVarP(&short, "short", "s", false, "Prints K9r version info in short format")
+	command.PersistentFlags().BoolVarP(&short, "short", "s", false, "Prints Bosun version info in short format")
 
 	return &command
 }

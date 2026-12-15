@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fraser-isbester/k9r/internal/client/prom"
+	"github.com/fraser-isbester/bosun/internal/client/prom"
 )
 
 // IstioExporter answers the traffic queries of one service as a Prometheus that

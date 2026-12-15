@@ -8,27 +8,27 @@ import (
 	"strings"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/k9r/internal/config"
+	"github.com/fraser-isbester/bosun/internal/config"
 )
 
 // LogoSmall is the header art.
 var LogoSmall = []string{
-	` ____  __ ________         `,
-	`|    |/  /   __   \_______ `,
-	`|       /\____    /\_  __ \`,
-	`|    \   \  /    /  |  | \/`,
-	`|____|\__ \/____/   |__|   `,
-	`         \/                `,
+	`                          `,
+	` ___  ___  ___ _   _ _  _ `,
+	`| _ )/ _ \/ __| | | | \| |`,
+	`| _ \ (_) \__ \ |_| | |\ |`,
+	`|___/\___/|___/\___/|_|\_|`,
+	`                          `,
 }
 
-// LogoBig is the splash art: the header art with wings.
+// LogoBig is the splash art.
 var LogoBig = []string{
-	`              ____  __ ________                      `,
-	` ________    |    |/  /   __   \_______     ________ `,
-	` \_______\___|       /\____    /\_  __ \___/_______/ `,
-	`  \_______\__|    \   \  /    /  |  | \/__/_______/  `,
-	`             |____|\__ \/____/   |__|                `,
-	`                      \/                             `,
+	`  ____   ___  ____  _   _ _   _  `,
+	` | __ ) / _ \/ ___|| | | | \ | | `,
+	` |  _ \| | | \___ \| | | |  \| | `,
+	` | |_) | |_| |___) | |_| | |\  | `,
+	` |____/ \___/|____/ \___/|_| \_| `,
+	`                                 `,
 }
 
 // Splash represents a splash screen.

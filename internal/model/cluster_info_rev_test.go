@@ -17,15 +17,15 @@ func TestLatestRev(t *testing.T) {
 		err     bool
 	}{
 		"newest of this tool": {
-			listing: `[{"tag_name":"k9r-v0.2.0"},{"tag_name":"k9r-v0.1.0"}]`,
+			listing: `[{"tag_name":"bosun-v0.2.0"},{"tag_name":"bosun-v0.1.0"}]`,
 			want:    "v0.2.0",
 		},
 		"other tools of the tap are passed over": {
-			listing: `[{"tag_name":"other-v9.0.0"},{"tag_name":"v3.0.0"},{"tag_name":"k9r-v0.1.0"}]`,
+			listing: `[{"tag_name":"other-v9.0.0"},{"tag_name":"v3.0.0"},{"tag_name":"bosun-v0.1.0"}]`,
 			want:    "v0.1.0",
 		},
 		"drafts and pre-releases are passed over": {
-			listing: `[{"tag_name":"k9r-v0.3.0","draft":true},{"tag_name":"k9r-v0.2.0-rc.1","prerelease":true},{"tag_name":"k9r-v0.1.0"}]`,
+			listing: `[{"tag_name":"bosun-v0.3.0","draft":true},{"tag_name":"bosun-v0.2.0-rc.1","prerelease":true},{"tag_name":"bosun-v0.1.0"}]`,
 			want:    "v0.1.0",
 		},
 		"none of this tool": {

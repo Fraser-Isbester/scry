@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fraser-isbester/k9r/internal/config/json"
+	"github.com/fraser-isbester/bosun/internal/config/json"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
