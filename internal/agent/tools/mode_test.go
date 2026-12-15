@@ -6,6 +6,7 @@ package tools_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
@@ -254,4 +255,15 @@ func TestPreauthorizedHasNoMode(t *testing.T) {
 	assert.Empty(t, rec.Mode)
 	assert.Empty(t, rec.DecidedBy)
 	assert.NotContains(t, names(e.reg.Specs()), "apply_changes", "the MCP server lists what it did")
+}
+
+// Only skip mode and trust promise that a change does not ask.
+func TestListClustersSaysWhereNothingAsks(t *testing.T) {
+	e := modeEnv(t, agent.ModeSkip, nil)
+	for mode, want := range map[agent.Mode]bool{agent.ModeSafety: false, agent.ModeAuto: false, agent.ModeSkip: true} {
+		require.NoError(t, e.reg.SetMode(mode))
+		res := e.call("list_clusters", map[string]any{})
+		require.False(t, res.IsError, res.Text)
+		assert.Equal(t, want, strings.Contains(res.Text, `"autoApproved": true`), "%s: %s", mode, res.Text)
+	}
 }
