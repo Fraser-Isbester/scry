@@ -92,7 +92,7 @@ func (r *Registry) stageSet(ctx context.Context, t *tool, call agent.ToolCall) *
 	s := &staged{ctx: ctx, callID: call.ID}
 	s.result = func() agent.ToolResult {
 		if whole.res == nil {
-			whole.end(r.outcome(s, whole.rec))
+			whole.safely(func() { whole.end(r.outcome(s, whole.rec)) })
 		}
 		r.finish(whole.rec, whole.res, whole.start)
 

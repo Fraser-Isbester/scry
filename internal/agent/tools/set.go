@@ -58,10 +58,15 @@ func (c *change) end(res agent.ToolResult) {
 func (c *change) safely(f func()) {
 	defer func() {
 		if p := recover(); p != nil {
-			c.end(errResult(fmt.Sprintf("internal error in %s: %v", c.rec.Tool, p)))
+			c.broke(p)
 		}
 	}()
 	f()
+}
+
+// broke ends the change after a panic.
+func (c *change) broke(p any) {
+	c.end(errResult(scrubText(fmt.Sprintf("internal error in %s: %v", c.rec.Tool, p))))
 }
 
 // stage plans the change, or ends it.
@@ -165,7 +170,16 @@ func (r *Registry) Stages(c agent.ToolCall) bool {
 // Stage implements agent.Stager.
 func (r *Registry) Stage(ctx context.Context, c agent.ToolCall) agent.Staged { return r.stage(ctx, c) }
 
-func (r *Registry) stage(ctx context.Context, c agent.ToolCall) *staged {
+func (r *Registry) stage(ctx context.Context, c agent.ToolCall) (s *staged) {
+	defer func() {
+		if p := recover(); p != nil {
+			bad := &change{ctx: ctx, r: r, start: r.o.Now(), rec: &Record{
+				At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: c.Name, Decision: DecisionNA, ArgsDigest: digest(c.Args), Mutating: true,
+			}}
+			bad.broke(p)
+			s = &staged{ctx: ctx, callID: c.ID, changes: []*change{bad}, plan: func() {}, result: func() agent.ToolResult { return *bad.res }}
+		}
+	}()
 	t := r.byName[c.Name]
 	if t.batch {
 		return r.stageSet(ctx, t, c)
@@ -348,6 +362,15 @@ func (c *change) claim(seen map[string]bool) {
 // the clusters where a change failed. It returns whether the user said no.
 func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
 	defer func() {
+		// A panic while deciding approves nothing: what did not run by now ends here.
+		if p := recover(); p != nil {
+			for _, s := range ss {
+				for _, c := range s.live() {
+					c.broke(p)
+				}
+				agent.Report(s.ctx, agent.ToolFailed, "internal error")
+			}
+		}
 		for _, s := range ss {
 			for _, c := range s.changes {
 				r.finish(c.rec, c.res, c.start)
