@@ -37,6 +37,9 @@ func TestRankFirst(t *testing.T) {
 		"only-top":                {"gpt-6.3-astra", "gpt-6.3-astra"},
 		"dated-only":              {"claude-opus-4-5@20251101", "claude-opus-4-5@20251101"},
 		"undated-over-dated":      {"gpt-5.5-2026-04-23 gpt-5.5", "gpt-5.5"},
+		"preview-without-a-tier":  {"gpt-4.5-preview gpt-4.1", "gpt-4.5-preview"},
+		"gemini-without-a-tier":   {"gemini-5-preview gemini-4-neon", "gemini-5-preview"},
+		"stable-over-preview":     {"gpt-7-preview gpt-7", "gpt-7"},
 		"no-shape":                {"llama-3 gpt-image-2 gpt-audio-1.5 gpt-5.3-codex gpt-6.2-sol-healthcare gpt-5-search-api", ""},
 	}
 	for k, u := range uu {

@@ -326,3 +326,32 @@ func TestFailedSwitchIsSaidDuringAConversation(t *testing.T) {
 	assert.Same(t, z.conv, z.app.agentPanel.Conversation(), "the conversation goes on")
 	assert.Equal(t, 1, z.opens)
 }
+
+func TestLaterSwitchWinsOverAnEarlierOne(t *testing.T) {
+	z := newZeroEnv(t, claude, gpt)
+	release := make(chan struct{})
+	z.app.agentResolve = func(_ context.Context, c *discover.Candidate, _ bool) (discover.Choice, error) {
+		if c.ID == discover.Anthropic {
+			<-release
+		}
+		return discover.Choice{Model: "of-" + c.ID}, nil
+	}
+	z.app.agentSlashCmd("/use anthropic")
+	z.pump.run(t) // found; the pick hangs
+
+	searching := make(chan struct{})
+	z.app.agentFind = func(context.Context) []discover.Candidate {
+		<-searching
+		return z.found
+	}
+	z.app.agentSlashCmd("/use openai")
+	close(release)
+	z.pump.run(t) // the first pick ends during the second search
+	assert.Empty(t, z.got, "the earlier switch is dropped")
+
+	close(searching)
+	z.pump.run(t)
+	z.pump.run(t)
+	require.Len(t, z.got, 1)
+	assert.Equal(t, "of-openai", z.got[0].Model)
+}

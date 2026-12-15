@@ -1179,6 +1179,7 @@ func (a *App) restoreFocus(p tview.Primitive) {
 // empty want takes the only one without asking; "?" always asks.
 func (a *App) findAgent(want string) {
 	if want != "" || !a.agentFinding {
+		a.agentPick++ // a switch still under way is not wanted any more
 		a.agentWant, a.agentFindPick = want, a.agentPick
 	}
 	if a.agentFinding {

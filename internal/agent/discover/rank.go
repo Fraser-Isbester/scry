@@ -36,7 +36,8 @@ const unknownOrder = 100
 // family is how one vendor names its chat models.
 type family struct {
 	// rx matches whole ids, so that image, audio and other variants, which
-	// carry more words, are left out.
+	// carry more words, are left out. Where the tier is optional, having none
+	// is tried first: "preview" is not one.
 	rx    *regexp.Regexp
 	tiers map[string]tier
 }
@@ -55,7 +56,7 @@ var (
 			},
 		},
 		{
-			rx: regexp.MustCompile(`^gemini-(?P<major>\d+)(?:\.(?P<minor>\d+))?(?:-(?P<tier>flash-lite|[a-z]+?))?` + suffix),
+			rx: regexp.MustCompile(`^gemini-(?P<major>\d+)(?:\.(?P<minor>\d+))?(?:-(?P<tier>flash-lite|[a-z]+))??` + suffix),
 			tiers: map[string]tier{
 				"neon": {everyday, 0}, "pro": {everyday, 1},
 				"hydrogen": {light, 0}, "flash": {light, 1}, "flash-lite": {light, 2},
@@ -63,7 +64,7 @@ var (
 			},
 		},
 		{
-			rx: regexp.MustCompile(`^gpt-(?P<major>\d+)(?:\.(?P<minor>\d+))?(?:-(?P<tier>[a-z]+?))?` + suffix),
+			rx: regexp.MustCompile(`^gpt-(?P<major>\d+)(?:\.(?P<minor>\d+))?(?:-(?P<tier>[a-z]+))??` + suffix),
 			tiers: map[string]tier{
 				"sol": {everyday, 0}, "": {everyday, 1},
 				"terra": {light, 0}, "luna": {light, 1}, "mini": {light, 2}, "nano": {light, 3},
@@ -73,7 +74,7 @@ var (
 	}
 
 	// notTiers are the one-word variants that are not a size of chat model.
-	notTiers = []string{"audio", "codex", "embedding", "healthcare", "image", "instruct", "live", "oss", "preview", "realtime", "search", "transcribe", "tts", "vision"}
+	notTiers = []string{"audio", "codex", "embedding", "healthcare", "image", "instruct", "live", "oss", "realtime", "search", "transcribe", "tts", "vision"}
 )
 
 type ranked struct {
