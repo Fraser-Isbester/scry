@@ -1,4 +1,4 @@
- BOSUN · ad-hoc (3/3) · cpu 0%  mem 0% · ~ver   · ? help  ^e deck
+ BOSUN · ad-hoc (3/3) · cpu 0%  mem 0% (2/3) · ~ver   · ? help  ^e deck
 ┌────────────────────────────────────────────────────────────────────────────────────── nodes(all)[3] live · 3/3 ──────────────────────────────────────────────────────────────────────────────────────┐
 │ NAME↑        STATUS      ROLE         TAINTS      VERSION           PODS      CPU      CPU/A       %CPU       MEM       MEM/A       %MEM       GPU       GPU%       GMEM% CLUSTER        AGE         │
 │ gpu-a1                   <none>       0                                1      n/a          0        n/a       n/a           0        n/a       2/2        92%         90% alpha          ~age        │

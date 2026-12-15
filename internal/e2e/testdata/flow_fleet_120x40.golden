@@ -1,4 +1,4 @@
- BOSUN · ad-hoc (3/3) · cpu 0%  mem 0% · ~ver   · ? help  ^e deck
+ BOSUN · ad-hoc (3/3) · cpu 0%  mem 0% (2/3) · ~ver   · ? help  ^e deck
 ┌────────────────────────────── flow(shop/web)[3 clusters · rps · ~age window · every ~age ] ───────────────────────────────┐
 │   CLUSTER   SHARE                                   %       RPS    ERR    P50   P99  TREND                           │
 │ ▶ alpha     ██████████████████████░░░░░░░░░░░░░░  62%     150.0   1.0%   12ms  85ms                       ███        │

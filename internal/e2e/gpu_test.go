@@ -98,6 +98,7 @@ func TestGPUView(t *testing.T) {
 			h.WaitFor("job-charlie")
 			s := h.WaitFor(regexp.MustCompile(`no (GPU )?metrics:`))
 			assert.Contains(t, s, "alloc 6/8", "the GPUs the pods ask for, out of those the nodes have")
+			h.WaitFor("(2/3)")
 			h.Golden(sz.name)
 		})
 	}
@@ -163,6 +164,7 @@ func TestGPUColumns(t *testing.T) {
 	h.WaitFor("gpu-a1")
 	s = h.WaitFor("GMEM%")
 	assert.Contains(t, s, "2/2", "gpu-a1: both GPUs asked for")
+	h.WaitFor("(2/3)")
 	h.Golden("gpu_nodes_200x50")
 }
 

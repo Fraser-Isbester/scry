@@ -211,6 +211,7 @@ func TestFlowSizes(t *testing.T) {
 				// The trend of a lane holds as many samples as are kept.
 				h.WaitFor(regexp.MustCompile(`alpha\s.*█{3}\s+│`))
 			}
+			h.WaitFor("(2/3)")
 			h.Golden(name)
 		})
 	}
