@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/derailed/tview"
+	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/fraser-isbester/bosun/internal/model"
@@ -136,25 +137,59 @@ func (s *StatusIndicator) fleetReadyColor(f *model.FleetMeta, ready, total int) 
 
 func (s *StatusIndicator) telemetryText(prev, cur *model.ClusterMeta) string {
 	muted := s.styles.Bosun.Info.FgColor.String()
+	status := s.styles.Frame().Status
+
+	if cur.Fleet == nil && cur.Metrics.Custom {
+		short := cur.Metrics.Short()
+		if cur.Metrics.State == client.MetricsFailed || cur.Metrics.Unread || !cur.MetricsAvailable {
+			return fmt.Sprintf("[%s::]cpu —  mem — [%s::b]·%s[-::-]", muted, status.ErrorColor.String(), short)
+		}
+		cpu, mem := formatCPUMem(prev, cur)
+		srcColor := muted
+		srcStyle := ""
+		if cur.Metrics.State != client.MetricsOK {
+			srcColor = status.PendingColor.String()
+			srcStyle = "b"
+		}
+		return fmt.Sprintf("[%s::]cpu [%s::]%s  [%s::]mem [%s::]%s [%s::%s]·%s[-::-]",
+			muted,
+			s.styles.Bosun.Info.CPUColor.String(), cpu,
+			muted,
+			s.styles.Bosun.Info.MEMColor.String(), mem,
+			srcColor, srcStyle, short,
+		)
+	}
+
 	if !hasIndicatorMetrics(cur) {
 		return fmt.Sprintf("[%s::]cpu —  mem —[-::-]", muted)
 	}
 
-	var cpu, mem string
-	if prev != nil {
-		cpu = AsPercDelta(prev.Cpu, cur.Cpu)
-		mem = AsPercDelta(prev.Mem, cur.Mem)
-	} else {
-		cpu = render.PrintPerc(cur.Cpu)
-		mem = render.PrintPerc(cur.Mem)
-	}
-
-	return fmt.Sprintf("[%s::]cpu [%s::]%s  [%s::]mem [%s::]%s[-::-]",
+	cpu, mem := formatCPUMem(prev, cur)
+	var b strings.Builder
+	fmt.Fprintf(&b, "[%s::]cpu [%s::]%s  [%s::]mem [%s::]%s[-::-]",
 		muted,
 		s.styles.Bosun.Info.CPUColor.String(), cpu,
 		muted,
 		s.styles.Bosun.Info.MEMColor.String(), mem,
 	)
+	if cur.Fleet != nil {
+		if cur.Fleet.MetricsStale() || cur.Fleet.Late > 0 {
+			fmt.Fprintf(&b, " [%s::b]stale[-::-]", status.PendingColor.String())
+		}
+		if total := len(cur.Fleet.Members); cur.Fleet.Measured < total {
+			fmt.Fprintf(&b, " [%s::](%d/%d)[-::-]", muted, cur.Fleet.Measured, total)
+		}
+	}
+
+	return b.String()
+}
+
+func formatCPUMem(prev, cur *model.ClusterMeta) (cpu, mem string) {
+	if prev != nil {
+		return AsPercDelta(prev.Cpu, cur.Cpu), AsPercDelta(prev.Mem, cur.Mem)
+	}
+
+	return render.PrintPerc(cur.Cpu), render.PrintPerc(cur.Mem)
 }
 
 func hasIndicatorMetrics(m *model.ClusterMeta) bool {
@@ -162,7 +197,7 @@ func hasIndicatorMetrics(m *model.ClusterMeta) bool {
 		return m.Fleet.Measured > 0
 	}
 
-	return !m.Metrics.Unread && (m.Cpu > 0 || m.Mem > 0)
+	return m.MetricsAvailable && !m.Metrics.Unread
 }
 
 // SetPermanent sets permanent title to be reset to after updates.

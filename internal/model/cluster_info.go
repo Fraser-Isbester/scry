@@ -62,6 +62,9 @@ type ClusterMeta struct {
 	BosunVer, BosunLatest string
 	K8sVer                string
 	Cpu, Mem, Ephemeral   int
+	// MetricsAvailable reports whether CPU and memory figures came from a
+	// successful read, distinguishing 0% utilization from unavailable metrics.
+	MetricsAvailable bool
 	// Metrics tells which source the usage comes from. Its zero value is the
 	// default source, which has nothing to tell.
 	Metrics MetricsInfo
@@ -247,7 +250,7 @@ func NewClusterMeta() *ClusterMeta {
 
 // Deltas diffs cluster meta return true if different, false otherwise.
 func (c *ClusterMeta) Deltas(n *ClusterMeta) bool {
-	if c.Cpu != n.Cpu || c.Mem != n.Mem || c.Ephemeral != n.Ephemeral || c.Metrics != n.Metrics || gpuDiffers(c.GPU, n.GPU) {
+	if c.Cpu != n.Cpu || c.Mem != n.Mem || c.Ephemeral != n.Ephemeral || c.MetricsAvailable != n.MetricsAvailable || c.Metrics != n.Metrics || gpuDiffers(c.GPU, n.GPU) {
 		return true
 	}
 
@@ -746,6 +749,7 @@ func (c *ClusterInfo) refresh() {
 		err := cluster.Metrics(ctx, &mx)
 		if err == nil {
 			data.Cpu, data.Mem, data.Ephemeral = mx.PercCPU, mx.PercMEM, mx.PercEphemeral
+			data.MetricsAvailable = true
 		}
 		data.Metrics = newMetricsInfo(client.DialMetrics(factory.Client()).Status(), err != nil)
 	}
@@ -761,8 +765,10 @@ func (c *ClusterInfo) refresh() {
 			data.Fleet = c.fleetMeta(v)
 			if data.Fleet.Measured > 0 {
 				data.Cpu, data.Mem = data.Fleet.Cpu, data.Fleet.Mem
+				data.MetricsAvailable = true
 			} else {
 				data.Cpu, data.Mem = 0, 0
+				data.MetricsAvailable = false
 			}
 		} else {
 			// Out of fleet mode nothing of the members is shown or kept.

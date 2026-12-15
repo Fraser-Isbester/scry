@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/fraser-isbester/bosun/internal/config/mock"
 	"github.com/fraser-isbester/bosun/internal/fleet"
@@ -73,8 +74,8 @@ func TestFormatBridgeBar(t *testing.T) {
 	styles := config.NewStyles()
 	s := NewStatusIndicator(NewApp(cfg, ""), styles)
 
-	prev := &model.ClusterMeta{Context: "ctx", Cluster: "ctx", Cpu: 10, Mem: 50}
-	cur := &model.ClusterMeta{Context: "ctx", Cluster: "ctx", K8sVer: "v1.30.1", BosunVer: "v0.50.0", Cpu: 20, Mem: 40}
+	prev := &model.ClusterMeta{Context: "ctx", Cluster: "ctx", Cpu: 10, Mem: 50, MetricsAvailable: true}
+	cur := &model.ClusterMeta{Context: "ctx", Cluster: "ctx", K8sVer: "v1.30.1", BosunVer: "v0.50.0", Cpu: 20, Mem: 40, MetricsAvailable: true}
 
 	got := s.formatBridgeBar(prev, cur)
 	assert.Contains(t, got, "BOSUN")
@@ -90,4 +91,67 @@ func TestFormatBridgeBar(t *testing.T) {
 	gotNoMetrics := s.formatBridgeBar(nil, noMetrics)
 	assert.Contains(t, gotNoMetrics, "cpu —  mem —")
 	assert.NotContains(t, gotNoMetrics, "orangered")
+}
+
+func TestTelemetryQualifiers(t *testing.T) {
+	styles := config.NewStyles()
+	s := NewStatusIndicator(NewApp(mock.NewMockConfig(t), ""), styles)
+
+	t.Run("zero-utilization-available", func(t *testing.T) {
+		cur := &model.ClusterMeta{Context: "ctx", Cpu: 0, Mem: 0, MetricsAvailable: true}
+		got := s.telemetryText(nil, cur)
+		assert.Contains(t, got, "0%")
+		assert.NotContains(t, got, "—")
+	})
+
+	t.Run("fleet-partial-and-stale", func(t *testing.T) {
+		cur := &model.ClusterMeta{
+			Cpu: 25,
+			Mem: 40,
+			Fleet: &model.FleetMeta{
+				Members: []model.FleetMember{
+					{Name: "a", Health: fleet.Ready},
+					{Name: "b", Health: fleet.Ready},
+					{Name: "c", Health: fleet.Ready},
+				},
+				Measured: 2,
+				Late:     1,
+			},
+		}
+		got := s.telemetryText(nil, cur)
+		assert.Contains(t, got, "25%")
+		assert.Contains(t, got, "40%")
+		assert.Contains(t, got, "stale")
+		assert.Contains(t, got, "(2/3)")
+	})
+
+	t.Run("single-custom-source-ok", func(t *testing.T) {
+		cur := &model.ClusterMeta{
+			Cpu:              15,
+			Mem:              30,
+			MetricsAvailable: true,
+			Metrics: model.MetricsInfo{
+				Kind:   "prometheus",
+				Custom: true,
+				State:  client.MetricsOK,
+			},
+		}
+		got := s.telemetryText(nil, cur)
+		assert.Contains(t, got, "15%")
+		assert.Contains(t, got, "·prom")
+	})
+
+	t.Run("single-custom-source-failed", func(t *testing.T) {
+		cur := &model.ClusterMeta{
+			Metrics: model.MetricsInfo{
+				Kind:   "prometheus",
+				Custom: true,
+				State:  client.MetricsFailed,
+				Unread: true,
+			},
+		}
+		got := s.telemetryText(nil, cur)
+		assert.Contains(t, got, "cpu —  mem —")
+		assert.Contains(t, got, "·prom")
+	})
 }
