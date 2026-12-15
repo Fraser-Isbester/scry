@@ -287,3 +287,42 @@ func TestAnotherProviderKeepsTheConfiguredLimits(t *testing.T) {
 		})
 	}
 }
+
+func TestChosenModelWinsOverALateSearch(t *testing.T) {
+	z := newZeroEnv(t, claude, gpt)
+	z.app.agentCmd(cmd.NewInterpreter("agent use anthropic"))
+	z.pump.run(t)
+	z.pump.run(t)
+	require.Len(t, z.got, 1)
+
+	z.app.agentSlashCmd("/use openai")
+	z.app.agentSlashCmd("/model mine")
+	require.Len(t, z.got, 2)
+	z.pump.run(t) // found, too late
+	select {
+	case f := <-z.pump.ch:
+		f()
+	case <-time.After(50 * time.Millisecond):
+	}
+	require.Len(t, z.got, 2, "the late search starts nothing")
+	assert.Equal(t, "mine", z.app.agentCfg.Model)
+
+	z.app.agentSlashCmd("/use openai")
+	z.pump.run(t)
+	z.pump.run(t)
+	assert.Equal(t, config.AgentProviderOpenAI, z.got[len(z.got)-1].Provider, "a later search works")
+}
+
+func TestFailedSwitchIsSaidDuringAConversation(t *testing.T) {
+	z := newZeroEnv(t, claude, gpt)
+	z.app.agentCmd(cmd.NewInterpreter("agent use anthropic"))
+	z.pump.run(t)
+	z.pump.run(t)
+	z.resolveE = errors.New("You have no credits remaining.")
+	z.app.agentSlashCmd("/use openai")
+	z.pump.run(t)
+	z.pump.run(t)
+	assert.Contains(t, z.flashed()[len(z.flashed())-1], "no credits")
+	assert.Same(t, z.conv, z.app.agentPanel.Conversation(), "the conversation goes on")
+	assert.Equal(t, 1, z.opens)
+}

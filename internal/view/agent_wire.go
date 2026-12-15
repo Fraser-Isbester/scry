@@ -75,6 +75,8 @@ type agentState struct {
 	agentAuto bool
 	// agentFinding is set while credentials are looked for.
 	agentFinding bool
+	// agentFindPick is agentPick when that search was last asked for.
+	agentFindPick int
 	// agentWant is the candidate the running search is for: see findAgent.
 	agentWant string
 	// agentFailed is a candidate whose model could not be picked, for :agent model.
@@ -1177,7 +1179,7 @@ func (a *App) restoreFocus(p tview.Primitive) {
 // empty want takes the only one without asking; "?" always asks.
 func (a *App) findAgent(want string) {
 	if want != "" || !a.agentFinding {
-		a.agentWant = want
+		a.agentWant, a.agentFindPick = want, a.agentPick
 	}
 	if a.agentFinding {
 		return
@@ -1192,6 +1194,9 @@ func (a *App) findAgent(want string) {
 		cc := find(context.Background())
 		a.agentOnUI(func() {
 			a.agentFinding = false
+			if a.agentFindPick != a.agentPick {
+				return
+			}
 			a.agentFound(cc, a.agentWant)
 		})
 	}()
@@ -1200,7 +1205,7 @@ func (a *App) findAgent(want string) {
 // agentFound acts on what findAgent found. It runs on the UI goroutine.
 func (a *App) agentFound(cc []discover.Candidate, want string) {
 	if len(cc) == 0 {
-		a.agentNotice(agentNoCredentials, agentHowToSetUp, "")
+		a.agentProblem(agentNoCredentials, agentHowToSetUp)
 
 		return
 	}
@@ -1274,7 +1279,7 @@ func (a *App) agentUse(c *discover.Candidate, retry bool) {
 				return
 			}
 			if err != nil {
-				a.agentNotice(err.Error(), "Choose one with :agent model, or pick another with :agent use.", "")
+				a.agentProblem(err.Error(), "Choose one with :agent model, or pick another with :agent use.")
 				cfg := cand.Config
 				a.agentFailed = &cfg
 				return
@@ -1307,7 +1312,7 @@ func (a *App) agentStart(cfg *config.Agent, label string, refused ...string) {
 	a.agentPick++
 	c := a.withOwnSettings(cfg)
 	if err := c.Validate(); err != nil {
-		a.agentNotice(err.Error(), "Pick another model with :agent use.", "")
+		a.agentProblem(err.Error(), "Pick another model with :agent use.")
 
 		return
 	}
@@ -1319,6 +1324,15 @@ func (a *App) agentStart(cfg *config.Agent, label string, refused ...string) {
 		msg += " (no access to " + strings.Join(refused, ", ") + ")"
 	}
 	a.agentFlash(model.FlashInfo, msg)
+}
+
+// agentProblem says why a model cannot be used: in the panel, or in a flash
+// when a conversation goes on there, or no panel is open.
+func (a *App) agentProblem(problem, fix string) {
+	a.agentNotice(problem, fix, "")
+	if p := a.agentPanel; p == nil || p.Conversation() != nil {
+		a.agentFlash(model.FlashErr, "agent: "+problem)
+	}
 }
 
 // agentNotice changes what a panel without a conversation says.
