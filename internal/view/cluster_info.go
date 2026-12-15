@@ -109,8 +109,8 @@ func (c *ClusterInfo) warnCell(s string) string {
 	return fmt.Sprintf("[%s::b]%s", c.styles.Frame().Status.ErrorColor, s)
 }
 
-func (c *ClusterInfo) mutedCell(s string) string {
-	return fmt.Sprintf("[%s::-]%s", c.styles.Bosun.Info.FgColor, s)
+func (c *ClusterInfo) mutedNA() string {
+	return fmt.Sprintf("[%s::-]—", c.styles.Bosun.Info.FgColor)
 }
 
 // ClusterInfoChanged notifies the cluster meta was changed.
@@ -161,8 +161,8 @@ func (c *ClusterInfo) render(prev, curr *model.ClusterMeta) {
 			c.setDefCon(curr.Cpu, curr.Mem, flashed)
 		}
 	} else {
-		row = c.setCell(row, c.mutedCell("—"))
-		row = c.setCell(row, c.mutedCell("—"))
+		row = c.setCell(row, c.mutedNA())
+		row = c.setCell(row, c.mutedNA())
 	}
 	if gpus {
 		_ = c.setCell(row, c.gpuText(curr.GPU, 1))

@@ -34,7 +34,7 @@ func (c *ClusterInfo) renderFleet(prev, curr *model.ClusterMeta) {
 	if curr.BosunLatest != "" {
 		bosun = fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.BosunVer, curr.BosunLatest)
 	}
-	cpu, mem := c.mutedCell("—"), c.mutedCell("—")
+	cpu, mem := c.mutedNA(), c.mutedNA()
 	flashed := c.noteFleetMetrics(f)
 	if f.Measured > 0 {
 		cpu, mem = ui.AsPercDelta(prev.Cpu, curr.Cpu), ui.AsPercDelta(prev.Mem, curr.Mem)

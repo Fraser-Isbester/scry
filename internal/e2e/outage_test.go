@@ -65,9 +65,9 @@ func TestMeshViewsWithAClusterDown(t *testing.T) {
 	up(h)
 	h.WaitFor("net-bravo")
 	h.Type(":traffic shop\n")
-	s = h.WaitFor("traffic(shop)[2/3]")
-	assert.Contains(t, s, "3/3|2/3|0/1")
+	h.WaitFor("traffic(shop)[2/3]")
+	h.WaitFor("3/3|2/3|0/1")
 	h.Type(":drift default\n")
-	s = h.WaitFor("drift(default)[5/6]")
-	assert.Contains(t, s, "web-bravo-1")
+	h.WaitFor("drift(default)[5/6]")
+	h.WaitFor("web-bravo-1")
 }
