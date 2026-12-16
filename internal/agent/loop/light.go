@@ -17,21 +17,30 @@ import (
 // lightModel is the model the gatekeeper runs on: a light one at the endpoint
 // of the conversation, else the conversation's own.
 type lightModel struct {
-	cfg  *config.Agent
-	own  agent.Provider
-	find func(context.Context) (string, error)
-
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	mx  sync.Mutex
-	got agent.Provider
+	mx   sync.Mutex
+	cfg  *config.Agent
+	own  agent.Provider
+	find func(context.Context) (string, error)
+	got  agent.Provider
+	gen  int
 }
 
 func newLightModel(cfg *config.Agent, own agent.Provider, find func(context.Context) (string, error)) *lightModel {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	return &lightModel{cfg: cfg, own: own, find: find, ctx: ctx, cancel: cancel}
+}
+
+// switchTo moves the gatekeeper to a new provider and light-model finder.
+func (l *lightModel) switchTo(cfg *config.Agent, own agent.Provider, find func(context.Context) (string, error)) {
+	l.mx.Lock()
+	l.cfg, l.own, l.find = cfg, own, find
+	l.got = nil
+	l.gen++
+	l.mx.Unlock()
 }
 
 // warm looks the model up in the background, for the first decision not to wait.
@@ -45,33 +54,35 @@ func (l *lightModel) close() { l.cancel() }
 // is tried again the next time: who finds models remembers failures for a while.
 func (l *lightModel) provider(ctx context.Context) (agent.Provider, error) {
 	l.mx.Lock()
-	got := l.got
+	got, own, find, cfg, gen := l.got, l.own, l.find, l.cfg, l.gen
 	l.mx.Unlock()
 	if got != nil {
 		return got, nil
 	}
-	if l.find == nil {
-		return l.own, nil
+	if find == nil {
+		return own, nil
 	}
-	id, err := l.find(ctx)
+	id, err := find(ctx)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
 	if err != nil {
 		slog.Warn("No light model for the agent's gatekeeper: using the conversation's", slogs.Error, agent.ErrorKind(err))
 
-		return l.own, nil
+		return own, nil
 	}
-	p := l.own
-	if id != "" && id != l.cfg.Model {
-		cfg := *l.cfg
-		cfg.Model = id
-		if p, err = provider.New(&cfg, nil); err != nil {
+	p := own
+	if id != "" && cfg != nil && id != cfg.Model {
+		cp := *cfg
+		cp.Model = id
+		if p, err = provider.New(&cp, nil); err != nil {
 			return nil, err
 		}
 	}
 	l.mx.Lock()
-	l.got = p
+	if l.gen == gen {
+		l.got = p
+	}
 	l.mx.Unlock()
 
 	return p, nil

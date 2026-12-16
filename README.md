@@ -959,8 +959,8 @@ The agent sees the view you are on, and the row under the cursor, so "why is thi
 |---------------------------|-------------------------------------------------------------------------|
 | `:agent`                  | Show the panel and focus it.                                            |
 | `:agent new`              | Drop the conversation and start another.                                |
-| `:agent use [provider]`   | Pick the credentials to use: `anthropic`, `vertex-claude`, `vertex-gemini`, `openai` or `gemini`. Without one, a list of those found. |
-| `:agent model [id]`       | Switch the model, for a new conversation. Without an id, a list of the models of every provider found. `/model` in the panel does the same. |
+| `:agent use [provider]`   | Switch credentials for the active conversation (`anthropic`, `vertex-claude`, `vertex-gemini`, `openai` or `gemini`; without one, a list of those found), keeping its history, transcript, trusted clusters, budget and approval mode. Other sessions and watches carry on untouched, and the choice becomes the default for new sessions. `/use` in the panel does the same. |
+| `:agent model [id]`       | Switch the model of the active conversation without losing its history, transcript, trusted clusters, budget or approval mode (during a reply, the switch applies from the next message). Without an id, a list of the models of every provider found. Other sessions and watches carry on untouched, and the chosen model becomes the default for new sessions. `/model` in the panel does the same. |
 | `:agent mode [name]`      | Set the [approval mode](#approval-modes): `safety`, `auto` or `skip`. Without a name, say which is on. `/mode` in the panel does the same. |
 | `:agent auto [on\|off]`   | Shorthand for the modes `auto` and `safety`.                            |
 | `:agent trust <cluster>`  | Stop asking before writes to one cluster, until the conversation ends. It does not cover deletes, exec, or changes to RBAC, Secrets, ServiceAccounts or objects outside a namespace. It is your standing approval, whoever asks: it also covers the turns that a watch starts. |

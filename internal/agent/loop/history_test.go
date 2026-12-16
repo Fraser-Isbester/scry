@@ -201,3 +201,25 @@ func TestFitLeavesNoEmptyMessage(t *testing.T) {
 		assert.NotEmpty(t, got[i].Blocks, "message %d", i)
 	}
 }
+
+func TestStripProviderState(t *testing.T) {
+	signedUse := use("1", "get", "c")
+	signedUse.Blocks[0].Raw = json.RawMessage(`{"google":{"thought_signature":"abc"}}`)
+	signedUse.Blocks[0].Provider = "openai"
+
+	h := []agent.Message{
+		user("hi"),
+		thinking(agent.Message{Role: agent.RoleAssistant}),
+		thinking(signedUse),
+		result("1", "ok"),
+		answer("done"),
+	}
+	got := stripProviderState(h)
+	require.Len(t, got, 4, "empty thinking-only message is dropped")
+	assert.Empty(t, thoughts(got))
+	require.Len(t, got[1].Blocks, 1)
+	assert.Equal(t, agent.BlockToolUse, got[1].Blocks[0].Kind)
+	assert.Nil(t, got[1].Blocks[0].Raw)
+	assert.Empty(t, got[1].Blocks[0].Provider)
+	assert.Equal(t, "done", got[3].Blocks[0].Text)
+}
