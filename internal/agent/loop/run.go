@@ -299,6 +299,9 @@ func (t *turn) settle(calls []agent.ToolCall, ids, idx []int, results []agent.Bl
 			out = ends[n](res)
 			if t.ctx.Err() != nil && res.Text != "canceled" {
 				out.Text = canceledText + ": " + res.Text
+				t.c.mutate(t.gen, ids[idx[n]], func(e *agent.Entry) {
+					e.Tool.Note, e.Tool.Detail = firstLine(res.Text), capText(res.Text, maxDetail)
+				})
 			}
 		}
 		results[idx[n]] = agent.Block{Kind: agent.BlockToolResult, Result: out}

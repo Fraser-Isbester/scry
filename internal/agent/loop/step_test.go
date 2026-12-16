@@ -108,13 +108,15 @@ func TestACanceledStepKeepsWhatWasMade(t *testing.T) {
 			return agent.ToolResult{Text: "wrote w1"}
 		}
 		c.Cancel()
-		return agent.ToolResult{Text: "1 of 2 changes made", IsError: true}
+		return agent.ToolResult{Text: "1 of 2 changes made\n1. east: done", IsError: true}
 	}
 	require.NoError(t, c.Submit("go"))
 	assert.Equal(t, agent.StopCanceled, r.waitEnd(t).Stop)
 	tools := entries(c, agent.EntryTool)
 	assert.Equal(t, agent.ToolDone, tools[0].Tool.Status, "it was made, and says so")
 	assert.Equal(t, agent.ToolCanceled, tools[1].Tool.Status)
+	assert.Equal(t, "1 of 2 changes made", tools[1].Tool.Note)
+	assert.Equal(t, "1 of 2 changes made\n1. east: done", tools[1].Tool.Detail)
 
 	require.NoError(t, c.Submit("what happened?"))
 	r.waitEnd(t)
