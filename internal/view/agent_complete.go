@@ -29,15 +29,23 @@ func wordStop(r rune) bool {
 	return unicode.IsSpace(r) || strings.ContainsRune("\"'`(,", r)
 }
 
-// wordGhost returns what Tab adds to text: the rest of the first of words that
-// the last word of text begins, whatever its case. A slash command, a word
-// shorter than wordMin or one already whole gets nothing.
-func wordGhost(words []string, text string) string {
-	if text == "" || strings.HasPrefix(text, "/") {
-		return ""
+// nameArgs are the slash commands whose argument is a context, and so is completed.
+var nameArgs = []string{"/trust ", "/untrust "}
+
+// wordMatch returns the last word of text and the first of words it begins,
+// whatever its case. A slash command, but for the context of nameArgs, a word
+// shorter than wordMin or one already whole matches nothing.
+func wordMatch(words []string, text string) (word, name string) {
+	if text == "" {
+		return "", ""
+	}
+	if strings.HasPrefix(text, "/") && !slices.ContainsFunc(nameArgs, func(a string) bool {
+		return strings.HasPrefix(strings.ToLower(text), a)
+	}) {
+		return "", ""
 	}
 	if r, _ := utf8.DecodeLastRuneInString(text); wordStop(r) {
-		return ""
+		return "", ""
 	}
 	w := text
 	if i := strings.LastIndexFunc(text, wordStop); i >= 0 {
@@ -45,15 +53,23 @@ func wordGhost(words []string, text string) string {
 		w = text[i+size:]
 	}
 	if utf8.RuneCountInString(w) < wordMin {
-		return ""
+		return "", ""
 	}
 	for _, c := range words {
 		if len(c) > len(w) && utf8.ValidString(c[:len(w)]) && strings.EqualFold(c[:len(w)], w) {
-			return c[len(w):]
+			return w, c
 		}
 	}
 
-	return ""
+	return "", ""
+}
+
+// wordGhost returns what is shown after the cursor: the rest of the name the
+// last word of text begins.
+func wordGhost(words []string, text string) string {
+	w, n := wordMatch(words, text)
+
+	return n[len(w):]
 }
 
 // completionWords merges lists of names into what wordGhost takes: each once,
@@ -85,7 +101,8 @@ func completionWords(lists ...[]string) []string {
 	return out
 }
 
-// agentWords gathers the names the input completes and hands them to done on
+// agentWords gathers the names the input completes: the fleet's contexts and
+// aliases, the fleets and the namespaces, and hands them to done on
 // the UI goroutine. What the config knows is read here, on the UI goroutine;
 // the namespaces of the ready clusters are asked for off it, from the cache
 // the command prompt fills, so a keystroke never waits on a cluster.
@@ -97,12 +114,9 @@ func (a *App) agentWords(done func([]string)) {
 			local = append(local, al)
 		}
 	}
+	// Not the resource aliases: they are words of every sentence, help,
+	// user, watch and status among them, and the agent knows the kinds.
 	local = append(local, a.fleetNames()...)
-	if a.command != nil && a.command.alias != nil {
-		for k := range a.command.alias.Alias {
-			local = append(local, k)
-		}
-	}
 
 	var conns []client.Connection
 	switch {

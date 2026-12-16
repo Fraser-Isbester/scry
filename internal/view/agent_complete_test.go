@@ -26,6 +26,9 @@ func TestWordGhost(t *testing.T) {
 		"after a quote":          {`in "kube-sy`, "stem"},
 		"after a comma":          {"on prod-use1,produ", "ction"},
 		"a slash command":        {"/mode prod", ""},
+		"the context to trust":   {"/trust pro", "d-use1"},
+		"the context to untrust": {"/UNTRUST kube", "-system"},
+		"a command being typed":  {"/trus", ""},
 		"on the last line":       {"first line\nthen kube", "-system"},
 		"a word, not a sentence": {"kube-system and prod", "-use1"},
 	} {
@@ -48,7 +51,7 @@ func TestPanelGhostsANameAndTabTakesIt(t *testing.T) {
 	e := newPanelEnv(t, func(h *agentHost) {
 		h.words = func(done func([]string)) {
 			fetches++
-			done(completionWords([]string{"prod-use1", "kube-system"}))
+			done(completionWords([]string{"prod-use1", "kube-system", "Staging-EU"}))
 		}
 	})
 	e.typ("restart api in kube-sy")
@@ -62,9 +65,13 @@ func TestPanelGhostsANameAndTabTakesIt(t *testing.T) {
 	e.key(tcell.KeyRight)
 	assert.Equal(t, "restart api in kube-system on prod-use1", e.p.in.Text(), "Right at the end takes it too")
 
+	e.typ(" STAG")
+	e.key(tcell.KeyTab)
+	assert.Equal(t, "restart api in kube-system on prod-use1 Staging-EU", e.p.in.Text(), "the name as it is spelled, not as it was typed")
+
 	e.typ(" kub")
 	e.key(tcell.KeyEnter)
-	assert.Equal(t, []string{"restart api in kube-system on prod-use1 kub"}, e.conv.Submitted(), "Enter sends what was typed, never the ghost")
+	assert.Equal(t, []string{"restart api in kube-system on prod-use1 Staging-EU kub"}, e.conv.Submitted(), "Enter sends what was typed, never the ghost")
 	assert.LessOrEqual(t, fetches, 3, "the names are not fetched on every key")
 }
 

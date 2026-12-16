@@ -981,7 +981,7 @@ hotKeys:
 
 ### Approval modes
 
-`shift-tab` goes from one to the next, and the panel names the one that is on, on the line above the input. bosun always starts in safety mode; a change of mode holds for every conversation until it exits.
+`shift-tab` goes from one to the next, and the panel names the one that is on, on the line above the input. Auto and danger are also named in the header, next to the agent's state, so they stay in sight with the panel hidden. bosun always starts in safety mode; a change of mode holds for every conversation until it exits.
 
 | Mode               | What asks                                                                                     |
 |--------------------|-----------------------------------------------------------------------------------------------|

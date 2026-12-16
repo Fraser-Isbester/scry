@@ -262,10 +262,12 @@ func TestAgentPanelHintsTheDispatcherTable(t *testing.T) {
 	e.panelKey(tcell.KeyEnter)
 	assert.Len(t, e.flashed(), before, "help is not a toast")
 	assert.Empty(t, e.conv.Submitted(), "nor a message to the model")
-	out := joined(drawLines(t, e.app.agentPanel, 100, 40))
-	assert.Contains(t, out, "Slash commands:")
-	assert.Regexp(t, `/model \[id\] +pick a model`, out, "each command with what it does")
-	assert.Regexp(t, `/help +list the slash commands`, out)
+	for _, w := range []int{100, narrowMinCols} {
+		out := joined(drawLines(t, e.app.agentPanel, w, 40))
+		assert.Contains(t, out, "Slash commands:")
+		assert.Contains(t, out, "/model [id] — pick a model", "each command with what it does")
+		assert.Contains(t, out, "/help — list the slash commands")
+	}
 }
 
 func TestAnUnknownSlashCommandPointsAtHelp(t *testing.T) {

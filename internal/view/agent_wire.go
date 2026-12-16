@@ -23,7 +23,6 @@ import (
 	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/ui/dialog"
 	"github.com/fraser-isbester/bosun/internal/view/cmd"
-	"github.com/mattn/go-runewidth"
 )
 
 const (
@@ -840,17 +839,13 @@ func agentSlashUsage() string {
 }
 
 // agentSlashHelp lists the slash commands, one a line, each with what it does.
+// The transcript wraps at spaces and does not keep columns, so a dash, not
+// padding, sets the command apart.
 func agentSlashHelp() string {
-	ss := agentSlashSpecs()
-	formW := 0
-	for _, s := range ss {
-		formW = max(formW, runewidth.StringWidth(s.form()))
-	}
 	var b strings.Builder
 	b.WriteString("Slash commands:")
-	for _, s := range ss {
-		f := s.form()
-		fmt.Fprintf(&b, "\n  %s%s  %s", f, strings.Repeat(" ", formW-runewidth.StringWidth(f)), s.desc)
+	for _, s := range agentSlashSpecs() {
+		fmt.Fprintf(&b, "\n%s — %s", s.form(), s.desc)
 	}
 
 	return b.String()

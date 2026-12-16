@@ -6,6 +6,7 @@ package view
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/derailed/tcell/v2"
 	"github.com/mattn/go-runewidth"
@@ -98,11 +99,16 @@ func (in *agentInput) complete() bool {
 
 		return true
 	}
-	g := in.ghostWord()
-	if g == "" {
+	if in.disabled || in.cur != len(in.buf) {
 		return false
 	}
-	in.insert([]rune(g)...)
+	w, n := wordMatch(in.words, string(in.buf))
+	if n == "" {
+		return false
+	}
+	// The name as it is spelled, not as it was typed: Staging-EU, not staging-EU.
+	in.deleteRange(in.cur-utf8.RuneCountInString(w), in.cur)
+	in.insert([]rune(n)...)
 
 	return true
 }

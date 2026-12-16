@@ -90,11 +90,15 @@ func TestShiftTabCyclesTheModes(t *testing.T) {
 	assert.Equal(t, m.app.Styles.Frame().Status.ErrorColor.Color(), fg, "it looks like a warning")
 	assert.NotZero(t, attr&tcell.AttrBold)
 	assert.Contains(t, m.lastFlash(), "deletes included")
+	hd := m.app.headerData()
+	assert.Equal(t, "danger", hd.AgentMode, "the header names it, panel hidden or not")
+	assert.True(t, hd.AgentDanger)
 	assert.Contains(t, m.status(16), "danger", "a narrow panel keeps the mode")
 	assert.NotContains(t, m.app.agentPanel.title(), "danger", "named once, by the input")
 
 	m.panelKey(tcell.KeyBacktab)
 	assert.Equal(t, []string{"safety"}, m.modes())
+	assert.Empty(t, m.app.headerData().AgentMode, "the default mode is not named in the header")
 }
 
 func TestTheOldNameOfDangerModeStillWorks(t *testing.T) {
