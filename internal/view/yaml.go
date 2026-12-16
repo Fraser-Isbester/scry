@@ -83,7 +83,7 @@ func saveYAML(dir, name, raw string) (string, error) {
 			slogs.Path, fpath,
 			slogs.Error, err,
 		)
-		return "", nil
+		return "", err
 	}
 	defer func() {
 		if err := file.Close(); err != nil {
