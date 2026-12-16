@@ -379,3 +379,26 @@ func TestAModePassedThroughCounts(t *testing.T) {
 	require.False(t, e.call("scale", scaleEast).IsError)
 	assert.Empty(t, e.asked, "a mode left before the change was asked for does not count")
 }
+
+// A call that is planned again after the ones before it was asked for with them.
+func TestAHeldCallKeepsTheModesSinceItWasAskedFor(t *testing.T) {
+	g := &gate{}
+	e := modeEnv(t, agent.ModeAuto, g)
+	judged := 0
+	g.say = func([]tools.Proposal) (tools.Verdict, error) {
+		judged++
+		_ = e.reg.SetMode(agent.ModeSafety)
+		_ = e.reg.SetMode(agent.ModeAuto)
+
+		return tools.Verdict{Allow: true}, nil
+	}
+	rr := e.stageAll(e.reg,
+		stepCall("1", "scale", on("east", map[string]any{"replicas": 3})),
+		stepCall("2", "scale", on("east", map[string]any{"replicas": 4})),
+	)
+	for _, r := range rr {
+		assert.False(t, r.IsError, r.Text)
+	}
+	assert.Equal(t, 1, judged)
+	assert.Len(t, e.asked, 2, "both changes are asked about")
+}
