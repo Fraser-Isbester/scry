@@ -4,8 +4,9 @@
 package flow
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 	"time"
 )
 
@@ -139,7 +140,7 @@ func podCells(pods []PodInfo, usage map[string]float64) []PodCell {
 			cells[i].Value = Some(v)
 		}
 	}
-	sort.Slice(cells, func(i, j int) bool { return cells[i].Name < cells[j].Name })
+	slices.SortFunc(cells, func(a, b PodCell) int { return cmp.Compare(a.Name, b.Name) })
 
 	return cells
 }
@@ -250,7 +251,7 @@ func flows(lanes []Lane, inbound []map[string]float64) (out []Flow, shared []Sha
 		if len(cc) > 1 {
 			delete(names, id)
 			ambiguous[id] = true
-			sort.Strings(cc)
+			slices.Sort(cc)
 			shared = append(shared, SharedID{MeshID: id, Clusters: cc})
 		}
 	}
@@ -259,9 +260,9 @@ func flows(lanes []Lane, inbound []map[string]float64) (out []Flow, shared []Sha
 			ambiguous[id] = true
 		}
 		clear(names)
-		sort.Strings(unknown)
+		slices.Sort(unknown)
 	}
-	sort.Slice(shared, func(i, j int) bool { return shared[i].MeshID < shared[j].MeshID })
+	slices.SortFunc(shared, func(a, b SharedID) int { return cmp.Compare(a.MeshID, b.MeshID) })
 	stale := map[string]bool{}
 	for i := range lanes {
 		stale[lanes[i].Cluster.Name] = lanes[i].State == LaneStale
@@ -293,18 +294,9 @@ func flows(lanes []Lane, inbound []map[string]float64) (out []Flow, shared []Sha
 	for e, v := range rps {
 		out = append(out, Flow{From: e.from, To: e.to, Source: e.kind, RPS: v, Weight: v / totals[e.to], Stale: e.kind == SourceMember && stale[e.from] || stale[e.to]})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		switch {
-		case a.RPS != b.RPS:
-			return a.RPS > b.RPS
-		case a.From != b.From:
-			return a.From < b.From
-		case a.Source != b.Source:
-			return a.Source < b.Source
-		default:
-			return a.To < b.To
-		}
+	slices.SortFunc(out, func(a, b Flow) int {
+		return cmp.Or(cmp.Compare(b.RPS, a.RPS), cmp.Compare(a.From, b.From),
+			cmp.Compare(a.Source, b.Source), cmp.Compare(a.To, b.To))
 	})
 
 	return out, shared, unknown

@@ -120,7 +120,7 @@ func (*Traffic) List(ctx context.Context, ns string) ([]runtime.Object, error) {
 		return nil, fmt.Errorf("no cluster could be read: %w", errors.Join(errs...))
 	}
 
-	res := ComputeTraffic(cc)
+	res := computeTraffic(cc)
 	if opts.Stats != nil {
 		opts.Stats.Set(res.Flagged, res.Total, failed)
 	}
@@ -327,17 +327,18 @@ func TrafficDiffOf(ctx context.Context, e *Env, ns, name string) (string, error)
 	cc := e.readClusters(ctx, members, ns)
 
 	var (
-		order, errs []string
-		names       = map[string]string{}
-		drs, vss    = map[string]string{}, map[string]string{}
-		key         = ns + "/" + name
+		order    []string
+		errs     []error
+		names    = map[string]string{}
+		drs, vss = map[string]string{}, map[string]string{}
+		key      = ns + "/" + name
 	)
 	for _, c := range cc {
 		names[c.Name] = c.alias()
 		// What a cluster that can't be read holds is not known: it is no
 		// part of the comparison.
 		if c.Err != nil {
-			errs = append(errs, fmt.Sprintf("%s: %v", c.alias(), c.Err))
+			errs = append(errs, fmt.Errorf("%s: %w", c.alias(), c.Err))
 			continue
 		}
 		order = append(order, c.Name)
@@ -347,7 +348,7 @@ func TrafficDiffOf(ctx context.Context, e *Env, ns, name string) (string, error)
 		drs[c.Name], vss[c.Name] = specsYAML(drsFor(c, ns, name)), specsYAML(vsFor(c, ns, name))
 	}
 	if len(drs) == 0 {
-		return "", errors.Join(append(stringsToErrs(errs), fmt.Errorf("%s not found in any cluster", key))...)
+		return "", errors.Join(append(errs, fmt.Errorf("%s not found in any cluster", key))...)
 	}
 
 	var out strings.Builder
@@ -360,22 +361,17 @@ func TrafficDiffOf(ctx context.Context, e *Env, ns, name string) (string, error)
 		}
 	}
 	if len(errs) > 0 {
-		fmt.Fprintf(&out, "\nNot read: %s\n", strings.Join(errs, "; "))
+		msgs := make([]string, len(errs))
+		for i, e := range errs {
+			msgs[i] = e.Error()
+		}
+		fmt.Fprintf(&out, "\nNot read: %s\n", strings.Join(msgs, "; "))
 	}
 	if out.Len() == 0 {
 		return "No difference: the DestinationRules and VirtualServices of the service are the same in every cluster.\n", nil
 	}
 
 	return out.String(), nil
-}
-
-func stringsToErrs(ss []string) []error {
-	out := make([]error, len(ss))
-	for i, s := range ss {
-		out[i] = errors.New(s)
-	}
-
-	return out
 }
 
 // specsYAML renders the specs of resources, each under its name.

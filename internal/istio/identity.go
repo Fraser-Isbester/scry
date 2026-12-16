@@ -14,28 +14,22 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/bosun/internal/drift"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
 )
 
 const (
 	networkLabel    = "topology.istio.io/network"
-	regionLabel     = "topology.kubernetes.io/region"
-	revisionLabel   = "istio.io/rev"
 	istiodSelector  = "app=istiod"
 	istiodContainer = "discovery"
 	clusterIDEnv    = "CLUSTER_ID"
 
-	// maxNodePages bounds the nodes read to find regions.
+	// nodePage is the page size, and maxNodePages the most pages read, when finding regions.
 	nodePage     = 500
 	maxNodePages = 20
-)
-
-var (
-	deployGVR = schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "deployments"}
 )
 
 // Identity tells what a cluster is to the mesh. Every field is best effort and
@@ -63,9 +57,7 @@ func Identify(ctx context.Context, f dao.Factory, rootNS string) (Identity, erro
 	if f == nil || f.Client() == nil {
 		return id, nil
 	}
-	if rootNS == "" {
-		rootNS = DefaultRootNS
-	}
+	rootNS = rootOr(rootNS)
 	dial, err := f.Client().DynDial()
 	if err != nil {
 		return id, err
@@ -119,9 +111,7 @@ func ClusterID(ctx context.Context, f dao.Factory, rootNS string) (string, error
 	if f == nil || f.Client() == nil {
 		return "", errNoClusterID
 	}
-	if rootNS == "" {
-		rootNS = DefaultRootNS
-	}
+	rootNS = rootOr(rootNS)
 	dial, err := f.Client().DynDial()
 	if err != nil {
 		return "", err
@@ -179,7 +169,7 @@ func istiodOf(ctx context.Context, f dao.Factory, dial dynamic.Interface, rootNS
 	if ok, err := may(f, rootNS, client.DpGVR, "", client.ListAccess); !ok {
 		return out, err
 	}
-	ll, err := dial.Resource(deployGVR).Namespace(rootNS).List(ctx, metav1.ListOptions{LabelSelector: istiodSelector})
+	ll, err := dial.Resource(client.DpGVR.GVR()).Namespace(rootNS).List(ctx, metav1.ListOptions{LabelSelector: istiodSelector})
 	if err != nil {
 		return out, unanswered(err)
 	}
@@ -187,7 +177,7 @@ func istiodOf(ctx context.Context, f dao.Factory, dial dynamic.Interface, rootNS
 	var ids, revs, vers []string
 	for i := range ll.Items {
 		d := &ll.Items[i]
-		if r := d.GetLabels()[revisionLabel]; r != "" {
+		if r := d.GetLabels()[drift.RevisionLabel]; r != "" {
 			revs = append(revs, r)
 		}
 		cc, _, _ := unstructured.NestedSlice(d.Object, "spec", "template", "spec", "containers")
@@ -213,18 +203,12 @@ func istiodOf(ctx context.Context, f dao.Factory, dial dynamic.Interface, rootNS
 			}
 		}
 	}
-	out.id, out.revs, out.version = first(ids), joinSet(revs), joinSet(vers)
+	if len(ids) > 0 {
+		out.id = slices.Min(ids)
+	}
+	out.revs, out.version = joinSet(revs), joinSet(vers)
 
 	return out, nil
-}
-
-func first(ss []string) string {
-	if len(ss) == 0 {
-		return ""
-	}
-	slices.Sort(ss)
-
-	return ss[0]
 }
 
 // joinSet sorts, de-duplicates and comma-joins.
@@ -264,7 +248,7 @@ func regionsOf(ctx context.Context, f dao.Factory, dial dynamic.Interface) (stri
 			break
 		}
 		for i := range ll.Items {
-			if r := ll.Items[i].GetLabels()[regionLabel]; r != "" {
+			if r := ll.Items[i].GetLabels()[regionKey]; r != "" {
 				regions = append(regions, r)
 			}
 		}

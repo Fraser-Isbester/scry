@@ -25,11 +25,7 @@ func Some(v float64) Measure {
 
 // Get returns the value and whether there is one.
 func (m Measure) Get() (float64, bool) {
-	if !m.ok {
-		return 0, false
-	}
-
-	return m.v, true
+	return m.v, m.ok
 }
 
 // Known reports whether the reading is present.

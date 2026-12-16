@@ -306,7 +306,7 @@ func (a *App) flowClusters() []model.FlowCluster {
 	mm := a.meshMembers()
 	out := make([]model.FlowCluster, len(mm))
 	for i := range mm {
-		ref := flow.ClusterRef{Name: mm[i].Name, Display: mm[i].Display, Color: a.clusterColor(mm[i].Name)}
+		ref := flow.ClusterRef{Name: mm[i].Name, Display: mm[i].Display}
 		out[i] = newMeshFlowCluster(&mm[i], ref, a.istioRootNS(), &a.mesh.cache)
 	}
 
