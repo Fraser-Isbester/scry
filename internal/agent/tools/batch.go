@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -21,6 +22,8 @@ const (
 	maxChanges = 200
 	// maxPlans is how many changes of a set are dry-run at a time.
 	maxPlans = 8
+
+	wordDone = "done"
 )
 
 // changeArg is one change of a set: a write tool and its arguments.
@@ -197,9 +200,12 @@ func (r *Registry) outcome(s *staged, rec *Record) agent.ToolResult {
 		lines, long []string
 		done, bad   int
 		last        *Record
+		// For a result that is too long: what became of which numbers.
+		words, failures []string
+		became          = map[string][]int{}
 	)
 	for i, c := range s.changes {
-		word := "done"
+		word := wordDone
 		switch {
 		case c.rec.Outcome == OutcomeCanceled && c.started:
 			word = "CANCELED, it may have been made"
@@ -221,7 +227,15 @@ func (r *Registry) outcome(s *staged, rec *Record) agent.ToolResult {
 		if c.plan != nil {
 			last = c.rec
 		}
-		lines = append(lines, fmt.Sprintf("%d. %s: %s: %s", i+1, c.where(), word, strings.TrimPrefix(firstLine(c.res.Text), "not run: ")))
+		line := fmt.Sprintf("%d. %s: %s: %s", i+1, c.where(), word, strings.TrimPrefix(firstLine(c.res.Text), "not run: "))
+		lines = append(lines, line)
+		if !slices.Contains(words, word) {
+			words = append(words, word)
+		}
+		became[word] = append(became[word], i+1)
+		if c.res.IsError && c.rec.Outcome != OutcomeSkipped {
+			failures = append(failures, line)
+		}
 		if strings.Contains(strings.TrimSpace(c.res.Text), "\n") {
 			long = append(long, fmt.Sprintf("== %d ==\n%s", i+1, c.res.Text))
 		}
@@ -231,7 +245,17 @@ func (r *Registry) outcome(s *staged, rec *Record) agent.ToolResult {
 		rec.Reason = last.Reason
 	}
 	head := fmt.Sprintf("%d of %s made", done, plural(len(s.changes), "change"))
-	res := r.result(strings.Join(append(append([]string{head}, lines...), long...), "\n"))
+	res := r.result(strings.Join(slices.Concat([]string{head}, lines, long), "\n"))
+	if res.Truncated {
+		// Names can be long and many. The numbers always fit, and come first.
+		short := []string{head}
+		for _, w := range words {
+			short = append(short, w+": "+ranges(became[w]))
+		}
+		top := strings.Join(short, "\n")
+		rest, _ := capText(scrubText(strings.Join(slices.Concat(failures, long, lines), "\n")), max(r.o.MaxResultBytes-len(top), 0))
+		res.Text = top + "\n" + rest
+	}
 	if bad == 0 {
 		rec.Outcome = OutcomeOK
 		agent.Report(s.ctx, agent.ToolDone, head)
@@ -250,4 +274,23 @@ func (r *Registry) outcome(s *staged, rec *Record) agent.ToolResult {
 	}
 
 	return res
+}
+
+// ranges writes ascending numbers shortly: "1-3, 5".
+func ranges(nn []int) string {
+	var out []string
+	for i := 0; i < len(nn); {
+		j := i
+		for j+1 < len(nn) && nn[j+1] == nn[j]+1 {
+			j++
+		}
+		if i == j {
+			out = append(out, strconv.Itoa(nn[i]))
+		} else {
+			out = append(out, fmt.Sprintf("%d-%d", nn[i], nn[j]))
+		}
+		i = j + 1
+	}
+
+	return strings.Join(out, ", ")
 }
