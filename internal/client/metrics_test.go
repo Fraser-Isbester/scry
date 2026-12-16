@@ -236,20 +236,6 @@ func BenchmarkClusterLoad(b *testing.B) {
 // ----------------------------------------------------------------------------
 // Helpers...
 
-func makeMxPod(name, cpu, mem string) *v1beta1.PodMetrics {
-	return &v1beta1.PodMetrics{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: "default",
-		},
-		Containers: []v1beta1.ContainerMetrics{
-			{Usage: makeRes(cpu, mem)},
-			{Usage: makeRes(cpu, mem)},
-			{Usage: makeRes(cpu, mem)},
-		},
-	}
-}
-
 func makeNode(name, tcpu, tmem, acpu, amem string) v1.Node {
 	return v1.Node{
 		ObjectMeta: metav1.ObjectMeta{
