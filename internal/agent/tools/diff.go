@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/pmezard/go-difflib/difflib"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
 )
 
@@ -19,15 +18,11 @@ var noisyFields = [][]string{
 	{keyMetadata, "creationTimestamp"},
 	{keyMetadata, "selfLink"},
 	{keyMetadata, "annotations", "deployment.kubernetes.io/revision"},
-	{"status"},
 }
 
-// preview returns an object as redacted YAML without the fields that always differ.
-func preview(o *unstructured.Unstructured, reveal bool) string {
-	c := o.DeepCopy()
-	redactObject(c, false, reveal)
-	dropNoise(c)
-	raw, err := yaml.Marshal(c.Object)
+// preview returns a redacted object as YAML.
+func preview(o map[string]any) string {
+	raw, err := yaml.Marshal(o)
 	if err != nil {
 		return ""
 	}
@@ -35,18 +30,15 @@ func preview(o *unstructured.Unstructured, reveal bool) string {
 	return scrubText(string(raw))
 }
 
-// diffObjects shows what a change does to an object, redacted. A nil live
-// object is a creation. See showChange for what redaction hides.
-func diffObjects(live, after *unstructured.Unstructured, reveal bool) string {
-	if after == nil {
-		return ""
-	}
+// diffObjects shows what a change does to an object, from its redacted states.
+// A nil live object is a creation. See effect.show for what redaction hides.
+func diffObjects(live, after map[string]any) string {
 	if live == nil {
-		return "new object:\n" + preview(after, reveal)
+		return "new object:\n" + preview(after)
 	}
 	text, err := difflib.GetUnifiedDiffString(difflib.UnifiedDiff{
-		A:        difflib.SplitLines(preview(live, reveal)),
-		B:        difflib.SplitLines(preview(after, reveal)),
+		A:        difflib.SplitLines(preview(live)),
+		B:        difflib.SplitLines(preview(after)),
 		FromFile: "live",
 		ToFile:   "after",
 		Context:  3,

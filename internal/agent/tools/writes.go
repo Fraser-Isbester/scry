@@ -47,7 +47,8 @@ type plan struct {
 	noTrust bool
 	// timeout bounds run. DefaultTimeout if zero.
 	timeout time.Duration
-	// run makes the change.
+	// run makes the change. It keeps no object: only what is sent, and a digest
+	// of what was shown. It returns a failedRun for a command that failed.
 	run func(ctx context.Context) (string, error)
 }
 
@@ -250,33 +251,42 @@ func (cc *callCtx) nsOf(k kubeResource) string {
 // patchPlan checks a patch with a dry run and prepares it.
 func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt types.PatchType, body []byte, summary string) (*plan, error) {
 	name := cc.a.Name
-	live, err := ri.Get(cc.ctx, name, metav1.GetOptions{})
+	e, err := effectOf(func() (*unstructured.Unstructured, error) {
+		return ri.Get(cc.ctx, name, metav1.GetOptions{})
+	}, func() (*unstructured.Unstructured, error) {
+		after, err := ri.Patch(cc.ctx, name, pt, body, metav1.PatchOptions{FieldManager: fieldManager, DryRun: dryRunAll})
+		if err != nil {
+			return nil, fmt.Errorf("dry run: %w", err)
+		}
+
+		return after, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	after, err := ri.Patch(cc.ctx, name, pt, body, metav1.PatchOptions{FieldManager: fieldManager, DryRun: dryRunAll})
-	if err != nil {
-		return nil, fmt.Errorf("dry run: %w", err)
-	}
 	obj := kindName(k.meta.Kind, cc.nsOf(k), name)
-	if _, err := heldTo(pt, body, live.GetResourceVersion()); err != nil {
+	if _, err = heldTo(pt, body, e.live.GetResourceVersion()); err != nil {
+		return nil, err
+	}
+	shown, err := seenOf(e.live)
+	if err != nil {
 		return nil, err
 	}
 	p := &plan{
 		summary: summary,
-		detail:  showChange(live, after, cc.r.o.RevealSecrets),
-		masked:  showChange(live, after, false),
+		detail:  e.show(cc.r.o.RevealSecrets),
+		masked:  e.show(false),
 		targets: []string{k.key(cc.nsOf(k), name)},
 		noTrust: k.alwaysAsks(),
 		run: func(ctx context.Context) (string, error) {
-			if err := patchShown(ctx, ri, name, obj, live, pt, body, &metav1.PatchOptions{FieldManager: fieldManager}); err != nil {
+			if err := patchShown(ctx, ri, name, obj, shown, pt, body, &metav1.PatchOptions{FieldManager: fieldManager}); err != nil {
 				return "", err
 			}
 
 			return "changed " + obj, nil
 		},
 	}
-	if sameContent(live, after) {
+	if e.none() {
 		p.noop = obj + " already is as asked: nothing to change"
 	}
 
@@ -483,14 +493,16 @@ func planDelete(cc *callCtx) (*plan, error) {
 
 // applyItem is one object of a manifest.
 type applyItem struct {
-	obj  *unstructured.Unstructured
 	ri   dynamic.ResourceInterface
-	name string
-	body []byte
+	id   string // the name of the object
+	name string // with its kind and namespace
+	body []byte // what is sent
 	key  string
 	asks bool // see kubeResource.alwaysAsks
-	// shown is the object as it was planned on, nil if there was none.
-	shown *unstructured.Unstructured
+	// status tells that the manifest has one.
+	status bool
+	// shown is the object as it was planned on.
+	shown seen
 }
 
 func planApply(cc *callCtx) (*plan, error) {
@@ -507,30 +519,26 @@ func planApply(cc *callCtx) (*plan, error) {
 		names   = make([]string, 0, len(items))
 		targets = make([]string, 0, len(items))
 	)
-	for i, it := range items {
+	for i := range items {
+		it := &items[i]
 		names, targets = append(names, it.name), append(targets, it.key)
 		asks = asks || it.asks
-		live, err := it.ri.Get(cc.ctx, it.obj.GetName(), metav1.GetOptions{})
-		if err != nil && !apierrors.IsNotFound(err) {
-			return nil, fmt.Errorf("reading %s: %w", it.name, err)
-		}
+		e, err := it.effect(cc.ctx, force)
 		if err != nil {
-			live = nil
+			return nil, err
 		}
-		after, err := it.ri.Patch(cc.ctx, it.obj.GetName(), types.ApplyPatchType, it.body, metav1.PatchOptions{FieldManager: fieldManager, Force: &force, DryRun: dryRunAll})
-		if err != nil {
-			return nil, fmt.Errorf("dry run of %s: %w", it.name, err)
+		if it.shown, err = seenOf(e.live); err != nil {
+			return nil, fmt.Errorf("%s: %w", it.name, err)
 		}
-		items[i].shown = live
 		fmt.Fprintf(&detail, "== %s ==\n", it.name)
 		fmt.Fprintf(&masked, "== %s ==\n", it.name)
-		if sameContent(live, after) {
+		if e.none() {
 			detail.WriteString("no change\n")
 			masked.WriteString("no change\n")
 		} else {
 			changed++
-			detail.WriteString(showChange(live, after, cc.r.o.RevealSecrets) + "\n")
-			masked.WriteString(showChange(live, after, false) + "\n")
+			detail.WriteString(e.show(cc.r.o.RevealSecrets) + "\n")
+			masked.WriteString(e.show(false) + "\n")
 		}
 	}
 
@@ -543,15 +551,17 @@ func planApply(cc *callCtx) (*plan, error) {
 		noTrust: asks,
 		run: func(ctx context.Context) (string, error) {
 			// All are looked at first, so as not to stop halfway for what can be seen now.
-			for _, it := range items {
-				if _, err := recheck(ctx, it.ri, it.obj.GetName(), it.name, it.shown); err != nil {
+			for i := range items {
+				it := &items[i]
+				if _, err := recheck(ctx, it.ri, it.id, it.name, it.shown); err != nil {
 					return "", err
 				}
 			}
 			var done []string
-			for i, it := range items {
-				if it.shown == nil {
-					note, err := createShown(ctx, it.ri, &items[i])
+			for i := range items {
+				it := &items[i]
+				if !it.shown.exists {
+					note, err := createShown(ctx, it.ri, it)
 					if err != nil {
 						return "", fmt.Errorf("applied %d of %d objects, then %s failed: %w", i, len(items), it.name, err)
 					}
@@ -559,7 +569,7 @@ func planApply(cc *callCtx) (*plan, error) {
 					continue
 				}
 				opts := &metav1.PatchOptions{FieldManager: fieldManager, Force: &force}
-				if err := patchShown(ctx, it.ri, it.obj.GetName(), it.name, it.shown, types.ApplyPatchType, it.body, opts); err != nil {
+				if err := patchShown(ctx, it.ri, it.id, it.name, it.shown, types.ApplyPatchType, it.body, opts); err != nil {
 					return "", fmt.Errorf("applied %d of %d objects, then %s failed: %w", i, len(items), it.name, err)
 				}
 				done = append(done, "applied "+it.name)
@@ -573,6 +583,33 @@ func planApply(cc *callCtx) (*plan, error) {
 	}
 
 	return p, nil
+}
+
+// effect is what applying the object would do.
+func (it *applyItem) effect(ctx context.Context, force bool) (effect, error) {
+	e, err := effectOf(func() (*unstructured.Unstructured, error) {
+		live, err := it.ri.Get(ctx, it.id, metav1.GetOptions{})
+		switch {
+		case apierrors.IsNotFound(err):
+			return nil, nil
+		case err != nil:
+			return nil, fmt.Errorf("reading %s: %w", it.name, err)
+		}
+
+		return live, nil
+	}, func() (*unstructured.Unstructured, error) {
+		after, err := it.ri.Patch(ctx, it.id, types.ApplyPatchType, it.body, metav1.PatchOptions{FieldManager: fieldManager, Force: &force, DryRun: dryRunAll})
+		if err != nil {
+			return nil, fmt.Errorf("dry run of %s: %w", it.name, err)
+		}
+
+		return after, nil
+	})
+	if e.live == nil {
+		e.status = it.status
+	}
+
+	return e, err
 }
 
 // manifestItems decodes the manifest of a call and resolves each of its objects.
@@ -625,7 +662,10 @@ func (cc *callCtx) manifestItems() ([]applyItem, error) {
 			return nil, fmt.Errorf("%s is twice in the manifest: merge the two", kindName(o.GetKind(), ns, o.GetName()))
 		}
 		seen[k.key(ns, o.GetName())] = true
-		items = append(items, applyItem{obj: o, ri: ri, name: kindName(o.GetKind(), ns, o.GetName()), body: body, key: k.key(ns, o.GetName()), asks: k.alwaysAsks()})
+		_, status := o.Object[keyStatus]
+		items = append(items, applyItem{
+			ri: ri, id: o.GetName(), name: kindName(o.GetKind(), ns, o.GetName()), body: body, key: k.key(ns, o.GetName()), asks: k.alwaysAsks(), status: status,
+		})
 	}
 	if len(items) == 0 {
 		return nil, errors.New("the manifest holds no object")

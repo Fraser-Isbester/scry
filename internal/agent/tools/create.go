@@ -5,6 +5,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -24,7 +25,11 @@ const maxOwnTries = 5
 // whatever somebody else made under that name in the meantime; a create fails.
 // It returns a note for the user if there is something left to say.
 func createShown(ctx context.Context, ri dynamic.ResourceInterface, it *applyItem) (note string, err error) {
-	made, err := ri.Create(ctx, it.obj.DeepCopy(), metav1.CreateOptions{FieldManager: fieldManager})
+	obj := &unstructured.Unstructured{}
+	if err = obj.UnmarshalJSON(it.body); err != nil {
+		return "", errors.New("the object cannot be read again")
+	}
+	made, err := ri.Create(ctx, obj, metav1.CreateOptions{FieldManager: fieldManager})
 	if apierrors.IsAlreadyExists(err) {
 		return "", errChanged(it.name)
 	}

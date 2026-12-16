@@ -243,6 +243,8 @@ func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) 
 		if err := validate(t.compiled, call.Args); err != nil {
 			return nil, err
 		}
+		// What was asked for may hold a Secret: only the plan keeps what it sends.
+		defer func() { cc.a = args{} }()
 		cc.a = args{}
 		if err := json.Unmarshal(call.Args, &cc.a); err != nil {
 			return nil, fmt.Errorf("invalid arguments: %w", err)

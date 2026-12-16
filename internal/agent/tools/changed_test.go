@@ -26,9 +26,9 @@ const (
 	newValue = "battery-staple2"
 )
 
-func opaque(value string) *unstructured.Unstructured {
+func opaque() *unstructured.Unstructured {
 	o := fakecluster.NewObject("v1", "Secret", "default", "db")
-	_ = unstructured.SetNestedField(o.Object, b64(value), "data", "password")
+	_ = unstructured.SetNestedField(o.Object, b64(oldValue), "data", "password")
 
 	return o
 }
@@ -58,7 +58,7 @@ func TestASecretRotatedToTheSameLengthIsAChange(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			g := saying(tools.Verdict{}, nil) // asks the user, so that both are shown the change
 			e := modeEnv(t, agent.ModeAuto, g)
-			e.cl["east"].Add(opaque(oldValue))
+			e.cl["east"].Add(opaque())
 			res := e.call(c.tool, c.args)
 			require.False(t, res.IsError, res.Text)
 			assert.Equal(t, newValue, e.secretValue(), "the key is rotated")
@@ -105,7 +105,7 @@ func TestWhatRedactionShowsAlikeIsStillAChange(t *testing.T) {
 
 func TestTheSameSecretValueIsNoChange(t *testing.T) {
 	e := modeEnv(t, agent.ModeSafety, nil)
-	e.cl["east"].Add(opaque(oldValue))
+	e.cl["east"].Add(opaque())
 	res := e.call("patch_resource", map[string]any{
 		"cluster": "east", "resource": "secrets", "name": "db", "namespace": "default", "patch": `{"data":{"password":"` + b64(oldValue) + `"}}`,
 	})

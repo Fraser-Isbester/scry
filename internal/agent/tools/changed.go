@@ -6,9 +6,11 @@ package tools
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -23,55 +25,123 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-const keyResourceVersion = "resourceVersion"
+const (
+	keyResourceVersion = "resourceVersion"
+	keyStatus          = "status"
+)
 
-// content is an object without the fields that change by themselves. It holds
-// the real values, Secrets included: compare it, never show it.
-func content(o *unstructured.Unstructured) map[string]any {
+// content is an object without the fields that change by themselves, and without
+// its status unless that is asked for. It holds the real values, Secrets
+// included: compare it, never show or keep it.
+func content(o *unstructured.Unstructured, status bool) map[string]any {
+	if o == nil {
+		return nil
+	}
 	c := o.DeepCopy()
-	dropNoise(c)
+	dropNoise(c, status)
 
 	return c.Object
 }
 
-func dropNoise(o *unstructured.Unstructured) {
+func dropNoise(o *unstructured.Unstructured, status bool) {
 	unstructured.RemoveNestedField(o.Object, keyMetadata, "managedFields")
 	for _, path := range noisyFields {
 		unstructured.RemoveNestedField(o.Object, path...)
+	}
+	if !status {
+		delete(o.Object, keyStatus)
 	}
 	if anns, found, _ := unstructured.NestedMap(o.Object, keyMetadata, "annotations"); found && len(anns) == 0 {
 		unstructured.RemoveNestedField(o.Object, keyMetadata, "annotations")
 	}
 }
 
-// sameContent tells whether two states of an object are the same, but for what
-// changes by itself. Nil is an object that does not exist.
-func sameContent(a, b *unstructured.Unstructured) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-
-	return reflect.DeepEqual(content(a), content(b))
+// seen is what is kept of an object while a question about it is open: enough
+// to tell whether it is still the same, and none of its values, which may be
+// those of a Secret. The zero value is an object that does not exist.
+type seen struct {
+	exists bool
+	uid    types.UID
+	digest [sha256.Size]byte
 }
 
-// showChange is the diff of a change, and the names of the values that change
-// where redaction makes the diff show nothing.
-func showChange(live, after *unstructured.Unstructured, reveal bool) string {
-	text := diffObjects(live, after, reveal)
-	if live == nil || after == nil || sameContent(live, after) {
-		return text
+// seenOf leaves the status out: it changes by itself while the user reads.
+func seenOf(o *unstructured.Unstructured) (seen, error) {
+	if o == nil {
+		return seen{}, nil
 	}
-	shownLive, shownAfter := live.DeepCopy(), after.DeepCopy()
-	redactObject(shownLive, false, reveal)
-	redactObject(shownAfter, false, reveal)
-	dropNoise(shownLive)
-	dropNoise(shownAfter)
-	hidden := hiddenChanges("", content(live), content(after), shownLive.Object, shownAfter.Object)
+	raw, err := json.Marshal(content(o, false))
+	if err != nil {
+		return seen{}, errors.New("the object cannot be encoded")
+	}
+
+	return seen{exists: true, uid: o.GetUID(), digest: sha256.Sum256(raw)}, nil
+}
+
+// effect is what a change does to an object, by its dry run.
+type effect struct {
+	live, after *unstructured.Unstructured // live is nil if there is none
+	// status tells that the request itself changes the status, as it can where
+	// that is not a subresource.
+	status bool
+}
+
+// maxPlanTries bounds how often a plan looks again at an object that is being
+// written meanwhile.
+const maxPlanTries = 3
+
+// effectOf compares an object with its dry run. If the object moved between the
+// two, what differs is not all the request's doing: it looks again.
+func effectOf(get, dryRun func() (*unstructured.Unstructured, error)) (e effect, err error) {
+	for try := 1; ; try++ {
+		if e.live, err = get(); err != nil {
+			return effect{}, err
+		}
+		if e.after, err = dryRun(); err != nil {
+			return effect{}, err
+		}
+		if e.live == nil {
+			return e, nil
+		}
+		if v := e.after.GetResourceVersion(); v == "" || v == e.live.GetResourceVersion() || try == maxPlanTries {
+			e.status = !reflect.DeepEqual(e.live.Object[keyStatus], e.after.Object[keyStatus])
+
+			return e, nil
+		}
+	}
+}
+
+// none tells whether the change has no effect, from the real values.
+func (e *effect) none() bool {
+	return e.live != nil && reflect.DeepEqual(content(e.live, e.status), content(e.after, e.status))
+}
+
+// masked is an object as it may be shown.
+func (e *effect) masked(o *unstructured.Unstructured, reveal bool) map[string]any {
+	if o == nil {
+		return nil
+	}
+	c := o.DeepCopy()
+	redactObject(c, false, reveal)
+	dropNoise(c, e.status)
+
+	return c.Object
+}
+
+// show is the diff of a change, and the names of the values that change where
+// redaction makes the diff show nothing.
+func (e *effect) show(reveal bool) string {
+	if e.none() {
+		return ""
+	}
+	shownLive, shownAfter := e.masked(e.live, reveal), e.masked(e.after, reveal)
+	text := diffObjects(shownLive, shownAfter)
+	hidden := hiddenChanges("", asAny(content(e.live, e.status)), content(e.after, e.status), asAny(shownLive), shownAfter)
 	if len(hidden) == 0 && text != "" {
 		return text
 	}
 	note := "values that are not shown change"
-	if live.GetKind() == kindSecret {
+	if e.after.GetKind() == kindSecret {
 		note = "values of a Secret change, not shown"
 	}
 	if len(hidden) > 0 {
@@ -81,31 +151,49 @@ func showChange(live, after *unstructured.Unstructured, reveal bool) string {
 	return strings.TrimLeft(text+"\n"+note, "\n")
 }
 
+func asAny(m map[string]any) any {
+	if m == nil {
+		return nil
+	}
+
+	return m
+}
+
+// asMaps returns two values as maps if one is a map and the other is too, or is missing.
+func asMaps(a, b any) (ma, mb map[string]any, ok bool) {
+	ma, okA := a.(map[string]any)
+	mb, okB := b.(map[string]any)
+
+	return ma, mb, (okA || a == nil) && (okB || b == nil) && (okA || okB)
+}
+
+func keysOf(a, b map[string]any) []string {
+	keys := slices.AppendSeq(slices.Collect(maps.Keys(a)), maps.Keys(b))
+	slices.Sort(keys)
+
+	return slices.Compact(keys)
+}
+
+func joinPath(path, k string) string {
+	name := strings.Join(strings.Fields(k), " ")
+	if path != "" {
+		name = path + "." + name
+	}
+
+	return name
+}
+
 // hiddenChanges lists the paths whose values differ and are shown alike.
 func hiddenChanges(path string, a, b, shownA, shownB any) []string {
 	if reflect.DeepEqual(a, b) {
 		return nil
 	}
-	ma, okA := a.(map[string]any)
-	mb, okB := b.(map[string]any)
-	if okA && okB {
+	if ma, mb, ok := asMaps(a, b); ok {
 		sa, _ := shownA.(map[string]any)
 		sb, _ := shownB.(map[string]any)
-		keys := make([]string, 0, len(ma)+len(mb))
-		for k := range ma {
-			keys = append(keys, k)
-		}
-		for k := range mb {
-			keys = append(keys, k)
-		}
-		slices.Sort(keys)
 		var out []string
-		for _, k := range slices.Compact(keys) {
-			name := strings.Join(strings.Fields(k), " ")
-			if path != "" {
-				name = path + "." + name
-			}
-			out = append(out, hiddenChanges(name, ma[k], mb[k], sa[k], sb[k])...)
+		for _, k := range keysOf(ma, mb) {
+			out = append(out, hiddenChanges(joinPath(path, k), ma[k], mb[k], sa[k], sb[k])...)
 		}
 
 		return out
@@ -131,12 +219,16 @@ func hiddenChanges(path string, a, b, shownA, shownB any) []string {
 
 // asShown is a value as the diff has it: the text is scrubbed after the object is.
 func asShown(path string, v any) string {
+	return scrubText(asYAML(path, v))
+}
+
+func asYAML(path string, v any) string {
 	raw, err := yaml.Marshal(map[string]any{path[strings.LastIndexByte(path, '.')+1:]: v})
 	if err != nil {
 		return ""
 	}
 
-	return scrubText(string(raw))
+	return string(raw)
 }
 
 // errChanged says that an object is not the one that was shown any more. It
@@ -151,18 +243,23 @@ func errChanged(obj string) error {
 //
 // The version seen by the dry run would not do for that: it changes with every
 // update of the status, so a Deployment could not be patched during a rollout.
-func recheck(ctx context.Context, ri dynamic.ResourceInterface, name, obj string, shown *unstructured.Unstructured) (string, error) {
+func recheck(ctx context.Context, ri dynamic.ResourceInterface, name, obj string, shown seen) (string, error) {
 	now, err := ri.Get(ctx, name, metav1.GetOptions{})
 	switch {
 	case apierrors.IsNotFound(err):
-		if shown == nil {
+		if !shown.exists {
 			return "", nil
 		}
 
 		return "", errChanged(obj)
 	case err != nil:
 		return "", fmt.Errorf("looking at %s before the change: %w", obj, err)
-	case shown == nil || now.GetUID() != shown.GetUID() || !sameContent(shown, now):
+	}
+	is, err := seenOf(now)
+	if err != nil {
+		return "", fmt.Errorf("looking at %s before the change: %w", obj, err)
+	}
+	if is != shown {
 		return "", errChanged(obj)
 	}
 
@@ -235,7 +332,7 @@ func statusCode(err error) int32 {
 
 // patchShown patches an object if it is still the one that was shown.
 func patchShown(
-	ctx context.Context, ri dynamic.ResourceInterface, name, obj string, shown *unstructured.Unstructured,
+	ctx context.Context, ri dynamic.ResourceInterface, name, obj string, shown seen,
 	pt types.PatchType, body []byte, opts *metav1.PatchOptions,
 ) error {
 	version, err := recheck(ctx, ri, name, obj, shown)
