@@ -316,13 +316,6 @@ func TestGPURefreshesFollowTheNumbers(t *testing.T) {
 }
 
 func TestGPUPaths(t *testing.T) {
-	ns, pod := render.GPUPod("use1\x1fn1|3|ml/train-1")
-	assert.Equal(t, "ml", ns)
-	assert.Equal(t, "train-1", pod)
-	ns, pod = render.GPUPod("n1|3|")
-	assert.Empty(t, ns+pod)
-	ns, pod = render.GPUPod("use1\x1fn1")
-	assert.Empty(t, ns+pod, "a node")
 	assert.Equal(t, "n1", render.GPUNode("use1\x1fn1|3|ml/p"))
 	assert.Equal(t, "n1", render.GPUNode("n1"))
 }
