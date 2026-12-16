@@ -29,9 +29,6 @@ var (
 	_ NodeMaintainer = (*Node)(nil)
 )
 
-// NodeMetricsFunc retrieves node metrics.
-type NodeMetricsFunc func() (*mv1beta1.NodeMetricsList, error)
-
 // Node represents a node model.
 type Node struct {
 	Resource

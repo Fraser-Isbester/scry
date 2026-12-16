@@ -7,13 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 
 	"github.com/fraser-isbester/bosun/internal"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/slogs"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -147,102 +145,6 @@ func (d *DaemonSet) GetInstance(fqn string) (*appsv1.DaemonSet, error) {
 	}
 
 	return &ds, nil
-}
-
-// ScanSA scans for serviceaccount refs.
-func (d *DaemonSet) ScanSA(_ context.Context, fqn string, wait bool) (Refs, error) {
-	fqn, err := d.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := d.getFactory().List(d.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var ds appsv1.DaemonSet
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &ds)
-		if err != nil {
-			return nil, errors.New("expecting DaemonSet resource")
-		}
-		if serviceAccountMatches(ds.Spec.Template.Spec.ServiceAccountName, n) {
-			refs = append(refs, Ref{
-				GVR: d.GVR(),
-				FQN: client.FQN(ds.Namespace, ds.Name),
-			})
-		}
-	}
-
-	return refs, nil
-}
-
-// Scan scans for cluster refs.
-func (d *DaemonSet) Scan(_ context.Context, gvr *client.GVR, fqn string, wait bool) (Refs, error) {
-	fqn, err := d.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := d.getFactory().List(d.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var ds appsv1.DaemonSet
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &ds)
-		if err != nil {
-			return nil, errors.New("expecting StatefulSet resource")
-		}
-		switch gvr {
-		case client.CmGVR:
-			if !hasConfigMap(&ds.Spec.Template.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: d.GVR(),
-				FQN: client.FQN(ds.Namespace, ds.Name),
-			})
-		case client.SecGVR:
-			found, err := hasSecret(d.Factory, &ds.Spec.Template.Spec, ds.Namespace, n, wait)
-			if err != nil {
-				slog.Warn("Unable to locate secret",
-					slogs.FQN, fqn,
-					slogs.Error, err,
-				)
-				continue
-			}
-			if !found {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: d.GVR(),
-				FQN: client.FQN(ds.Namespace, ds.Name),
-			})
-		case client.PvcGVR:
-			if !hasPVC(&ds.Spec.Template.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: d.GVR(),
-				FQN: client.FQN(ds.Namespace, ds.Name),
-			})
-		case client.PcGVR:
-			if !hasPC(&ds.Spec.Template.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: d.GVR(),
-				FQN: client.FQN(ds.Namespace, ds.Name),
-			})
-		}
-	}
-
-	return refs, nil
 }
 
 // GetPodSpec returns a pod spec given a resource.
