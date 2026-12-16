@@ -48,7 +48,7 @@ func (f *switchAuto) AutoApproved() []string {
 
 func (f *switchAuto) SetMode(m agent.Mode) error { f.mode = m; return nil }
 func (f *switchAuto) Mode() agent.Mode           { return f.mode }
-func (f *switchAuto) Settle([]agent.Staged) []agent.ToolResult {
+func (*switchAuto) Settle([]agent.Staged) []agent.ToolResult {
 	return nil
 }
 
@@ -81,7 +81,7 @@ func TestSetModelIdleKeepsHistoryAndState(t *testing.T) {
 			assert.Equal(t, "model-b", cfg.Model)
 			return p2, nil
 		}
-		o.OnSwitch = func(cfg *config.Agent, prov agent.Provider, _ func(context.Context) (string, error)) {
+		o.OnSwitch = func(_ *config.Agent, prov agent.Provider, _ func(context.Context) (string, error)) {
 			switchedTo = prov.Model()
 		}
 	})
@@ -136,7 +136,7 @@ func TestSetModelDuringTurnAppliesNextTurn(t *testing.T) {
 		name:     config.AgentProviderOpenAI,
 		model:    "model-b",
 	}
-	ts := toolSet(func(ctx context.Context, c agent.ToolCall) agent.ToolResult {
+	ts := toolSet(func(context.Context, agent.ToolCall) agent.ToolResult {
 		close(started)
 		<-release
 		return agent.ToolResult{Text: "tool ok"}
@@ -144,7 +144,7 @@ func TestSetModelDuringTurnAppliesNextTurn(t *testing.T) {
 
 	c, r := newConv(t, p1, ts, func(o *loop.Options) {
 		o.Info = agent.Info{Provider: p1.name, Model: p1.model}
-		o.NewProvider = func(cfg *config.Agent) (agent.Provider, error) {
+		o.NewProvider = func(*config.Agent) (agent.Provider, error) {
 			return p2, nil
 		}
 	})

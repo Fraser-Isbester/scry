@@ -137,7 +137,8 @@ func contextOverflowNotice(model string, err error) (string, bool) {
 		"token limit",
 	} {
 		if strings.Contains(low, needle) {
-			return fmt.Sprintf("This conversation does not fit %s (%s). Switch to a model with a larger context window (/model) or start a new chat (/new).", model, pe.Message), true
+			return fmt.Sprintf("This conversation does not fit %s (%s). "+
+				"Switch to a model with a larger context window (/model) or start a new chat (/new).", model, pe.Message), true
 		}
 	}
 
