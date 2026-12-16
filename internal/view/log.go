@@ -275,6 +275,7 @@ func (l *Log) Stop() {
 	l.app.Styles.RemoveListener(l)
 	l.logs.cmdBuff.RemoveListener(l)
 	l.logs.cmdBuff.RemoveListener(l.app.Prompt())
+	l.logs.Stop()
 }
 
 // Name returns the component name.
