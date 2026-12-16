@@ -6,7 +6,6 @@ package view
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -705,13 +704,6 @@ func (a *App) agentTag(contextName string) (label string, color tcell.Color) {
 
 func (a *App) agentDeps() agent.Deps {
 	cfg, _ := a.agentConfig()
-	audit := ""
-	if cfg != nil {
-		audit = cfg.AuditLog
-	}
-	if audit == "" {
-		audit = filepath.Join(filepath.Dir(config.AppLogFile), "agent-audit.log")
-	}
 
 	return agent.Deps{
 		Config:     cfg,
@@ -722,9 +714,7 @@ func (a *App) agentDeps() agent.Deps {
 		View:       viewSource{a},
 		Navigator:  a,
 		Approver:   panelApprover{a},
-		AuditPath:  audit,
 		Source:     "panel",
-		Version:    a.version,
 		LightModel: a.agentLightModel(cfg),
 	}
 }

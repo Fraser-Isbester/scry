@@ -146,7 +146,7 @@ func TestOpenRunsTheFleetTools(t *testing.T) {
 		View: agenttest.ViewFunc(func(context.Context) (agent.ViewSnapshot, error) {
 			return agent.ViewSnapshot{Command: "pods", GVR: "v1/pods", Namespace: "default"}, nil
 		}),
-		AuditPath: cfg.AuditLog, Source: "panel",
+		Source: "panel",
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conv.Close() })
@@ -263,7 +263,7 @@ users:
 			Config: cfg, Fleet: currentFleet{f, "east"}, RootNS: ns,
 			ReadOnly: func(string) bool { return false },
 			Aliases:  func() map[string]string { return nil },
-			Approver: agenttest.Always(agent.Deny), AuditPath: cfg.AuditLog, Source: "panel",
+			Approver: agenttest.Always(agent.Deny), Source: "panel",
 		})
 		require.NoError(t, err)
 		defer func() { _ = conv.Close() }()
