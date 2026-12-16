@@ -4,9 +4,8 @@
 package view
 
 import (
-	"fmt"
+	"errors"
 	"log/slog"
-	"math"
 	"strconv"
 	"strings"
 
@@ -43,7 +42,7 @@ func ShowPortForwards(v ResourceViewer, path string, ports port.ContainerPortSpe
 	}
 
 	p1, p2 := pf.ToPortSpec(ports)
-	fieldLen := int(math.Max(30, float64(len(p1))))
+	fieldLen := max(30, len(p1))
 	f.AddInputField("Container Port:", p1, fieldLen, nil, nil)
 	f.AddInputField("Local Port:", p2, fieldLen, nil, nil)
 	coField := f.GetFormItemByLabel("Container Port:").(*tview.InputField)
@@ -68,7 +67,7 @@ func ShowPortForwards(v ResourceViewer, path string, ports port.ContainerPortSpe
 
 	f.AddButton("OK", func() {
 		if coField.GetText() == "" || loField.GetText() == "" {
-			v.App().Flash().Err(fmt.Errorf("container or local port cannot be empty"))
+			v.App().Flash().Err(errors.New("container or local port cannot be empty"))
 			return
 		}
 		tt, err := port.ToTunnels(address, coField.GetText(), loField.GetText())
@@ -113,9 +112,6 @@ func DismissPortForwards(v ResourceViewer, p *ui.Pages) {
 	p.RemovePage(portForwardKey)
 	v.App().SetFocus(p.CurrentPage().Item)
 }
-
-// ----------------------------------------------------------------------------
-// Helpers...
 
 func extractPort(p string) string {
 	tokens := strings.Split(p, "::")

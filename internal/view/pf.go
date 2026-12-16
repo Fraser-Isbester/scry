@@ -101,9 +101,6 @@ func (p *PortForward) deleteForwards(paths []string) error {
 	return errors.Join(errs...)
 }
 
-// ----------------------------------------------------------------------------
-// Helpers...
-
 var selRx = regexp.MustCompile(`\A([\w-]+)/([\w-]+)\|([\w-]+)?\|(\d+):(\d+)`)
 
 func pfToHuman(s string) (string, error) {
