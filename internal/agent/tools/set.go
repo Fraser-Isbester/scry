@@ -37,6 +37,9 @@ type change struct {
 	run func(ctx context.Context, p *plan) agent.ToolResult
 
 	plan *plan
+	// targets are the objects it is about, also if it has no effect on them now:
+	// it may have one after another change.
+	targets []string
 	// res is set once the change ended, in whatever way.
 	res *agent.ToolResult
 	// unplanned is set if the dry run failed, and not the guard: the change may
@@ -44,6 +47,8 @@ type change struct {
 	unplanned bool
 	// started is set once the change was sent.
 	started bool
+	// recorded is set once the change is in the audit log.
+	recorded bool
 }
 
 // errPlan is a plan that failed, as opposed to a change that is not allowed.
@@ -66,6 +71,15 @@ func (c *change) safely(f func()) {
 	f()
 }
 
+// record writes the change to the audit log, once.
+func (c *change) record() {
+	if c.recorded {
+		return
+	}
+	c.recorded = true
+	c.r.finish(c.rec, c.res, c.start)
+}
+
 // broke ends the change after a panic.
 func (c *change) broke(p any) {
 	c.end(errResult(scrubText(fmt.Sprintf("internal error in %s: %v", c.rec.Tool, p))))
@@ -73,10 +87,13 @@ func (c *change) broke(p any) {
 
 // stage plans the change, or ends it.
 func (c *change) stage() {
-	c.plan, c.res, c.unplanned = nil, nil, false
+	c.plan, c.targets, c.res, c.unplanned = nil, nil, nil, false
 	c.rec.Decision, c.rec.Outcome, c.rec.Reason = DecisionNA, "", ""
 	c.safely(func() {
 		p, err := c.prepare(c.ctx)
+		if err == nil {
+			c.targets = p.targets
+		}
 		var bad errPlan
 		switch {
 		case c.ctx.Err() != nil:
@@ -329,6 +346,10 @@ func split(ss []*staged) (now, later []*staged) {
 		}
 		if live && (clash || unplanned) {
 			later = append(later, s)
+			// What comes after it to the same objects must wait as well.
+			for _, c := range s.changes {
+				c.claim(seen)
+			}
 			continue
 		}
 		now = append(now, s)
@@ -342,10 +363,7 @@ func split(ss []*staged) (now, later []*staged) {
 }
 
 func (c *change) clashes(seen map[string]bool) bool {
-	if c.plan == nil {
-		return false
-	}
-	for _, t := range c.plan.targets {
+	for _, t := range c.targets {
 		if seen[c.cluster+"/"+t] {
 			return true
 		}
@@ -355,7 +373,7 @@ func (c *change) clashes(seen map[string]bool) bool {
 }
 
 func (c *change) claim(seen map[string]bool) {
-	for _, t := range c.plan.targets {
+	for _, t := range c.targets {
 		seen[c.cluster+"/"+t] = true
 	}
 }
@@ -375,7 +393,7 @@ func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
 		}
 		for _, s := range ss {
 			for _, c := range s.changes {
-				r.finish(c.rec, c.res, c.start)
+				c.record()
 			}
 		}
 	}()
@@ -434,11 +452,14 @@ func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
 		if !c.external && failed[c.lane()] {
 			c.skip("an earlier change to the same cluster failed")
 			agent.Report(c.ctx, agent.ToolRefused, firstLine(c.res.Text))
+			c.record()
 			continue
 		}
 		if !c.do() {
 			failed[c.lane()] = true
 		}
+		// Now, not at the end of the set: bosun may be closed before that.
+		c.record()
 	}
 
 	return false

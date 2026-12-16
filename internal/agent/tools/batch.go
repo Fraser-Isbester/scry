@@ -165,13 +165,13 @@ func problemsOf(cc []*change) []string {
 		if c.res != nil {
 			if c.res.IsError {
 				out = append(out, fmt.Sprintf("%d. %s: %s", i+1, c.where(), c.res.Text))
+				continue
 			}
-			continue
 		}
-		for _, t := range c.plan.targets {
+		for _, t := range c.targets {
 			key := c.cluster + "/" + t
 			if j, dup := first[key]; dup && j != i {
-				out = append(out, fmt.Sprintf("changes %d and %d are both about one object (%s): merge them into one patch", j+1, i+1, c.plan.summary))
+				out = append(out, fmt.Sprintf("changes %d and %d are both about one object (%s): merge them into one patch", j+1, i+1, c.rec.Object))
 				break
 			}
 			first[key] = i
