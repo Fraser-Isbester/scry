@@ -55,6 +55,7 @@ type Cluster struct {
 	rv         int64
 	uid        int64
 	reachable  bool
+	hook       func(Request) // see OnRequest
 	latency    time.Duration
 	denied     map[string]struct{}
 	forbidden  map[string]struct{}

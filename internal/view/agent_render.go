@@ -596,12 +596,13 @@ func renderTool(e *agent.Entry, th *agentTheme, o *renderOpts) []row {
 }
 
 // noteBelow is the outcome that is too long for the line, or that matters
-// more than the line does: why a call failed or was refused.
+// more than the line does: why a call failed or was refused, or what was made
+// before it was canceled.
 func noteBelow(t *agent.ToolActivity) string {
 	switch t.Status {
-	case agent.ToolFailed, agent.ToolRefused, agent.ToolDenied:
+	case agent.ToolFailed, agent.ToolRefused, agent.ToolDenied, agent.ToolCanceled:
 		return t.Note
-	case agent.ToolPending, agent.ToolAwaitingApproval, agent.ToolRunning, agent.ToolDone, agent.ToolCanceled:
+	case agent.ToolPending, agent.ToolAwaitingApproval, agent.ToolRunning, agent.ToolDone:
 	}
 
 	return ""

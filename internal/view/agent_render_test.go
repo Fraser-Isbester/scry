@@ -333,3 +333,12 @@ func TestExpandedToolDoesNotRepeatItsNote(t *testing.T) {
 	out = strings.Join(renderLines(e, 60, func(o *renderOpts) { o.expand = true }), "\n")
 	assert.Contains(t, out, "more to say")
 }
+
+// What was made before a cancel is seen without opening the details.
+func TestACanceledToolSaysWhatWasMade(t *testing.T) {
+	e := toolEntry(agent.ToolCanceled, func(a *agent.ToolActivity) {
+		a.Note, a.Detail = "1 of 3 changes made", "1 of 3 changes made\n1. east: done"
+	})
+	assert.Contains(t, strings.Join(renderLines(e, 60), "\n"), "1 of 3 changes made")
+	assert.Contains(t, strings.Join(renderLines(e, 60, func(o *renderOpts) { o.expand = true }), "\n"), "1. east: done")
+}

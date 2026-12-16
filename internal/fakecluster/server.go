@@ -41,20 +41,28 @@ func dryRun(r *http.Request) bool {
 
 // dryRunBody tells if the DeleteOptions of a delete ask for a dry run, which
 // clients send in the body.
-func dryRunBody(r *http.Request) bool {
+func dryRunBody(opts *metav1.DeleteOptions) bool {
+	return slices.Contains(opts.DryRun, metav1.DryRunAll)
+}
+
+func deleteOptions(r *http.Request) *metav1.DeleteOptions {
 	var opts metav1.DeleteOptions
-	if body, err := io.ReadAll(r.Body); err == nil && json.Unmarshal(body, &opts) == nil {
-		return slices.Contains(opts.DryRun, metav1.DryRunAll)
+	if body, err := io.ReadAll(r.Body); err == nil {
+		_ = json.Unmarshal(body, &opts)
 	}
 
-	return false
+	return &opts
 }
 
 func (c *Cluster) serve(w http.ResponseWriter, r *http.Request) {
 	c.mx.Lock()
-	c.reqs = append(c.reqs, Request{Method: r.Method, Path: r.URL.Path, RawQuery: r.URL.RawQuery})
-	lat, up := c.latency, c.reachable
+	req := Request{Method: r.Method, Path: r.URL.Path, RawQuery: r.URL.RawQuery}
+	c.reqs = append(c.reqs, req)
+	lat, up, hook := c.latency, c.reachable, c.hook
 	c.mx.Unlock()
+	if hook != nil {
+		hook(req)
+	}
 
 	if lat > 0 {
 		select {
@@ -436,6 +444,14 @@ func (c *Cluster) create(w http.ResponseWriter, r *http.Request, gvr schema.Grou
 		status(w, http.StatusConflict, metav1.StatusReasonAlreadyExists, fmt.Sprintf("%s %q already exists", gvr.Resource, o.GetName()))
 		return
 	}
+	if m := r.URL.Query().Get("fieldManager"); m != "" {
+		owned, err := ownedByUpdate(o, m)
+		if err != nil {
+			status(w, http.StatusInternalServerError, metav1.StatusReasonInternalError, err.Error())
+			return
+		}
+		o = owned
+	}
 	if !dryRun(r) {
 		c.upsertLocked(gvr, o)
 	}
@@ -466,8 +482,8 @@ func (c *Cluster) replace(w http.ResponseWriter, r *http.Request, gvr schema.Gro
 
 func (c *Cluster) patch(w http.ResponseWriter, r *http.Request, gvr schema.GroupVersionResource, ns, name string) {
 	ct := r.Header.Get("Content-Type")
-	if ct != patchMerge && ct != patchStrategic && ct != patchApply {
-		status(w, http.StatusUnsupportedMediaType, metav1.StatusReasonUnsupportedMediaType, "only merge patches are supported, got "+ct)
+	if ct != patchMerge && ct != patchStrategic && ct != patchApply && ct != patchJSON {
+		status(w, http.StatusUnsupportedMediaType, metav1.StatusReasonUnsupportedMediaType, "unsupported kind of patch: "+ct)
 		return
 	}
 	body, err := io.ReadAll(r.Body)
@@ -476,9 +492,11 @@ func (c *Cluster) patch(w http.ResponseWriter, r *http.Request, gvr schema.Group
 		return
 	}
 	patch := map[string]any{}
-	if err := utiljson.Unmarshal(body, &patch); err != nil {
-		status(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
-		return
+	if ct != patchJSON {
+		if err := utiljson.Unmarshal(body, &patch); err != nil {
+			status(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
+			return
+		}
 	}
 
 	c.mx.Lock()
@@ -491,6 +509,11 @@ func (c *Cluster) patch(w http.ResponseWriter, r *http.Request, gvr schema.Group
 		if ns != "" {
 			o.SetNamespace(ns)
 		}
+		o, err := applyOwned(nil, o, r)
+		if err != nil {
+			replyErr(w, err)
+			return
+		}
 		if !dryRun(r) {
 			c.upsertLocked(gvr, o)
 		}
@@ -502,7 +525,29 @@ func (c *Cluster) patch(w http.ResponseWriter, r *http.Request, gvr schema.Group
 		return
 	}
 	o := cur.DeepCopy()
-	mergePatch(o.Object, patch)
+	if ct == patchJSON {
+		switch ok, err := jsonPatch(o.Object, body); {
+		case err != nil:
+			status(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
+			return
+		case !ok:
+			status(w, http.StatusUnprocessableEntity, metav1.StatusReasonInvalid, "the server rejected our request due to an error in our request")
+			return
+		}
+	} else if ct == patchApply && len(cur.GetManagedFields()) > 0 {
+		applied, aerr := applyOwned(cur, &unstructured.Unstructured{Object: patch}, r)
+		if aerr != nil {
+			replyErr(w, aerr)
+			return
+		}
+		o = applied
+	} else {
+		mergePatch(o.Object, patch)
+	}
+	if stale(cur, o.GetResourceVersion()) {
+		conflict(w, gvr.Resource, name, staleVersion)
+		return
+	}
 	if !dryRun(r) {
 		c.upsertLocked(gvr, o)
 	}
@@ -533,16 +578,22 @@ func (c *Cluster) remove(w http.ResponseWriter, r *http.Request, gvr schema.Grou
 		return
 	}
 
+	opts := deleteOptions(r)
 	c.mx.Lock()
 	defer c.mx.Unlock()
-	if _, ok := c.store[gvr][key(ns, name)]; !ok {
+	cur, ok := c.store[gvr][key(ns, name)]
+	if !ok {
 		notFound(w, gvr, name)
 		return
 	}
-	if !dryRun(r) && !dryRunBody(r) {
+	if p := opts.Preconditions; p != nil && p.UID != nil && *p.UID != cur.GetUID() {
+		conflict(w, gvr.Resource, name, fmt.Sprintf("Precondition failed: UID in precondition: %s, UID in object meta: %s", *p.UID, cur.GetUID()))
+		return
+	}
+	if !dryRun(r) && !dryRunBody(opts) {
 		c.deleteLocked(gvr, ns, name)
 	}
-	reply(w, http.StatusOK, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: verV1}, Status: metav1.StatusSuccess})
+	reply(w, http.StatusOK, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: kindStatus, APIVersion: verV1}, Status: metav1.StatusSuccess})
 }
 
 func notFound(w http.ResponseWriter, gvr schema.GroupVersionResource, name string) {
@@ -551,7 +602,7 @@ func notFound(w http.ResponseWriter, gvr schema.GroupVersionResource, name strin
 
 func status(w http.ResponseWriter, code int, reason metav1.StatusReason, msg string) {
 	reply(w, code, metav1.Status{
-		TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: verV1},
+		TypeMeta: metav1.TypeMeta{Kind: kindStatus, APIVersion: verV1},
 		Status:   metav1.StatusFailure,
 		Message:  msg,
 		Reason:   reason,

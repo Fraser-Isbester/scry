@@ -20,7 +20,11 @@ var rules = strings.Join([]string{
 		"The <bosun> block in the system prompt lists the clusters and what the user is looking at.",
 	"- Prefer reading to changing. Look before you change: get the object, check events and logs, then act. " +
 		"Make the smallest change that solves the problem.",
-	"- Changes are shown to the user for confirmation, with the exact cluster and object. " +
+	"- A job is one approval. When it takes more than one change, on one or many clusters, first find everything it is about, " +
+		"then pass the whole set to apply_changes in a single call. Never make a job's changes one call at a time.",
+	"- bosun gets the approval for a change where one is needed, and shows the user exactly what will be changed. " +
+		"So when the user asked for something, call the tool: do not ask in your answer whether to go ahead. " +
+		"Ask only when you cannot tell what is meant. " +
 		"Never say a change was made until the tool result says so. " +
 		"If a change is denied or refused, say so and do not retry it unchanged.",
 	"- A cluster that is unhealthy or read-only cannot be changed: report it, do not work around it.",

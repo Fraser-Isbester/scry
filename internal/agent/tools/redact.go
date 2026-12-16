@@ -4,11 +4,16 @@
 package tools
 
 import (
+	"bytes"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 
+	"gopkg.in/yaml.v3"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -25,6 +30,8 @@ const (
 var (
 	// credentialLine matches the fields of a kubeconfig that carry credentials, wherever they appear.
 	credentialLine = regexp.MustCompile(`(?i)\b((?:client-key-data|client-key|id-token|refresh-token|access-token)"?\s*[:=]\s*)("[^"\n]*"|\S+)`)
+	// secretManifest matches the kind of a Secret in a manifest.
+	secretManifest = regexp.MustCompile(`\bkind"?\s*:\s*"?Secret\b`)
 	bearerLine     = regexp.MustCompile(`(?m)^(\s*"?token"?\s*:\s*)[A-Za-z0-9._~+/=-]{24,}\s*$`)
 	privateKey     = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z)`)
 )
@@ -52,19 +59,103 @@ func looksLikeKubeconfig(s string) bool {
 // covers the credentials of a cluster: Istio remote secrets, service account
 // tokens and anything shaped like a kubeconfig stay hidden.
 func (r *Registry) redactObject(o *unstructured.Unstructured, showManaged bool) {
+	redactObject(o, showManaged, r.o.RevealSecrets)
+}
+
+func redactObject(o *unstructured.Unstructured, showManaged, reveal bool) {
 	if !showManaged {
 		unstructured.RemoveNestedField(o.Object, "metadata", "managedFields")
 	}
 	switch o.GetKind() {
 	case kindSecret:
-		r.redactSecret(o)
+		redactSecret(o, reveal)
 	case kindConfigMap:
 		redactConfigMap(o)
 	}
+	dropCopiedSecret(o)
 	scrubValues(o.Object)
 }
 
-func (r *Registry) redactSecret(o *unstructured.Unstructured) {
+// dropCopiedSecret removes any annotation that carries a copied Kubernetes
+// Secret manifest (whether JSON with escaped characters, YAML, or multi-doc).
+func dropCopiedSecret(o *unstructured.Unstructured) {
+	anns := o.GetAnnotations()
+	if len(anns) == 0 {
+		return
+	}
+	changed := false
+	for k, v := range anns {
+		if holdsSecretManifest(v) {
+			delete(anns, k)
+			changed = true
+		}
+	}
+	if changed {
+		o.SetAnnotations(anns)
+	}
+}
+
+// holdsSecretManifest reports whether s looks like or parses as a JSON/YAML
+// document containing a Kubernetes Secret object.
+func holdsSecretManifest(s string) bool {
+	if secretManifest.MatchString(s) {
+		return true
+	}
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return false
+	}
+	// Fast path: skip parsing plain strings that cannot be JSON/YAML mappings.
+	if !strings.ContainsAny(trimmed, ":{") {
+		return false
+	}
+	var jv any
+	if json.Unmarshal([]byte(trimmed), &jv) == nil {
+		if containsSecretKind(jv) {
+			return true
+		}
+	}
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(trimmed)))
+	for {
+		var doc any
+		err := dec.Decode(&doc)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			break
+		}
+		if containsSecretKind(doc) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func containsSecretKind(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		if k, ok := t["kind"].(string); ok && strings.EqualFold(strings.TrimSpace(k), kindSecret) {
+			return true
+		}
+		for _, e := range t {
+			if containsSecretKind(e) {
+				return true
+			}
+		}
+	case []any:
+		for _, e := range t {
+			if containsSecretKind(e) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func redactSecret(o *unstructured.Unstructured, reveal bool) {
 	anns := o.GetAnnotations()
 	if _, ok := anns[lastApplied]; ok {
 		delete(anns, lastApplied)
@@ -88,7 +179,7 @@ func (r *Registry) redactSecret(o *unstructured.Unstructured) {
 			switch {
 			case looksLikeKubeconfig(raw):
 				m[k] = fmt.Sprintf(redactedKubecfg, len(raw))
-			case hard || !r.o.RevealSecrets:
+			case hard || !reveal:
 				m[k] = fmt.Sprintf("<redacted: %d bytes>", len(raw))
 			}
 		}

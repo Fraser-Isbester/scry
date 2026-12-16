@@ -215,33 +215,3 @@ func TestAgentModelSwitchesTheModel(t *testing.T) {
 	z.app.agentCmd(cmd.NewInterpreter("agent model x"))
 	assert.Contains(t, z.flashed()[len(z.flashed())-1], "no provider yet")
 }
-
-func TestAutoMode(t *testing.T) {
-	z := newZeroEnv(t, claude)
-	z.ctrlX()
-	z.pump.run(t)
-	z.pump.run(t)
-	require.NotNil(t, z.app.agentPanel.Conversation())
-
-	z.app.agentCmd(cmd.NewInterpreter("agent auto on"))
-	assert.True(t, z.conv.Info().AutoMode)
-	z.app.agentPanel.info = z.conv.Info()
-	assert.Contains(t, z.app.agentPanel.title(), "auto mode")
-
-	// Shift-Tab in the panel turns it off.
-	z.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyBacktab, 0, tcell.ModNone), nil)
-	assert.False(t, z.conv.Info().AutoMode)
-
-	// It is kept for the next conversation.
-	z.app.agentCmd(cmd.NewInterpreter("agent auto"))
-	next := agenttest.NewConversation(testInfo())
-	z.conv = next
-	z.app.agentCmd(cmd.NewInterpreter("agent new"))
-	assert.True(t, next.Info().AutoMode)
-
-	next.AutoModeErr = errors.New("writes are disabled")
-	_ = next.SetAutoMode(false)
-	z.app.agentCmd(cmd.NewInterpreter("agent auto on"))
-	assert.Contains(t, z.flashed()[len(z.flashed())-1], "writes are disabled")
-	assert.False(t, z.app.agentAuto)
-}
