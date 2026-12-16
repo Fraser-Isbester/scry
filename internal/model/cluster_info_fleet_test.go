@@ -36,9 +36,9 @@ func TestFleetMeta(t *testing.T) {
 	meta := c.fleetMeta(&FleetView{
 		Name: "prod",
 		Members: []FleetRef{
-			{Name: "a", Alias: "alpha", Color: "red", Health: fleet.Ready, Version: ver("v1.30.1")},
-			{Name: "b", Health: fleet.Failed},
-			{Name: "c", Health: fleet.Degraded, Version: failed},
+			{Name: "a", Alias: "alpha", Color: "red", Health: fleet.Live, Version: ver("v1.30.1")},
+			{Name: "b", Health: fleet.Offline},
+			{Name: "c", Health: fleet.Stale, Version: failed},
 			{Name: "d", Health: fleet.Connecting},
 		},
 	})
@@ -46,9 +46,9 @@ func TestFleetMeta(t *testing.T) {
 	assert.Equal(t, "prod", meta.Name)
 	assert.Equal(t, 1, meta.Ready())
 	assert.Equal(t, []FleetMember{
-		{Name: "a", Alias: "alpha", Color: "red", Version: "v1.30.1", Health: fleet.Ready},
-		{Name: "b", Health: fleet.Failed},
-		{Name: "c", Health: fleet.Degraded},
+		{Name: "a", Alias: "alpha", Color: "red", Version: "v1.30.1", Health: fleet.Live},
+		{Name: "b", Health: fleet.Offline},
+		{Name: "c", Health: fleet.Stale},
 		{Name: "d", Health: fleet.Connecting},
 	}, meta.Members)
 	assert.Equal(t, "alpha", meta.Members[0].Label())
@@ -73,9 +73,9 @@ func TestFleetMetaSlowMemberDoesNotStall(t *testing.T) {
 		}
 	}
 	view := &FleetView{Members: []FleetRef{
-		{Name: "a", Health: fleet.Ready, Version: ver("v1.30.1")},
-		{Name: "b", Health: fleet.Ready, Version: slow},
-		{Name: "c", Health: fleet.Ready, Version: ver("v1.28.0")},
+		{Name: "a", Health: fleet.Live, Version: ver("v1.30.1")},
+		{Name: "b", Health: fleet.Live, Version: slow},
+		{Name: "c", Health: fleet.Live, Version: ver("v1.28.0")},
 	}}
 
 	start := time.Now()
@@ -98,7 +98,7 @@ func TestFleetMetaKeepsLastVersionOfSlowMember(t *testing.T) {
 		}
 		return "v1.30.1", nil
 	}
-	view := &FleetView{Members: []FleetRef{{Name: "a", Health: fleet.Ready, Version: member}}}
+	view := &FleetView{Members: []FleetRef{{Name: "a", Health: fleet.Live, Version: member}}}
 
 	require.Equal(t, "v1.30.1", c.fleetMeta(view).Members[0].Version)
 
@@ -124,7 +124,7 @@ func TestFleetMetaBoundsConcurrency(t *testing.T) {
 	}
 	view := &FleetView{}
 	for i := range 3 * fleetFetchers {
-		view.Members = append(view.Members, FleetRef{Name: fmt.Sprintf("c%d", i), Health: fleet.Ready, Version: probe})
+		view.Members = append(view.Members, FleetRef{Name: fmt.Sprintf("c%d", i), Health: fleet.Live, Version: probe})
 	}
 
 	meta := c.fleetMeta(view)
@@ -136,9 +136,9 @@ func TestFleetMetaBoundsConcurrency(t *testing.T) {
 }
 
 func TestClusterMetaDeltasFleet(t *testing.T) {
-	a := &FleetMeta{Name: "prod", Members: []FleetMember{{Name: "a", Health: fleet.Ready}}}
-	b := &FleetMeta{Name: "prod", Members: []FleetMember{{Name: "a", Health: fleet.Failed}}}
-	same := &FleetMeta{Name: "prod", Members: []FleetMember{{Name: "a", Health: fleet.Ready}}}
+	a := &FleetMeta{Name: "prod", Members: []FleetMember{{Name: "a", Health: fleet.Live}}}
+	b := &FleetMeta{Name: "prod", Members: []FleetMember{{Name: "a", Health: fleet.Offline}}}
+	same := &FleetMeta{Name: "prod", Members: []FleetMember{{Name: "a", Health: fleet.Live}}}
 
 	assert.False(t, (&ClusterMeta{Fleet: a}).Deltas(&ClusterMeta{Fleet: same}))
 	assert.True(t, (&ClusterMeta{Fleet: a}).Deltas(&ClusterMeta{Fleet: b}), "a member's health changed")
@@ -160,11 +160,11 @@ func TestFleetMetaLoadIsSumOverSum(t *testing.T) {
 	}
 	view := &FleetView{Members: []FleetRef{
 		// 90% of a small cluster and 10% of a big one: 18%, not the 50% mean.
-		{Name: "small", Health: fleet.Ready, Version: ver, Load: load(900, 1000, 90, 100)},
-		{Name: "big", Health: fleet.Ready, Version: ver, Load: load(900, 9000, 90, 900)},
-		{Name: "nometrics", Health: fleet.Ready, Version: ver},
-		{Name: "failing", Health: fleet.Ready, Version: ver, Load: down},
-		{Name: "away", Health: fleet.Failed, Version: ver, Load: load(1000, 1000, 100, 100)},
+		{Name: "small", Health: fleet.Live, Version: ver, Load: load(900, 1000, 90, 100)},
+		{Name: "big", Health: fleet.Live, Version: ver, Load: load(900, 9000, 90, 900)},
+		{Name: "nometrics", Health: fleet.Live, Version: ver},
+		{Name: "failing", Health: fleet.Live, Version: ver, Load: down},
+		{Name: "away", Health: fleet.Offline, Version: ver, Load: load(1000, 1000, 100, 100)},
 	}}
 
 	meta := c.fleetMeta(view)
@@ -199,8 +199,8 @@ func TestFleetMetaLoadWaitsForEveryMember(t *testing.T) {
 		}
 	}
 	view := &FleetView{Members: []FleetRef{
-		{Name: "fast", Health: fleet.Ready, Version: ver, Load: load(900, 1000)},
-		{Name: "slow", Health: fleet.Ready, Version: ver, Load: slow},
+		{Name: "fast", Health: fleet.Live, Version: ver, Load: load(900, 1000)},
+		{Name: "slow", Health: fleet.Live, Version: ver, Load: slow},
 	}}
 
 	meta := c.fleetMeta(view)
@@ -224,13 +224,13 @@ func TestFleetMetaLoadWaitsForConnectingMember(t *testing.T) {
 		return client.ClusterMetrics{UsedCPU: 900, AllocCPU: 1000, UsedMEM: 900, AllocMEM: 1000}, nil
 	}
 	view := &FleetView{Members: []FleetRef{
-		{Name: "fast", Health: fleet.Ready, Version: ver, Load: fast},
+		{Name: "fast", Health: fleet.Live, Version: ver, Load: fast},
 		{Name: "late", Health: fleet.Connecting},
 	}}
 
 	assert.Zero(t, c.fleetMeta(view).Measured)
 
-	view.Members[1] = FleetRef{Name: "late", Health: fleet.Ready, Version: ver, Load: fast}
+	view.Members[1] = FleetRef{Name: "late", Health: fleet.Live, Version: ver, Load: fast}
 	assert.Equal(t, 2, c.fleetMeta(view).Measured)
 
 	// A fleet that had a figure keeps it while a member comes back.
@@ -253,8 +253,8 @@ func TestFleetMetaLoadSettlesWithoutAnAnswer(t *testing.T) {
 		return client.ClusterMetrics{}, ctx.Err()
 	}
 	view := &FleetView{Members: []FleetRef{
-		{Name: "fast", Health: fleet.Ready, Version: ver, Load: fast},
-		{Name: "stuck", Health: fleet.Ready, Version: ver, Load: stuck},
+		{Name: "fast", Health: fleet.Live, Version: ver, Load: fast},
+		{Name: "stuck", Health: fleet.Live, Version: ver, Load: stuck},
 	}}
 
 	assert.Zero(t, c.fleetMeta(view).Measured)

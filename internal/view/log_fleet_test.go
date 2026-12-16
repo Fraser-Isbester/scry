@@ -131,7 +131,7 @@ func TestLogsFleetSkipsClusterThatIsNotReady(t *testing.T) {
 	e.b.SetReachable(false)
 	s, ok := e.app.fleet.Get(fleet.ClusterName(cB))
 	require.True(t, ok)
-	eventually(t, "beta to fail", func() bool { return s.Check() == fleet.Failed })
+	eventually(t, "beta to fail", func() bool { return s.Check() == fleet.Offline })
 	lx := deployExtender(t, e)
 
 	lv, err := lx.newFleetLogOf("default/api", false)

@@ -111,7 +111,7 @@ func (s *fleetK8sEventSource) Subscribe(ctx context.Context, spec *Spec) (<-chan
 			close(out)
 			return out, err
 		}
-		if sess == nil || sess.Health() == fleet.Failed {
+		if sess == nil || sess.Health() == fleet.Offline {
 			continue
 		}
 		fac := sess.Factory()
@@ -356,7 +356,7 @@ func (c *fleetK8sConditionChecker) CheckCondition(ctx context.Context, spec *Spe
 		if err := ctx.Err(); err != nil {
 			return false, "", err
 		}
-		if sess == nil || sess.Health() == fleet.Failed {
+		if sess == nil || sess.Health() == fleet.Offline {
 			continue
 		}
 		fac := sess.Factory()
@@ -566,7 +566,7 @@ func (p *fleetPromEvaluator) EvalScalar(ctx context.Context, cluster, expr strin
 	var lastErr error
 
 	for _, sess := range sessions {
-		if sess == nil || sess.Health() == fleet.Failed || sess.Conn() == nil {
+		if sess == nil || sess.Health() == fleet.Offline || sess.Conn() == nil {
 			continue
 		}
 		queried++

@@ -113,7 +113,7 @@ func (r *Registry) summarizeClusterGPUs(ctx context.Context, sess *fleet.Session
 		Cluster: sess.Context(),
 		Health:  sess.Health().String(),
 	}
-	if sess.Health() == fleet.Failed || sess.Health() == fleet.Connecting {
+	if sess.Health() == fleet.Offline || sess.Health() == fleet.Connecting {
 		res.Error = fmt.Sprintf("cluster is %s: %s", sess.Health(), reason(sess))
 		return res
 	}
@@ -130,7 +130,7 @@ func (r *Registry) summarizeClusterGPUs(ctx context.Context, sess *fleet.Session
 		Name:    sess.Context(),
 		Display: sess.Context(),
 		Factory: sess.Factory(),
-		Ready:   sess.Health() == fleet.Ready || sess.Health() == fleet.Degraded,
+		Ready:   sess.Health() == fleet.Live || sess.Health() == fleet.Stale,
 		Health:  sess.Health().String(),
 	})
 	if inv.Err != nil {
@@ -307,7 +307,7 @@ func (r *Registry) queryClusterInference(
 	limit int,
 ) inferenceClusterResult {
 	res := inferenceClusterResult{Cluster: sess.Context()}
-	if sess.Health() == fleet.Failed || sess.Health() == fleet.Connecting {
+	if sess.Health() == fleet.Offline || sess.Health() == fleet.Connecting {
 		res.Error = fmt.Sprintf("cluster is %s: %s", sess.Health(), reason(sess))
 		return res
 	}

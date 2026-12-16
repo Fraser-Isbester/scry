@@ -26,10 +26,10 @@ var Ungrouped = []string{
 	"portforwards", "helm", "helm-history", "gpu", "drift", "traffic", "mesh",
 }
 
-// Groupable tells if the rows of a resource may be folded across the clusters of
-// a fleet, if its renderer knows how. extra names more resources to leave alone, by resource name
-// (deployments), or by group and resource (apps/deployments), or in full
-// (apps/v1/deployments).
+// Groupable tells if the rows of a resource may be folded across the clusters
+// of a fleet, if its renderer knows how. extra names more resources to leave
+// alone, by resource name (deployments), or by group and resource
+// (apps/deployments), or in full (apps/v1/deployments).
 func Groupable(gvr *client.GVR, extra []string) bool {
 	if gvr == nil {
 		return false

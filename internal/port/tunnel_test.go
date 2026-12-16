@@ -12,9 +12,8 @@ import (
 
 func TestPortTunnelMap(t *testing.T) {
 	uu := map[string]struct {
-		pt              port.PortTunnel
-		coPort, locPort string
-		e               string
+		pt port.PortTunnel
+		e  string
 	}{
 		"plain": {
 			pt: port.PortTunnel{

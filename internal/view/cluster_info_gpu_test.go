@@ -18,9 +18,9 @@ import (
 func TestClusterInfoFleetGPU(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Health: fleet.Ready},
-		model.FleetMember{Name: "gamma", Health: fleet.Ready},
+		model.FleetMember{Name: "alpha", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Health: fleet.Live},
+		model.FleetMember{Name: "gamma", Health: fleet.Live},
 	)
 	curr.Fleet.GPU = &model.GPUMeta{Alloc: 37, Total: 64, Util: 41, UtilKnown: true, Reporting: 3}
 

@@ -294,7 +294,7 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 			return err
 		}
 
-		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, ports, port.IsPortFree)
+		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, port.IsPortFree)
 		if err != nil {
 			return err
 		}

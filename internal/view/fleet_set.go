@@ -352,7 +352,7 @@ func (a *App) replaceFleet(oldFactory *watch.Factory, conn client.Connection, na
 		slog.Error("Unable to adopt the new connection", slogs.Context, name, slogs.Error, err)
 		return
 	}
-	a.noteSeen(fleet.ClusterName(name), fleet.Ready)
+	a.noteSeen(fleet.ClusterName(name), fleet.Live)
 }
 
 // forget drops what is remembered of a cluster that left the fleet.
@@ -537,7 +537,7 @@ func (a *App) fleetView() *model.FleetView {
 				}
 			}
 		} else if _, ok := a.fleet.Skipped()[n]; ok {
-			ref.Health = fleet.Failed
+			ref.Health = fleet.Offline
 		}
 		v.Members = append(v.Members, ref)
 	}

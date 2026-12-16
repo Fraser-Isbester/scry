@@ -127,7 +127,7 @@ func (s *StatusIndicator) fleetReadyColor(f *model.FleetMeta, ready, total int) 
 		return status.NewColor.String()
 	}
 	for i := range f.Members {
-		if f.Members[i].Health == fleet.Failed {
+		if f.Members[i].Health == fleet.Offline {
 			return status.ErrorColor.String()
 		}
 	}

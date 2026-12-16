@@ -710,7 +710,7 @@ func TestCurrentContextUnreachableAtStartup(t *testing.T) {
 	a.initFleet()
 	s := a.currentSession()
 	require.NotNil(t, s)
-	assert.Equal(t, fleet.Failed, s.Health())
+	assert.Equal(t, fleet.Offline, s.Health())
 	assert.Equal(t, cA, string(a.currentSession().Name()))
 
 	_, _, err := a.resolve("default/web")
@@ -729,7 +729,7 @@ func TestCurrentContextUnreachableAtStartup(t *testing.T) {
 
 	e.clusters[cA].SetReachable(true)
 	require.NoError(t, a.refreshCluster(t.Context()))
-	assert.Equal(t, fleet.Ready, s.Health())
+	assert.Equal(t, fleet.Live, s.Health())
 	assert.Equal(t, cA, string(a.currentSession().Name()))
 	_, _, err = a.resolve("default/web")
 	require.NoError(t, err)

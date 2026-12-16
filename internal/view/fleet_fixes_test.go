@@ -40,7 +40,7 @@ func (r *routeEnv) failCluster(t *testing.T, c *fakecluster.Cluster) {
 	}
 	s, ok := r.app.fleet.Get(fleet.ClusterName(name))
 	require.True(t, ok)
-	require.Equal(t, fleet.Failed, s.Health())
+	require.Equal(t, fleet.Offline, s.Health())
 }
 
 // browserOf unwraps the browser of a view, whatever extends it.

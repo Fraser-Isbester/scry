@@ -22,12 +22,12 @@ func TestFleetMetaGPUIsSumOfMembers(t *testing.T) {
 	}
 	down := func(context.Context) (gpu.Summary, error) { return gpu.Summary{}, errors.New("no nodes") }
 	view := &FleetView{Members: []FleetRef{
-		{Name: "a", Health: fleet.Ready, Version: ver("v1"), GPU: sum(gpu.Summary{Alloc: 6, Total: 8, Measured: 8, UtilSum: 400, Idle: 1, IdleKnown: true})},
-		{Name: "b", Health: fleet.Ready, Version: ver("v1"), GPU: sum(gpu.Summary{Alloc: 31, Total: 56, Measured: 56, UtilSum: 2400})},
-		{Name: "none", Health: fleet.Ready, Version: ver("v1"), GPU: sum(gpu.Summary{})},
-		{Name: "failing", Health: fleet.Ready, Version: ver("v1"), GPU: down},
-		{Name: "away", Health: fleet.Failed, Version: ver("v1"), GPU: sum(gpu.Summary{Alloc: 1, Total: 1})},
-		{Name: "nogpu", Health: fleet.Ready, Version: ver("v1")},
+		{Name: "a", Health: fleet.Live, Version: ver("v1"), GPU: sum(gpu.Summary{Alloc: 6, Total: 8, Measured: 8, UtilSum: 400, Idle: 1, IdleKnown: true})},
+		{Name: "b", Health: fleet.Live, Version: ver("v1"), GPU: sum(gpu.Summary{Alloc: 31, Total: 56, Measured: 56, UtilSum: 2400})},
+		{Name: "none", Health: fleet.Live, Version: ver("v1"), GPU: sum(gpu.Summary{})},
+		{Name: "failing", Health: fleet.Live, Version: ver("v1"), GPU: down},
+		{Name: "away", Health: fleet.Offline, Version: ver("v1"), GPU: sum(gpu.Summary{Alloc: 1, Total: 1})},
+		{Name: "nogpu", Health: fleet.Live, Version: ver("v1")},
 	}}
 
 	meta := c.fleetMeta(view)

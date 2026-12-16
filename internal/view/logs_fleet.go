@@ -147,7 +147,7 @@ func (l *LogsExtender) newFleetLogOf(plain string, prev bool) (*Log, error) {
 		sessions,
 		func(_ context.Context, s *fleet.Session) (logEntry, error) {
 			name := string(s.Name())
-			if s.Health() != fleet.Ready {
+			if s.Health() != fleet.Live {
 				msg := "not ready, skipped"
 				if err := s.Err(); err != nil {
 					msg += ": " + shorten(err.Error())

@@ -78,14 +78,14 @@ func readClusters(cc *callCtx) (*output, error) {
 			Current:  current != nil && current.Name() == s.Name(),
 			Health:   s.Health().String(),
 			ReadOnly: ro,
-			Writable: r.o.Writes && !ro && r.writable(s.Context()) == nil && s.Health() == fleet.Ready,
+			Writable: r.o.Writes && !ro && r.writable(s.Context()) == nil && s.Health() == fleet.Live,
 		}
-		if err := s.Err(); err != nil && s.Health() != fleet.Ready {
+		if err := s.Err(); err != nil && s.Health() != fleet.Live {
 			info.Error = limit(scrubText(err.Error()), maxAuditError)
 		}
 		info.AutoApproved = info.Writable && (r.Mode() == agent.ModeSkip || r.isAuto(s.Context()))
 		infos[i] = info
-		if s.Health() == fleet.Ready || s.Health() == fleet.Degraded {
+		if s.Health() == fleet.Live || s.Health() == fleet.Stale {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()

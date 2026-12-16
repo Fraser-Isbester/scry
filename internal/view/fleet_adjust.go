@@ -260,7 +260,7 @@ func (a *App) moveCurrent(sel config.FleetSelection) error {
 	if s == nil {
 		return a.applyFleet(sel, cmd.NewInterpreter(""), false)
 	}
-	if s.Conn() == nil || s.Factory() == nil || s.Health() == fleet.Failed {
+	if s.Conn() == nil || s.Factory() == nil || s.Health() == fleet.Offline {
 		return fmt.Errorf("can't move the current context to %q: it is unreachable%s", aliasOr(sel.Aliases, sel.Current), reasonOf(s))
 	}
 	if err := a.Config.Save(true); err != nil {

@@ -194,7 +194,7 @@ func TestInitFleetSingle(t *testing.T) {
 	assert.Same(t, a.Conn(), ss[0].Conn())
 	assert.Same(t, a.factory, ss[0].Factory())
 	assert.Same(t, a.factory, a.currentSession().Factory())
-	assert.Equal(t, fleet.Ready, ss[0].Health())
+	assert.Equal(t, fleet.Live, ss[0].Health())
 	assert.True(t, a.ConOK())
 	assert.Equal(t, []string{"pod-alpha"}, podsOf(t, a.factory, "default"))
 
@@ -225,7 +225,7 @@ func TestDialFleet(t *testing.T) {
 	require.Len(t, ss, 3)
 	assert.Len(t, e.app.Fleet().Ready(), 3)
 	for _, s := range ss {
-		assert.Equal(t, fleet.Ready, s.Health(), s.Name())
+		assert.Equal(t, fleet.Live, s.Health(), s.Name())
 		assert.Equal(t, []string{"pod-" + string(s.Name())}, podsOf(t, s.Factory(), "default"))
 		assert.NotNil(t, s.Meta().Lookup("po"), "meta of %s", s.Name())
 	}
@@ -255,7 +255,7 @@ func TestDialFleetMemberUnreachableThenRecovers(t *testing.T) {
 	assert.Len(t, a.Fleet().Ready(), 2)
 	g, ok := a.Fleet().Get("gamma")
 	require.True(t, ok)
-	assert.Equal(t, fleet.Failed, g.Health())
+	assert.Equal(t, fleet.Offline, g.Health())
 	assert.Nil(t, g.Factory())
 	assert.True(t, a.ConOK(), "the current context is unaffected")
 
@@ -267,12 +267,12 @@ func TestDialFleetMemberUnreachableThenRecovers(t *testing.T) {
 
 	// Not recovered while it is down: no flash, no hot loop.
 	a.checkFleet(t.Context())
-	assert.Equal(t, fleet.Failed, g.Health())
+	assert.Equal(t, fleet.Offline, g.Health())
 	assert.Empty(t, e.flashes.matching("is back"))
 
 	e.clusters["gamma"].SetReachable(true)
 	a.checkFleet(t.Context())
-	eventually(t, "gamma ready", func() bool { return g.Health() == fleet.Ready })
+	eventually(t, "gamma ready", func() bool { return g.Health() == fleet.Live })
 	assert.Equal(t, []string{"pod-gamma"}, podsOf(t, g.Factory(), "default"))
 	assert.NotNil(t, g.Meta().Lookup("po"))
 	assert.Len(t, e.flashes.matching("Cluster gamma is back"), 1)
@@ -288,9 +288,9 @@ func TestFleetMemberGoesDown(t *testing.T) {
 	for range int(a.Config.Bosun.MaxConnRetry) + 2 {
 		a.checkFleet(t.Context())
 	}
-	assert.NotEqual(t, fleet.Ready, b.Health())
-	assert.Equal(t, fleet.Failed, b.Health())
-	assert.Equal(t, fleet.Ready, a.currentSession().Health())
+	assert.NotEqual(t, fleet.Live, b.Health())
+	assert.Equal(t, fleet.Offline, b.Health())
+	assert.Equal(t, fleet.Live, a.currentSession().Health())
 	assert.True(t, a.ConOK())
 
 	warns := e.flashes.matching("Cluster beta is unreachable")
@@ -298,12 +298,12 @@ func TestFleetMemberGoesDown(t *testing.T) {
 	assert.Equal(t, model.FlashWarn, warns[0].level)
 
 	// The current context still works through its regular check.
-	assert.Equal(t, fleet.Ready, a.currentSession().Check())
+	assert.Equal(t, fleet.Live, a.currentSession().Check())
 
 	// A fresh transition warns again.
 	e.clusters["beta"].SetReachable(true)
 	a.checkFleet(t.Context())
-	assert.Equal(t, fleet.Ready, b.Health())
+	assert.Equal(t, fleet.Live, b.Health())
 	assert.Len(t, e.flashes.matching("Cluster beta is back"), 1)
 	e.clusters["beta"].SetReachable(false)
 	a.checkFleet(t.Context())
@@ -323,7 +323,7 @@ func TestSlowMemberDoesNotDelayTheCurrentContext(t *testing.T) {
 	start := time.Now()
 	require.NoError(t, a.refreshCluster(t.Context()))
 	assert.Less(t, time.Since(start), time.Second)
-	assert.Equal(t, fleet.Degraded, a.currentSession().Health(), "current context was checked")
+	assert.Equal(t, fleet.Stale, a.currentSession().Health(), "current context was checked")
 
 	// A synchronous round gives up waiting at the bound.
 	start = time.Now()
