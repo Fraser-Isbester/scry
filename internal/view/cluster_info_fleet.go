@@ -11,8 +11,8 @@ import (
 	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
-// degradedColor is the Bosun Golden Yellow fallback for degraded metrics status.
-const degradedColor = "#ffc21a"
+// metricsDegradedColor is the fixed color of a degraded metrics status.
+const metricsDegradedColor = "#ffc21a"
 
 func (c *ClusterInfo) degradedColor() string {
 	return c.styles.Frame().Status.PendingColor.String()

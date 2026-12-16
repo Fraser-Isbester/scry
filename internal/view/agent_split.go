@@ -84,17 +84,6 @@ func (s *agentSplit) takeover() bool {
 	return t
 }
 
-// Width returns the columns the panel has, 0 when it is hidden.
-func (s *agentSplit) Width() int {
-	if !s.shown {
-		return 0
-	}
-	_, _, w, _ := s.GetRect()
-	c, _ := panelCols(w, s.preset)
-
-	return c
-}
-
 // Draw sizes the two sides from the room there is, then draws them.
 func (s *agentSplit) Draw(screen tcell.Screen) {
 	x, y, w, h := s.GetRect()

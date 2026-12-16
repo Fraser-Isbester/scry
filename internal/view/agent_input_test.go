@@ -193,3 +193,6 @@ func TestInputLimit(t *testing.T) {
 	e.in.SetText(strings.Repeat("a", 30000))
 	assert.LessOrEqual(t, len([]rune(e.in.Text())), 20000)
 }
+
+// History returns what was sent, oldest first.
+func (in *agentInput) History() []string { return append([]string(nil), in.hist...) }

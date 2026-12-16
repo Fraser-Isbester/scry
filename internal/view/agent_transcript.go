@@ -63,7 +63,7 @@ func (t *agentTranscript) render(e *agent.Entry) []row {
 }
 
 func gapBetween(a, b *agent.Entry) bool {
-	return !(a.Kind == agent.EntryTool && b.Kind == agent.EntryTool)
+	return a.Kind != agent.EntryTool || b.Kind != agent.EntryTool
 }
 
 // rebuild lays the blocks one after the other.
@@ -107,11 +107,7 @@ func (t *agentTranscript) Add(e *agent.Entry) {
 
 		return
 	}
-	if n := len(t.blocks); n > 1 {
-		if gapBetween(&t.blocks[n-2].e, &b.e) {
-			t.flat = append(t.flat, row{})
-		}
-	} else if len(t.flat) > 0 {
+	if n := len(t.blocks); gapBetween(&t.blocks[n-2].e, &b.e) {
 		t.flat = append(t.flat, row{})
 	}
 	b.start = len(t.flat)
@@ -238,16 +234,6 @@ func (t *agentTranscript) topAnchor() (id, delta int, ok bool) {
 	return 0, 0, false
 }
 
-// Rows returns the text of every row, for tests.
-func (t *agentTranscript) Rows() []string {
-	out := make([]string, len(t.flat))
-	for i, r := range t.flat {
-		out[i] = r.String()
-	}
-
-	return out
-}
-
 // ScrollBy moves the view. Scrolling up stops following the end.
 func (t *agentTranscript) ScrollBy(n int) {
 	maxOff := max(len(t.flat)-t.height, 0)
@@ -262,9 +248,6 @@ func (t *agentTranscript) ScrollBy(n int) {
 func (t *agentTranscript) ScrollEnd() {
 	t.follow = true
 }
-
-// Following tells whether the view sticks to the end.
-func (t *agentTranscript) Following() bool { return t.follow }
 
 // Page returns how far a page scrolls.
 func (t *agentTranscript) Page() int { return max(t.height-1, 1) }
@@ -300,10 +283,11 @@ func (t *agentTranscript) Draw(screen tcell.Screen) {
 		}
 	}
 	if !t.follow && t.off < maxOff {
-		msg := " ↓ " + strconv.Itoa(len(t.flat)-t.off-h) + " more · Ctrl-E "
+		arrow := "↓ "
 		if t.opts.noIcons {
-			msg = " " + strconv.Itoa(len(t.flat)-t.off-h) + " more · Ctrl-E "
+			arrow = ""
 		}
+		msg := " " + arrow + strconv.Itoa(len(t.flat)-t.off-h) + " more · Ctrl-E "
 		st := t.th.warn.Reverse(true)
 		printAt(screen, x+max(w-runewidth.StringWidth(msg), 0), y+h-1, w, msg, st)
 	}

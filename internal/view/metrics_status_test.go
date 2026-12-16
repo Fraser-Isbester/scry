@@ -296,7 +296,7 @@ func TestFleetHeaderMarksStaleFigures(t *testing.T) {
 	got := texts(ci)
 	assert.Contains(t, got[3], "stale")
 	assert.Contains(t, got[4], "stale")
-	assert.Equal(t, "Metrics:|["+degradedColor+"::b]ms 1 · stale 1 (alpha)[-::-]", got[5])
+	assert.Equal(t, "Metrics:|["+metricsDegradedColor+"::b]ms 1 · stale 1 (alpha)[-::-]", got[5])
 }
 
 func TestMetricsSummary(t *testing.T) {

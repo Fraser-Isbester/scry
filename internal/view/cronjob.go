@@ -24,8 +24,6 @@ import (
 )
 
 const (
-	suspendDialogKey     = "suspend"
-	lastScheduledCol     = "LAST_SCHEDULE"
 	defaultSuspendStatus = "true"
 )
 
