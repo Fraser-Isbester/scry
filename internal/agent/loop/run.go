@@ -29,7 +29,10 @@ type turn struct {
 	ctx    context.Context
 	gen    int
 	system string
-	usage  agent.Usage
+	// specs are the tools of the turn. One that a server adds meanwhile waits
+	// for the next turn: the model's reasoning is bound to the list it was given.
+	specs []agent.ToolSpec
+	usage agent.Usage
 
 	// text is the assistant entry being written, 0 when there is none.
 	text int
@@ -48,7 +51,7 @@ func (c *Conversation) run(ctx context.Context, gen int, text string) {
 			}
 		}
 	}
-	t := &turn{c: c, ctx: ctx, gen: gen, system: sys, tools: map[string]int{}}
+	t := &turn{c: c, ctx: ctx, gen: gen, system: sys, specs: c.o.Tools.Specs(), tools: map[string]int{}}
 
 	c.remember(gen, agent.Message{Role: agent.RoleUser, Blocks: []agent.Block{{Kind: agent.BlockText, Text: text}}})
 
@@ -111,12 +114,11 @@ func (t *turn) finish(stop agent.StopReason) {
 // request streams one response and returns it, with why it ended.
 func (t *turn) request() (agent.Message, agent.StopReason, error) {
 	c := t.c
-	specs := c.o.Tools.Specs()
 	c.mx.Lock()
-	hist := fit(c.history, fixedTokens(t.system, specs), c.o.ContextBudget)
+	hist := fit(c.history, fixedTokens(t.system, t.specs), c.o.ContextBudget)
 	c.mx.Unlock()
 
-	s, err := c.o.Provider.Stream(t.ctx, agent.Request{System: t.system, Messages: hist, Tools: specs, MaxTokens: c.o.MaxTokens})
+	s, err := c.o.Provider.Stream(t.ctx, agent.Request{System: t.system, Messages: hist, Tools: t.specs, MaxTokens: c.o.MaxTokens})
 	if err != nil {
 		return agent.Message{}, agent.StopError, err
 	}

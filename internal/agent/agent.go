@@ -348,9 +348,10 @@ type Block struct {
 	Text   string
 	Call   ToolCall
 	Result ToolResult
-	// Raw is the block of an opaque kind, as the provider sent it.
+	// Raw is the block of an opaque kind, as the provider sent it. On a tool use,
+	// it is what the provider attached to the call and wants back with it.
 	Raw json.RawMessage
-	// Provider names who wrote an opaque block; no other provider is sent it.
+	// Provider names who wrote Raw; no other provider is sent it.
 	Provider string
 }
 

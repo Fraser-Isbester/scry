@@ -59,6 +59,9 @@ type oaiMessage struct {
 }
 
 type oaiToolCall struct {
+	// ExtraContent is where Gemini puts the signature of its reasoning.
+	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
+
 	Index    *int   `json:"index,omitempty"`
 	ID       string `json:"id,omitempty"`
 	Type     string `json:"type,omitempty"`
@@ -122,6 +125,9 @@ func oaiMessagesOf(m *agent.Message) []oaiMessage {
 			}
 			tc := oaiToolCall{ID: b.Call.ID, Type: "function"}
 			tc.Function.Name, tc.Function.Arguments = b.Call.Name, args
+			if b.Provider == config.AgentProviderOpenAI && json.Valid(b.Raw) {
+				tc.ExtraContent = b.Raw
+			}
 			calls = append(calls, tc)
 		case agent.BlockToolResult:
 			txt := b.Result.Text
@@ -180,6 +186,7 @@ type oaiCall struct {
 	id      string
 	name    string
 	args    strings.Builder
+	extra   json.RawMessage
 	started bool
 }
 
@@ -271,6 +278,9 @@ func (s *oaiStream) fragment(tc *oaiToolCall, pos int) []agent.StreamEvent {
 		call.name = tc.Function.Name
 	}
 	call.args.WriteString(tc.Function.Arguments)
+	if len(tc.ExtraContent) > 0 {
+		call.extra = tc.ExtraContent
+	}
 	if call.started || call.name == "" {
 		return nil
 	}
@@ -329,7 +339,11 @@ func (s *oaiStream) done() []agent.StreamEvent {
 		if len(args) == 0 {
 			args = emptyInput
 		}
-		m.Blocks = append(m.Blocks, agent.Block{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: id, Name: c.name, Args: args}})
+		b := agent.Block{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: id, Name: c.name, Args: args}}
+		if len(c.extra) > 0 {
+			b.Raw, b.Provider = c.extra, config.AgentProviderOpenAI
+		}
+		m.Blocks = append(m.Blocks, b)
 	}
 	stop := agent.StopEnd
 	switch {

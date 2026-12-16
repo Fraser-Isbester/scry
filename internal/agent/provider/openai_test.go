@@ -4,6 +4,7 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -173,4 +174,58 @@ func TestOpenAINoToolsNoToolChoice(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(rp.requests()[0].Body), "tool_choice")
 	assert.NotContains(t, string(rp.requests()[0].Body), "stream_options")
+}
+
+// Gemini refuses the next step of a turn without the signature it gave a call.
+func TestOpenAICallsKeepWhatTheProviderAttached(t *testing.T) {
+	const sig = `{"google":{"thought_signature":"c2ln"}}`
+	for name, chunks := range map[string][]string{
+		"with the call": {`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","extra_content":` + sig + `,"function":{"name":"get","arguments":"{}"}},{"index":1,"id":"b","type":"function","function":{"name":"get","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`},
+		"later": {
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"get","arguments":"{}"}},{"index":1,"id":"b","type":"function","function":{"name":"get","arguments":"{}"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"extra_content":` + sig + `,"function":{"arguments":""}}]},"finish_reason":"tool_calls"}]}`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rp := newReplay(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				for _, c := range chunks {
+					_, _ = w.Write([]byte("data: " + c + "\n\n"))
+				}
+				_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			})
+			p, err := New(cfgFor(t, config.AgentProviderOpenAI, rp.srv.URL), nil)
+			require.NoError(t, err)
+			ask := agent.Message{Role: agent.RoleUser, Blocks: []agent.Block{{Kind: agent.BlockText, Text: "hi"}}}
+			var said agent.Message
+			for range 2 {
+				req := agent.Request{Messages: []agent.Message{ask}}
+				if len(said.Blocks) > 0 {
+					req.Messages = append(req.Messages, said)
+				}
+				s, err := p.Stream(context.Background(), req)
+				require.NoError(t, err)
+				for {
+					ev, err := s.Recv()
+					require.NoError(t, err)
+					if ev.Kind == agent.StreamDone {
+						said = ev.Message
+						break
+					}
+				}
+				require.NoError(t, s.Close())
+			}
+			var body struct {
+				Messages []struct {
+					ToolCalls []map[string]json.RawMessage `json:"tool_calls"`
+				} `json:"messages"`
+			}
+			require.NoError(t, json.Unmarshal(rp.requests()[1].Body, &body))
+			calls := body.Messages[len(body.Messages)-1].ToolCalls
+			require.Len(t, calls, 2)
+			require.Contains(t, calls[0], "extra_content")
+			assert.JSONEq(t, sig, string(calls[0]["extra_content"]))
+			assert.NotContains(t, calls[1], "extra_content")
+		})
+	}
 }
