@@ -354,8 +354,12 @@ func nukeBosunShell(a *App) error {
 }
 
 // nukeShellPod deletes the shell pod bosun may have left on the cluster r stands
-// for, if the context it is reached with has node shells.
+// for, if the context it is reached with has node shells. A read-only one had
+// none opened, and nothing is written to it.
 func nukeShellPod(a *App, r *rowRef) error {
+	if a.Config.IsReadOnlyFor(r.Context) {
+		return nil
+	}
 	ct, err := a.Config.Bosun.ContextFor(r.Context)
 	if err != nil {
 		return err

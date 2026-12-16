@@ -122,3 +122,53 @@ func TestIsReadOnlyFailsClosedWhenTheActiveContextDoesNotLoad(t *testing.T) {
 	cfg.Bosun.Override(&config.Flags{Write: &yes})
 	assert.False(t, cfg.IsReadOnly())
 }
+
+// While the main configuration does not load, nobody knows what it says of
+// writes: a context that allows them does not settle it.
+func TestIsReadOnlyFailsClosedWhenTheMainConfigDoesNotLoad(t *testing.T) {
+	for name, content := range map[string]string{
+		"old-root":  "legacy:\n  readOnly: true\n",
+		"not-yaml":  "bosun: [\n",
+		"undecoded": "bosun:\n  readOnly: [yes]\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := mock.NewMockConfig(t)
+			no, yes := false, true
+			saveContextRO(t, "ct-1-1", &no)
+			saveContextRO(t, "ct-1-2", &no)
+			_, err := cfg.Bosun.ActivateContext("ct-1-1")
+			require.NoError(t, err)
+			require.False(t, cfg.IsReadOnly())
+
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+			require.Error(t, cfg.Load(path, true))
+			assert.True(t, cfg.IsReadOnly())
+			assert.True(t, cfg.IsReadOnlyFor("ct-1-1"))
+			assert.True(t, cfg.IsReadOnlyFor("ct-1-2"))
+
+			// Only an explicit --write beats it.
+			cfg.Bosun.Override(&config.Flags{Write: &yes})
+			assert.False(t, cfg.IsReadOnly())
+			assert.False(t, cfg.IsReadOnlyFor("ct-1-2"))
+			cfg.Bosun.Override(&config.Flags{ReadOnly: &yes})
+			assert.True(t, cfg.IsReadOnlyFor("ct-1-2"))
+		})
+	}
+}
+
+// Once the main configuration is mended, the settings of the contexts count again.
+func TestIsReadOnlyFollowsTheMainConfigOnceItLoads(t *testing.T) {
+	cfg := mock.NewMockConfig(t)
+	no := false
+	saveContextRO(t, "ct-1-2", &no)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("legacy:\n  readOnly: true\n"), 0o600))
+	require.Error(t, cfg.Load(path, true))
+	require.True(t, cfg.IsReadOnlyFor("ct-1-2"))
+
+	require.NoError(t, os.WriteFile(path, []byte("bosun:\n  readOnly: true\n"), 0o600))
+	require.NoError(t, cfg.Load(path, true))
+	assert.False(t, cfg.IsReadOnlyFor("ct-1-2"), "the context allows writes")
+	assert.True(t, cfg.IsReadOnlyFor("ct-1-3"), "no setting of its own")
+}

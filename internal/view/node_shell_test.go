@@ -175,3 +175,20 @@ func TestNodeShellKeyRefusals(t *testing.T) {
 	eventually(t, "unreachable refusal", func() bool { return e.flashed(`cluster "beta" is unreachable`) })
 	assert.Zero(t, count(e.a, http.MethodPost, "/pods"))
 }
+
+// Cleaning up at exit is a write like any other: a read-only context gets none.
+func TestNodeShellNukeLeavesReadOnlyContextsAlone(t *testing.T) {
+	e := newRouteEnv(t)
+	e.setNodeShell(t, cA, true)
+	e.setNodeShell(t, cB, true)
+	active, err := e.app.Config.Bosun.ActiveContext()
+	require.NoError(t, err)
+	ro := true
+	active.ReadOnly = &ro
+	require.True(t, e.app.Config.IsReadOnlyFor(cA))
+	require.False(t, e.app.Config.IsReadOnlyFor(cB))
+
+	require.NoError(t, nukeBosunShell(e.app))
+	assert.Zero(t, shellPodDeletes(e.a))
+	assert.Equal(t, 1, shellPodDeletes(e.b))
+}

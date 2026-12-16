@@ -70,7 +70,10 @@ type Bosun struct {
 	activeConfigOf string
 	// activeUnread is set while the configuration of the active context could
 	// not be loaded: what it says of writes is not known.
-	activeUnread  bool
+	activeUnread bool
+	// mainUnread is set while the main configuration could not be loaded, which
+	// leaves unknown what it says of writes on any context.
+	mainUnread    bool
 	conn          client.Connection
 	ks            data.KubeSettings
 	mx            sync.RWMutex
@@ -294,6 +297,20 @@ func (k *Bosun) setActiveUnread(b bool) {
 	defer k.mx.Unlock()
 
 	k.activeUnread = b
+}
+
+func (k *Bosun) setMainUnread(b bool) {
+	k.mx.Lock()
+	defer k.mx.Unlock()
+
+	k.mainUnread = b
+}
+
+func (k *Bosun) isMainUnread() bool {
+	k.mx.RLock()
+	defer k.mx.RUnlock()
+
+	return k.mainUnread
 }
 
 func (k *Bosun) isActiveUnread() bool {
@@ -600,7 +617,7 @@ func (k *Bosun) IsReadOnly() bool {
 	if cfg := k.getActiveConfig(); cfg != nil && cfg.Context.ReadOnly != nil {
 		ro = *cfg.Context.ReadOnly
 	}
-	if k.isActiveUnread() {
+	if k.isActiveUnread() || k.isMainUnread() {
 		ro = true
 	}
 	if k.manualReadOnly != nil {
@@ -614,7 +631,8 @@ func (k *Bosun) IsReadOnly() bool {
 // be the active one. Precedence is that of IsReadOnly: the command line flags,
 // then the context's own configuration, then the global setting. A context with
 // no configuration file follows the global setting; an existing configuration
-// that cannot be read or validated fails closed (read-only).
+// that cannot be read or validated fails closed (read-only), and so does every
+// context while the main configuration does not load.
 func (k *Bosun) IsReadOnlyFor(contextName string) bool {
 	if contextName == "" || contextName == k.ActiveContextName() {
 		return k.IsReadOnly()
@@ -634,6 +652,9 @@ func (k *Bosun) IsReadOnlyFor(contextName string) bool {
 				ro = true
 			}
 		}
+	}
+	if k.isMainUnread() {
+		ro = true
 	}
 	if k.manualReadOnly != nil {
 		ro = *k.manualReadOnly
