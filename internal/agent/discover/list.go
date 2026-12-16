@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/config"
 )
 
@@ -191,7 +192,9 @@ func (e *Env) getJSON(ctx context.Context, u string, q url.Values, h http.Header
 	for k := range h {
 		req.Header.Set(k, h.Get(k))
 	}
-	resp, err := e.HTTP.Do(req)
+	hc := *e.HTTP
+	hc.CheckRedirect = agent.SameOrigin
+	resp, err := hc.Do(req)
 	if err != nil {
 		return errors.New("the endpoint did not answer")
 	}

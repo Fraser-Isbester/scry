@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/fraser-isbester/bosun/internal/config"
@@ -111,4 +112,33 @@ func TestListFails(t *testing.T) {
 	require.ErrorContains(t, err, "bad key")
 	require.ErrorContains(t, err, "401")
 	assert.NotContains(t, err.Error(), "secret")
+}
+
+func TestListKeepsTheKeyFromOtherHosts(t *testing.T) {
+	var asked atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = w.Write([]byte(`{"data":[{"id":"m"}]}`))
+	}))
+	t.Cleanup(other.Close)
+	e, u := listEnv(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+	})
+	_, err := e.List(context.Background(), &Candidate{Config: config.Agent{Provider: config.AgentProviderAnthropic, BaseURL: u}})
+	require.ErrorContains(t, err, "307")
+	assert.Zero(t, asked.Load(), "the other host is never asked")
+}
+
+func TestListFollowsARedirectOfTheSameHost(t *testing.T) {
+	e, u := listEnv(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/moved" {
+			http.Redirect(w, r, "/moved", http.StatusTemporaryRedirect)
+			return
+		}
+		assert.Equal(t, "secret", r.Header.Get("x-api-key"))
+		_, _ = w.Write([]byte(`{"data":[{"id":"m"}]}`))
+	})
+	mm, err := e.List(context.Background(), &Candidate{Config: config.Agent{Provider: config.AgentProviderAnthropic, BaseURL: u}})
+	require.NoError(t, err)
+	assert.Equal(t, []Model{{ID: "m"}}, mm)
 }

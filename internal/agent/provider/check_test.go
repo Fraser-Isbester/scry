@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
@@ -57,4 +58,38 @@ func TestKey(t *testing.T) {
 	k, err := Key(context.Background(), &config.Agent{APIKeyEnv: "BOSUN_TEST_KEY"}) //nolint:gosec // G101: names a variable, holds no credential
 	require.NoError(t, err)
 	assert.Equal(t, "k", k)
+}
+
+func TestCheckKeepsTheKeyFromOtherHosts(t *testing.T) {
+	other := newReplay(t, fixture("anthropic_text.sse"))
+	rp := newReplay(t, func(_ int, w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.srv.URL, http.StatusTemporaryRedirect)
+	})
+	err := Check(context.Background(), cfgFor(t, config.AgentProviderAnthropic, rp.srv.URL))
+	var pe *agent.ProviderError
+	require.ErrorAs(t, err, &pe)
+	assert.Equal(t, http.StatusTemporaryRedirect, pe.Status)
+	assert.Empty(t, other.requests(), "the other host is never asked")
+}
+
+func TestStreamedErrorsDoNotCarryTheKey(t *testing.T) {
+	for p, event := range map[string]string{
+		config.AgentProviderAnthropic: "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"bad_KEY\",\"message\":\"no access for KEY\"}}\n\n",
+		config.AgentProviderOpenAI:    "data: {\"error\":{\"type\":\"bad_KEY\",\"message\":\"no access for KEY\"}}\n\n",
+	} {
+		t.Run(p, func(t *testing.T) {
+			t.Setenv("BOSUN_TEST_KEY", "sk-echoed")
+			rp := newReplay(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = w.Write([]byte(strings.ReplaceAll(event, "KEY", "sk-echoed")))
+			})
+			c := cfgFor(t, p, rp.srv.URL)
+			c.APIKeyEnv = "BOSUN_TEST_KEY"
+			err := Check(context.Background(), c)
+			require.ErrorContains(t, err, "no access for [redacted]")
+			var pe *agent.ProviderError
+			require.ErrorAs(t, err, &pe)
+			assert.NotContains(t, pe.Type+pe.Message, "sk-echoed")
+		})
+	}
 }
