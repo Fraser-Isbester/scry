@@ -142,6 +142,11 @@ meanwhile. So:
   just looked at, so the server refuses it if the object changed since.
   The version of the dry run would not do: it changes with every update of the
   status, and a Deployment could not be patched during a rollout.
+- What was shown as new is made with a create, which fails if somebody made it
+  in the meantime; an apply would merge into it. The server takes a create and
+  an apply for two owners of the fields, so the ownership is then rewritten as
+  applied, as kubectl does. Otherwise the next apply would be in conflict with
+  our own create.
 - Scale does the same with the replica count shown.
 - A refusal is a failure that says the object changed. It is not retried: the
   model plans again, and the new plan is decided on again.
@@ -149,5 +154,5 @@ meanwhile. So:
 Whether something changes is told from the real values, before redaction. Where
 the redacted diff shows nothing of a change, it names the field.
 
-The mode that decides is the strictest of those seen since the change was asked
-for. Each change is in the audit log before the next one runs.
+The mode that decides is the strictest of all those that were on since the change
+was asked for, the dry run included. Each change is in the audit log before the next one runs.

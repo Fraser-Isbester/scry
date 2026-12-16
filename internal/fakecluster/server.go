@@ -444,6 +444,14 @@ func (c *Cluster) create(w http.ResponseWriter, r *http.Request, gvr schema.Grou
 		status(w, http.StatusConflict, metav1.StatusReasonAlreadyExists, fmt.Sprintf("%s %q already exists", gvr.Resource, o.GetName()))
 		return
 	}
+	if m := r.URL.Query().Get("fieldManager"); m != "" {
+		owned, err := ownedByUpdate(o, m)
+		if err != nil {
+			status(w, http.StatusInternalServerError, metav1.StatusReasonInternalError, err.Error())
+			return
+		}
+		o = owned
+	}
 	if !dryRun(r) {
 		c.upsertLocked(gvr, o)
 	}
@@ -501,6 +509,11 @@ func (c *Cluster) patch(w http.ResponseWriter, r *http.Request, gvr schema.Group
 		if ns != "" {
 			o.SetNamespace(ns)
 		}
+		o, err := applyOwned(nil, o, r)
+		if err != nil {
+			replyErr(w, err)
+			return
+		}
 		if !dryRun(r) {
 			c.upsertLocked(gvr, o)
 		}
@@ -521,6 +534,13 @@ func (c *Cluster) patch(w http.ResponseWriter, r *http.Request, gvr schema.Group
 			status(w, http.StatusUnprocessableEntity, metav1.StatusReasonInvalid, "the server rejected our request due to an error in our request")
 			return
 		}
+	} else if ct == patchApply && len(cur.GetManagedFields()) > 0 {
+		applied, aerr := applyOwned(cur, &unstructured.Unstructured{Object: patch}, r)
+		if aerr != nil {
+			replyErr(w, aerr)
+			return
+		}
+		o = applied
 	} else {
 		mergePatch(o.Object, patch)
 	}
@@ -573,7 +593,7 @@ func (c *Cluster) remove(w http.ResponseWriter, r *http.Request, gvr schema.Grou
 	if !dryRun(r) && !dryRunBody(opts) {
 		c.deleteLocked(gvr, ns, name)
 	}
-	reply(w, http.StatusOK, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: verV1}, Status: metav1.StatusSuccess})
+	reply(w, http.StatusOK, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: kindStatus, APIVersion: verV1}, Status: metav1.StatusSuccess})
 }
 
 func notFound(w http.ResponseWriter, gvr schema.GroupVersionResource, name string) {
@@ -582,7 +602,7 @@ func notFound(w http.ResponseWriter, gvr schema.GroupVersionResource, name strin
 
 func status(w http.ResponseWriter, code int, reason metav1.StatusReason, msg string) {
 	reply(w, code, metav1.Status{
-		TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: verV1},
+		TypeMeta: metav1.TypeMeta{Kind: kindStatus, APIVersion: verV1},
 		Status:   metav1.StatusFailure,
 		Message:  msg,
 		Reason:   reason,

@@ -544,6 +544,14 @@ func planApply(cc *callCtx) (*plan, error) {
 			}
 			var done []string
 			for i, it := range items {
+				if it.shown == nil {
+					note, err := createShown(ctx, it.ri, &items[i])
+					if err != nil {
+						return "", fmt.Errorf("applied %d of %d objects, then %s failed: %w", i, len(items), it.name, err)
+					}
+					done = append(done, "applied "+it.name+note)
+					continue
+				}
 				opts := &metav1.PatchOptions{FieldManager: fieldManager, Force: &force}
 				if err := patchShown(ctx, it.ri, it.obj.GetName(), it.name, it.shown, types.ApplyPatchType, it.body, opts); err != nil {
 					return "", fmt.Errorf("applied %d of %d objects, then %s failed: %w", i, len(items), it.name, err)
