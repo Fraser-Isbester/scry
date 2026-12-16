@@ -27,7 +27,7 @@ func readCheckPerms(cc *callCtx) (*output, error) {
 		return nil, err
 	}
 
-	sessions, err := cc.r.resolveTargetSessions("", cc.a.Clusters, true)
+	sessions, err := cc.r.resolveTargetSessions("", cc.a.Clusters)
 	if err != nil {
 		return nil, err
 	}

@@ -114,7 +114,9 @@ func fanOut[R any](sessions []*fleet.Session, cluster func(R) string, run func(*
 	return &output{text: string(raw), note: fmt.Sprintf("%d cluster(s)", len(results))}, nil
 }
 
-func (r *Registry) resolveTargetSessions(single string, list []string, defaultAll bool) ([]*fleet.Session, error) {
+// resolveTargetSessions returns the clusters a call names, one or several, or
+// every cluster of the fleet when it names none: the fleet is the default scope.
+func (r *Registry) resolveTargetSessions(single string, list []string) ([]*fleet.Session, error) {
 	if r.o.Fleet == nil {
 		return nil, errors.New("no clusters in this session")
 	}
@@ -129,9 +131,6 @@ func (r *Registry) resolveTargetSessions(single string, list []string, defaultAl
 		return []*fleet.Session{sess}, nil
 	}
 	if len(list) == 0 {
-		if !defaultAll {
-			return nil, fmt.Errorf("cluster or clusters is required; known: %s", r.known())
-		}
 		return r.o.Fleet.Sessions(), nil
 	}
 	out := make([]*fleet.Session, 0, len(list))

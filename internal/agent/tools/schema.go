@@ -76,7 +76,8 @@ func sStrMap(desc string) map[string]any {
 	return map[string]any{keyType: typeObject, keyDescription: desc, keyAdditional: map[string]any{keyType: typeString}}
 }
 
-var clusterProp = sStr("Kube context name, exactly as list_clusters returns it. Required: there is no default cluster.")
+var clusterProp = sStr("Kube context name, exactly as list_clusters returns it. Required: a change is made to one cluster. " +
+	"To change the same object on several clusters, pass one change per cluster to apply_changes.")
 
 // validate checks raw arguments against a compiled schema and says what is wrong.
 func validate(s *gojsonschema.Schema, raw []byte) error {

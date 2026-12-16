@@ -401,6 +401,17 @@ func (r *Registry) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolRe
 	if err := json.Unmarshal(c.Args, &cc.a); err != nil {
 		return r.refuse(ctx, rec, "invalid arguments: "+err.Error())
 	}
+	if fleetWide(t, &cc.a) {
+		names, err := r.scopeNames(&cc.a)
+		if err != nil {
+			return r.refuse(ctx, rec, err.Error())
+		}
+		if len(names) > 1 {
+			return r.readFleet(t, cc, rec, names)
+		}
+		// A fleet of one is that cluster, read as if it were named.
+		cc.a.Cluster, cc.a.Clusters = names[0], nil
+	}
 	if res, ok := r.resolveFor(t, cc, rec); !ok {
 		return res
 	}
@@ -413,13 +424,31 @@ func (r *Registry) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolRe
 func (r *Registry) resolveFor(t *tool, cc *callCtx, rec *Record) (agent.ToolResult, bool) {
 	switch {
 	case t.cross:
-		for _, name := range cc.a.Clusters {
-			_, notes, err := r.resolve(name, false)
+		// Clusters the model named must all be there; of the fleet taken by
+		// default, one that cannot be read is left out, and named.
+		defaulted := len(cc.a.Clusters) == 0 || slices.Contains(cc.a.Clusters, "*")
+		if defaulted {
+			names, err := r.scopeNames(&args{})
 			if err != nil {
 				return r.refuse(cc.ctx, rec, err.Error()), false
 			}
-			cc.notes = append(cc.notes, notes...)
+			cc.a.Clusters = names
 		}
+		kept := cc.a.Clusters[:0:0]
+		for _, name := range cc.a.Clusters {
+			_, notes, err := r.resolve(name, false)
+			switch {
+			case err != nil && defaulted:
+				cc.notes = append(cc.notes, "left out: "+firstLine(err.Error()))
+			case err != nil:
+				return r.refuse(cc.ctx, rec, err.Error()), false
+			default:
+				kept = append(kept, name)
+				cc.notes = append(cc.notes, notes...)
+			}
+		}
+		cc.a.Clusters = kept
+		rec.Cluster = strings.Join(kept, ", ")
 	case t.clusterArg:
 		sess, notes, err := r.resolve(cc.a.Cluster, t.mutating)
 		if err != nil {

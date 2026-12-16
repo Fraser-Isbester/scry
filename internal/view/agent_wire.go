@@ -322,6 +322,10 @@ func (a *App) ensureWatchManager() *watch.Manager {
 						verb = "timed out"
 					}
 					prompt := fmt.Sprintf("Watch %q %s (%s). Investigate what happened and explain concisely.", ev.Label, verb, ev.Reason)
+					if ev.Cluster != "" {
+						// A watch is about its own cluster: the triage must not widen to the fleet.
+						prompt = fmt.Sprintf("Watch %q on cluster %s %s (%s). Investigate what happened there and explain concisely.", ev.Label, ev.Cluster, verb, ev.Reason)
+					}
 					a.agentPanel.queueTriage(divider, prompt)
 				default:
 					a.agentFlash(model.FlashInfo, msg)
