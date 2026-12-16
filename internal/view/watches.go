@@ -140,7 +140,7 @@ func (w *Watches) openDescribe(app *App, id string) {
 		app.Flash().Errf("Watch %q not found", id)
 		return
 	}
-	details := NewDetails(app, "Watch", id, contentYAML, true).Update(body)
+	details := NewDetails(app, "Watch", id, contentYAML).Update(body)
 	if err := app.inject(details, false); err != nil {
 		app.Flash().Err(err)
 	}

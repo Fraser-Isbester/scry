@@ -5,6 +5,7 @@ package view
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/fraser-isbester/bosun/internal"
@@ -61,27 +62,12 @@ func TestHeaderKeysAreBoundInTheirView(t *testing.T) {
 			for _, n := range names {
 				found := false
 				for _, h := range v.Hints() {
-					found = found || equalFold(h.Mnemonic, n)
+					found = found || strings.EqualFold(h.Mnemonic, n)
 				}
 				assert.True(t, found, "%s names %q, which it does not bind", name, n)
 			}
 		})
 	}
-}
-
-func equalFold(a, b string) bool {
-	return len(a) == len(b) && (a == b || lower(a) == lower(b))
-}
-
-func lower(s string) string {
-	b := []byte(s)
-	for i := range b {
-		if b[i] >= 'A' && b[i] <= 'Z' {
-			b[i] += 'a' - 'A'
-		}
-	}
-
-	return string(b)
 }
 
 // A read-only context binds no key that writes, and the header offers none.

@@ -262,10 +262,7 @@ func (a *App) planSelector(s *cmd.ContextSelector) (config.FleetSelection, strin
 	case cmd.SelectList:
 		sel = config.FleetSelection{Contexts: s.Contexts}
 	case cmd.SelectAll:
-		sel = config.FleetSelection{Contexts: slices.Clone(known)}
-		if i := slices.Index(sel.Contexts, active); i > 0 {
-			sel.Contexts = slices.Concat([]string{active}, slices.Delete(sel.Contexts, i, i+1))
-		}
+		sel = config.FleetSelection{Contexts: currentFirst(known, active)}
 	case cmd.SelectFleet:
 		if sel, err = a.Config.NamedFleet(s.Fleet); err != nil {
 			return config.FleetSelection{}, "", err
@@ -367,6 +364,17 @@ func (a *App) forget(n fleet.ClusterName) {
 	delete(a.faults, string(n))
 }
 
+// currentFirst returns a copy of names with current moved to the front, if it
+// is in the list.
+func currentFirst(names []string, current string) []string {
+	out := slices.Clone(names)
+	if i := slices.Index(out, current); i > 0 {
+		out = slices.Concat([]string{current}, slices.Delete(out, i, i+1))
+	}
+
+	return out
+}
+
 // memberOf returns true if the context is one of the fleet's, when there is a fleet.
 func (a *App) memberOf(ctx string) bool {
 	if !a.multiCluster() {
@@ -466,13 +474,11 @@ func (a *App) applyContextPlan(pl *contextPlan, p *cmd.Interpreter) error {
 	return a.applyFleet(sel, p, false)
 }
 
-// fleetRole tells what a context is to the fleet: a member or nothing, and the health of its session. It is blank unless the app works
-// with several clusters.
+// fleetRole tells what a context is to the fleet: a member or nothing, and the
+// health of its session. It is blank unless the app works with several
+// clusters.
 func (a *App) fleetRole(name string) (role, health string) {
-	if !a.multiCluster() {
-		return "", ""
-	}
-	if !slices.Contains(a.Config.FleetSelection().Contexts, name) {
+	if !a.memberOf(name) {
 		return "", ""
 	}
 	role = "member"
@@ -498,10 +504,7 @@ func (a *App) fleetView() *model.FleetView {
 	}
 	sel := a.Config.FleetSelection()
 	current := a.Config.ActiveContextName()
-	names := slices.Clone(sel.Contexts)
-	if i := slices.Index(names, current); i > 0 {
-		names = slices.Concat([]string{current}, slices.Delete(names, i, i+1))
-	}
+	names := currentFirst(sel.Contexts, current)
 
 	v := &model.FleetView{Name: sel.Name, Members: make([]model.FleetRef, 0, len(names))}
 	for _, n := range names {

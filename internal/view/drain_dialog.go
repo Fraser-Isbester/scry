@@ -32,7 +32,7 @@ func ShowDrain(view ResourceViewer, sels []string, opts dao.DrainOptions, okFn D
 		SetFieldBackgroundColor(styles.BgColor.Color())
 
 	f.AddInputField("GracePeriod:", strconv.Itoa(opts.GracePeriodSeconds), 0, nil, func(v string) {
-		a, err := asIntOpt(v)
+		a, err := strconv.Atoi(v)
 		if err != nil {
 			view.App().Flash().Err(err)
 			return
@@ -41,7 +41,7 @@ func ShowDrain(view ResourceViewer, sels []string, opts dao.DrainOptions, okFn D
 		opts.GracePeriodSeconds = a
 	})
 	f.AddInputField("Timeout:", opts.Timeout.String(), 0, nil, func(v string) {
-		a, err := asDurOpt(v)
+		a, err := time.ParseDuration(v)
 		if err != nil {
 			view.App().Flash().Err(err)
 			return
@@ -89,29 +89,8 @@ func ShowDrain(view ResourceViewer, sels []string, opts dao.DrainOptions, okFn D
 	view.App().SetFocus(pages.GetPrimitive(drainKey))
 }
 
-// DismissDrain dismiss the port forward dialog.
+// DismissDrain closes the drain dialog.
 func DismissDrain(v ResourceViewer, p *ui.Pages) {
 	p.RemovePage(drainKey)
 	v.App().SetFocus(p.CurrentPage().Item)
-}
-
-// ----------------------------------------------------------------------------
-// Helpers...
-
-func asDurOpt(v string) (time.Duration, error) {
-	d, err := time.ParseDuration(v)
-	if err != nil {
-		return 0, err
-	}
-
-	return d, nil
-}
-
-func asIntOpt(v string) (int, error) {
-	i, err := strconv.Atoi(v)
-	if err != nil {
-		return 0, err
-	}
-
-	return i, nil
 }

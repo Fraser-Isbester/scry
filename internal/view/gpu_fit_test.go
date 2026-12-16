@@ -67,17 +67,6 @@ func gpuTable(t *testing.T, g *GPU) *model1.TableData {
 	return data
 }
 
-func hidden(h model1.Header) []string {
-	var out []string
-	for i := range h {
-		if h[i].Hide {
-			out = append(out, h[i].Name)
-		}
-	}
-
-	return out
-}
-
 func TestFitColumnsOnTheFirstDraw(t *testing.T) {
 	g, _ := gpuView(t, gpuFleet(t), 6)
 
@@ -92,12 +81,12 @@ func TestFitColumnsOnTheFirstDraw(t *testing.T) {
 	} {
 		data := gpuTable(t, g)
 		fitColumns(data, tc.width, gpuDropOrder)
-		assert.Equal(t, tc.want, hidden(data.Header()), "width %d, before anything was drawn", tc.width)
+		assert.Equal(t, tc.want, hiddenNames(data.Header()), "width %d, before anything was drawn", tc.width)
 	}
 
 	t.Run("the screen it is drawn on tells the width", func(t *testing.T) {
 		data := gpuTable(t, g)
 		g.fit(data)
-		assert.Empty(t, hidden(data.Header()), "no draw yet: nothing is known of the screen")
+		assert.Empty(t, hiddenNames(data.Header()), "no draw yet: nothing is known of the screen")
 	})
 }

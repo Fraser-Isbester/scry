@@ -65,7 +65,7 @@ func (r *routeEnv) containersOf(t *testing.T, cluster string) *Browser {
 	t.Helper()
 
 	co := NewContainer(client.CoGVR)
-	co.SetContextFn(pinned(cluster, podCtx(r.app, "default/web", "")))
+	co.SetContextFn(pinned(cluster, podCtx("default/web", "")))
 	require.NoError(t, co.Init(r.ctx()))
 	b := browserOf(t, co)
 	loadRows(t, b, 1)
@@ -355,7 +355,7 @@ func (r *routeEnv) pinnedPods(t *testing.T, cluster string) *Browser {
 	t.Helper()
 
 	sel := labels.SelectorFromSet(map[string]string{"app": "api"})
-	v := podsViewFor(r.app, pathOf(cluster, "default/api"), sel, "")
+	v := podsViewFor(pathOf(cluster, "default/api"), sel, "")
 	require.NoError(t, v.Init(r.ctx()))
 	b := browserOf(t, v)
 	loadRows(t, b, 1)

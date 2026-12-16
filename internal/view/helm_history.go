@@ -33,7 +33,6 @@ func NewHistory(gvr *client.GVR) ResourceViewer {
 	h.GetTable().SetBorderFocusColor(tcell.ColorMediumSpringGreen)
 	h.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorMediumSpringGreen).Attributes(tcell.AttrNone))
 	h.AddBindKeysFn(h.bindKeys)
-	h.SetContextFn(h.HistoryContext)
 	h.GetTable().SetEnterFn(h.getValsCmd)
 
 	return &h
@@ -47,10 +46,6 @@ func (h *History) Init(ctx context.Context) error {
 	h.GetTable().SetSortCol("REVISION", false)
 
 	return nil
-}
-
-func (*History) HistoryContext(ctx context.Context) context.Context {
-	return ctx
 }
 
 func (h *History) bindKeys(aa *ui.KeyActions) {
@@ -113,14 +108,14 @@ func (h *History) rollbackCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	h.Stop()
 	defer h.Start()
-	msg := fmt.Sprintf("RollingBack chart [yellow::b]%s[-::-] to release <[orangered::b]%s[-::-]>?", n, rev)
+	msg := fmt.Sprintf("Roll back chart [yellow::b]%s[-::-] to release <[orangered::b]%s[-::-]>?", n, rev)
 	dialog.ShowConfirmAck(h.App().App, h.App().Content.Pages, n, false, "Confirm Rollback", msg, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), r.Conn.Config().CallTimeout())
 		defer cancel()
 		if err := h.rollback(ctx, &r, client.FQN(ns, n), rev); err != nil {
 			h.App().Flash().Err(err)
 		} else {
-			h.App().Flash().Infof("Rollout restart in progress for char `%s...", n)
+			h.App().Flash().Infof("Rollback of chart %s in progress", n)
 		}
 	}, func() {})
 

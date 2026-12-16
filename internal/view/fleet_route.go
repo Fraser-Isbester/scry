@@ -273,12 +273,9 @@ func (a *App) mutate(action, path string) (rowRef, error) {
 
 // dangerousErr refuses a plugin that is flagged dangerous on a read-only row.
 func (a *App) dangerousErr(action, path string) error {
-	r, err := a.ref(path)
-	if err != nil {
-		return err
-	}
+	_, err := a.mutate(action, path)
 
-	return a.readOnlyErr(action, r.Context)
+	return err
 }
 
 // pathGroup is the paths of a selection that live on the same cluster.
