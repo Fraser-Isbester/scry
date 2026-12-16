@@ -21,23 +21,23 @@ import (
 	"k8s.io/client-go/dynamic/fake"
 )
 
-// keys collects the keys a subscription is told of.
-type keys struct {
-	mx sync.Mutex
-	kk []string
+// collector gathers what a subscription is told of, from any goroutine.
+type collector[T any] struct {
+	mx    sync.Mutex
+	items []T
 }
 
-func (k *keys) add(key string) {
-	k.mx.Lock()
-	k.kk = append(k.kk, key)
-	k.mx.Unlock()
+func (c *collector[T]) add(v T) {
+	c.mx.Lock()
+	c.items = append(c.items, v)
+	c.mx.Unlock()
 }
 
-func (k *keys) get() []string {
-	k.mx.Lock()
-	defer k.mx.Unlock()
+func (c *collector[T]) get() []T {
+	c.mx.Lock()
+	defer c.mx.Unlock()
 
-	return append([]string(nil), k.kk...)
+	return append([]T(nil), c.items...)
 }
 
 func replicaSet(ns, name, rv string) *unstructured.Unstructured {
@@ -54,11 +54,7 @@ func replicaSet(ns, name, rv string) *unstructured.Unstructured {
 func newRsFactory(t *testing.T, objs ...runtime.Object) (*Factory, dynamic.ResourceInterface) {
 	t.Helper()
 
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-		objs...,
-	)
+	dial := newRsDial(objs...)
 	f := NewFactory(dynConn{dial: dial})
 	f.Start("ns1")
 	t.Cleanup(f.Terminate)
@@ -68,7 +64,7 @@ func newRsFactory(t *testing.T, objs ...runtime.Object) (*Factory, dynamic.Resou
 
 func TestSubscribeAddUpdateDelete(t *testing.T) {
 	f, rs := newRsFactory(t)
-	var got keys
+	var got collector[string]
 	cancel, err := f.Subscribe(client.RsGVR, "ns1", got.add)
 	require.NoError(t, err)
 	defer cancel()
@@ -93,7 +89,7 @@ func TestSubscribeReportsWhatTheInformerHolds(t *testing.T) {
 	_, err := f.List(client.RsGVR, "ns1", true, labels.Everything())
 	require.NoError(t, err)
 
-	var got keys
+	var got collector[string]
 	cancel, err := f.Subscribe(client.RsGVR, "ns1", got.add)
 	require.NoError(t, err)
 	defer cancel()
@@ -102,7 +98,7 @@ func TestSubscribeReportsWhatTheInformerHolds(t *testing.T) {
 
 func TestSubscribeCancelRemovesHandler(t *testing.T) {
 	f, rs := newRsFactory(t)
-	var got keys
+	var got collector[string]
 	cancel, err := f.Subscribe(client.RsGVR, "ns1", got.add)
 	require.NoError(t, err)
 	assert.Equal(t, 1, f.Subscriptions())
@@ -168,7 +164,7 @@ func TestSubscribeEventsToClusterScopedObjects(t *testing.T) {
 	f.Start(client.BlankNamespace)
 	t.Cleanup(f.Terminate)
 
-	var got eventCollector
+	var got collector[ObjectEvent]
 	cancel, err := f.SubscribeEvents(client.NodeGVR, client.ClusterScope, got.add)
 	require.NoError(t, err)
 	defer cancel()

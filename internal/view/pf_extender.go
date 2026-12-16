@@ -284,12 +284,7 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 	}
 	ports := make(port.ContainerPortSpecs, 0, len(mm))
 	for co, pp := range mm {
-		for _, p := range pp {
-			if p.Protocol != v1.ProtocolTCP {
-				continue
-			}
-			ports = append(ports, port.NewPortSpec(co, p.Name, p.ContainerPort))
-		}
+		ports = append(ports, port.FromContainerPorts(co, pp)...)
 	}
 	if spec, ok := anns[port.BosunAutoPortForwardsKey]; ok {
 		pfs, err := port.ParsePFs(spec)
@@ -297,7 +292,7 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 			return err
 		}
 
-		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, ports, port.IsPortFree)
+		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, port.IsPortFree)
 		if err != nil {
 			return err
 		}

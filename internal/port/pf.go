@@ -34,7 +34,7 @@ type PFAnn struct {
 	containerPortNum string
 }
 
-func ParsePlainPF(ann string) (*PFAnn, error) {
+func parsePlainPF(ann string) (*PFAnn, error) {
 	if ann == "" {
 		return nil, fmt.Errorf("invalid annotation %q", ann)
 	}
@@ -55,15 +55,12 @@ func ParsePlainPF(ann string) (*PFAnn, error) {
 
 // ParsePF hydrate a portforward annotation from string.
 func ParsePF(ann string) (*PFAnn, error) {
-	if pf, err := ParsePlainPF(ann); err == nil {
+	if pf, err := parsePlainPF(ann); err == nil {
 		return pf, nil
 	}
 	var pf PFAnn
-	if mm := pfPlainRX.FindStringSubmatch(strings.TrimSpace(ann)); len(mm) == 3 {
-		pf.containerPortNum = mm[0]
-	}
 	r := pfRX.FindStringSubmatch(strings.TrimSpace(ann))
-	if len(r) < 4 {
+	if r == nil {
 		return &pf, fmt.Errorf("invalid port-forward specification %s", ann)
 	}
 	pf.Container = r[1]
@@ -72,8 +69,8 @@ func ParsePF(ann string) (*PFAnn, error) {
 		pf.ContainerPort = intstr.Parse(pf.LocalPort)
 	}
 
-	// Testing only!
-	if len(r) == 5 && r[4] != "" {
+	// The optional /<port> suffix pins the container port number.
+	if r[4] != "" {
 		pf.containerPortNum = r[4]
 	}
 	if pf.LocalPort == "" {
