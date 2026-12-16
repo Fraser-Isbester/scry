@@ -88,8 +88,14 @@ func (g *guarded) newChange(ctx context.Context, c agent.ToolCall) *change {
 
 	return &change{
 		ctx: ctx, r: r, rec: rec, start: rec.At, external: true, mode: mode, since: since,
-		check: func() error { return nil },
-		run:   func(ctx context.Context, _ *plan) agent.ToolResult { return g.run(ctx, c, rec) },
+		check: func() error {
+			if rec.Mutating && !r.spend() {
+				return r.overBudget()
+			}
+
+			return nil
+		},
+		run: func(ctx context.Context, _ *plan) agent.ToolResult { return g.run(ctx, c, rec) },
 	}
 }
 

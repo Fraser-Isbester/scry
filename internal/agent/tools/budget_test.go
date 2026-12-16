@@ -13,6 +13,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestChangesOfOtherServersUseUpTheBudget(t *testing.T) {
+	e := modeEnv(t, agent.ModeSafety, nil, func(o *tools.Options) { o.MaxWrites = 1 })
+	files := e.reg.Guard("files", tools.ConfirmAlways, serverTools("content"))
+	call := func(tool string) agent.ToolResult {
+		return files.Call(context.Background(), stepCall("1", tool, map[string]any{}))
+	}
+	assert.False(t, call("read").IsError)
+	assert.False(t, call("write").IsError)
+	res := call("write")
+	assert.True(t, res.IsError, res.Text)
+	assert.Contains(t, res.Text, "budget")
+	assert.True(t, e.call("scale", scaleEast).IsError, "there is one budget")
+	assert.False(t, call("read").IsError)
+}
+
 // The budget is of changes: a tool that only reads may ask, and costs nothing.
 func TestReadsThatAskAreNotInTheBudget(t *testing.T) {
 	read := func(e *env) agent.ToolSet { return e.reg.Guard("files", tools.ConfirmAlways, serverTools("content")) }
