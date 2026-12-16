@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 // JSON-RPC 2.0 error codes.
@@ -89,13 +90,7 @@ func newError(id json.RawMessage, code int, msg string) *message {
 }
 
 func supported(version string) bool {
-	for _, v := range protocolVersions {
-		if v == version {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(protocolVersions, version)
 }
 
 // Implementation names a client or a server.

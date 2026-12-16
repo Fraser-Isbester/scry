@@ -308,9 +308,7 @@ func TestKeyResolution(t *testing.T) {
 	for name, u := range uu {
 		t.Run(name, func(t *testing.T) {
 			if u.run != nil {
-				old := runCommand
-				runCommand = u.run
-				t.Cleanup(func() { runCommand = old })
+				withRunCommand(t, u.run)
 			}
 			if u.setEnv != "" {
 				t.Setenv(u.env, u.setEnv)
@@ -331,12 +329,10 @@ func TestKeyResolution(t *testing.T) {
 
 func TestKeyCommandRunsOnceWithoutShell(t *testing.T) {
 	var calls atomic.Int32
-	old := runCommand
-	runCommand = func(context.Context, []string) ([]byte, error) {
+	withRunCommand(t, func(context.Context, []string) ([]byte, error) {
 		calls.Add(1)
 		return []byte("k"), nil
-	}
-	t.Cleanup(func() { runCommand = old })
+	})
 
 	ks := &keySource{cfg: &config.Agent{APIKeyCommand: "pass show a"}}
 	for range 3 {
