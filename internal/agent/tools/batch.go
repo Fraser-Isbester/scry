@@ -165,11 +165,9 @@ func problemsOf(cc []*change) []string {
 	var out []string
 	first := map[string]int{}
 	for i, c := range cc {
-		if c.res != nil {
-			if c.res.IsError {
-				out = append(out, fmt.Sprintf("%d. %s: %s", i+1, c.where(), c.res.Text))
-				continue
-			}
+		if c.res != nil && c.res.IsError {
+			out = append(out, fmt.Sprintf("%d. %s: %s", i+1, c.where(), c.res.Text))
+			continue
 		}
 		for _, t := range c.targets {
 			key := c.cluster + "/" + t

@@ -89,15 +89,15 @@ func (*NavigateTools) Describe(c agent.ToolCall) agent.Action {
 // Call implements agent.ToolSet.
 func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {
 	if c.Name != toolNavigate {
-		return agent.ToolResult{CallID: c.ID, Text: fmt.Sprintf("unknown tool %q", c.Name), IsError: true}
+		return callError(c.ID, fmt.Sprintf("unknown tool %q", c.Name))
 	}
 	if n == nil || n.nav == nil {
-		return agent.ToolResult{CallID: c.ID, Text: "navigation is unavailable", IsError: true}
+		return callError(c.ID, "navigation is unavailable")
 	}
 	var a navArgs
 	if len(c.Args) > 0 {
 		if err := json.Unmarshal(c.Args, &a); err != nil {
-			return agent.ToolResult{CallID: c.ID, Text: fmt.Sprintf("invalid arguments: %v", err), IsError: true}
+			return callError(c.ID, fmt.Sprintf("invalid arguments: %v", err))
 		}
 	}
 	target := agent.NavTarget{
@@ -108,13 +108,13 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 		Filter:    strings.TrimSpace(a.Filter),
 	}
 	if target.View == "" {
-		return agent.ToolResult{CallID: c.ID, Text: "invalid arguments: view is required", IsError: true}
+		return callError(c.ID, "invalid arguments: view is required")
 	}
 
 	nctx, cancel := context.WithTimeout(ctx, viewTimeout)
 	defer cancel()
 	if err := n.nav.Navigate(nctx, &target); err != nil {
-		return agent.ToolResult{CallID: c.ID, Text: fmt.Sprintf("navigate_view failed: %v", err), IsError: true}
+		return callError(c.ID, fmt.Sprintf("navigate_view failed: %v", err))
 	}
 
 	var parts []string

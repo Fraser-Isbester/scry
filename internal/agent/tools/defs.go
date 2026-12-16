@@ -113,6 +113,22 @@ const (
 	colName     = "NAME"
 )
 
+// Verbs the audit log shows for tools that name no kubectl verb of their own.
+const (
+	verbClusters = "clusters"
+	verbView     = "view"
+	verbPatch    = "patch"
+)
+
+// What a cluster-spanning tool names when it was given no cluster, and the
+// labels of the two metrics tools.
+const (
+	scopeAll               = "all"
+	labelGPUSummary        = "gpu summary"
+	labelInferenceMetrics  = "inference metrics"
+	errClusterNotConnected = "cluster is not connected"
+)
+
 // Tool names.
 const (
 	toolListClusters     = "list_clusters"
@@ -140,8 +156,12 @@ const (
 	toolLabel            = "label_resource"
 	toolAnnotate         = "annotate_resource"
 	toolExec             = "exec"
-	namespacedHint       = "Namespace. Required for namespaced resources; ignored for cluster-scoped ones."
-	resourceHint         = "Resource type: plural, singular, short name or kind, such as pods, deploy, sts or Deployment. " +
+)
+
+// Hints and limits shared by several tools.
+const (
+	namespacedHint = "Namespace. Required for namespaced resources; ignored for cluster-scoped ones."
+	resourceHint   = "Resource type: plural, singular, short name or kind, such as pods, deploy, sts or Deployment. " +
 		"Use list_api_resources to see what the cluster serves."
 	maxLimit          = 500
 	defaultListLimit  = 100
@@ -150,6 +170,18 @@ const (
 	defaultExecSecond = 30
 	maxExecSecond     = 120
 )
+
+// scopeOf names the clusters a call is about, for the audit log.
+func scopeOf(a *args) string {
+	if a.Cluster != "" {
+		return a.Cluster
+	}
+	if len(a.Clusters) > 0 {
+		return strings.Join(a.Clusters, ", ")
+	}
+
+	return scopeAll
+}
 
 func withCluster(p props) props {
 	p[argCluster] = clusterProp
@@ -169,7 +201,7 @@ func readTools() []*tool {
 			desc: "List the clusters of this session: context name, alias, whether it is the current context, health, last error, whether it is read-only or writable, " +
 				"whether its changes are auto-approved, and the server version. Start here: every other tool needs a context name from this list.",
 			props:    props{},
-			describe: func(*args) (string, string) { return argClusters, "" },
+			describe: func(*args) (string, string) { return verbClusters, "" },
 			read:     readClusters,
 		},
 		{
@@ -393,13 +425,7 @@ func readTools() []*tool {
 				"onlyIssues": sBool("Only include topology domains and devices with hardware faults, stragglers, or zombie GPUs."),
 			},
 			describe: func(a *args) (string, string) {
-				if a.Cluster != "" {
-					return labelGPUSummary, a.Cluster
-				}
-				if len(a.Clusters) > 0 {
-					return labelGPUSummary, strings.Join(a.Clusters, ", ")
-				}
-				return labelGPUSummary, scopeAll
+				return labelGPUSummary, scopeOf(a)
 			},
 			read: readGPUSummary,
 		},
@@ -422,13 +448,7 @@ func readTools() []*tool {
 				if eng == "" {
 					eng = "auto"
 				}
-				if a.Cluster != "" {
-					return labelInferenceMetrics, eng + " on " + a.Cluster
-				}
-				if len(a.Clusters) > 0 {
-					return labelInferenceMetrics, eng + " on " + strings.Join(a.Clusters, ", ")
-				}
-				return labelInferenceMetrics, eng + " on all"
+				return labelInferenceMetrics, eng + " on " + scopeOf(a)
 			},
 			read: readInferenceMetrics,
 		},
@@ -437,7 +457,7 @@ func readTools() []*tool {
 			desc: "Say what the user is looking at in bosun: the resource view, namespace, filter, " +
 				"the selected row, marked rows, and any redacted visible excerpt (logs/YAML/describe).",
 			props:     props{},
-			describe:  func(*args) (string, string) { return argView, "" },
+			describe:  func(*args) (string, string) { return verbView, "" },
 			needsView: true,
 			read:      readView,
 		},
