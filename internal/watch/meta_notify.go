@@ -140,7 +140,7 @@ func (f *Factory) acquireMeta(ns string, gvr *client.GVR) (w *metaWatch, release
 			close(w.stop)
 			delete(f.metas, key)
 			f.cmx.Lock()
-			delete(f.counted, "meta:"+key)
+			delete(f.counted, w.inf)
 			f.cmx.Unlock()
 		}
 	}, nil

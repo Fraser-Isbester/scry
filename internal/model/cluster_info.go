@@ -989,9 +989,16 @@ func (c *ClusterInfo) refresh() {
 			c.mx.Unlock()
 		}
 	}
-	if data.State != fleet.Live && data.Fleet == nil {
-		data.State = fleet.Offline
-		data.Inbound = newInbound(0, false)
+	if data.Fleet == nil {
+		switch data.State {
+		case fleet.Live:
+		case fleet.Syncing:
+			// It answers, but silence from a cache still filling is not calm.
+			data.Inbound = newInbound(data.Inbound.Changes, false)
+		default:
+			data.State = fleet.Offline
+			data.Inbound = newInbound(0, false)
+		}
 	}
 	if data.Fleet != nil {
 		data.Nodes, data.Inbound = data.Fleet.Nodes, data.Fleet.Inbound

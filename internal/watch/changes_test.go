@@ -128,3 +128,25 @@ func waitSynced(t *testing.T, f *Factory) {
 		return err == nil && ok
 	}, 5*time.Second, 5*time.Millisecond)
 }
+
+// TestAStaleReadDoesNotCountAnInformerTwice: a read that still holds the
+// informer a termination stopped tells of it after its replacement was counted.
+func TestAStaleReadDoesNotCountAnInformerTwice(t *testing.T) {
+	f, rs := newRsFactory(t)
+	old, err := f.ForResource("ns1", client.RsGVR)
+	require.NoError(t, err)
+	f.Terminate()
+	f.Start("ns1")
+	waitSynced(t, f)
+
+	// The connection may list everywhere, so that is the informer ns1 reads.
+	f.countChanges(countKey(client.BlankNamespace, client.RsGVR), old.Informer())
+	_, err = f.ForResource("ns1", client.RsGVR)
+	require.NoError(t, err)
+
+	_, err = rs.Create(context.Background(), replicaSet("ns1", "a", "1"), metav1.CreateOptions{})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool { return f.Changes(10*time.Second) >= 1 }, 5*time.Second, 5*time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
+	assert.Equal(t, uint64(1), f.Changes(10*time.Second))
+}

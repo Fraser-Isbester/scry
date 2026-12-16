@@ -55,11 +55,11 @@ type Factory struct {
 	gen  atomic.Uint64
 	subs atomic.Int64
 	// meter counts the changes the informers see, see Changes. counted holds
-	// the informers it was asked to count, under cmx, so that each is counted
+	// the informers it was asked to count and their keys, under cmx, so that each is counted
 	// once. now is the clock, nil for the time.
 	meter   changeMeter
 	cmx     sync.Mutex
-	counted map[string]cache.SharedIndexInformer
+	counted map[cache.SharedIndexInformer]string
 	now     func() time.Time
 }
 

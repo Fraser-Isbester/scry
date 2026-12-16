@@ -71,17 +71,19 @@ func (f *Factory) clock() time.Time {
 
 // countChanges has the meter told of every change the informer sees, once:
 // asking again for the same informer does nothing, and a new one under the
-// same key (made after the old was stopped) is counted anew.
+// same key (made after the old was stopped) is counted anew. Informers are told
+// apart by themselves and not by the key: a read that still holds the stopped
+// one must not displace its replacement, which would then be counted twice.
 func (f *Factory) countChanges(key string, inf cache.SharedIndexInformer) {
 	f.cmx.Lock()
-	if f.counted[key] == inf {
+	if _, ok := f.counted[inf]; ok {
 		f.cmx.Unlock()
 		return
 	}
 	if f.counted == nil {
-		f.counted = make(map[string]cache.SharedIndexInformer)
+		f.counted = make(map[cache.SharedIndexInformer]string)
 	}
-	f.counted[key] = inf
+	f.counted[inf] = key
 	f.cmx.Unlock()
 
 	_, err := inf.AddEventHandler(cache.ResourceEventHandlerDetailedFuncs{
@@ -99,9 +101,7 @@ func (f *Factory) countChanges(key string, inf cache.SharedIndexInformer) {
 	})
 	if err != nil {
 		f.cmx.Lock()
-		if f.counted[key] == inf {
-			delete(f.counted, key)
-		}
+		delete(f.counted, inf)
 		f.cmx.Unlock()
 	}
 }
@@ -110,9 +110,9 @@ func (f *Factory) countChanges(key string, inf cache.SharedIndexInformer) {
 func (f *Factory) forgetCounted(ns string) {
 	f.cmx.Lock()
 	defer f.cmx.Unlock()
-	for k := range f.counted {
+	for inf, k := range f.counted {
 		if len(k) > len(ns) && k[:len(ns)+1] == ns+"|" {
-			delete(f.counted, k)
+			delete(f.counted, inf)
 		}
 	}
 }

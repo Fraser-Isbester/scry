@@ -9,10 +9,13 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/version"
+	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 
 func readiness(name, status string) runtime.Object {
@@ -110,4 +113,50 @@ func TestClusterNodesReadUnderAReplacedCacheIsNotTheCount(t *testing.T) {
 	n, err = model.NewCluster(f).Nodes(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, model.NodeCount{Ready: 1, Total: 1}, n)
+}
+
+// connected is a connection that answers.
+type connected struct{ allowAll }
+
+func (connected) ConnectionOK() bool { return true }
+
+func (connected) Config() *client.Config {
+	return client.NewConfig(genericclioptions.NewConfigFlags(false))
+}
+
+func (connected) HasMetrics() bool { return false }
+
+func (connected) ServerVersion() (*version.Info, error) {
+	return &version.Info{GitVersion: "v1.30.1"}, nil
+}
+
+type connectedFactory struct{ fillingFactory }
+
+func (*connectedFactory) Client() client.Connection {
+	return connected{allowAll{client.NewTestAPIClient()}}
+}
+
+// lastMeta keeps what the listeners of the cluster were last told.
+type lastMeta struct{ meta *model.ClusterMeta }
+
+func (l *lastMeta) ClusterInfoChanged(_, m *model.ClusterMeta) { l.meta = m }
+func (l *lastMeta) ClusterInfoUpdated(m *model.ClusterMeta)    { l.meta = m }
+
+func TestASingleClusterWhoseNodesFillIsSyncingNotOffline(t *testing.T) {
+	f := &connectedFactory{fillingFactory{
+		allowedFactory: allowedFactory{nodedFactory{nodes: []runtime.Object{readiness("a", "True")}}},
+	}}
+	var told lastMeta
+	c := model.NewClusterInfo(f, "v1.0.0", nil)
+	c.AddListener(&told)
+
+	c.Refresh()
+	require.NotNil(t, told.meta)
+	assert.Equal(t, fleet.Syncing, told.meta.State)
+	assert.Equal(t, model.InboundStale, told.meta.Inbound.State, "still filling is not calm")
+
+	f.synced = true
+	c.Refresh()
+	assert.Equal(t, fleet.Live, told.meta.State)
+	assert.Equal(t, model.InboundQuiet, told.meta.Inbound.State)
 }
