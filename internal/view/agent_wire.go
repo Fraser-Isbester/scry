@@ -667,6 +667,7 @@ func (a *App) newAgentHost() *agentHost {
 	h.cycleMode = func() { a.agentSetMode(a.agentMode.Next()) }
 	h.newSession = a.newAgentSession
 	h.slash = a.agentSlashCmd
+	h.slashCmds = agentSlashSpecs()
 	h.watchCount = func() int {
 		if a.agentWatch == nil {
 			return 0
@@ -769,11 +770,98 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 }
 
 const (
-	cmdPerms        = "perms"
-	cmdModel        = "model"
-	agentSlashUsage = "slash commands: /new, /model [id], /use [provider], /mode [safety|auto|skip], /auto [on|off], " +
-		"/trust <ctx>, /untrust <ctx|all>, /perms, /prom <query>, /watches"
+	cmdPerms = "perms"
+	cmdModel = "model"
 )
+
+// agentSlash is a slash command of the agent panel. The dispatcher, the usage
+// and the hints shown while typing all read agentSlashCmds, so a command cannot
+// be added without its hint.
+type agentSlash struct {
+	slashSpec
+	run func(a *App, rest string)
+}
+
+// agentSlashCmds is built on each call rather than held in a var: its entries
+// reach agentSlashCmd again, which Go refuses as an initialization cycle.
+func agentSlashCmds() []agentSlash {
+	return []agentSlash{
+		{slashSpec{"new", "", "start a new conversation"}, func(a *App, _ string) { a.newAgentSession() }},
+		{slashSpec{cmdModel, "[id]", "pick a model, or switch to one"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentPickModel()
+				return
+			}
+			a.agentModel(rest)
+		}},
+		{slashSpec{"use", "[provider]", "pick the provider to talk to"}, func(a *App, rest string) {
+			want := "?"
+			if rest != "" {
+				want = rest
+			}
+			a.showAgent(true)
+			a.findAgent(want)
+		}},
+		{slashSpec{cmdMode, "[safety|auto|skip]", "show or set when changes ask first"}, func(a *App, rest string) {
+			if !a.agentModeCmd(rest) {
+				a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|skip]")
+			}
+		}},
+		{slashSpec{clipboardModeAuto, "[on|off]", "switch between auto and safety mode"}, func(a *App, rest string) {
+			if !a.agentAutoCmd(strings.ToLower(rest)) {
+				a.agentFlash(model.FlashErr, "usage: /auto [on|off]")
+			}
+		}},
+		{slashSpec{"trust", "<ctx>", "let changes to a context go without asking"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentFlash(model.FlashErr, "usage: /trust <context>")
+				return
+			}
+			a.agentTrust(rest, true)
+		}},
+		{slashSpec{"untrust", "<ctx|all>", "ask again before changes to a context"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentFlash(model.FlashErr, "usage: /untrust <context|all>")
+				return
+			}
+			a.agentTrust(rest, false)
+		}},
+		{slashSpec{cmdPerms, "", "show what the agent may change, and check access"}, func(a *App, _ string) { a.agentPermsCmd() }},
+		{slashSpec{"prom", "<query>", "run a PromQL query and summarize it"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentFlash(model.FlashErr, "usage: /prom <promql-query>")
+				return
+			}
+			if a.agentPanel == nil || a.agentPanel.Conversation() == nil {
+				a.agentFlash(model.FlashErr, "agent: no active conversation")
+				return
+			}
+			a.agentPanel.submit("Run this PromQL query and summarize the results: " + rest)
+		}},
+		{slashSpec{"watches", "", "list the active watches"}, func(a *App, _ string) { a.agentWatchesCmd() }},
+		{slashSpec{"help", "", "list the slash commands"}, func(a *App, _ string) { a.agentFlash(model.FlashInfo, agentSlashUsage()) }},
+	}
+}
+
+// agentSlashSpecs returns what the input needs to hint the slash commands.
+func agentSlashSpecs() []slashSpec {
+	cc := agentSlashCmds()
+	ss := make([]slashSpec, 0, len(cc))
+	for _, c := range cc {
+		ss = append(ss, c.slashSpec)
+	}
+
+	return ss
+}
+
+func agentSlashUsage() string {
+	ff := make([]string, 0, len(agentSlashCmds()))
+	for _, s := range agentSlashSpecs() {
+		ff = append(ff, s.form())
+	}
+
+	return "slash commands: " + strings.Join(ff, ", ")
+}
 
 // agentSlashCmd handles slash commands typed directly into the agent panel input.
 func (a *App) agentSlashCmd(line string) bool {
@@ -783,62 +871,14 @@ func (a *App) agentSlashCmd(line string) bool {
 	}
 	cmdName := strings.ToLower(strings.TrimPrefix(fields[0], "/"))
 	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), fields[0]))
+	for _, c := range agentSlashCmds() {
+		if c.name == cmdName {
+			c.run(a, rest)
 
-	switch cmdName {
-	case "new":
-		a.newAgentSession()
-	case cmdModel:
-		if rest == "" {
-			a.agentPickModel()
 			return true
 		}
-		a.agentModel(rest)
-	case "use":
-		want := "?"
-		if rest != "" {
-			want = rest
-		}
-		a.showAgent(true)
-		a.findAgent(want)
-	case clipboardModeAuto:
-		if !a.agentAutoCmd(strings.ToLower(rest)) {
-			a.agentFlash(model.FlashErr, "usage: /auto [on|off]")
-		}
-	case cmdMode:
-		if !a.agentModeCmd(rest) {
-			a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|skip]")
-		}
-	case "trust":
-		if rest == "" {
-			a.agentFlash(model.FlashErr, "usage: /trust <context>")
-			return true
-		}
-		a.agentTrust(rest, true)
-	case "untrust":
-		if rest == "" {
-			a.agentFlash(model.FlashErr, "usage: /untrust <context|all>")
-			return true
-		}
-		a.agentTrust(rest, false)
-	case cmdPerms:
-		a.agentPermsCmd()
-	case "prom":
-		if rest == "" {
-			a.agentFlash(model.FlashErr, "usage: /prom <promql-query>")
-			return true
-		}
-		if a.agentPanel == nil || a.agentPanel.Conversation() == nil {
-			a.agentFlash(model.FlashErr, "agent: no active conversation")
-			return true
-		}
-		a.agentPanel.submit("Run this PromQL query and summarize the results: " + rest)
-	case "watches":
-		a.agentWatchesCmd()
-	case "help":
-		a.agentFlash(model.FlashInfo, agentSlashUsage)
-	default:
-		a.agentFlash(model.FlashErr, "unknown slash command: /"+cmdName+" — "+agentSlashUsage)
 	}
+	a.agentFlash(model.FlashErr, "unknown slash command: /"+cmdName+" — "+agentSlashUsage())
 
 	return true
 }
