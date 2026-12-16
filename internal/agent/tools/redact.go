@@ -218,8 +218,10 @@ func scrubValues(v any) {
 		}
 	case []any:
 		for i, e := range t {
-			if s, ok := e.(string); ok && looksLikeKubeconfig(s) {
-				t[i] = fmt.Sprintf(redactedKubecfg, len(s))
+			if s, ok := e.(string); ok {
+				if r, ok := redactCredentialString(s); ok {
+					t[i] = r
+				}
 				continue
 			}
 			scrubValues(e)

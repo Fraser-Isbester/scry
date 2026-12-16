@@ -91,7 +91,7 @@ type Meta struct {
 	// CRD in a group named like a built-in one carries no crd category.
 	crdsKnown bool
 	mx        sync.RWMutex
-	loadMx sync.Mutex // serializes loads, which are not safe on a shared discovery cache.
+	loadMx    sync.Mutex // serializes loads, which are not safe on a shared discovery cache.
 }
 
 // NewMeta returns a resource meta.
