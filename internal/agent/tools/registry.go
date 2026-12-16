@@ -43,9 +43,8 @@ const (
 	// DefaultMaxWrites is the default write budget of a session without a user at the keyboard.
 	DefaultMaxWrites = 25
 
-	maxApprovalDetail = 16 * 1024
-	maxManifests      = 20
-	maxAuditError     = 300
+	maxManifests  = 20
+	maxAuditError = 300
 )
 
 // Executor runs a command in a container, without a shell.
