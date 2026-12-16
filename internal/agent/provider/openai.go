@@ -19,7 +19,12 @@ import (
 const (
 	oaiDone         = "[DONE]"
 	maxCompletionKW = "max_completion_tokens"
+	geminiHost      = "generativelanguage.googleapis.com"
 )
+
+// skipThoughtSignature tells Gemini 3+ to accept a tool call from another model
+// that has no thought_signature of its own.
+var skipThoughtSignature = json.RawMessage(`{"google":{"thought_signature":"skip_thought_signature_validator"}}`)
 
 // openai speaks the Chat Completions API.
 type openai struct {
@@ -71,6 +76,14 @@ type oaiToolCall struct {
 	} `json:"function"`
 }
 
+// isGemini reports whether this provider talks to a Gemini model over OpenAI
+// Chat Completions compatibility (Google AI Studio, Vertex AI, or a gateway).
+func (o *openai) isGemini() bool {
+	return o.cfg.Vertex != nil ||
+		strings.EqualFold(o.host, geminiHost) ||
+		strings.HasPrefix(strings.TrimPrefix(o.cfg.Model, "google/"), "gemini-")
+}
+
 func (o *openai) body(r *agent.Request) ([]byte, error) {
 	req := oaiRequest{Model: o.cfg.Model, Stream: true}
 	if o.cfg.Vertex != nil && !strings.Contains(req.Model, "/") {
@@ -89,8 +102,9 @@ func (o *openai) body(r *agent.Request) ([]byte, error) {
 	if r.System != "" {
 		req.Messages = append(req.Messages, oaiMessage{Role: "system", Content: r.System})
 	}
+	gemini := o.isGemini()
 	for i := range r.Messages {
-		req.Messages = append(req.Messages, oaiMessagesOf(&r.Messages[i])...)
+		req.Messages = append(req.Messages, oaiMessagesOf(&r.Messages[i], gemini)...)
 	}
 	for i := range r.Tools {
 		t := &r.Tools[i]
@@ -107,7 +121,7 @@ func (o *openai) body(r *agent.Request) ([]byte, error) {
 
 // oaiMessagesOf maps a message: tool results become messages of their own,
 // ahead of any text of the same user message.
-func oaiMessagesOf(m *agent.Message) []oaiMessage {
+func oaiMessagesOf(m *agent.Message, isGemini bool) []oaiMessage {
 	var (
 		out   []oaiMessage
 		text  []string
@@ -140,6 +154,9 @@ func oaiMessagesOf(m *agent.Message) []oaiMessage {
 	joined := strings.Join(text, "\n")
 	switch {
 	case m.Role == agent.RoleAssistant:
+		if isGemini && len(calls) > 0 && !hasExtraContent(calls) {
+			calls[0].ExtraContent = skipThoughtSignature
+		}
 		am := oaiMessage{Role: "assistant", ToolCalls: calls}
 		if joined != "" {
 			am.Content = joined
@@ -361,6 +378,16 @@ func (s *oaiStream) done() []agent.StreamEvent {
 func hasToolUse(m *agent.Message) bool {
 	for i := range m.Blocks {
 		if m.Blocks[i].Kind == agent.BlockToolUse {
+			return true
+		}
+	}
+
+	return false
+}
+
+func hasExtraContent(calls []oaiToolCall) bool {
+	for i := range calls {
+		if len(calls[i].ExtraContent) > 0 {
 			return true
 		}
 	}

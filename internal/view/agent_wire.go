@@ -46,6 +46,7 @@ type agentSession struct {
 	ID        string
 	Title     string
 	Status    string
+	Config    *config.Agent
 	Conv      agent.Conversation
 	Panel     *agentPanel
 	Cancel    context.CancelFunc
@@ -362,6 +363,7 @@ func (a *App) createAgentSession() bool {
 	host := a.newAgentHost()
 	var conv agent.Conversation
 	var cancel context.CancelFunc
+	var sessCfg *config.Agent
 	switch cfg, err := a.agentConfig(); {
 	case err != nil:
 		host.problem = err.Error()
@@ -369,6 +371,7 @@ func (a *App) createAgentSession() bool {
 		host.status = "Looking for model credentials…"
 		a.findAgent("")
 	default:
+		sessCfg = cfg
 		ctx, cxl := context.WithCancel(context.Background())
 		wm := a.ensureWatchManager()
 		deps := a.agentDeps()
@@ -405,6 +408,7 @@ func (a *App) createAgentSession() bool {
 		ID:        id,
 		Title:     title,
 		Status:    status,
+		Config:    sessCfg,
 		Conv:      conv,
 		Panel:     p,
 		Cancel:    cancel,
@@ -1302,9 +1306,30 @@ func (a *App) agentUse(c *discover.Candidate, retry bool) {
 	}()
 }
 
-// agentModel switches the model of the session, for a new conversation.
+// activeAgentSession returns the active session, or nil if none is active.
+func (a *App) activeAgentSession() *agentSession {
+	for _, s := range a.agentSessions {
+		if s.ID == a.activeSessionID {
+			return s
+		}
+	}
+
+	return nil
+}
+
+// agentModel switches the model of the active session and sets the default for
+// new sessions.
 func (a *App) agentModel(id string) {
-	cfg, err := a.agentConfig()
+	var (
+		cfg *config.Agent
+		err error
+	)
+	if sess := a.activeAgentSession(); sess != nil && sess.Config != nil {
+		c := *sess.Config
+		cfg = &c
+	} else {
+		cfg, err = a.agentConfig()
+	}
 	if cfg == nil && a.agentFailed != nil {
 		c := *a.agentFailed
 		cfg, err = &c, nil
@@ -1318,7 +1343,10 @@ func (a *App) agentModel(id string) {
 	a.agentStart(cfg, id)
 }
 
-// agentStart validates a configuration and starts a new conversation with it.
+// agentStart validates a configuration and switches the active session to it
+// in place, or opens a conversation if the active session has none.
+// Other sessions and watches carry on untouched, and the chosen model becomes
+// the default for new sessions.
 // refused are the models that would have been used if there was access to them.
 func (a *App) agentStart(cfg *config.Agent, label string, refused ...string) {
 	a.agentPick++
@@ -1328,12 +1356,37 @@ func (a *App) agentStart(cfg *config.Agent, label string, refused ...string) {
 
 		return
 	}
-	a.agentCfg, a.agentFailed = c, nil
-	a.closeAgent()
-	a.showAgent(true)
 	msg := "agent: " + label + " · " + c.Model
 	if len(refused) > 0 {
 		msg += " (no access to " + strings.Join(refused, ", ") + ")"
+	}
+	if sess := a.activeAgentSession(); sess != nil && sess.Conv != nil {
+		if err := sess.Conv.SetModel(agent.ModelOptions{Config: c, LightModel: a.agentLightModel(c)}); err != nil {
+			a.agentProblem(err.Error(), "Pick another model with :agent use.")
+
+			return
+		}
+		a.agentCfg, a.agentFailed = c, nil
+		sess.Config = c
+		if sess.Conv.Busy() {
+			msg += " (after this reply)"
+		}
+		a.agentFlash(model.FlashInfo, msg)
+
+		return
+	}
+	prevCfg := a.agentCfg
+	a.agentCfg, a.agentFailed = c, nil
+	if sess := a.activeAgentSession(); sess != nil && sess.Conv == nil {
+		_ = a.closeAgentSession(sess.ID)
+	}
+	a.showAgent(true)
+	if a.agentPanel == nil || a.agentPanel.Conversation() == nil {
+		if prevCfg != nil {
+			a.agentCfg = prevCfg
+		}
+
+		return
 	}
 	a.agentFlash(model.FlashInfo, msg)
 }

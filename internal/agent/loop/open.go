@@ -93,6 +93,7 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 	}
 	conv = New(&Options{
 		Provider:      prov,
+		NewProvider:   func(c *config.Agent) (agent.Provider, error) { return provider.New(c, nil) },
 		Tools:         set,
 		Auto:          reg,
 		System:        SystemPrompt(cfg.SystemPrompt),
@@ -103,6 +104,7 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		Info:          agent.Info{Provider: prov.Name(), Model: prov.Model(), Endpoint: endpoint, WritesEnabled: writes},
 		Servers:       ext.info,
 		OnAuto:        lm.warm,
+		OnSwitch:      lm.switchTo,
 		OnClose: func() error {
 			lm.close()
 			ext.close()

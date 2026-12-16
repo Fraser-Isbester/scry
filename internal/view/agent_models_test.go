@@ -167,8 +167,9 @@ func TestModelForcedLooksNothingUp(t *testing.T) {
 		return discover.Listing{}, nil
 	}
 	z.app.agentSlashCmd("/model some-id")
-	require.Len(t, z.got, 2)
-	assert.Equal(t, "some-id", z.got[1].Model)
+	assert.Equal(t, 1, z.opens, "switching in-place does not reopen")
+	assert.Equal(t, "some-id", z.app.agentCfg.Model)
+	assert.Equal(t, "some-id", z.app.agentPanel.Conversation().Info().Model)
 	assert.Equal(t, 1, z.finds)
 }
 
@@ -273,7 +274,8 @@ func TestAnotherProviderKeepsTheConfiguredLimits(t *testing.T) {
 			} else {
 				z.pump.run(t)
 			}
-			got := z.got[len(z.got)-1]
+			got := z.app.agentCfg
+			require.NotNil(t, got)
 			assert.Equal(t, config.AgentProviderAnthropic, got.Provider)
 			assert.Equal(t, "ANTHROPIC_API_KEY", got.APIKeyEnv)
 			assert.Equal(t, "https://api.anthropic.com", got.BaseURL)
@@ -297,20 +299,21 @@ func TestChosenModelWinsOverALateSearch(t *testing.T) {
 
 	z.app.agentSlashCmd("/use openai")
 	z.app.agentSlashCmd("/model mine")
-	require.Len(t, z.got, 2)
+	assert.Equal(t, "mine", z.app.agentCfg.Model)
 	z.pump.run(t) // found, too late
 	select {
 	case f := <-z.pump.ch:
 		f()
 	case <-time.After(50 * time.Millisecond):
 	}
-	require.Len(t, z.got, 2, "the late search starts nothing")
-	assert.Equal(t, "mine", z.app.agentCfg.Model)
+	assert.Equal(t, "mine", z.app.agentCfg.Model, "the late search starts nothing")
+	assert.Equal(t, "mine", z.app.agentPanel.Conversation().Info().Model)
 
 	z.app.agentSlashCmd("/use openai")
 	z.pump.run(t)
 	z.pump.run(t)
-	assert.Equal(t, config.AgentProviderOpenAI, z.got[len(z.got)-1].Provider, "a later search works")
+	assert.Equal(t, config.AgentProviderOpenAI, z.app.agentCfg.Provider, "a later search works")
+	assert.Equal(t, config.AgentProviderOpenAI, z.app.agentPanel.Conversation().Info().Provider)
 }
 
 func TestFailedSwitchIsSaidDuringAConversation(t *testing.T) {

@@ -188,8 +188,19 @@ type Conversation interface {
 	// call it: no tool can. Any mode but safety fails when writes are disabled.
 	// Reset leaves it as it is.
 	SetMode(m Mode) error
+	// SetModel switches the model used for future turns without resetting the
+	// conversation. If a turn is running, it finishes on the current model and
+	// the switch takes effect on the next turn. Only the host's user may call
+	// it: no tool can.
+	SetModel(opts ModelOptions) error
 	// Close ends the conversation and releases its resources.
 	Close() error
+}
+
+// ModelOptions configures a model switch on an existing conversation.
+type ModelOptions struct {
+	Config     *config.Agent
+	LightModel func(ctx context.Context) (string, error)
 }
 
 // ---------------------------------------------------------------- host side

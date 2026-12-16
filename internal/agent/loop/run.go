@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"regexp"
 	"strings"
 	"sync"
@@ -26,10 +27,13 @@ const (
 
 // turn is a run of the loop for one user message.
 type turn struct {
-	c      *Conversation
-	ctx    context.Context
-	gen    int
-	system string
+	c             *Conversation
+	ctx           context.Context
+	gen           int
+	prov          agent.Provider
+	maxTokens     int
+	contextBudget int
+	system        string
 	// specs are the tools of the turn. One that a server adds meanwhile waits
 	// for the next turn: the model's reasoning is bound to the list it was given.
 	specs []agent.ToolSpec
@@ -42,6 +46,10 @@ type turn struct {
 }
 
 func (c *Conversation) run(ctx context.Context, gen int, text string) {
+	c.mx.Lock()
+	prov, maxTokens, budget := c.o.Provider, c.o.MaxTokens, c.o.ContextBudget
+	c.mx.Unlock()
+
 	sys := c.o.System
 	if c.o.Context != nil {
 		if block := c.o.Context(ctx); block != "" {
@@ -52,7 +60,17 @@ func (c *Conversation) run(ctx context.Context, gen int, text string) {
 			}
 		}
 	}
-	t := &turn{c: c, ctx: ctx, gen: gen, system: sys, specs: c.o.Tools.Specs(), tools: map[string]int{}}
+	t := &turn{
+		c:             c,
+		ctx:           ctx,
+		gen:           gen,
+		prov:          prov,
+		maxTokens:     maxTokens,
+		contextBudget: budget,
+		system:        sys,
+		specs:         c.o.Tools.Specs(),
+		tools:         map[string]int{},
+	}
 
 	c.remember(gen, agent.Message{Role: agent.RoleUser, Blocks: []agent.Block{{Kind: agent.BlockText, Text: text}}})
 
@@ -80,15 +98,51 @@ func sanitizeError(err error) error {
 
 func (t *turn) end(stop agent.StopReason, err error) {
 	if err != nil {
-		slog.Warn("Agent turn failed", slogs.Provider, t.c.o.Provider.Name(), slogs.Error, agent.ErrorKind(err))
+		slog.Warn("Agent turn failed", slogs.Provider, t.prov.Name(), slogs.Error, agent.ErrorKind(err))
 		err = sanitizeError(err)
-		t.notice(agent.NoticeError, err.Error())
+		if msg, ok := contextOverflowNotice(t.prov.Model(), err); ok {
+			t.notice(agent.NoticeError, msg)
+		} else {
+			t.notice(agent.NoticeError, err.Error())
+		}
 		stop = agent.StopError
 	}
 	if stop == agent.StopCanceled {
 		t.notice(agent.NoticeInfo, "stopped")
 	}
 	t.c.emit(t.gen, &agent.Event{Kind: agent.EventTurnEnded, Stop: stop, Err: err, Usage: t.usage})
+	t.c.promotePendingModel()
+}
+
+// contextOverflowNotice turns a provider's context-window rejection into a clear
+// message naming the model and what the user can do. Bosun never switches models
+// on its own.
+func contextOverflowNotice(model string, err error) (string, bool) {
+	var pe *agent.ProviderError
+	if !errors.As(err, &pe) {
+		return "", false
+	}
+	if pe.Status != http.StatusBadRequest && pe.Status != http.StatusRequestEntityTooLarge {
+		return "", false
+	}
+	low := strings.ToLower(pe.Type + " " + pe.Message)
+	for _, needle := range []string{
+		"context_length_exceeded",
+		"maximum context length",
+		"prompt is too long",
+		"input is too long",
+		"exceeds the maximum",
+		"context window",
+		"too many tokens",
+		"token limit",
+	} {
+		if strings.Contains(low, needle) {
+			return fmt.Sprintf("This conversation does not fit %s (%s). "+
+				"Switch to a model with a larger context window (/model) or start a new chat (/new).", model, pe.Message), true
+		}
+	}
+
+	return "", false
 }
 
 func (t *turn) notice(level agent.NoticeLevel, text string) {
@@ -135,10 +189,10 @@ func (t *turn) finish(stop agent.StopReason) {
 func (t *turn) request() (agent.Message, agent.StopReason, error) {
 	c := t.c
 	c.mx.Lock()
-	hist := fit(c.history, fixedTokens(t.system, t.specs), c.o.ContextBudget)
+	hist := fit(c.history, fixedTokens(t.system, t.specs), t.contextBudget)
 	c.mx.Unlock()
 
-	s, err := c.o.Provider.Stream(t.ctx, agent.Request{System: t.system, Messages: hist, Tools: t.specs, MaxTokens: c.o.MaxTokens})
+	s, err := t.prov.Stream(t.ctx, agent.Request{System: t.system, Messages: hist, Tools: t.specs, MaxTokens: t.maxTokens})
 	if err != nil {
 		return agent.Message{}, agent.StopError, err
 	}
