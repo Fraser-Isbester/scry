@@ -49,6 +49,8 @@ Three lines, the same room for 1 cluster or 500:
 brew install fraser-isbester/tap/bosun
 ```
 
+This installs `bosun` along with a `bo` symlink alias.
+
 ### Release binaries
 
 Binaries are published as releases of [Fraser-Isbester/homebrew-tap](https://github.com/Fraser-Isbester/homebrew-tap/releases). Releases are tagged `bosun-<version>` (for example `bosun-v1.2.3`). Each one holds one archive per platform, named `bosun_<Os>_<arch>`, with `<Os>` one of `Linux`, `Darwin` or `Windows` and `<arch>` one of `amd64` or `arm64`: `bosun_Linux_amd64.tar.gz`, `bosun_Darwin_arm64.tar.gz`, and so on. Windows archives are `.zip`. A `checksums.sha256` file lists the checksums.
