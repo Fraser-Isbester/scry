@@ -70,6 +70,9 @@ type Options struct {
 	Batch bool
 	// Gatekeeper decides in auto mode. Nil asks the user about every change.
 	Gatekeeper Gatekeeper
+	// Said returns what the user typed, to tell whether a value that is hidden
+	// from the gatekeeper is one of theirs.
+	Said func() []string
 	// RevealSecrets shows the values of ordinary Secrets to the model.
 	// Credentials such as kubeconfigs and service account tokens stay redacted.
 	// It sends secrets to the model provider: use it knowingly.
@@ -210,6 +213,15 @@ func (r *Registry) Specs() []agent.ToolSpec {
 	}
 
 	return out
+}
+
+// said is what the user typed, if that is known.
+func (r *Registry) said() []string {
+	if r.o.Said == nil {
+		return nil
+	}
+
+	return r.o.Said()
 }
 
 // audited is how the audit log names what a call is about: without the

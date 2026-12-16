@@ -67,6 +67,10 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		Source:         d.Source,
 		OnTrust:        func() { conv.NotifyInfo() },
 		Batch:          true,
+		Said: func() []string {
+			said, _ := conv.Said()
+			return said
+		},
 		Gatekeeper: gatekeeper.New(&gatekeeper.Options{
 			Provider: lm.provider,
 			Said:     func() ([]string, bool) { return conv.Said() },

@@ -36,6 +36,15 @@ type Proposal struct {
 	Alias   string `json:"clusterAlias,omitempty"`
 	Summary string `json:"summary"`
 	Detail  string `json:"detail,omitempty"`
+	// Hidden are the new values that the detail does not show.
+	Hidden []HiddenValue `json:"hiddenValues,omitempty"`
+}
+
+// HiddenValue says about a value that may not be shown only whether the user
+// typed that very value.
+type HiddenValue struct {
+	Path  string `json:"path"`
+	Typed bool   `json:"typedByUser"`
 }
 
 // Verdict is what the gatekeeper thinks of a set of changes.
@@ -147,7 +156,7 @@ func (r *Registry) judge(ctx context.Context, live []*change) Verdict {
 		}
 		pp = append(pp, Proposal{
 			Tool: c.rec.Tool, Cluster: c.cluster, Alias: aliases[c.cluster],
-			Summary: scrubText(c.plan.summary), Detail: scrubText(detail),
+			Summary: scrubText(c.plan.summary), Detail: scrubText(detail), Hidden: c.plan.hidden,
 		})
 	}
 	v, err := r.o.Gatekeeper.Judge(ctx, pp)

@@ -117,3 +117,46 @@ func TestAutoModeEndToEnd(t *testing.T) {
 		})
 	}
 }
+
+// A value that the gatekeeper may not see is compared with what was typed.
+func TestTheGatekeeperLearnsThatASecretValueWasTyped(t *testing.T) {
+	for said, typed := range map[string]string{"set the db password to battery-staple2": "true", "set the db password to battery-staple3": "false"} {
+		c := fakecluster.New(t, fakecluster.Options{Name: "east"})
+		c.Add(fakecluster.NewObject("v1", "Secret", "default", "db"))
+		f := fleet.New(fakecluster.Config(t, fakecluster.Kubeconfig(t, c), "east"), fleet.Options{DialTimeout: 5 * time.Second})
+		t.Cleanup(f.Close)
+		require.NoError(t, f.Dial(context.Background(), "east"))
+		model := newModel(t,
+			anthropicToolUse("patch_resource", `{"cluster":"east","resource":"secrets","name":"db","namespace":"default","patch":"{\"stringData\":{\"password\":\"battery-staple2\"}}"}`),
+			anthropicText(`{"decision":"allow","reason":"asked for"}`),
+			anthropicDone,
+		)
+		t.Setenv("ANTHROPIC_API_KEY", "key-not-to-be-seen")
+		cfg := &config.Agent{ //nolint:gosec // the key is read from the environment, which the test sets.
+			Provider: config.AgentProviderAnthropic, Model: "test-model", BaseURL: model.srv.URL,
+			AuditLog: filepath.Join(t.TempDir(), "audit.log"), APIKeyEnv: "ANTHROPIC_API_KEY",
+		}
+		require.NoError(t, cfg.Validate())
+		conv, err := loop.Open(context.Background(), agent.Deps{
+			Config: cfg, Fleet: currentFleet{f, "east"}, ReadOnly: func(string) bool { return false }, Approver: agenttest.Always(agent.Deny), Source: "panel",
+		})
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = conv.Close() })
+		require.NoError(t, conv.SetMode(agent.ModeAuto))
+		ended := make(chan struct{})
+		conv.Subscribe(func(ev agent.Event) {
+			if ev.Kind == agent.EventTurnEnded {
+				close(ended)
+			}
+		})
+		require.NoError(t, conv.Submit(said))
+		select {
+		case <-ended:
+		case <-time.After(20 * time.Second):
+			t.Fatal("the turn did not end")
+		}
+		judged := model.request(t, 1)
+		assert.Contains(t, judged, `\"typedByUser\":`+typed, said)
+		assert.Equal(t, typed == "true", strings.Contains(judged, "battery-staple2"), "only in the user's own words")
+	}
+}

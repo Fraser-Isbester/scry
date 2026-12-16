@@ -39,6 +39,8 @@ type plan struct {
 	detail  string
 	// masked is the detail the gatekeeper is shown, if it is not the same.
 	masked string
+	// hidden are the new values that masked does not show.
+	hidden []HiddenValue
 	// targets are the objects changed, to tell two changes to one object.
 	targets []string
 	// noop, if set, says why there is nothing to change: no approval is asked.
@@ -279,6 +281,7 @@ func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt ty
 		summary: summary,
 		detail:  e.show(cc.r.o.RevealSecrets),
 		masked:  e.show(false),
+		hidden:  e.newHidden(obj, cc.r.said()),
 		targets: []string{k.key(cc.nsOf(k), name)},
 		noTrust: k.alwaysAsks(),
 		run: func(ctx context.Context) (string, error) {
@@ -517,6 +520,8 @@ func planApply(cc *callCtx) (*plan, error) {
 		masked  strings.Builder
 		changed int
 		asks    bool
+		hidden  []HiddenValue
+		said    = cc.r.said()
 		names   = make([]string, 0, len(items))
 		targets = make([]string, 0, len(items))
 	)
@@ -540,6 +545,7 @@ func planApply(cc *callCtx) (*plan, error) {
 			changed++
 			detail.WriteString(e.show(cc.r.o.RevealSecrets) + "\n")
 			masked.WriteString(e.show(false) + "\n")
+			hidden = append(hidden, e.newHidden(it.name, said)...)
 		}
 	}
 
@@ -548,6 +554,7 @@ func planApply(cc *callCtx) (*plan, error) {
 		summary: fmt.Sprintf("apply %s: %s", plural(len(items), "object"), strings.Join(names, ", ")),
 		detail:  strings.TrimRight(detail.String(), "\n"),
 		masked:  strings.TrimRight(masked.String(), "\n"),
+		hidden:  hidden,
 		targets: targets,
 		noTrust: asks,
 		run: func(ctx context.Context) (string, error) {
