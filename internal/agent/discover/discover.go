@@ -138,9 +138,7 @@ func (e *Env) claudeModel() string {
 func (e *Env) anthropic(ctx context.Context) (Candidate, bool) {
 	c := Candidate{ID: Anthropic, Label: "Anthropic"}
 	c.Config = config.Agent{Provider: config.AgentProviderAnthropic, Model: e.claudeModel()}
-	if _, u := e.env("ANTHROPIC_BASE_URL"); u != "" {
-		c.Config.BaseURL = u
-	}
+	_, c.Config.BaseURL = e.env("ANTHROPIC_BASE_URL")
 	switch {
 	case e.Getenv("ANTHROPIC_API_KEY") != "":
 		c.Via, c.Config.APIKeyEnv = "ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"
@@ -181,9 +179,7 @@ func (e *Env) openai() (Candidate, bool) {
 		APIKeyEnv:      "OPENAI_API_KEY",
 		MaxTokensParam: "max_completion_tokens",
 	}
-	if _, u := e.env("OPENAI_BASE_URL"); u != "" {
-		c.Config.BaseURL = u
-	}
+	_, c.Config.BaseURL = e.env("OPENAI_BASE_URL")
 	_, c.Config.Model = e.env("OPENAI_MODEL")
 
 	return c, true
