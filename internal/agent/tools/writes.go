@@ -253,22 +253,24 @@ func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt ty
 		return nil, fmt.Errorf("dry run: %w", err)
 	}
 	obj := kindName(k.meta.Kind, cc.nsOf(k), name)
-	diff := cc.r.diffObjects(live, after)
+	if _, err := heldTo(pt, body, live.GetResourceVersion()); err != nil {
+		return nil, err
+	}
 	p := &plan{
 		summary: summary,
-		detail:  diff,
-		masked:  maskedDiff(live, after),
+		detail:  showChange(live, after, cc.r.o.RevealSecrets),
+		masked:  showChange(live, after, false),
 		targets: []string{k.key(cc.nsOf(k), name)},
 		noTrust: k.alwaysAsks(),
 		run: func(ctx context.Context) (string, error) {
-			if _, err := ri.Patch(ctx, name, pt, body, metav1.PatchOptions{FieldManager: fieldManager}); err != nil {
+			if err := patchShown(ctx, ri, name, obj, live, pt, body, &metav1.PatchOptions{FieldManager: fieldManager}); err != nil {
 				return "", err
 			}
 
 			return "changed " + obj, nil
 		},
 	}
-	if diff == "" {
+	if sameContent(live, after) {
 		p.noop = obj + " already is as asked: nothing to change"
 	}
 
@@ -385,7 +387,20 @@ func planScale(cc *callCtx) (*plan, error) {
 		detail:  fmt.Sprintf("%s\nspec.replicas: %d → %d", obj, have, want),
 		targets: []string{k.key(cc.nsOf(k), name)},
 		run: func(ctx context.Context) (string, error) {
+			// As in recheck, the version seen by the dry run would not do.
+			now, err := ri.Get(ctx, name, metav1.GetOptions{}, "scale")
+			if err != nil {
+				return "", err
+			}
+			if n, _, _ := unstructured.NestedInt64(now.Object, "spec", "replicas"); n != have || now.GetUID() != sc.GetUID() {
+				return "", errChanged(obj)
+			}
+			sc.SetResourceVersion(now.GetResourceVersion())
 			if _, err := ri.Update(ctx, sc, metav1.UpdateOptions{FieldManager: fieldManager}, "scale"); err != nil {
+				if apierrors.IsConflict(err) {
+					return "", errChanged(obj)
+				}
+
 				return "", err
 			}
 
@@ -409,7 +424,8 @@ func planDelete(cc *callCtx) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	opts := metav1.DeleteOptions{GracePeriodSeconds: cc.a.GracePeriodSeconds}
+	uid := live.GetUID()
+	opts := metav1.DeleteOptions{GracePeriodSeconds: cc.a.GracePeriodSeconds, Preconditions: &metav1.Preconditions{UID: &uid}}
 	switch cc.a.Propagation {
 	case "foreground":
 		pp := metav1.DeletePropagationForeground
@@ -447,6 +463,10 @@ func planDelete(cc *callCtx) (*plan, error) {
 		noTrust: true,
 		run: func(ctx context.Context) (string, error) {
 			if err := ri.Delete(ctx, name, opts); err != nil {
+				if apierrors.IsConflict(err) {
+					return "", errChanged(obj)
+				}
+
 				return "", err
 			}
 
@@ -463,6 +483,8 @@ type applyItem struct {
 	body []byte
 	key  string
 	asks bool // see kubeResource.alwaysAsks
+	// shown is the object as it was planned on, nil if there was none.
+	shown *unstructured.Unstructured
 }
 
 func planApply(cc *callCtx) (*plan, error) {
@@ -479,7 +501,7 @@ func planApply(cc *callCtx) (*plan, error) {
 		names   = make([]string, 0, len(items))
 		targets = make([]string, 0, len(items))
 	)
-	for _, it := range items {
+	for i, it := range items {
 		names, targets = append(names, it.name), append(targets, it.key)
 		asks = asks || it.asks
 		live, err := it.ri.Get(cc.ctx, it.obj.GetName(), metav1.GetOptions{})
@@ -493,18 +515,16 @@ func planApply(cc *callCtx) (*plan, error) {
 		if err != nil {
 			return nil, fmt.Errorf("dry run of %s: %w", it.name, err)
 		}
-		diff := cc.r.diffObjects(live, after)
-		if diff != "" {
-			changed++
-		}
+		items[i].shown = live
 		fmt.Fprintf(&detail, "== %s ==\n", it.name)
 		fmt.Fprintf(&masked, "== %s ==\n", it.name)
-		if diff == "" {
+		if sameContent(live, after) {
 			detail.WriteString("no change\n")
 			masked.WriteString("no change\n")
 		} else {
-			detail.WriteString(diff + "\n")
-			masked.WriteString(maskedDiff(live, after) + "\n")
+			changed++
+			detail.WriteString(showChange(live, after, cc.r.o.RevealSecrets) + "\n")
+			masked.WriteString(showChange(live, after, false) + "\n")
 		}
 	}
 
@@ -516,9 +536,16 @@ func planApply(cc *callCtx) (*plan, error) {
 		targets: targets,
 		noTrust: asks,
 		run: func(ctx context.Context) (string, error) {
+			// All are looked at first, so as not to stop halfway for what can be seen now.
+			for _, it := range items {
+				if _, err := recheck(ctx, it.ri, it.obj.GetName(), it.name, it.shown); err != nil {
+					return "", err
+				}
+			}
 			var done []string
 			for i, it := range items {
-				if _, err := it.ri.Patch(ctx, it.obj.GetName(), types.ApplyPatchType, it.body, metav1.PatchOptions{FieldManager: fieldManager, Force: &force}); err != nil {
+				opts := &metav1.PatchOptions{FieldManager: fieldManager, Force: &force}
+				if err := patchShown(ctx, it.ri, it.obj.GetName(), it.name, it.shown, types.ApplyPatchType, it.body, opts); err != nil {
 					return "", fmt.Errorf("applied %d of %d objects, then %s failed: %w", i, len(items), it.name, err)
 				}
 				done = append(done, "applied "+it.name)
@@ -538,6 +565,7 @@ func planApply(cc *callCtx) (*plan, error) {
 func (cc *callCtx) manifestItems() ([]applyItem, error) {
 	dec := yaml.NewYAMLOrJSONDecoder(strings.NewReader(cc.a.Manifest), 4096)
 	var items []applyItem
+	seen := map[string]bool{}
 	for {
 		var doc map[string]any
 		if err := dec.Decode(&doc); err != nil {
@@ -579,6 +607,10 @@ func (cc *callCtx) manifestItems() ([]applyItem, error) {
 		if err != nil {
 			return nil, err
 		}
+		if seen[k.key(ns, o.GetName())] {
+			return nil, fmt.Errorf("%s is twice in the manifest: merge the two", kindName(o.GetKind(), ns, o.GetName()))
+		}
+		seen[k.key(ns, o.GetName())] = true
 		items = append(items, applyItem{obj: o, ri: ri, name: kindName(o.GetKind(), ns, o.GetName()), body: body, key: k.key(ns, o.GetName()), asks: k.alwaysAsks()})
 	}
 	if len(items) == 0 {

@@ -13,7 +13,7 @@ import (
 
 // noisyFields change on every write and say nothing about the change itself.
 var noisyFields = [][]string{
-	{keyMetadata, "resourceVersion"},
+	{keyMetadata, keyResourceVersion},
 	{keyMetadata, "generation"},
 	{keyMetadata, "uid"},
 	{keyMetadata, "creationTimestamp"},
@@ -26,12 +26,7 @@ var noisyFields = [][]string{
 func preview(o *unstructured.Unstructured, reveal bool) string {
 	c := o.DeepCopy()
 	redactObject(c, false, reveal)
-	for _, path := range noisyFields {
-		unstructured.RemoveNestedField(c.Object, path...)
-	}
-	if anns, found, _ := unstructured.NestedMap(c.Object, keyMetadata, "annotations"); found && len(anns) == 0 {
-		unstructured.RemoveNestedField(c.Object, keyMetadata, "annotations")
-	}
+	dropNoise(c)
 	raw, err := yaml.Marshal(c.Object)
 	if err != nil {
 		return ""
@@ -40,22 +35,8 @@ func preview(o *unstructured.Unstructured, reveal bool) string {
 	return scrubText(string(raw))
 }
 
-// diffObjects shows what a change does to an object. A nil live object is a
-// creation. The result is empty if nothing changes.
-func (r *Registry) diffObjects(live, after *unstructured.Unstructured) string {
-	return diffObjects(live, after, r.o.RevealSecrets)
-}
-
-// maskedDiff is diffObjects without the values of Secrets, whatever the
-// registry reveals.
-func maskedDiff(live, after *unstructured.Unstructured) string {
-	if d := diffObjects(live, after, false); d != "" {
-		return d
-	}
-
-	return "the values of a Secret change"
-}
-
+// diffObjects shows what a change does to an object, redacted. A nil live
+// object is a creation. See showChange for what redaction hides.
 func diffObjects(live, after *unstructured.Unstructured, reveal bool) string {
 	if after == nil {
 		return ""

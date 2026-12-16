@@ -129,3 +129,25 @@ model). `reason` holds the gatekeeper's reason, also when the user then decided.
 
 Fakes only: the fake clusters, a scripted provider, a local listing endpoint.
 The injection tests prove what the gatekeeper is sent, not how a model reacts.
+
+## What is shown is what changes
+
+A change is planned, shown, decided on, then made, and the cluster does not wait
+meanwhile. So:
+
+- Delete names the UID of the object shown.
+- Patch, label, annotate, restart and apply look at the object again right
+  before the write. It must have the same UID and the same content, but for the
+  status and the bookkeeping of the server. The write then names the version
+  just looked at, so the server refuses it if the object changed since.
+  The version of the dry run would not do: it changes with every update of the
+  status, and a Deployment could not be patched during a rollout.
+- Scale does the same with the replica count shown.
+- A refusal is a failure that says the object changed. It is not retried: the
+  model plans again, and the new plan is decided on again.
+
+Whether something changes is told from the real values, before redaction. Where
+the redacted diff shows nothing of a change, it names the field.
+
+The mode that decides is the strictest of those seen since the change was asked
+for. Each change is in the audit log before the next one runs.
