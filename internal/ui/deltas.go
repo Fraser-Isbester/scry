@@ -4,6 +4,7 @@
 package ui
 
 import (
+	"cmp"
 	"regexp"
 	"strconv"
 	"strings"
@@ -24,75 +25,61 @@ const (
 
 var percent = regexp.MustCompile(`\A(\d+)%\z`)
 
-func deltaNumb(o, n string) (string, bool) {
-	var delta string
+// direction tells how n moved from o.
+func direction[T cmp.Ordered](o, n T) string {
+	switch cmp.Compare(o, n) {
+	case -1:
+		return PlusSign
+	case 1:
+		return MinusSign
+	default:
+		return ""
+	}
+}
 
+func deltaNumb(o, n string) (string, bool) {
 	i, ok := numerical(o)
 	if !ok {
-		return delta, ok
+		return "", false
 	}
 
 	j, _ := numerical(n)
-	switch {
-	case i < j:
-		delta = PlusSign
-	case i > j:
-		delta = MinusSign
-	}
 
-	return delta, ok
+	return direction(i, j), true
 }
 
 func deltaPerc(o, n string) (string, bool) {
-	var delta string
 	i, ok := percentage(o)
 	if !ok {
-		return delta, ok
+		return "", false
 	}
 
 	j, _ := percentage(n)
-	switch {
-	case i < j:
-		delta = PlusSign
-	case i > j:
-		delta = MinusSign
-	}
 
-	return delta, ok
+	return direction(i, j), true
 }
 
 func deltaQty(o, n string) (string, bool) {
-	var delta string
 	q1, err := resource.ParseQuantity(o)
 	if err != nil {
-		return delta, false
+		return "", false
 	}
 
 	q2, _ := resource.ParseQuantity(n)
-	switch q1.Cmp(q2) {
-	case -1:
-		delta = PlusSign
-	case 1:
-		delta = MinusSign
-	}
-	return delta, true
+
+	// Cmp is already an ordering of q1 against q2, so compare it with zero.
+	return direction(q1.Cmp(q2), 0), true
 }
 
 func deltaDur(o, n string) (string, bool) {
-	var delta string
 	d1, err := time.ParseDuration(o)
 	if err != nil {
-		return delta, false
+		return "", false
 	}
 
 	d2, _ := time.ParseDuration(n)
-	switch {
-	case d2-d1 > 0:
-		delta = PlusSign
-	case d2-d1 < 0:
-		delta = MinusSign
-	}
-	return delta, true
+
+	return direction(d1, d2), true
 }
 
 // Deltas signals diffs between 2 strings.

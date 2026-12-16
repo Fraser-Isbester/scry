@@ -121,7 +121,6 @@ func TestLogoConcurrentUpdates(t *testing.T) {
 		func() { v.SetLogo("[red]\t\u754c\nsecond") },
 		func() { v.StylesChanged(styles) },
 		func() { v.Info("Bench"); v.Warn("warn"); v.Err("err"); v.Reset() },
-		func() { v.IsBenchmarking() },
 		func() { v.Draw(screen) },
 	} {
 		wg.Go(func() {

@@ -10,8 +10,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+// RestartFn applies a restart with the options picked in the dialog.
 type RestartFn func(*metav1.PatchOptions) bool
 
+// RestartDialogOpts configures the restart dialog.
 type RestartDialogOpts struct {
 	Title, Message string
 	FieldManager   string
@@ -19,6 +21,7 @@ type RestartDialogOpts struct {
 	Cancel         cancelFunc
 }
 
+// ShowRestart pops the restart dialog.
 func ShowRestart(styles *config.Dialog, pages *ui.Pages, opts *RestartDialogOpts) {
 	f := tview.NewForm()
 	f.SetItemPadding(0)

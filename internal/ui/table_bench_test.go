@@ -83,7 +83,6 @@ func (*benchModel) Refresh(context.Context) error                       { return
 func (*benchModel) ClusterWide() bool                                   { return true }
 func (*benchModel) GetNamespace() string                                { return client.NamespaceAll }
 func (*benchModel) SetNamespace(string)                                 {}
-func (*benchModel) ToggleToast()                                        {}
 func (*benchModel) AddListener(model.TableListener)                     {}
 func (*benchModel) RemoveListener(model.TableListener)                  {}
 func (*benchModel) Watch(context.Context) error                         { return nil }
