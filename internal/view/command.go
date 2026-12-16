@@ -291,7 +291,7 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 	case p.IsRBACCmd():
 		if cat, sub, ok := p.RBACArgs(); !ok {
 			c.app.Flash().Errf("Invalid command. Use `can [u|g|s]:xxx`")
-		} else if err := c.app.inject(NewPolicy(c.app, cat, sub), true); err != nil {
+		} else if err := c.app.inject(NewPolicy(cat, sub), true); err != nil {
 			c.app.Flash().Err(err)
 		}
 	case p.IsFlowCmd():

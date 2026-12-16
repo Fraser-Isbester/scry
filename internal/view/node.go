@@ -107,28 +107,26 @@ func (n *Node) drainCmd(evt *tcell.EventKey) *tcell.EventKey {
 func drainNode(v ResourceViewer, sels []string, opts dao.DrainOptions) {
 	v.Stop()
 	defer v.Start()
-	{
-		d := NewDetails(v.App(), "Drain Progress", "nodes", contentYAML)
-		if err := v.App().inject(d, false); err != nil {
-			v.App().Flash().Err(err)
-		}
-		_, errs := v.App().perRow("drain", sels, func(r rowRef, _ string) error {
-			res, err := dao.AccessorFor(r.Factory, v.GVR())
-			if err != nil {
-				return err
-			}
-			m, ok := res.(dao.NodeMaintainer)
-			if !ok {
-				return fmt.Errorf("expecting a maintainer for %q", v.GVR())
-			}
-
-			return m.Drain(r.Path, opts, d.GetWriter())
-		})
-		if len(errs) > 0 {
-			v.App().Flash().Errf("%s", joinErrs(errs))
-		}
-		v.Refresh()
+	d := NewDetails(v.App(), "Drain Progress", "nodes", contentYAML)
+	if err := v.App().inject(d, false); err != nil {
+		v.App().Flash().Err(err)
 	}
+	_, errs := v.App().perRow("drain", sels, func(r rowRef, _ string) error {
+		res, err := dao.AccessorFor(r.Factory, v.GVR())
+		if err != nil {
+			return err
+		}
+		m, ok := res.(dao.NodeMaintainer)
+		if !ok {
+			return fmt.Errorf("expecting a maintainer for %q", v.GVR())
+		}
+
+		return m.Drain(r.Path, opts, d.GetWriter())
+	})
+	if len(errs) > 0 {
+		v.App().Flash().Errf("%s", joinErrs(errs))
+	}
+	v.Refresh()
 }
 
 func (n *Node) toggleCordonCmd(cordon bool) func(evt *tcell.EventKey) *tcell.EventKey {
@@ -145,12 +143,11 @@ func (n *Node) toggleCordonCmd(cordon bool) func(evt *tcell.EventKey) *tcell.Eve
 			return nil
 		}
 
-		title, msg := "Confirm ", ""
-		if cordon {
-			title, msg = title+"Cordon", "Cordon "
-		} else {
-			title, msg = title+"Uncordon", "Uncordon "
+		verb := "Cordon"
+		if !cordon {
+			verb = "Uncordon"
 		}
+		title, msg := "Confirm "+verb, verb+" "
 		if len(sels) == 1 {
 			msg += n.App().displayPath(sels[0]) + "?"
 		} else {

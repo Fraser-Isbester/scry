@@ -169,8 +169,6 @@ func (p *Pod) coContext(ctx context.Context) context.Context {
 	})(ctx)
 }
 
-// Handlers...
-
 func (p *Pod) showNode(evt *tcell.EventKey) *tcell.EventKey {
 	path := p.GetTable().GetSelectedItem()
 	if path == "" {
@@ -375,7 +373,6 @@ func (p *Pod) transferCmd(*tcell.EventKey) *tcell.EventKey {
 		if args.CO != "" {
 			opts = append(opts, "-c="+args.CO)
 		}
-		opts = append(opts, fmt.Sprintf("--retries=%d", args.Retries))
 
 		cliOpts := shellOpts{
 			background: true,
@@ -417,9 +414,6 @@ func (p *Pod) transferCmd(*tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-// ----------------------------------------------------------------------------
-// Helpers...
-
 func containerShellIn(a *App, comp model.Component, path, co string) error {
 	if co != "" {
 		resumeShellIn(a, comp, path, co)
@@ -440,15 +434,22 @@ func containerShellIn(a *App, comp model.Component, path, co string) error {
 	}
 
 	cc := fetchContainers(&pod.ObjectMeta, &pod.Spec, false)
+
+	return pickContainer(a, cc, func(co string) { resumeShellIn(a, comp, path, co) })
+}
+
+// pickContainer resumes at once when there is a single container and asks
+// otherwise.
+func pickContainer(a *App, cc []string, resume func(co string)) error {
 	if len(cc) == 1 {
-		resumeShellIn(a, comp, path, cc[0])
+		resume(cc[0])
 		return nil
 	}
 
 	picker := NewPicker()
 	picker.populate(cc)
 	picker.SetSelectedFunc(func(_ int, co, _ string, _ rune) {
-		resumeShellIn(a, comp, path, co)
+		resume(co)
 	})
 
 	return a.inject(picker, false)
@@ -472,7 +473,10 @@ func resumeShellIn(a *App, c model.Component, path, co string) {
 // shellOptsFor returns what it takes to open a shell in the container of a pod
 // of any cluster.
 func shellOptsFor(ref *rowRef, co, platform string) *shellOpts {
-	args := computeShellArgs(ref.Path, co, ref.Conn.Config().Flags(), platform)
+	return podExecOpts(ref, co, computeShellArgs(ref.Path, co, ref.Conn.Config().Flags(), platform))
+}
+
+func podExecOpts(ref *rowRef, co string, args []string) *shellOpts {
 	c := color.New(color.BgGreen).Add(color.FgBlack).Add(color.Bold)
 
 	return &shellOpts{
@@ -512,20 +516,8 @@ func containerAttachIn(a *App, comp model.Component, path, co string) error {
 		return err
 	}
 	cc := fetchContainers(&pod.ObjectMeta, &pod.Spec, false)
-	if len(cc) == 1 {
-		resumeAttachIn(a, comp, path, cc[0])
-		return nil
-	}
-	picker := NewPicker()
-	picker.populate(cc)
-	picker.SetSelectedFunc(func(_ int, co, _ string, _ rune) {
-		resumeAttachIn(a, comp, path, co)
-	})
-	if err := a.inject(picker, false); err != nil {
-		return err
-	}
 
-	return nil
+	return pickContainer(a, cc, func(co string) { resumeAttachIn(a, comp, path, co) })
 }
 
 func resumeAttachIn(a *App, c model.Component, path, co string) {
@@ -538,15 +530,7 @@ func resumeAttachIn(a *App, c model.Component, path, co string) {
 // attachOptsFor returns what it takes to attach to a container of a pod of any
 // cluster.
 func attachOptsFor(ref *rowRef, co string) *shellOpts {
-	args := buildShellArgs("attach", ref.Path, co, ref.Conn.Config().Flags())
-	c := color.New(color.BgGreen).Add(color.FgBlack).Add(color.Bold)
-
-	return &shellOpts{
-		clear:   true,
-		banner:  c.Sprintf(bannerFmt, ref.Path, co),
-		args:    args,
-		context: ref.Context,
-	}
+	return podExecOpts(ref, co, buildShellArgs("attach", ref.Path, co, ref.Conn.Config().Flags()))
 }
 
 func attachIn(a *App, path, co string) {
