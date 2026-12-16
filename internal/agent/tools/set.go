@@ -48,6 +48,8 @@ type change struct {
 	unplanned bool
 	// started is set once the change was sent.
 	started bool
+	// failed is set if a command ran and did not work: its output is the result.
+	failed bool
 	// recorded is set once the change is in the audit log.
 	recorded bool
 }
@@ -88,7 +90,7 @@ func (c *change) broke(p any) {
 
 // stage plans the change, or ends it.
 func (c *change) stage() {
-	c.plan, c.targets, c.res, c.unplanned = nil, nil, nil, false
+	c.plan, c.targets, c.res, c.unplanned, c.failed = nil, nil, nil, false, false
 	c.rec.Decision, c.rec.Outcome, c.rec.Reason = DecisionNA, "", ""
 	c.safely(func() {
 		p, err := c.prepare(c.ctx)
@@ -128,13 +130,27 @@ func (c *change) do() bool {
 		c.end(c.run(c.ctx, c.plan))
 	})
 
-	return !c.res.IsError
+	return !c.bad()
 }
 
-// skip ends a change that was approved and will not be made.
+// bad tells whether the change ended and did not work.
+func (c *change) bad() bool { return c.res.IsError || c.failed }
+
+// skip ends a change that will not be made, approved or not.
 func (c *change) skip(reason string) {
 	c.rec.Outcome, c.rec.Reason = OutcomeSkipped, reason
 	c.end(errResult("not run: " + reason))
+}
+
+// skipIfStopped skips the change if an earlier one to its cluster failed.
+func (c *change) skipIfStopped(failed map[string]bool) bool {
+	if c.external || !failed[c.lane()] {
+		return false
+	}
+	c.skip("an earlier change to the same cluster failed")
+	agent.Report(c.ctx, agent.ToolRefused, firstLine(c.res.Text))
+
+	return true
 }
 
 // lane is what a failure stops: the later changes to the same cluster.
@@ -278,6 +294,10 @@ func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) 
 		rctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 		text, err := p.run(rctx)
+		var ran failedRun
+		if errors.As(err, &ran) {
+			c.failed, text, err = true, ran.text, nil
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return r.canceled(c.rec)
@@ -443,6 +463,12 @@ func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
 			}
 		}
 	}()
+	// What is known not to run is not asked about.
+	for _, s := range ss {
+		for _, c := range s.live() {
+			c.skipIfStopped(failed)
+		}
+	}
 	live, asking := r.affordable(ss)
 	if len(live) == 0 {
 		return false
@@ -481,9 +507,7 @@ func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
 
 	report(agent.ToolRunning, "")
 	for _, c := range live {
-		if !c.external && failed[c.lane()] {
-			c.skip("an earlier change to the same cluster failed")
-			agent.Report(c.ctx, agent.ToolRefused, firstLine(c.res.Text))
+		if c.skipIfStopped(failed) {
 			c.record()
 			continue
 		}

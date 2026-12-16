@@ -213,18 +213,18 @@ func (r *Registry) outcome(s *staged, rec *Record) agent.ToolResult {
 			word = "NOT RUN"
 		case c.rec.Outcome == OutcomeDenied:
 			word = "DENIED"
-		case c.res.IsError:
+		case c.bad():
 			word = "FAILED"
 		case c.plan == nil:
 			word = "no change"
 		}
 		switch {
-		case c.res.IsError:
+		case c.bad():
 			bad++
 		case c.plan != nil:
 			done++
 		}
-		if c.plan != nil {
+		if c.plan != nil && c.rec.Decision != DecisionNA {
 			last = c.rec
 		}
 		line := fmt.Sprintf("%d. %s: %s: %s", i+1, c.where(), word, strings.TrimPrefix(firstLine(c.res.Text), "not run: "))
@@ -233,7 +233,7 @@ func (r *Registry) outcome(s *staged, rec *Record) agent.ToolResult {
 			words = append(words, word)
 		}
 		became[word] = append(became[word], i+1)
-		if c.res.IsError && c.rec.Outcome != OutcomeSkipped {
+		if c.bad() && c.rec.Outcome != OutcomeSkipped {
 			failures = append(failures, line)
 		}
 		if strings.Contains(strings.TrimSpace(c.res.Text), "\n") {

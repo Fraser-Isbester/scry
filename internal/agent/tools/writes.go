@@ -51,6 +51,12 @@ type plan struct {
 	run func(ctx context.Context) (string, error)
 }
 
+// failedRun is the output of a command that ran and failed. It is a result like
+// any other, but what depends on it must not go on.
+type failedRun struct{ text string }
+
+func (failedRun) Error() string { return "the command failed" }
+
 func writeTools() []*tool {
 	return []*tool{
 		{
@@ -678,7 +684,12 @@ func planExec(cc *callCtx) (*plan, error) {
 				return "", err
 			}
 
-			return fmt.Sprintf("exit code: %d\nstdout:\n%s\nstderr:\n%s", code, out.text(), errOut.text()), nil
+			text := fmt.Sprintf("exit code: %d\nstdout:\n%s\nstderr:\n%s", code, out.text(), errOut.text())
+			if code != 0 {
+				return "", failedRun{text}
+			}
+
+			return text, nil
 		},
 	}, nil
 }
