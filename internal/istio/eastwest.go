@@ -37,9 +37,7 @@ func EastWest(ctx context.Context, f dao.Factory, rootNS string) (bool, error) {
 }
 
 func eastWest(ctx context.Context, dial dynamic.Interface, rootNS string) (bool, error) {
-	if rootNS == "" {
-		rootNS = DefaultRootNS
-	}
+	rootNS = rootOr(rootNS)
 	svcs, err := listAll(ctx, dial, svcGVR, rootNS)
 	if err != nil {
 		return false, err

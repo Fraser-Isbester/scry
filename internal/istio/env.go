@@ -65,11 +65,7 @@ func (e *Env) timeout() time.Duration {
 }
 
 func (e *Env) rootNS() string {
-	if e.RootNS != "" {
-		return e.RootNS
-	}
-
-	return DefaultRootNS
+	return rootOr(e.RootNS)
 }
 
 // collectMembers fans out fn across members using fleet.Collector with bounded

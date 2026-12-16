@@ -38,18 +38,10 @@ func TestLoadIsOneFigure(t *testing.T) {
 	assert.True(t, ok)
 	assert.InDelta(t, 7, v, 0)
 	assert.False(t, (&Sample{Basis: BasisRequests}).Load().Known(), "not queried is not zero")
-	assert.InDelta(t, 5, mustGet(t, (&Sample{Basis: BasisCPU, CPU: Some(5)}).Load()), 0)
+	assert.InDelta(t, 5, get(t, (&Sample{Basis: BasisCPU, CPU: Some(5)}).Load()), 0)
 
 	l := Lane{Basis: BasisRequests, RPS: Some(7), CPU: Some(1)}
-	assert.InDelta(t, 7, mustGet(t, l.Load()), 0)
+	assert.InDelta(t, 7, get(t, l.Load()), 0)
 	l.Basis = BasisCPU
-	assert.InDelta(t, 1, mustGet(t, l.Load()), 0)
-}
-
-func mustGet(t *testing.T, m Measure) float64 {
-	t.Helper()
-	v, ok := m.Get()
-	assert.True(t, ok)
-
-	return v
+	assert.InDelta(t, 1, get(t, l.Load()), 0)
 }
