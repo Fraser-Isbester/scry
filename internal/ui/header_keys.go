@@ -18,8 +18,9 @@ var digitRX = regexp.MustCompile(`^\d$`)
 // PickHeaderKeys resolves the keys a view names, in its order, against the
 // hints it really binds. A name that is not bound is skipped, so a key never
 // shows where it does nothing, and nor does a hidden helper that happens to
-// share the mnemonic of a key the view could not bind. In a read-only context a key that changes
-// something is left out as well, though a view should not bind one there.
+// share the mnemonic of a key the view could not bind. In a read-only context
+// a key that changes something is left out as well, though a view should not
+// bind one there.
 func PickHeaderKeys(hh model.MenuHints, names []string, readOnly bool) []HeaderKey {
 	out := make([]HeaderKey, 0, len(names))
 	for _, n := range names {

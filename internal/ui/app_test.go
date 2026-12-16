@@ -43,8 +43,8 @@ func TestAppHasCmd(t *testing.T) {
 	a := ui.NewApp(mock.NewMockConfig(t), "")
 	a.Init()
 
-	a.ActivateCmd(true)
-	assert.False(t, a.HasCmd())
+	a.CmdBuff().SetActive(true)
+	assert.True(t, a.CmdBuff().Empty())
 
 	a.CmdBuff().SetText("blee", "", true)
 	assert.True(t, a.InCmdMode())

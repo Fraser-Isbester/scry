@@ -20,7 +20,7 @@ type (
 	cancelFunc func()
 )
 
-var propagationOptions []string = []string{
+var propagationOptions = []string{
 	string(metav1.DeletePropagationBackground),
 	string(metav1.DeletePropagationForeground),
 	string(metav1.DeletePropagationOrphan),
