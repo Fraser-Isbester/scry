@@ -157,6 +157,30 @@ func elideResult(r *agent.ToolResult, ref callRef) {
 	r.Text, r.Truncated = note, false
 }
 
+// stripProviderState removes provider-private reasoning blocks and tool-call
+// signatures from history when switching models, so the new model never sees
+// another model's opaque blocks or thought signatures.
+func stripProviderState(msgs []agent.Message) []agent.Message {
+	out := make([]agent.Message, 0, len(msgs))
+	for i := range msgs {
+		blocks := make([]agent.Block, 0, len(msgs[i].Blocks))
+		for j := range msgs[i].Blocks {
+			b := msgs[i].Blocks[j]
+			if b.Kind == agent.BlockOpaque {
+				continue
+			}
+			b.Raw, b.Provider = nil, ""
+			blocks = append(blocks, b)
+		}
+		if len(blocks) == 0 {
+			continue
+		}
+		out = append(out, agent.Message{Role: msgs[i].Role, Blocks: blocks})
+	}
+
+	return out
+}
+
 func cloneMessages(msgs []agent.Message) []agent.Message {
 	out := make([]agent.Message, len(msgs))
 	for i := range msgs {

@@ -9,11 +9,14 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/url"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/provider"
+	"github.com/fraser-isbester/bosun/internal/config"
 )
 
 var _ agent.Conversation = (*Conversation)(nil)
@@ -32,7 +35,9 @@ type AutoApprover interface {
 // Options configures a conversation.
 type Options struct {
 	Provider agent.Provider
-	Tools    agent.ToolSet
+	// NewProvider constructs a provider for SetModel. Nil uses provider.New.
+	NewProvider func(*config.Agent) (agent.Provider, error)
+	Tools       agent.ToolSet
 	// Auto is who SetAutoApprove and SetMode go to. Nil refuses them.
 	Auto AutoApprover
 	// System is the system prompt, as sent.
@@ -53,6 +58,8 @@ type Options struct {
 	Servers func() []agent.ServerInfo
 	// OnAuto is called when auto mode is turned on. It must not block.
 	OnAuto func()
+	// OnSwitch is called when a model switch takes effect. It must not block.
+	OnSwitch func(*config.Agent, agent.Provider, func(context.Context) (string, error))
 	// OnClose runs once when the conversation is closed.
 	OnClose func() error
 }
@@ -65,6 +72,16 @@ const (
 	// maxDetail caps the result text kept in the transcript.
 	maxDetail = 8192
 )
+
+// modelSwitch is a validated provider switch waiting to take effect.
+type modelSwitch struct {
+	cfg           *config.Agent
+	prov          agent.Provider
+	endpoint      string
+	maxTokens     int
+	contextBudget int
+	light         func(context.Context) (string, error)
+}
 
 // Conversation is an agent.Conversation backed by a provider and a tool set.
 type Conversation struct {
@@ -89,6 +106,7 @@ type Conversation struct {
 	gen     int
 	cancel  context.CancelFunc
 	done    chan struct{}
+	pending *modelSwitch
 }
 
 // New returns an idle conversation.
@@ -179,14 +197,25 @@ func (c *Conversation) Reset() {
 	c.gen++
 	c.busy = false
 	c.history, c.said, c.typed = nil, nil, false
+	sw := c.pending
+	c.pending = nil
+	if sw != nil {
+		c.applyModelSwitchLocked(sw)
+	}
 	c.mx.Unlock()
 
+	if sw != nil {
+		c.afterModelSwitch(sw)
+	}
 	if c.o.Auto != nil {
 		for _, name := range c.o.Auto.AutoApproved() {
 			_ = c.o.Auto.SetAutoApprove(name, false)
 		}
 	}
 	c.emit(-1, &agent.Event{Kind: agent.EventReset})
+	if sw != nil {
+		c.NotifyInfo()
+	}
 }
 
 // Busy implements agent.Conversation.
@@ -229,7 +258,10 @@ func (c *Conversation) Subscribe(fn func(agent.Event)) func() {
 
 // Info implements agent.Conversation.
 func (c *Conversation) Info() agent.Info {
+	c.mx.Lock()
 	info := c.o.Info
+	c.mx.Unlock()
+
 	if c.o.Tools != nil {
 		info.Tools = len(c.o.Tools.Specs())
 	}
@@ -280,6 +312,109 @@ func (c *Conversation) SetMode(m agent.Mode) error {
 	c.NotifyInfo()
 
 	return nil
+}
+
+// SetModel implements agent.Conversation.
+func (c *Conversation) SetModel(opts agent.ModelOptions) error {
+	if opts.Config == nil {
+		return errors.New("no agent configuration")
+	}
+	cfg := *opts.Config
+	newProv := c.o.NewProvider
+	if newProv == nil {
+		newProv = func(a *config.Agent) (agent.Provider, error) { return provider.New(a, nil) }
+	}
+	prov, err := newProv(&cfg)
+	if err != nil {
+		return err
+	}
+	endpoint := cfg.BaseURL
+	if u, perr := url.Parse(cfg.BaseURL); perr == nil && u.Host != "" {
+		endpoint = u.Host
+	}
+	sw := &modelSwitch{
+		cfg:           &cfg,
+		prov:          prov,
+		endpoint:      endpoint,
+		maxTokens:     cfg.MaxTokens,
+		contextBudget: cfg.ContextBudget,
+		light:         opts.LightModel,
+	}
+
+	c.mx.Lock()
+	if c.closed {
+		c.mx.Unlock()
+		return agent.ErrClosed
+	}
+	if c.busy {
+		c.pending = sw
+		c.mx.Unlock()
+		c.emit(-1, &agent.Event{
+			Kind:  agent.EventEntryAdded,
+			Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switching to " + prov.Model() + " after this reply.", At: time.Now()},
+		})
+
+		return nil
+	}
+	c.pending = nil
+	c.applyModelSwitchLocked(sw)
+	c.mx.Unlock()
+
+	c.afterModelSwitch(sw)
+	c.NotifyInfo()
+	c.emit(-1, &agent.Event{
+		Kind:  agent.EventEntryAdded,
+		Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switched to " + prov.Model() + ".", At: time.Now()},
+	})
+
+	return nil
+}
+
+// applyModelSwitchLocked swaps the active provider and strips provider-private
+// blocks from history. Caller holds c.mx.
+func (c *Conversation) applyModelSwitchLocked(sw *modelSwitch) {
+	c.o.Provider = sw.prov
+	c.o.Info.Provider = sw.prov.Name()
+	c.o.Info.Model = sw.prov.Model()
+	c.o.Info.Endpoint = sw.endpoint
+	if sw.maxTokens > 0 {
+		c.o.MaxTokens = sw.maxTokens
+	}
+	if sw.contextBudget > 0 {
+		c.o.ContextBudget = sw.contextBudget
+	}
+	if len(c.history) > 0 {
+		c.history = stripProviderState(c.history)
+	}
+}
+
+func (c *Conversation) afterModelSwitch(sw *modelSwitch) {
+	if c.o.OnSwitch != nil {
+		c.o.OnSwitch(sw.cfg, sw.prov, sw.light)
+	}
+	if c.o.Auto != nil && c.o.Auto.Mode() == agent.ModeAuto && c.o.OnAuto != nil {
+		c.o.OnAuto()
+	}
+}
+
+// promotePendingModel applies a model switch that was requested while a turn ran.
+func (c *Conversation) promotePendingModel() {
+	c.mx.Lock()
+	if c.closed || c.busy || c.pending == nil {
+		c.mx.Unlock()
+		return
+	}
+	sw := c.pending
+	c.pending = nil
+	c.applyModelSwitchLocked(sw)
+	c.mx.Unlock()
+
+	c.afterModelSwitch(sw)
+	c.NotifyInfo()
+	c.emit(-1, &agent.Event{
+		Kind:  agent.EventEntryAdded,
+		Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switched to " + sw.prov.Model() + ".", At: time.Now()},
+	})
 }
 
 // Close implements agent.Conversation. It waits for a running turn to wind down.

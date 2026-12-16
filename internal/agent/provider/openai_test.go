@@ -233,3 +233,49 @@ func TestOpenAICallsKeepWhatTheProviderAttached(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenAIGeminiSkipThoughtSignature(t *testing.T) {
+	hist := []agent.Message{
+		{Role: agent.RoleUser, Blocks: []agent.Block{{Kind: agent.BlockText, Text: "check pods"}}},
+		{Role: agent.RoleAssistant, Blocks: []agent.Block{
+			{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: "c1", Name: "get", Args: json.RawMessage(`{}`)}},
+			{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: "c2", Name: "list", Args: json.RawMessage(`{}`)}},
+		}},
+		{Role: agent.RoleUser, Blocks: []agent.Block{
+			{Kind: agent.BlockToolResult, Result: agent.ToolResult{CallID: "c1", Text: "ok"}},
+			{Kind: agent.BlockToolResult, Result: agent.ToolResult{CallID: "c2", Text: "ok"}},
+		}},
+	}
+
+	t.Run("gemini injects skip validator on unsigned history tool calls", func(t *testing.T) {
+		cfg := cfgFor(t, config.AgentProviderOpenAI, "https://generativelanguage.googleapis.com/v1beta/openai")
+		cfg.Model = "gemini-3-pro"
+		p, err := New(cfg, nil)
+		require.NoError(t, err)
+
+		raw, err := p.(*openai).body(&agent.Request{Messages: hist})
+		require.NoError(t, err)
+		var body struct {
+			Messages []struct {
+				Role      string                       `json:"role"`
+				ToolCalls []map[string]json.RawMessage `json:"tool_calls"`
+			} `json:"messages"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &body))
+		require.Len(t, body.Messages[1].ToolCalls, 2)
+		assert.JSONEq(t, `{"google":{"thought_signature":"skip_thought_signature_validator"}}`, string(body.Messages[1].ToolCalls[0]["extra_content"]))
+		assert.NotContains(t, body.Messages[1].ToolCalls[1], "extra_content")
+	})
+
+	t.Run("non-gemini openai does not inject extra_content", func(t *testing.T) {
+		cfg := cfgFor(t, config.AgentProviderOpenAI, "https://api.openai.com/v1")
+		cfg.Model = "gpt-5"
+		p, err := New(cfg, nil)
+		require.NoError(t, err)
+
+		raw, err := p.(*openai).body(&agent.Request{Messages: hist})
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "extra_content")
+		assert.NotContains(t, string(raw), "skip_thought_signature_validator")
+	})
+}
