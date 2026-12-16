@@ -271,6 +271,8 @@ func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) 
 		if err != nil {
 			return nil, errPlan{errors.New(scrubText(fmt.Sprintf("cluster %q: nothing was changed: %v", c.cluster, err)))}
 		}
+		// Which of several resources a name was taken for is shown before it is approved.
+		p.summary = withNotes(p.summary, "; ", cc.notes)
 
 		return p, nil
 	}
@@ -312,6 +314,7 @@ func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) 
 		}
 		agent.Report(ctx, agent.ToolDone, firstLine(text))
 		c.rec.Outcome = OutcomeOK
+		text = withNotes(text, "\nnote: ", cc.notes)
 
 		return r.result(text)
 	}
@@ -532,4 +535,13 @@ func (c *change) deniedText() string {
 	}
 
 	return "the user denied this change. Nothing was changed."
+}
+
+// withNotes ends s with each note, each after sep.
+func withNotes(s, sep string, notes []string) string {
+	for _, n := range notes {
+		s += sep + n
+	}
+
+	return s
 }
