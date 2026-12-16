@@ -84,8 +84,10 @@ func (g *guarded) newChange(ctx context.Context, c agent.ToolCall) *change {
 		Mutating: g.mutating(c.Name), Decision: DecisionNA, ArgsDigest: digest(c.Args),
 	}
 
+	mode, since := r.asked()
+
 	return &change{
-		ctx: ctx, r: r, rec: rec, start: rec.At, external: true, mode: r.Mode(),
+		ctx: ctx, r: r, rec: rec, start: rec.At, external: true, mode: mode, since: since,
 		check: func() error { return nil },
 		run:   func(ctx context.Context, _ *plan) agent.ToolResult { return g.run(ctx, c, rec) },
 	}

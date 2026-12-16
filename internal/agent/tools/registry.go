@@ -104,6 +104,10 @@ type Registry struct {
 	source string
 	auto   map[string]bool
 	mode   agent.Mode
+	// clock counts the changes of mode, and lastOn holds when each mode was last
+	// left: together they tell the modes seen since a change was asked for.
+	clock  int
+	lastOn map[agent.Mode]int
 	writes int
 	ask    chan struct{}
 	vers   map[string]versionEntry
@@ -141,6 +145,7 @@ func New(o *Options) *Registry {
 		auto:    make(map[string]bool),
 		ask:     make(chan struct{}, 1),
 		vers:    make(map[string]versionEntry),
+		lastOn:  make(map[agent.Mode]int),
 	}
 	var tt []*tool
 	var writes []string
@@ -275,10 +280,37 @@ func (r *Registry) SetMode(m agent.Mode) error {
 		return errors.New("writes are disabled")
 	}
 	r.mx.Lock()
-	r.mode = m
+	if m != r.mode {
+		r.lastOn[r.mode] = r.clock
+		r.clock++
+		r.mode = m
+	}
 	r.mx.Unlock()
 
 	return nil
+}
+
+// asked returns the mode, and when that is for strictestSince.
+func (r *Registry) asked() (mode agent.Mode, since int) {
+	r.mx.Lock()
+	defer r.mx.Unlock()
+
+	return r.mode, r.clock
+}
+
+// strictestSince returns the strictest mode that was on at any time since. The
+// modes are ordered from the strictest.
+func (r *Registry) strictestSince(since int) agent.Mode {
+	r.mx.Lock()
+	defer r.mx.Unlock()
+	m := r.mode
+	for was, at := range r.lastOn {
+		if at >= since {
+			m = min(m, was)
+		}
+	}
+
+	return m
 }
 
 // Mode tells who approves changes.

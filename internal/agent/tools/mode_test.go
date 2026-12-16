@@ -13,6 +13,7 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -318,4 +319,63 @@ func TestTheStricterOfTwoModesDecides(t *testing.T) {
 			})
 		}
 	}
+}
+
+// Every mode since the change was asked for counts, not only the first and the last.
+func TestAModePassedThroughCounts(t *testing.T) {
+	const safety, auto, skip = agent.ModeSafety, agent.ModeAuto, agent.ModeSkip
+	for name, u := range map[string]struct {
+		start agent.Mode
+		via   []agent.Mode
+		asked bool // with a gatekeeper that allows
+		mode  agent.Mode
+	}{
+		"auto-safety-auto": {auto, []agent.Mode{safety, auto}, true, safety},
+		"auto-skip-auto":   {auto, []agent.Mode{skip, auto}, false, auto},
+		"skip-safety-skip": {skip, []agent.Mode{safety, skip}, true, safety},
+		"skip-auto-skip":   {skip, []agent.Mode{auto, skip}, true, auto},
+	} {
+		for _, when := range []string{"dry-run", "decision"} {
+			if when == "decision" && u.start != auto {
+				continue // nobody is asked: there is no such time
+			}
+			t.Run(name+"-"+when, func(t *testing.T) {
+				g := &gate{}
+				e := modeEnv(t, u.start, g)
+				flipped := false
+				flip := func() {
+					if flipped {
+						return
+					}
+					flipped = true
+					for _, m := range u.via {
+						_ = e.reg.SetMode(m)
+					}
+				}
+				g.say = func([]tools.Proposal) (tools.Verdict, error) {
+					if when == "decision" {
+						flip()
+					}
+
+					return tools.Verdict{Allow: true}, nil
+				}
+				if when == "dry-run" {
+					e.cl["east"].OnRequest(func(r fakecluster.Request) {
+						if strings.Contains(r.RawQuery, "dryRun") {
+							flip()
+						}
+					})
+				}
+				require.False(t, e.call("scale", scaleEast).IsError)
+				require.True(t, flipped)
+				assert.Equal(t, u.asked, len(e.asked) == 1, "asked")
+				assert.Equal(t, u.mode.String(), e.audit.last().Mode)
+			})
+		}
+	}
+
+	e := modeEnv(t, safety, saying(tools.Verdict{Allow: true}, nil))
+	require.NoError(t, e.reg.SetMode(auto))
+	require.False(t, e.call("scale", scaleEast).IsError)
+	assert.Empty(t, e.asked, "a mode left before the change was asked for does not count")
 }

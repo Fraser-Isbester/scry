@@ -27,7 +27,8 @@ type change struct {
 	cluster  string // blank for a tool of an external server
 	external bool
 	// mode is the one that was on when the change was asked for.
-	mode agent.Mode
+	mode  agent.Mode
+	since int // see strictestSince
 	// prepare plans the change, checking first that it may be made at all.
 	prepare func(ctx context.Context) (*plan, error)
 	// check tells, right before it runs, whether it still may be made. The user
@@ -192,7 +193,8 @@ func (r *Registry) Stage(ctx context.Context, c agent.ToolCall) agent.Staged { r
 func (r *Registry) stage(ctx context.Context, c agent.ToolCall) (s *staged) {
 	defer func() {
 		if p := recover(); p != nil {
-			bad := &change{ctx: ctx, r: r, start: r.o.Now(), rec: &Record{
+			mode, since := r.asked()
+			bad := &change{ctx: ctx, r: r, start: r.o.Now(), mode: mode, since: since, rec: &Record{
 				At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: c.Name, Decision: DecisionNA, ArgsDigest: digest(c.Args), Mutating: true,
 			}}
 			bad.broke(p)
@@ -218,7 +220,8 @@ func (r *Registry) newRecord(c agent.ToolCall) *Record {
 
 // newChange is the change of a call to a write tool.
 func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) *change {
-	c := &change{ctx: ctx, r: r, start: r.o.Now(), rec: r.newRecord(call), cluster: r.Describe(call).Cluster, mode: r.Mode()}
+	mode, since := r.asked()
+	c := &change{ctx: ctx, r: r, start: r.o.Now(), rec: r.newRecord(call), cluster: r.Describe(call).Cluster, mode: mode, since: since}
 	cc := &callCtx{ctx: ctx, r: r}
 	c.prepare = func(ctx context.Context) (*plan, error) {
 		if err := validate(t.compiled, call.Args); err != nil {
@@ -302,6 +305,7 @@ func (r *Registry) Settle(calls []agent.Staged) []agent.ToolResult {
 	for _, c := range calls {
 		all = append(all, c.(*staged))
 	}
+	askedTogether(all)
 	failed := map[string]bool{}
 	for rest := all; len(rest) > 0; {
 		now, later := split(rest)
@@ -323,6 +327,21 @@ func (r *Registry) Settle(calls []agent.Staged) []agent.ToolResult {
 	}
 
 	return out
+}
+
+// askedTogether makes the calls of a step count from the first one. They were
+// asked for at once, and each was planned after the one before it.
+func askedTogether(all []*staged) {
+	var cc []*change
+	for _, s := range all {
+		cc = append(cc, s.changes...)
+	}
+	for _, c := range cc {
+		cc[0].since = min(cc[0].since, c.since)
+	}
+	for _, c := range cc {
+		c.since = cc[0].since
+	}
 }
 
 // drop ends the changes of a call that will not be asked about.

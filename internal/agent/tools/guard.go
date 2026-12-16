@@ -85,23 +85,24 @@ type ruling struct {
 
 // decide settles a set of changes with one answer.
 func (r *Registry) decide(ctx context.Context, live []*change, report func(agent.ToolStatus, string)) ruling {
-	// The mode may change on the way, for instance from auto through skip to
-	// safety. The strictest of those seen decides: they are ordered that way.
-	start := live[0].mode
+	// The mode may change on the way, for instance from auto through safety back
+	// to auto. The strictest one since the changes were asked for decides.
+	since, allAuto := live[0].since, true
 	for _, c := range live {
-		start = min(start, c.mode)
+		since = min(since, c.since)
+		allAuto = allAuto && c.mode == agent.ModeAuto
 	}
-	mode := min(start, r.Mode())
+	mode := r.strictestSince(since)
 	if r.trusted(live) {
 		return ruling{ok: true, decision: DecisionAuto, by: ByTrust, mode: mode.String()}
 	}
 	var v Verdict
-	if start == agent.ModeAuto && mode == agent.ModeAuto {
+	if allAuto && mode == agent.ModeAuto {
 		v = r.judge(ctx, live)
 		if ctx.Err() != nil {
 			return ruling{canceled: true}
 		}
-		mode = min(mode, r.Mode())
+		mode = r.strictestSince(since)
 	}
 	out := ruling{mode: mode.String(), gate: v.Model, reason: v.Reason}
 	switch {
