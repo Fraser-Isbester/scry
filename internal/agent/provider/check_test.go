@@ -93,3 +93,24 @@ func TestStreamedErrorsDoNotCarryTheKey(t *testing.T) {
 		})
 	}
 }
+
+func TestRefusalsDoNotCarryTheKey(t *testing.T) {
+	t.Setenv("BOSUN_TEST_KEY", "sk-echoed")
+	for name, body := range map[string]string{
+		"type": `{"error":{"type":"bad_sk-echoed","message":"no access for sk-echoed"}}`,
+		"code": `{"error":{"code":"bad_sk-echoed","message":"no access for sk-echoed"}}`,
+		"text": `no access for sk-echoed`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			rp := newReplay(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(body))
+			})
+			c := cfgFor(t, config.AgentProviderAnthropic, rp.srv.URL)
+			c.APIKeyEnv = "BOSUN_TEST_KEY"
+			err := Check(context.Background(), c)
+			require.ErrorContains(t, err, "no access for [redacted]")
+			assert.NotContains(t, err.Error(), "sk-echoed")
+		})
+	}
+}

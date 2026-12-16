@@ -210,7 +210,7 @@ func readError(resp *http.Response, key string) *agent.ProviderError {
 	if pe.Type == "" {
 		pe.Type = strings.ToLower(strings.ReplaceAll(http.StatusText(resp.StatusCode), " ", "_"))
 	}
-	pe.Message = scrub(pe.Message, key)
+	pe.Type, pe.Message = scrub(pe.Type, key), scrub(pe.Message, key)
 	if len(pe.Message) > maxErrorText {
 		pe.Message = pe.Message[:maxErrorText] + "..."
 	}
