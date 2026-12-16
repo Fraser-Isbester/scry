@@ -16,7 +16,7 @@ import (
 var testSlash = []slashSpec{
 	{"new", "", "start a new conversation"},
 	{"model", "[id]", "pick a model"},
-	{"mode", "[safety|auto|skip]", "set the mode"},
+	{"mode", "[safety|auto|danger]", "set the mode"},
 	{"use", "[provider]", "pick a provider"},
 }
 
@@ -196,7 +196,7 @@ func TestPanelShowsSlashHints(t *testing.T) {
 	s := joined(e.screen(80, 20))
 	assert.Contains(t, s, "/model [id]")
 	assert.Contains(t, s, "pick a model")
-	assert.Contains(t, s, "/mode [safety|auto|skip]")
+	assert.Contains(t, s, "/mode [safety|auto|danger]")
 	assert.Contains(t, s, "set the mode")
 	assert.NotContains(t, s, "/new")
 	assert.Contains(t, s, "/model", "the rest of the selected command trails the cursor")
@@ -258,8 +258,25 @@ func TestAgentPanelHintsTheDispatcherTable(t *testing.T) {
 	e.panelKey(tcell.KeyTab)
 	assert.Equal(t, "/help", e.app.agentPanel.in.Text())
 	e.app.agentPanel.in.last = time.Time{} // keys this close together read as a paste
+	before := len(e.flashed())
 	e.panelKey(tcell.KeyEnter)
+	assert.Len(t, e.flashed(), before, "help is not a toast")
+	assert.Empty(t, e.conv.Submitted(), "nor a message to the model")
+	for _, w := range []int{100, narrowMinCols} {
+		out := joined(drawLines(t, e.app.agentPanel, w, 40))
+		assert.Contains(t, out, "Slash commands:")
+		assert.Contains(t, out, "/model [id] — pick a model", "each command with what it does")
+		assert.Contains(t, out, "/help — list the slash commands")
+	}
+}
+
+func TestAnUnknownSlashCommandPointsAtHelp(t *testing.T) {
+	e := newWireEnv(t, true)
+	e.open()
+	e.ctrlX()
+	assert.True(t, e.app.agentSlashCmd("/nope"))
 	ff := e.flashed()
 	require.NotEmpty(t, ff)
-	assert.Contains(t, ff[len(ff)-1], "/model [id]")
+	assert.Contains(t, ff[len(ff)-1], "/help")
+	assert.NotContains(t, ff[len(ff)-1], "/model", "not the whole list in a toast")
 }

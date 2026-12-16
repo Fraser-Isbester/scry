@@ -170,11 +170,11 @@ func TestModeGoesToTheTools(t *testing.T) {
 	auto := &fakeAuto{}
 	c, r := newConv(t, agenttest.NewProvider(), toolSet(nil), func(o *loop.Options) { o.Auto = auto })
 	assert.Equal(t, agent.ModeSafety, c.Info().Mode)
-	require.NoError(t, c.SetMode(agent.ModeSkip))
-	assert.Equal(t, agent.ModeSkip, c.Info().Mode)
+	require.NoError(t, c.SetMode(agent.ModeDanger))
+	assert.Equal(t, agent.ModeDanger, c.Info().Mode)
 	assert.Equal(t, []agent.EventKind{agent.EventInfoChanged}, r.kinds())
 	c.Reset()
-	assert.Equal(t, agent.ModeSkip, c.Info().Mode, "a reset leaves the mode")
+	assert.Equal(t, agent.ModeDanger, c.Info().Mode, "a reset leaves the mode")
 
 	none, _ := newConv(t, agenttest.NewProvider(), toolSet(nil))
 	require.Error(t, none.SetMode(agent.ModeAuto))

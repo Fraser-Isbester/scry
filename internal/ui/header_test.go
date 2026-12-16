@@ -309,6 +309,13 @@ func TestHeaderAgentStates(t *testing.T) {
 		assert.Contains(t, rows(t, d, 120)[2], want)
 	}
 	d := baseData(metaOf(1))
+	d.Agent, d.AgentMode = AgentIdle, "auto"
+	assert.Contains(t, rows(t, d, 120)[2], "agent: idle · auto")
+	d.AgentMode, d.AgentDanger = "danger", true
+	assert.Contains(t, rows(t, d, 120)[2], "agent: idle · danger", "in sight with the panel hidden")
+	assert.Contains(t, line3(&headerPalette{bad: "red", muted: "gray"}, d)[0].r, "[red::b]danger")
+
+	d = baseData(metaOf(1))
 	d.Agent, d.AskAgent = AgentNone, false
 	s := rows(t, d, 120)[2]
 	assert.NotContains(t, s, "agent")

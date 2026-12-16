@@ -48,6 +48,7 @@ type agentInput struct {
 
 	slash []slashSpec // the slash commands to hint; none hints nothing
 	sel   int         // the hinted command Tab completes to
+	words []string    // the names a word completes to, as completionWords gives them
 }
 
 func newAgentInput(th *agentTheme, noIcons bool) *agentInput {
