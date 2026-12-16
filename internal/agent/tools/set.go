@@ -334,21 +334,20 @@ func (s *staged) drop(reason string) {
 }
 
 // split tells the calls that can be decided on together from those that must
-// be planned again once these ran.
+// be planned again once these ran. A call that is held back holds back all that
+// comes after it on its clusters: nothing may overtake it there.
 func split(ss []*staged) (now, later []*staged) {
-	seen := map[string]bool{}
+	seen, held := map[string]bool{}, map[string]bool{}
 	var live bool
 	for _, s := range ss {
-		var clash, unplanned bool
+		var wait bool
 		for _, c := range s.changes {
-			unplanned = unplanned || c.unplanned
-			clash = clash || c.clashes(seen)
+			wait = wait || c.unplanned || c.clashes(seen) || held[c.lane()]
 		}
-		if live && (clash || unplanned) {
+		if live && wait {
 			later = append(later, s)
-			// What comes after it to the same objects must wait as well.
 			for _, c := range s.changes {
-				c.claim(seen)
+				held[c.lane()] = true
 			}
 			continue
 		}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -66,4 +67,63 @@ func TestEachChangeIsRecordedAsSoonAsItIsMade(t *testing.T) {
 		order = append(order, r.Tool)
 	}
 	assert.Equal(t, []string{"scale", "exec", "scale", "apply_changes"}, order, "each once")
+}
+
+// A call that is held back holds back what comes after it on its clusters.
+func TestNothingOvertakesAHeldCall(t *testing.T) {
+	to := func(cluster string, n int) map[string]any { return on(cluster, map[string]any{"replicas": n}) }
+	doomed := map[string]any{"cluster": "east", "resource": "configmaps", "name": "doomed", "namespace": "default"}
+	run := func(t *testing.T, answer func(e *env, a *agent.Approval) agent.Decision) (*env, []agent.ToolResult) {
+		e := modeEnv(t, agent.ModeSafety, nil)
+		e.cl["east"].Add(fakecluster.NewObject("v1", "ConfigMap", "default", "doomed"))
+		e.answer = func(a *agent.Approval) agent.Decision { return answer(e, a) }
+
+		rr := e.stageAll(e.reg,
+			stepCall("1", "scale", to("east", 3)), stepCall("2", "scale", to("east", 4)),
+			stepCall("3", "delete_resource", doomed), stepCall("4", "scale", to("west", 5)),
+		)
+
+		return e, rr
+	}
+	left := func(e *env) bool {
+		_, ok := e.cl["east"].Get(cmGVR, "default", "doomed")
+		return ok
+	}
+
+	e, rr := run(t, func(*env, *agent.Approval) agent.Decision { return agent.ApproveOnce })
+	for _, r := range rr {
+		assert.False(t, r.IsError, r.Text)
+	}
+	var order []string
+	for _, r := range e.audit.records() {
+		order = append(order, r.Cluster+" "+r.Object)
+	}
+	require.Len(t, order, 4)
+	assert.Contains(t, order[0], "east deploy")
+	assert.Contains(t, order[1], "west deploy", "other clusters go on")
+	assert.Contains(t, order[2], "east deploy")
+	assert.Contains(t, order[3], "doomed")
+	assert.False(t, left(e))
+	assert.Len(t, e.asked, 2)
+
+	e, rr = run(t, func(e *env, _ *agent.Approval) agent.Decision {
+		if len(e.asked) == 2 {
+			return agent.Deny
+		}
+		return agent.ApproveOnce
+	})
+	assert.True(t, rr[2].IsError)
+	assert.True(t, left(e), "denied with the change before it")
+
+	e, rr = run(t, func(e *env, _ *agent.Approval) agent.Decision {
+		if len(e.asked) == 2 {
+			e.edit(func(o *unstructured.Unstructured) {
+				_ = unstructured.SetNestedField(o.Object, int64(9), "spec", "replicas")
+			})
+		}
+		return agent.ApproveOnce
+	})
+	assert.True(t, rr[1].IsError)
+	assert.Contains(t, rr[2].Text, "not run")
+	assert.True(t, left(e), "stopped by the failure before it")
 }
