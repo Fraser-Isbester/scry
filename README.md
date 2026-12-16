@@ -963,7 +963,7 @@ The agent sees the view you are on, and the row under the cursor, so "why is thi
 | `:agent model [id]`       | Switch the model, for a new conversation. Without an id, a list of the models of every provider found. `/model` in the panel does the same. |
 | `:agent mode [name]`      | Set the [approval mode](#approval-modes): `safety`, `auto` or `skip`. Without a name, say which is on. `/mode` in the panel does the same. |
 | `:agent auto [on\|off]`   | Shorthand for the modes `auto` and `safety`.                            |
-| `:agent trust <cluster>`  | Stop asking before writes to one cluster, until the conversation ends. It does not cover deletes, exec, or changes to RBAC, Secrets, ServiceAccounts or objects outside a namespace. |
+| `:agent trust <cluster>`  | Stop asking before writes to one cluster, until the conversation ends. It does not cover deletes, exec, or changes to RBAC, Secrets, ServiceAccounts or objects outside a namespace. It is your standing approval, whoever asks: it also covers the turns that a watch starts. |
 | `:agent untrust <cluster>`| Ask again. `untrust all` does it for every cluster.                     |
 
 `<cluster>` is a context name or the alias you gave it in the fleet. An alias named `agent` is shadowed by the command; `agents` still works.
@@ -988,16 +988,16 @@ hotKeys:
 | `auto`             | What you did not clearly ask for. A small model, the gatekeeper, compares the changes with your messages: what you asked for runs, whatever its size and deletes included; if the changes go further, or the request was ambiguous, you are asked, with the reason. If it fails or does not answer in 20 seconds, you are asked too. |
 | `skip` permissions | Nothing, deletes, exec, RBAC and the tools of other MCP servers included.                     |
 
-A job is asked about once, however many changes and clusters it takes: the agent finds everything first, every change is checked with a dry run, and one dialog lists them all by cluster. Your answer covers exactly that list. If a change fails, the later ones on the same cluster are not made; other clusters go on.
+A job is asked about once, however many changes and clusters it takes: the agent finds everything first, every change is checked with a dry run, and one dialog lists them all by cluster. Your answer covers exactly that list. If a change fails, or a command exits with an error, the later ones on the same cluster are not made; other clusters go on.
 
-No mode lifts the limits: read-only clusters, `writes: false`, clusters that are not healthy and the budget of changes still refuse. A turn that a watch started never counts as your request, so in auto mode its changes ask.
+No mode lifts the limits: read-only clusters, `writes: false`, clusters that are not healthy and the budget of changes still refuse. A turn that a watch started never counts as your request, so in auto mode its changes ask, except on a cluster you [trust](#commands).
 
 ### What is sent, and what asks first
 
 * What the agent reads, from your clusters or your questions, is sent to the endpoint of your configuration. The panel says which one the first time you open it. Secret values are masked before they leave your machine unless you set `revealSecrets: true`.
-* In auto mode, the gatekeeper is sent the messages you typed in the conversation and the changes about to run, Secret values masked, and nothing else. It is at the same endpoint, with the same credentials: the cheapest light model they can call (Haiku, Flash, Luna...), or the model of the conversation if there is none.
+* In auto mode, the gatekeeper is sent the messages you typed in the conversation and the changes about to run, Secret values masked, and nothing else. Of a new value that is masked it is told only whether you typed it. It is at the same endpoint, with the same credentials: the cheapest light model they can call (Haiku, Flash, Luna...), or the model of the conversation if there is none.
 * The dialog shows what will change, on which cluster, and defaults to Deny. `Esc` denies.
-* Every tool call, allowed or refused, is written to an audit log, with the mode, who decided (you, your trust in the cluster, the gatekeeper or skip mode) and why (by default `agent-audit.log` next to the bosun log, `auditLog` changes it). Results are not stored in it.
+* Every tool call, allowed or refused, is written to an audit log, with the mode, who decided (you, your trust in the cluster, the gatekeeper or skip mode) and why (by default `agent-audit.log` next to the bosun log, `auditLog` changes it). Neither results nor the arguments of a command are stored in it.
 * In a read-only cluster, or with `writes: false`, the agent cannot write at all.
 
 ### `bosun mcp`: the same tools for another client

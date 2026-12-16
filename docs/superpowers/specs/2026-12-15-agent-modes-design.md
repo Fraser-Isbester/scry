@@ -37,6 +37,7 @@ question may stay open for long.
 `trust <cluster>` is the user's word for one cluster, in any mode. Its limits
 stay: no deletes, exec, RBAC, Secrets or cluster-scoped objects. It only
 applies if it covers every change of the set; otherwise the whole set is asked.
+It also covers turns started by a watch: it is a standing approval, not a request.
 
 ## One pipeline
 
@@ -62,8 +63,9 @@ shown against a state that will be gone. `apply_changes` refuses the set. Separa
 calls are asked about in turn, the second planned again after the first ran.
 
 **A change that fails** stops the later changes to the same cluster; the other
-clusters go on. Order matters inside a cluster ("apply the new one, then delete
-the old one"), while clusters are independent. The dialog says so, and the result
+clusters go on. A command that exits with an error has failed too, and its output
+is kept. Nothing more is asked about a cluster where a change failed. Order
+matters inside a cluster ("apply the new one, then delete the old one"), while clusters are independent. The dialog says so, and the result
 tells for every change whether it was made, failed or was not run. A staged
 rollout takes one set per stage.
 
@@ -83,14 +85,18 @@ answers `{"decision": "allow"|"ask", "reason": "..."}`.
 
 **The user's messages** are what was typed in the input, recorded apart from the
 history: there, tool results have the user's role, and a watch that fires submits
-a prompt with text from a cluster. A turn started by a watch always asks.
+a prompt with text from a cluster. The gatekeeper never allows the changes of a
+turn started by a watch.
 The assistant's text is not sent, so "yes, do it" alone asks.
 
 **The changes** are untrusted: names, manifests and patches may hold text meant
 for the gatekeeper. They are sent as JSON between markers with a random value per
 request, and the prompt says they are data. Secret values are always masked, even
-with `revealSecrets`. This makes an injection harder, not impossible: auto mode
-trusts a model's judgement, safety does not.
+with `revealSecrets`. Summaries hold no values. For each new value that is
+masked, bosun compares it with the user's messages and tells only whether they
+hold it as a whole: if the user named a value and another one is about to be
+written, the gatekeeper asks. This makes an injection harder, not impossible:
+auto mode trusts a model's judgement, safety does not.
 
 Its reason was written by a model that read untrusted text: it is cut, scrubbed
 and labelled as the gatekeeper's.
@@ -148,6 +154,12 @@ meanwhile. So:
   applied, as kubectl does. Otherwise the next apply would be in conflict with
   our own create.
 - Scale does the same with the replica count shown.
+- While the question is open, a plan keeps a digest of the object, its UID and the
+  redacted text, not the object. Of raw values it keeps only the body to send.
+  (The call itself, as the model wrote it, stays in the conversation.)
+- The status is shown if the request changes it, as it can where that is not a
+  subresource. If the object moves between the look and the dry run, the plan
+  looks again, so that what a controller wrote is not taken for the request's.
 - A refusal is a failure that says the object changed. It is not retried: the
   model plans again, and the new plan is decided on again.
 
