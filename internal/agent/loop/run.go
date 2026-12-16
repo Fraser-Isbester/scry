@@ -61,7 +61,7 @@ func (c *Conversation) run(ctx context.Context, gen int, text string) {
 
 func (t *turn) end(stop agent.StopReason, err error) {
 	if err != nil {
-		slog.Warn("Agent turn failed", slogs.Provider, t.c.o.Provider.Name(), slogs.Error, err)
+		slog.Warn("Agent turn failed", slogs.Provider, t.c.o.Provider.Name(), slogs.Error, agent.ErrorKind(err))
 		t.notice(agent.NoticeError, err.Error())
 		stop = agent.StopError
 	}
