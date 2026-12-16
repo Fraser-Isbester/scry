@@ -203,7 +203,7 @@ type tableDoc struct {
 }
 
 func readList(cc *callCtx) (*output, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, "list")
+	k, err := cc.resource("list")
 	if err != nil {
 		return nil, err
 	}
@@ -339,7 +339,7 @@ func age(t time.Time) string {
 }
 
 func readGet(cc *callCtx) (*output, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, "get")
+	k, err := cc.resource("get")
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +364,7 @@ func readGet(cc *callCtx) (*output, error) {
 }
 
 func readDescribe(cc *callCtx) (*output, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, "get")
+	k, err := cc.resource("get")
 	if err != nil {
 		return nil, err
 	}

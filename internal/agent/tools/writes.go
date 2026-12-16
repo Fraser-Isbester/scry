@@ -235,7 +235,7 @@ func kindName(kind, ns, name string) string {
 
 // target finds the resource a call names and its client.
 func (cc *callCtx) target(verbs ...string) (kubeResource, dynamic.ResourceInterface, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, verbs...)
+	k, err := cc.resource(verbs...)
 	if err != nil {
 		return k, nil, err
 	}
