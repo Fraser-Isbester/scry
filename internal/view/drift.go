@@ -149,7 +149,7 @@ func (d *Drift) diffCmd(evt *tcell.EventKey) *tcell.EventKey {
 		app.Flash().Err(err)
 		return nil
 	}
-	details := NewDetails(app, "Diff", fqn, contentYAML, true).Update(out)
+	details := NewDetails(app, "Diff", fqn, contentYAML).Update(out)
 	if err := app.inject(details, false); err != nil {
 		app.Flash().Err(err)
 	}

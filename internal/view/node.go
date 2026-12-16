@@ -108,7 +108,7 @@ func drainNode(v ResourceViewer, sels []string, opts dao.DrainOptions) {
 	v.Stop()
 	defer v.Start()
 	{
-		d := NewDetails(v.App(), "Drain Progress", "nodes", contentYAML, true)
+		d := NewDetails(v.App(), "Drain Progress", "nodes", contentYAML)
 		if err := v.App().inject(d, false); err != nil {
 			v.App().Flash().Err(err)
 		}
@@ -239,7 +239,7 @@ func (n *Node) yamlCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	details := NewDetails(n.App(), yamlAction, n.App().displayPath(path), contentYAML, true).Update(raw)
+	details := NewDetails(n.App(), yamlAction, n.App().displayPath(path), contentYAML).Update(raw)
 	if err := n.App().inject(details, false); err != nil {
 		n.App().Flash().Err(err)
 	}

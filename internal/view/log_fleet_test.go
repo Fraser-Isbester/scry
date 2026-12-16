@@ -71,7 +71,7 @@ func TestLogsFleetBuildsASourcePerReadyCluster(t *testing.T) {
 	e := newRouteEnv(t)
 	lx := deployExtender(t, e)
 
-	lv, err := lx.newFleetLog("default/api")
+	lv, err := lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 
 	ss := lv.model.Sources()
@@ -95,7 +95,7 @@ func TestLogsFleetUsesClusterAliases(t *testing.T) {
 	e.app.Config.SetFleetSelection(sel)
 	lx := deployExtender(t, e)
 
-	lv, err := lx.newFleetLog("default/api")
+	lv, err := lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 
 	ss := lv.model.Sources()
@@ -109,7 +109,7 @@ func TestLogsFleetSkipsClusterWithoutTheWorkload(t *testing.T) {
 	e.b.Delete(dpRes, "default", "api")
 	lx := deployExtender(t, e)
 
-	lv, err := lx.newFleetLog("default/api")
+	lv, err := lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 
 	ss := lv.model.Sources()
@@ -134,7 +134,7 @@ func TestLogsFleetSkipsClusterThatIsNotReady(t *testing.T) {
 	eventually(t, "beta to fail", func() bool { return s.Check() == fleet.Failed })
 	lx := deployExtender(t, e)
 
-	lv, err := lx.newFleetLog("default/api")
+	lv, err := lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 
 	assert.Len(t, tailed(lv.model.Sources()), 1)
@@ -148,7 +148,7 @@ func TestLogsFleetFromAPodRow(t *testing.T) {
 	e := newRouteEnv(t)
 	lx := podExtender(t, e)
 
-	lv, err := lx.newFleetLog("default/web")
+	lv, err := lx.newFleetLogOf("default/web", false)
 	require.NoError(t, err)
 
 	ss := tailed(lv.model.Sources())
@@ -163,14 +163,14 @@ func TestLogsFleetNowhere(t *testing.T) {
 	e := newRouteEnv(t)
 	lx := deployExtender(t, e)
 
-	_, err := lx.newFleetLog("default/nope")
+	_, err := lx.newFleetLogOf("default/nope", false)
 	require.ErrorContains(t, err, "default/nope")
 }
 
 func TestLogsFleetTitle(t *testing.T) {
 	e := newRouteEnv(t)
 	lx := deployExtender(t, e)
-	lv, err := lx.newFleetLog("default/api")
+	lv, err := lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 	require.NoError(t, lv.Init(e.ctx()))
 
@@ -357,7 +357,7 @@ func TestNewFleetLogOfConcurrentOrder(t *testing.T) {
 		return d.logOptions(path, prev)
 	}).(*LogsExtender)
 
-	lv, err := lx.newFleetLog("default/api")
+	lv, err := lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 
 	select {

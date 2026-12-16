@@ -65,7 +65,7 @@ func (r *routeEnv) containersOf(t *testing.T, cluster string) *Browser {
 	t.Helper()
 
 	co := NewContainer(client.CoGVR)
-	co.SetContextFn(pinned(cluster, podCtx(r.app, "default/web", "")))
+	co.SetContextFn(pinned(cluster, podCtx("default/web", "")))
 	require.NoError(t, co.Init(r.ctx()))
 	b := browserOf(t, co)
 	loadRows(t, b, 1)

@@ -268,14 +268,24 @@ func titleJoin(parts ...string) string {
 	return strings.Join(out, " · ")
 }
 
-func (g *GPU) groupCmd(*tcell.EventKey) *tcell.EventKey {
-	if g.currentGroupMode() == gpuGroupNodes {
-		g.setGroupMode(gpuGroupDevices)
-		g.App().Flash().Info("Showing a row per GPU")
-	} else {
-		g.setGroupMode(gpuGroupNodes)
-		g.App().Flash().Info("Showing a row per node")
+func groupFlash(m gpuGroupMode) string {
+	switch m {
+	case gpuGroupNodes:
+		return "Showing a row per node"
+	case gpuGroupDomains:
+		return "Showing a row per topology domain"
+	default:
+		return "Showing a row per GPU"
 	}
+}
+
+func (g *GPU) groupCmd(*tcell.EventKey) *tcell.EventKey {
+	next := gpuGroupNodes
+	if g.currentGroupMode() == gpuGroupNodes {
+		next = gpuGroupDevices
+	}
+	g.setGroupMode(next)
+	g.App().Flash().Info(groupFlash(next))
 	g.Start()
 
 	return nil
@@ -284,14 +294,7 @@ func (g *GPU) groupCmd(*tcell.EventKey) *tcell.EventKey {
 func (g *GPU) cycleGroupCmd(*tcell.EventKey) *tcell.EventKey {
 	next := (g.currentGroupMode() + 1) % 3
 	g.setGroupMode(next)
-	switch next {
-	case gpuGroupDevices:
-		g.App().Flash().Info("Showing a row per GPU")
-	case gpuGroupNodes:
-		g.App().Flash().Info("Showing a row per node")
-	case gpuGroupDomains:
-		g.App().Flash().Info("Showing a row per topology domain")
-	}
+	g.App().Flash().Info(groupFlash(next))
 	g.Start()
 
 	return nil

@@ -161,7 +161,7 @@ func (a *App) planAdjust(cur config.FleetSelection, known []string, s *cmd.Conte
 		ch.sel.Name = cur.Name
 	}
 
-	label := func(c string) string { return a.labelIn(cur, c) }
+	label := func(c string) string { return aliasOr(cur.Aliases, c) }
 	var parts []string
 	if len(ch.added) > 0 {
 		parts = append(parts, "Added "+joinLabels(ch.added, label))
@@ -196,13 +196,13 @@ func nextMember(listed []string, left string, remaining []string) string {
 	return remaining[0]
 }
 
-// labelIn is how a context is called in a selection: by its alias, if it has one.
-func (*App) labelIn(sel config.FleetSelection, c string) string {
-	if al := sel.Aliases[c]; al != "" {
+// aliasOr is how a context is called: by its alias, if it has one.
+func aliasOr(aliases map[string]string, name string) string {
+	if al := aliases[name]; al != "" {
 		return al
 	}
 
-	return c
+	return name
 }
 
 func isAre(cc []string) string {
@@ -241,7 +241,7 @@ func (a *App) applyChange(ch *fleetChange) error {
 	}
 	a.setFleetNote(ch.note)
 	if len(ch.added) > 0 && sel.IsFleet() {
-		a.flashLater(model.FlashInfo, "Dialing "+joinLabels(ch.added, func(c string) string { return a.labelIn(sel, c) })+"...")
+		a.flashLater(model.FlashInfo, "Dialing "+joinLabels(ch.added, func(c string) string { return aliasOr(sel.Aliases, c) })+"...")
 	}
 	a.reconcileFleet(sel)
 
@@ -261,7 +261,7 @@ func (a *App) moveCurrent(sel config.FleetSelection) error {
 		return a.applyFleet(sel, cmd.NewInterpreter(""), false)
 	}
 	if s.Conn() == nil || s.Factory() == nil || s.Health() == fleet.Failed {
-		return fmt.Errorf("can't move the current context to %q: it is unreachable%s", a.labelIn(sel, sel.Current), reasonOf(s))
+		return fmt.Errorf("can't move the current context to %q: it is unreachable%s", aliasOr(sel.Aliases, sel.Current), reasonOf(s))
 	}
 	if err := a.Config.Save(true); err != nil {
 		slog.Error("Fail to save config to disk", slogs.Subsys, "config", slogs.Error, err)

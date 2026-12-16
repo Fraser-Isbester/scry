@@ -23,9 +23,8 @@ import (
 )
 
 const (
-	gpuDetailName  = "GPU Detail"
-	gpuBarWidth    = 20
-	gpuTitleFormat = "[fg:bg:b] %s([hilite:bg:b]%s[fg:bg:-])[fg:bg:-] "
+	gpuDetailName = "GPU Detail"
+	gpuBarWidth   = 20
 
 	gpuDetailNA    = "n/a"
 	gpuColorGreen  = "green"
@@ -319,7 +318,7 @@ func (d *GPUDetail) updateTitle() {
 	}
 	if d.app != nil && d.app.Styles != nil {
 		styles := d.app.Styles.Frame()
-		d.SetTitle(ui.SkinTitle(fmt.Sprintf(gpuTitleFormat, gpuDetailName, subj), &styles))
+		d.SetTitle(ui.SkinTitle(fmt.Sprintf(titleFmt, gpuDetailName, subj), &styles))
 		return
 	}
 	d.SetTitle(fmt.Sprintf(" %s(%s) ", gpuDetailName, subj))

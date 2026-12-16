@@ -20,9 +20,9 @@ import (
 )
 
 const (
-	detailsTitleFmt = "[fg:bg:b] %s([hilite:bg:b]%s[fg:bg:-])[fg:bg:-] "
-	contentTXT      = "text"
-	contentYAML     = "yaml"
+	titleFmt    = "[fg:bg:b] %s([hilite:bg:b]%s[fg:bg:-])[fg:bg:-] "
+	contentTXT  = "text"
+	contentYAML = "yaml"
 )
 
 // Details represents a generic text viewer.
@@ -36,13 +36,12 @@ type Details struct {
 	cmdBuff                   *model.FishBuff
 	model                     *model.Text
 	currentRegion, maxRegions int
-	searchable                bool
 	fullScreen                bool
 	contentType               string
 }
 
 // NewDetails returns a details viewer.
-func NewDetails(app *App, title, subject, contentType string, searchable bool) *Details {
+func NewDetails(app *App, title, subject, contentType string) *Details {
 	d := Details{
 		Flex:        tview.NewFlex(),
 		text:        tview.NewTextView(),
@@ -52,7 +51,6 @@ func NewDetails(app *App, title, subject, contentType string, searchable bool) *
 		actions:     ui.NewKeyActions(),
 		cmdBuff:     model.NewFishBuff('/', model.FilterBuffer),
 		model:       model.NewText(),
-		searchable:  searchable,
 		contentType: contentType,
 	}
 	d.AddItem(d.text, 0, 1, true)
@@ -85,7 +83,6 @@ func (d *Details) Init(_ context.Context) error {
 	d.cmdBuff.AddListener(d)
 
 	d.bindKeys()
-	d.SetInputCapture(d.keyboard)
 	d.model.AddListener(d)
 
 	return nil
@@ -147,10 +144,6 @@ func (d *Details) bindKeys() {
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", d.activateCmd, false),
 		tcell.KeyDelete: ui.NewSharedKeyAction("Erase", d.eraseCmd, false),
 	})
-
-	if !d.searchable {
-		d.actions.Delete(ui.KeyN, ui.KeyShiftN)
-	}
 }
 
 func (d *Details) keyboard(evt *tcell.EventKey) *tcell.EventKey {
@@ -178,11 +171,6 @@ func (d *Details) Update(buff string) *Details {
 
 func (d *Details) GetWriter() io.Writer {
 	return d.text
-}
-
-// SetSubject updates the subject.
-func (d *Details) SetSubject(s string) {
-	d.subject = s
 }
 
 // Actions returns menu actions.
@@ -320,7 +308,7 @@ func (d *Details) updateTitle() {
 	if d.title == "" {
 		return
 	}
-	fmat := fmt.Sprintf(detailsTitleFmt, d.title, d.subject)
+	fmat := fmt.Sprintf(titleFmt, d.title, d.subject)
 
 	var (
 		buff   = d.cmdBuff.GetText()

@@ -80,7 +80,7 @@ func TestGPUUXDropOrder(t *testing.T) {
 	t.Run("narrow terminal keeps SM%, DRAM%, WORKLOADS, FAULTS", func(t *testing.T) {
 		d := makeData()
 		fitColumns(d, 80, gpuDropOrder)
-		h := hidden(d.Header())
+		h := hiddenNames(d.Header())
 		assert.Contains(t, h, "POWER")
 		assert.Contains(t, h, "MODEL")
 		assert.Contains(t, h, "TENSOR%")
@@ -94,7 +94,7 @@ func TestGPUUXDropOrder(t *testing.T) {
 	t.Run("domain mode keeps TOPOLOGY and FAULTS visible", func(t *testing.T) {
 		d := makeData()
 		fitColumns(d, 80, gpuDomainDropOrder)
-		h := hidden(d.Header())
+		h := hiddenNames(d.Header())
 		assert.NotContains(t, h, "TOPOLOGY")
 		assert.NotContains(t, h, "SM%")
 		assert.NotContains(t, h, "DRAM%")

@@ -24,8 +24,7 @@ import (
 )
 
 const (
-	liveViewTitleFmt = "[fg:bg:b] %s([hilite:bg:b]%s[fg:bg:-])[fg:bg:-] "
-	yamlAction       = "YAML"
+	yamlAction = "YAML"
 )
 
 // LiveView represents a live text viewer.
@@ -96,7 +95,6 @@ func (v *LiveView) Init(_ context.Context) error {
 	v.cmdBuff.AddListener(v)
 
 	v.bindKeys()
-	v.SetInputCapture(v.keyboard)
 	if v.model != nil {
 		v.listen()
 	}
@@ -475,7 +473,7 @@ func (v *LiveView) updateTitle() {
 	}
 	var fmat string
 	if v.model != nil {
-		fmat = fmt.Sprintf(liveViewTitleFmt, v.title, v.pathTag())
+		fmat = fmt.Sprintf(titleFmt, v.title, v.pathTag())
 	}
 
 	var (

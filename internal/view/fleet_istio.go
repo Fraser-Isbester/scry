@@ -219,13 +219,7 @@ func (a *App) sharedFactory() *watch.Factory {
 // and the factory is read through its lock.
 func (a *App) meshMembers() []istio.Member {
 	sel := a.Config.FleetSelection()
-	display := func(ctx string) string {
-		if al := sel.Aliases[ctx]; al != "" {
-			return al
-		}
-
-		return ctx
-	}
+	display := func(ctx string) string { return aliasOr(sel.Aliases, ctx) }
 
 	var ss []*fleet.Session
 	if a.fleet != nil {
