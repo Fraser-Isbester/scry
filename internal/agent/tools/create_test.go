@@ -62,7 +62,7 @@ func TestWhatWasCreatedCanBeAppliedAgain(t *testing.T) {
 
 	o, _ := e.cl["east"].Get(cmGVR, "default", "made")
 	require.Len(t, o.GetManagedFields(), 1)
-	assert.Equal(t, "k9s-agent", o.GetManagedFields()[0].Manager)
+	assert.Equal(t, "bosun-agent", o.GetManagedFields()[0].Manager)
 	assert.Equal(t, metav1.ManagedFieldsOperationApply, o.GetManagedFields()[0].Operation)
 }
 

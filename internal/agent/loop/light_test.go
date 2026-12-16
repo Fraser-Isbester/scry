@@ -48,7 +48,12 @@ func TestAFailedTurnDoesNotLogTheProvidersWords(t *testing.T) {
 		}
 	})
 	require.NoError(t, c.Submit("hi"))
-	require.ErrorContains(t, <-ended, "sk-12345", "the user is told in full")
+	err := <-ended
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "sk-12345", "provider keys must not reach the user")
+	for _, e := range c.Transcript() {
+		assert.NotContains(t, e.Text, "sk-12345", "provider keys must not appear in notices")
+	}
 	assert.NotContains(t, buf.String(), "sk-12345")
 	assert.Contains(t, buf.String(), "401")
 }

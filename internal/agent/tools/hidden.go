@@ -78,7 +78,7 @@ func typed(said, forms []string) bool {
 					break
 				}
 				i += at
-				if opens(text[:i]) && closes(text[i+len(form):]) {
+				if bounded(text[:i], text[i+len(form):]) {
 					return true
 				}
 				_, n := utf8.DecodeRuneInString(text[i:])
@@ -90,17 +90,26 @@ func typed(said, forms []string) bool {
 	return false
 }
 
-// opens tells whether a value can start after a text.
-func opens(before string) bool {
-	r, _ := utf8.DecodeLastRuneInString(before)
+// bounded tells whether a value stands on its own between before and after.
+// Quoted values must end immediately with their matching quote; unquoted values
+// may only be followed by whitespace or non-quote closing/sentence punctuation.
+func bounded(before, after string) bool {
+	open, _ := utf8.DecodeLastRuneInString(before)
+	if before != "" && strings.ContainsRune("\"'`", open) {
+		if !strings.HasPrefix(after, string(open)) {
+			return false
+		}
+		return closesUnquoted(after[utf8.RuneLen(open):])
+	}
+	if before != "" && !unicode.IsSpace(open) && !strings.ContainsRune("([{<=:,", open) {
+		return false
+	}
 
-	return before == "" || unicode.IsSpace(r) || strings.ContainsRune("\"'`([{<=:,", r)
+	return closesUnquoted(after)
 }
 
-// closes tells whether a value can end before a text: what follows up to the
-// next space may only be what ends a quote or a sentence.
-func closes(after string) bool {
-	rest := strings.TrimLeft(after, "\"'`)]}>.,;:")
+func closesUnquoted(after string) bool {
+	rest := strings.TrimLeft(after, ")]}>.,;:")
 	r, _ := utf8.DecodeRuneInString(rest)
 
 	return rest == "" || unicode.IsSpace(r)

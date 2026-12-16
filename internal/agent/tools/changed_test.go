@@ -292,3 +292,24 @@ func TestAManifestCreatesOnlyWhatWasShownAsNew(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, res.Text, "twice in the manifest")
 }
+
+func TestAStatusPatchRejectsAStatusChangeWhileAsking(t *testing.T) {
+	e := modeEnv(t, agent.ModeSafety, nil)
+	e.edit(func(o *unstructured.Unstructured) {
+		o.Object["status"] = map[string]any{"phase": "Pending"}
+	})
+	e.answer = func(*agent.Approval) agent.Decision {
+		// Controller updates status while the approval dialog is open.
+		e.edit(func(o *unstructured.Unstructured) {
+			o.Object["status"] = map[string]any{"phase": "Failed"}
+		})
+
+		return agent.ApproveOnce
+	}
+	res := e.call("patch_resource", on("east", map[string]any{
+		"type":  "json",
+		"patch": `[{"op":"replace","path":"/status/phase","value":"Ready"}]`,
+	}))
+	assert.True(t, res.IsError, res.Text)
+	assert.Contains(t, res.Text, changedSince)
+}

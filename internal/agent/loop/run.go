@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -59,9 +60,28 @@ func (c *Conversation) run(ctx context.Context, gen int, text string) {
 	t.end(stop, err)
 }
 
+var secretTokenRe = regexp.MustCompile(`(?i)\b(?:sk-[A-Za-z0-9_-]{4,}|AIza[A-Za-z0-9_-]{8,}|ya29\.[A-Za-z0-9._-]+|Bearer\s+\S+)`)
+
+func sanitizeError(err error) error {
+	var pe *agent.ProviderError
+	if errors.As(err, &pe) {
+		clean := *pe
+		clean.Type = secretTokenRe.ReplaceAllString(clean.Type, "<redacted>")
+		clean.Message = secretTokenRe.ReplaceAllString(clean.Message, "<redacted>")
+
+		return &clean
+	}
+	if secretTokenRe.MatchString(err.Error()) {
+		return errors.New(secretTokenRe.ReplaceAllString(err.Error(), "<redacted>"))
+	}
+
+	return err
+}
+
 func (t *turn) end(stop agent.StopReason, err error) {
 	if err != nil {
 		slog.Warn("Agent turn failed", slogs.Provider, t.c.o.Provider.Name(), slogs.Error, agent.ErrorKind(err))
+		err = sanitizeError(err)
 		t.notice(agent.NoticeError, err.Error())
 		stop = agent.StopError
 	}

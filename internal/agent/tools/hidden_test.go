@@ -20,15 +20,16 @@ func TestTheGatekeeperKnowsWhetherAHiddenValueWasTyped(t *testing.T) {
 		said  []string
 		typed bool
 	}{
-		"typed":             {[]string{"hi", "set the db password to " + newValue}, true},
-		"end-of-sentence":   {[]string{"set it to " + newValue + "."}, true},
-		"quoted":            {[]string{`password="` + newValue + `", please`}, true},
-		"as-base64":         {[]string{"data.password is " + b64(newValue)}, true},
-		"another-value":     {[]string{"set it to battery-staple3"}, false},
-		"part-of-the-value": {[]string{"set it to " + newValue + "2"}, false},
-		"more-of-the-value": {[]string{"set it to " + newValue + "!"}, false},
-		"end-of-a-value":    {[]string{"set it to my-" + newValue}, false},
-		"none-named":        {[]string{"generate a new password"}, false},
+		"typed":                     {[]string{"hi", "set the db password to " + newValue}, true},
+		"end-of-sentence":           {[]string{"set it to " + newValue + "."}, true},
+		"quoted":                    {[]string{`password="` + newValue + `", please`}, true},
+		"quoted-with-period-inside": {[]string{`set password to "` + newValue + `."`}, false},
+		"as-base64":                 {[]string{"data.password is " + b64(newValue)}, true},
+		"another-value":             {[]string{"set it to battery-staple3"}, false},
+		"part-of-the-value":         {[]string{"set it to " + newValue + "2"}, false},
+		"more-of-the-value":         {[]string{"set it to " + newValue + "!"}, false},
+		"end-of-a-value":            {[]string{"set it to my-" + newValue}, false},
+		"none-named":                {[]string{"generate a new password"}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := saying(tools.Verdict{Allow: true}, nil)

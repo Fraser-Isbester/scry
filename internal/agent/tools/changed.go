@@ -61,21 +61,23 @@ func dropNoise(o *unstructured.Unstructured, status bool) {
 // those of a Secret. The zero value is an object that does not exist.
 type seen struct {
 	exists bool
+	status bool
 	uid    types.UID
 	digest [sha256.Size]byte
 }
 
-// seenOf leaves the status out: it changes by itself while the user reads.
-func seenOf(o *unstructured.Unstructured) (seen, error) {
+// seenOf leaves the status out unless the proposed change writes status:
+// otherwise status changes by itself while the user reads.
+func seenOf(o *unstructured.Unstructured, status bool) (seen, error) {
 	if o == nil {
 		return seen{}, nil
 	}
-	raw, err := json.Marshal(content(o, false))
+	raw, err := json.Marshal(content(o, status))
 	if err != nil {
 		return seen{}, errors.New("the object cannot be encoded")
 	}
 
-	return seen{exists: true, uid: o.GetUID(), digest: sha256.Sum256(raw)}, nil
+	return seen{exists: true, status: status, uid: o.GetUID(), digest: sha256.Sum256(raw)}, nil
 }
 
 // effect is what a change does to an object, by its dry run.
@@ -255,7 +257,7 @@ func recheck(ctx context.Context, ri dynamic.ResourceInterface, name, obj string
 	case err != nil:
 		return "", fmt.Errorf("looking at %s before the change: %w", obj, err)
 	}
-	is, err := seenOf(now)
+	is, err := seenOf(now, shown.status)
 	if err != nil {
 		return "", fmt.Errorf("looking at %s before the change: %w", obj, err)
 	}

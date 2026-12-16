@@ -47,6 +47,8 @@ type plan struct {
 	noop string
 	// noTrust keeps the trust in a context from covering the change.
 	noTrust bool
+	// askUser bypasses the gatekeeper in auto mode so the user is asked directly.
+	askUser bool
 	// timeout bounds run. DefaultTimeout if zero.
 	timeout time.Duration
 	// run makes the change. It keeps no object: only what is sent, and a digest
@@ -273,7 +275,7 @@ func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt ty
 	if _, err = heldTo(pt, body, e.live.GetResourceVersion()); err != nil {
 		return nil, err
 	}
-	shown, err := seenOf(e.live)
+	shown, err := seenOf(e.live, e.status)
 	if err != nil {
 		return nil, err
 	}
@@ -533,7 +535,7 @@ func planApply(cc *callCtx) (*plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		if it.shown, err = seenOf(e.live); err != nil {
+		if it.shown, err = seenOf(e.live, e.status); err != nil {
 			return nil, fmt.Errorf("%s: %w", it.name, err)
 		}
 		fmt.Fprintf(&detail, "== %s ==\n", it.name)

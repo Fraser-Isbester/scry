@@ -99,36 +99,41 @@ func (r *Registry) decide(ctx context.Context, live []*change, report func(agent
 	since, allAuto := live[0].since, true
 	for _, c := range live {
 		since = min(since, c.since)
-		allAuto = allAuto && c.mode == agent.ModeAuto
+		allAuto = allAuto && c.mode == agent.ModeAuto && !c.plan.askUser
 	}
 	mode := r.strictestSince(since)
 	if r.trusted(live) {
 		return ruling{ok: true, decision: DecisionAuto, by: ByTrust, mode: mode.String()}
 	}
-	var v Verdict
+	var (
+		v           Verdict
+		auditReason string
+	)
 	if allAuto && mode == agent.ModeAuto {
-		v = r.judge(ctx, live)
+		v, auditReason = r.judge(ctx, live)
 		if ctx.Err() != nil {
 			return ruling{canceled: true}
 		}
 		mode = r.strictestSince(since)
 	}
-	out := ruling{mode: mode.String(), gate: v.Model, reason: v.Reason}
+	out := ruling{mode: mode.String(), gate: v.Model}
 	switch {
 	case mode == agent.ModeSkip:
 		out.ok, out.decision, out.by = true, DecisionAuto, BySkip
 		return out
 	case mode == agent.ModeAuto && v.Allow:
-		out.ok, out.decision, out.by = true, DecisionAuto, ByGatekeeper
+		out.ok, out.decision, out.by, out.reason = true, DecisionAuto, ByGatekeeper, "allowed by the gatekeeper"
 		return out
 	}
 
+	dialogReason := v.Reason
 	if v.Allow {
 		// A stricter mode took over: that the gatekeeper allowed it is not why the user is asked.
-		out.reason = ""
+		dialogReason, auditReason = "", ""
 	}
+	out.reason = auditReason
 
-	return r.askUser(ctx, live, report, &out)
+	return r.askUser(ctx, live, report, &out, dialogReason)
 }
 
 // trusted tells whether the user's trust in contexts covers every change.
@@ -143,9 +148,12 @@ func (r *Registry) trusted(live []*change) bool {
 }
 
 // judge asks the gatekeeper. Anything but a clear yes is a reason to ask the user.
-func (r *Registry) judge(ctx context.Context, live []*change) Verdict {
+// It also returns a fixed marker for the audit log so free-form gatekeeper text
+// (which may echo command arguments or secrets) is never persisted to disk.
+func (r *Registry) judge(ctx context.Context, live []*change) (Verdict, string) {
 	if r.o.Gatekeeper == nil {
-		return Verdict{Reason: "there is no gatekeeper"}
+		const msg = "there is no gatekeeper"
+		return Verdict{Reason: msg}, msg
 	}
 	aliases := r.o.Aliases()
 	pp := make([]Proposal, 0, len(live))
@@ -162,16 +170,19 @@ func (r *Registry) judge(ctx context.Context, live []*change) Verdict {
 	v, err := r.o.Gatekeeper.Judge(ctx, pp)
 	if err != nil {
 		slog.Warn("The agent's gatekeeper failed", slogs.Error, agent.ErrorKind(err))
-
-		return Verdict{Model: v.Model, Reason: "the gatekeeper did not answer"}
+		const msg = "the gatekeeper did not answer"
+		return Verdict{Model: v.Model, Reason: msg}, msg
 	}
 	v.Reason = limit(strings.Join(strings.Fields(scrubText(v.Reason)), " "), maxReason)
+	if v.Allow {
+		return v, "allowed by the gatekeeper"
+	}
 
-	return v
+	return v, "the gatekeeper asked"
 }
 
 // askUser puts one question about all the changes.
-func (r *Registry) askUser(ctx context.Context, live []*change, report func(agent.ToolStatus, string), soFar *ruling) ruling {
+func (r *Registry) askUser(ctx context.Context, live []*change, report func(agent.ToolStatus, string), soFar *ruling, dialogReason string) ruling {
 	out := *soFar
 	if r.o.Approver == nil {
 		out.refusal = "nobody is available to approve changes: nothing was changed"
@@ -186,10 +197,7 @@ func (r *Registry) askUser(ctx context.Context, live []*change, report func(agen
 		out.by, out.mode = "", ""
 	}
 	a := r.approval(live)
-	a.Reason = out.reason
-	if out.reason != "" {
-		out.reason = "the gatekeeper asked: " + out.reason
-	}
+	a.Reason = dialogReason
 	d, err := r.ask1(ctx, a, report)
 	switch {
 	case err != nil:

@@ -4,11 +4,16 @@
 package tools
 
 import (
+	"bytes"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 
+	"gopkg.in/yaml.v3"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -71,14 +76,83 @@ func redactObject(o *unstructured.Unstructured, showManaged, reveal bool) {
 	scrubValues(o.Object)
 }
 
-// dropCopiedSecret removes the annotation that kubectl writes, if it holds a
-// Secret: it may have been put on an object of any kind.
+// dropCopiedSecret removes any annotation that carries a copied Kubernetes
+// Secret manifest (whether JSON with escaped characters, YAML, or multi-doc).
 func dropCopiedSecret(o *unstructured.Unstructured) {
 	anns := o.GetAnnotations()
-	if v, ok := anns[lastApplied]; ok && secretManifest.MatchString(v) {
-		delete(anns, lastApplied)
+	if len(anns) == 0 {
+		return
+	}
+	changed := false
+	for k, v := range anns {
+		if holdsSecretManifest(v) {
+			delete(anns, k)
+			changed = true
+		}
+	}
+	if changed {
 		o.SetAnnotations(anns)
 	}
+}
+
+// holdsSecretManifest reports whether s looks like or parses as a JSON/YAML
+// document containing a Kubernetes Secret object.
+func holdsSecretManifest(s string) bool {
+	if secretManifest.MatchString(s) {
+		return true
+	}
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return false
+	}
+	// Fast path: skip parsing plain strings that cannot be JSON/YAML mappings.
+	if !strings.ContainsAny(trimmed, ":{") {
+		return false
+	}
+	var jv any
+	if json.Unmarshal([]byte(trimmed), &jv) == nil {
+		if containsSecretKind(jv) {
+			return true
+		}
+	}
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(trimmed)))
+	for {
+		var doc any
+		err := dec.Decode(&doc)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			break
+		}
+		if containsSecretKind(doc) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func containsSecretKind(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		if k, ok := t["kind"].(string); ok && strings.EqualFold(strings.TrimSpace(k), kindSecret) {
+			return true
+		}
+		for _, e := range t {
+			if containsSecretKind(e) {
+				return true
+			}
+		}
+	case []any:
+		for _, e := range t {
+			if containsSecretKind(e) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 func redactSecret(o *unstructured.Unstructured, reveal bool) {

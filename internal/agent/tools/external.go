@@ -4,12 +4,13 @@
 package tools
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 // Confirmation policies of an external server.
@@ -67,10 +68,12 @@ func (g *guarded) Stages(c agent.ToolCall) bool { return g.asks(c.Name) }
 func (g *guarded) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
 	ch := g.newChange(ctx, c)
 	ch.prepare = func(context.Context) (*plan, error) {
+		detail, ask := argsText(c.Args)
 		return &plan{
 			summary: fmt.Sprintf("run %s of the server %s", c.Name, g.server),
-			detail:  argsText(c.Args),
+			detail:  detail,
 			noTrust: true,
+			askUser: ask,
 		}, nil
 	}
 
@@ -131,12 +134,83 @@ func (g *guarded) run(ctx context.Context, c agent.ToolCall, rec *Record) agent.
 	return res
 }
 
-// argsText shows the arguments of a call as the user should check them.
-func argsText(raw json.RawMessage) string {
-	var out bytes.Buffer
-	if json.Indent(&out, raw, "", "  ") != nil {
-		return scrubText(string(raw))
+// argsText shows the arguments of a call as the user should check them, redacting
+// recognizable Secrets and credentials. It returns askUser=true when Secret
+// content was redacted or the arguments could not be parsed as JSON so the user
+// is asked directly rather than sending uncertain arguments to the gatekeeper.
+func argsText(raw json.RawMessage) (string, bool) {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return scrubText(string(raw)), true
+	}
+	redacted := redactExternalArgs(v)
+	out, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return scrubText(string(raw)), true
+	}
+	text := string(out)
+	scrubbed := scrubText(text)
+	if scrubbed != text {
+		redacted = true
 	}
 
-	return scrubText(out.String())
+	return scrubbed, redacted
+}
+
+func redactExternalArgs(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		redacted := false
+		if k, ok := t["kind"].(string); ok && strings.EqualFold(strings.TrimSpace(k), kindSecret) {
+			u := &unstructured.Unstructured{Object: t}
+			redactSecret(u, false)
+			redacted = true
+		}
+		for k, e := range t {
+			if s, ok := e.(string); ok {
+				switch {
+				case holdsSecretManifest(s):
+					t[k] = "<redacted: Secret manifest>"
+					redacted = true
+				case looksLikeKubeconfig(s):
+					t[k] = fmt.Sprintf(redactedKubecfg, len(s))
+					redacted = true
+				case privateKey.MatchString(s):
+					t[k] = privateKey.ReplaceAllString(s, "<redacted: private key>")
+					redacted = true
+				}
+				continue
+			}
+			if redactExternalArgs(e) {
+				redacted = true
+			}
+		}
+
+		return redacted
+	case []any:
+		redacted := false
+		for i, e := range t {
+			if s, ok := e.(string); ok {
+				switch {
+				case holdsSecretManifest(s):
+					t[i] = "<redacted: Secret manifest>"
+					redacted = true
+				case looksLikeKubeconfig(s):
+					t[i] = fmt.Sprintf(redactedKubecfg, len(s))
+					redacted = true
+				case privateKey.MatchString(s):
+					t[i] = privateKey.ReplaceAllString(s, "<redacted: private key>")
+					redacted = true
+				}
+				continue
+			}
+			if redactExternalArgs(e) {
+				redacted = true
+			}
+		}
+
+		return redacted
+	}
+
+	return false
 }

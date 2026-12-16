@@ -89,18 +89,20 @@ func TestAutoRunsWhatTheGatekeeperAllows(t *testing.T) {
 	assert.Equal(t, tools.DecisionAuto, rec.Decision)
 	assert.Equal(t, tools.ByGatekeeper, rec.DecidedBy)
 	assert.Equal(t, "light-1", rec.Gatekeeper)
-	assert.Equal(t, "they asked to delete api", rec.Reason)
+	assert.Equal(t, "allowed by the gatekeeper", rec.Reason)
+	assert.NotContains(t, rec.Reason, "delete api", "free-form gatekeeper reasons must not be persisted to audit")
 }
 
 func TestAutoAsksTheUserUnlessAllowed(t *testing.T) {
 	uu := map[string]struct {
-		gate   tools.Gatekeeper
-		reason string
+		gate        tools.Gatekeeper
+		dialogMsg   string
+		auditMarker string
 	}{
-		"ask":           {saying(tools.Verdict{Reason: "they said staging"}, nil), "they said staging"},
-		"error":         {saying(tools.Verdict{}, errors.New("key sk-123 refused")), "the gatekeeper did not answer"},
-		"error-wins":    {saying(tools.Verdict{Allow: true}, errors.New("boom")), "the gatekeeper did not answer"},
-		"no-gatekeeper": {nil, "there is no gatekeeper"},
+		"ask":           {saying(tools.Verdict{Reason: "they said staging"}, nil), "they said staging", "the gatekeeper asked"},
+		"error":         {saying(tools.Verdict{}, errors.New("key sk-123 refused")), "the gatekeeper did not answer", "the gatekeeper did not answer"},
+		"error-wins":    {saying(tools.Verdict{Allow: true}, errors.New("boom")), "the gatekeeper did not answer", "the gatekeeper did not answer"},
+		"no-gatekeeper": {nil, "there is no gatekeeper", "there is no gatekeeper"},
 	}
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
@@ -109,13 +111,14 @@ func TestAutoAsksTheUserUnlessAllowed(t *testing.T) {
 			res := e.call("scale", scaleEast)
 			assert.True(t, res.IsError)
 			require.Len(t, e.asked, 1)
-			assert.Contains(t, e.asked[0].Reason, u.reason)
+			assert.Contains(t, e.asked[0].Reason, u.dialogMsg)
 			assert.NotContains(t, e.asked[0].Reason, "sk-123")
 			assert.Equal(t, int64(2), e.liveReplicas("east"))
 			rec := e.audit.last()
 			assert.Equal(t, tools.DecisionDenied, rec.Decision)
 			assert.Equal(t, tools.ByUser, rec.DecidedBy)
-			assert.Contains(t, rec.Reason, u.reason)
+			assert.Contains(t, rec.Reason, u.auditMarker)
+			assert.NotContains(t, rec.Reason, "staging")
 		})
 	}
 }
@@ -175,6 +178,30 @@ func TestTheGatekeeperJudgesExternalTools(t *testing.T) {
 	require.Len(t, g.seen, 1)
 	assert.Equal(t, "files_write", g.seen[0][0].Tool)
 	assert.Contains(t, g.seen[0][0].Detail, `"/x"`)
+}
+
+func TestExternalToolSecretArgumentsAreRedactedAndAskUser(t *testing.T) {
+	g := saying(tools.Verdict{Allow: true}, nil)
+	e := modeEnv(t, agent.ModeAuto, g)
+	inner := serverTools("done")
+	args := []byte(`{"manifest":{"apiVersion":"v1","kind":"Secret","metadata":{"name":"db"},"stringData":{"password":"super-secret-value"}}}`)
+	res := e.reg.Guard("kube", tools.ConfirmAlways, inner).Call(context.Background(), agent.ToolCall{Name: "apply", Args: args})
+	require.False(t, res.IsError, res.Text)
+	assert.Empty(t, g.seen, "external Secret arguments must not be sent to the gatekeeper")
+	require.Len(t, e.asked, 1)
+	assert.NotContains(t, e.asked[0].Detail, "super-secret-value")
+}
+
+func TestGatekeeperReasonWithPasswordDoesNotReachAudit(t *testing.T) {
+	g := saying(tools.Verdict{Allow: true, Reason: "Run mysql -phunter2 as requested.", Model: "light-1"}, nil)
+	fx := &fakeExec{}
+	e := modeEnv(t, agent.ModeAuto, g, func(o *tools.Options) { o.AllowExec, o.Exec = true, fx })
+	res := e.call("exec", map[string]any{"cluster": "east", "namespace": "default", "pod": "web-east", "command": []string{"mysql", "-phunter2"}})
+	require.False(t, res.IsError, res.Text)
+	rec := e.audit.last()
+	assert.NotContains(t, rec.Reason, "hunter2")
+	assert.Equal(t, "allowed by the gatekeeper", rec.Reason)
+	assert.Equal(t, "light-1", rec.Gatekeeper)
 }
 
 func TestNoModeOpensWhatIsClosed(t *testing.T) {
