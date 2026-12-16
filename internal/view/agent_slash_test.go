@@ -258,8 +258,23 @@ func TestAgentPanelHintsTheDispatcherTable(t *testing.T) {
 	e.panelKey(tcell.KeyTab)
 	assert.Equal(t, "/help", e.app.agentPanel.in.Text())
 	e.app.agentPanel.in.last = time.Time{} // keys this close together read as a paste
+	before := len(e.flashed())
 	e.panelKey(tcell.KeyEnter)
+	assert.Len(t, e.flashed(), before, "help is not a toast")
+	assert.Empty(t, e.conv.Submitted(), "nor a message to the model")
+	out := joined(drawLines(t, e.app.agentPanel, 100, 40))
+	assert.Contains(t, out, "Slash commands:")
+	assert.Regexp(t, `/model \[id\] +pick a model`, out, "each command with what it does")
+	assert.Regexp(t, `/help +list the slash commands`, out)
+}
+
+func TestAnUnknownSlashCommandPointsAtHelp(t *testing.T) {
+	e := newWireEnv(t, true)
+	e.open()
+	e.ctrlX()
+	assert.True(t, e.app.agentSlashCmd("/nope"))
 	ff := e.flashed()
 	require.NotEmpty(t, ff)
-	assert.Contains(t, ff[len(ff)-1], "/model [id]")
+	assert.Contains(t, ff[len(ff)-1], "/help")
+	assert.NotContains(t, ff[len(ff)-1], "/model", "not the whole list in a toast")
 }
