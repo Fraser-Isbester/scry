@@ -19,6 +19,9 @@ type Cell struct {
 	// Glint, from 0 to 1, pulls the color on toward the foreground color: foam and
 	// wave crests.
 	Glint float64
+	// Open is set once the rings have passed: the splash is gone from here and
+	// what lies beneath shows.
+	Open bool
 }
 
 // Frame is a grid of cells, addressed as Frame[y][x].

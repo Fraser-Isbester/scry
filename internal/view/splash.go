@@ -49,9 +49,9 @@ func (a *App) stepSplash() bool {
 		a.dismissSplash()
 
 		return true
-	case a.splash.Settled():
+	case a.splash.Ready():
 		// The splash stays in front: it is drawn over the main page, but for
-		// what the ring has uncovered.
+		// what the water has uncovered.
 		a.Main.ShowPage("main")
 		a.splash.Reveal()
 	}

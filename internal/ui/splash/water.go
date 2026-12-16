@@ -8,17 +8,19 @@ import (
 	"time"
 )
 
-// WaterDuration is how long the water plays, up to the logo alone.
-const WaterDuration = 1800 * time.Millisecond
+const (
+	// OpenFrom is when the screen starts to open in the middle, in the wake of the
+	// drop.
+	OpenFrom = 800 * time.Millisecond
+	// WaterDuration is how long the water plays, until all of the screen is open.
+	WaterDuration = OpenFrom + 800*time.Millisecond
+)
 
 const (
-	waterImpact   = 0.35 // seconds until the drop lands
-	waterSpread   = 1.1  // seconds the front takes to reach the farthest corner
-	waterCalmFrom = 1.2  // seconds at which the surface starts to settle
-	waterLambda   = 5.5  // ring spacing in cells
-	waterArtRise  = 26.0 // cells behind the front at which the art is fully up
-	waterArtLate  = 1.0  // seconds at which the art rises wherever the front is
-	waterArtDone  = 1.5  // seconds by which all of the art is fully up
+	waterFall     = 0.25 // seconds at which the drop starts to fall
+	waterImpact   = 0.6  // seconds until the drop lands
+	waterLambda   = 5.5  // ring spacing in cells, about
+	waterFollow   = 0.38 // height of the rings behind the first
 	waterArtCover = 0.2  // glint above which a crest hides the art
 )
 
@@ -38,11 +40,9 @@ func waterHash(x, y, salt int) uint32 {
 	return h
 }
 
-func waterSmooth(a, b, v float64) float64 {
-	if b == a {
-		return 0
-	}
-	v = min(max((v-a)/(b-a), 0), 1)
+// waterSmooth eases from 0 to 1 as v goes from 0 to end.
+func waterSmooth(end, v float64) float64 {
+	v = min(max(v/end, 0), 1)
 	return v * v * (3 - 2*v)
 }
 
@@ -57,9 +57,29 @@ func waterSet(f Frame, x, y int, c Cell) {
 	}
 }
 
+// waterTrain is the rings of the one drop, all moving out at the same speed.
+type waterTrain struct {
+	// front is how far the first ring has come, and lag how far behind it the
+	// screen opens.
+	front, lag float64
+	lambda     float64
+	amp        float64
+}
+
+func newWaterTrain(tau, rmax float64) waterTrain {
+	// The opening takes from OpenFrom to the end to reach the farthest corner.
+	speed := rmax / (WaterDuration - OpenFrom).Seconds()
+	w := waterTrain{front: speed * tau, lag: speed * (OpenFrom.Seconds() - waterImpact)}
+	// A whole number of rings fits, so that the opening is edged by a crest.
+	w.lambda = w.lag / max(math.Round(w.lag/waterLambda), 1)
+	w.amp = (0.4 + 0.6*math.Exp(-w.front/(0.6*rmax))) * waterSmooth(0.06, tau)
+
+	return w
+}
+
 // Water is the frame at t of a drop landing on a still surface of faint
-// characters. Rings spread out to the edges, and the first uncovers the art as
-// it passes. The water then fades away until only the art is left.
+// characters around the art. Its rings wash the art away as they spread, and the
+// screen opens behind them to what lies beneath.
 func Water(t time.Duration, sc Scene) Frame {
 	w, h := sc.W, sc.H
 	f := newFrame(w, h)
@@ -67,27 +87,16 @@ func Water(t time.Duration, sc Scene) Frame {
 		return f
 	}
 	s := min(max(t, 0), WaterDuration).Seconds()
-	// fade eases the water out so the last frame holds nothing but the art.
-	fade := 1 - waterSmooth(waterCalmFrom, WaterDuration.Seconds(), s)
 	cx, cy := sc.strike()
 	rmax := math.Hypot(cx, max(cy, float64(h-1)-cy)*cellAspect) + 1
 	tau := s - waterImpact
 
 	// The surface is dim at first and settles into view as the drop falls.
-	tex := 0.09 + 0.07*waterSmooth(0, 0.3, s)
+	tex := 0.09 + 0.07*waterSmooth(0.3, s)
 	if tau >= 0 {
 		tex += 0.05 * math.Exp(-tau*3)
 	}
-
-	var front, amp float64
-	if tau > 0 {
-		// Past the last corner the front keeps its final speed so the rings leave
-		// the screen instead of freezing against the edge while the scene fades.
-		u := tau / waterSpread
-		front = rmax * (1 - math.Pow(1-min(u, 1), 1.7))
-		front += max(u-1, 0) * rmax * 1.7
-		amp = (0.4 + 0.6*math.Exp(-front/(0.6*rmax))) * waterSmooth(0, 0.06, tau)
-	}
+	train := newWaterTrain(max(tau, 0), rmax)
 
 	for y := range f {
 		dy := (float64(y) - cy) * cellAspect
@@ -97,43 +106,41 @@ func Water(t time.Duration, sc Scene) Frame {
 				c = Cell{Rune: waterTexture[int(v>>8)%len(waterTexture)], Level: tex * (0.6 + 0.4*float64(v>>20&255)/255)}
 			}
 			if tau > 0 {
-				c = waterWave(c, math.Hypot(float64(x)-cx, dy), front, amp)
+				c = train.wave(c, math.Hypot(float64(x)-cx, dy))
 			}
-			c.Level *= fade
-			c.Glint *= fade
 			if c.Level <= minPondLevel {
-				c = Cell{}
+				c = Cell{Open: c.Open}
 			}
 			f[y][x] = c
 		}
 	}
 
+	waterArt(f, sc, train, s, cx, cy)
+	waterDrop(f, s, cx, cy)
 	if tau > 0 {
-		waterArt(f, sc, s, front, cx, cy)
-	}
-	waterDrop(f, s, cx, cy, fade)
-	if tau > 0 {
-		waterSplash(f, tau, cx, cy, fade)
+		waterSplash(f, tau, cx, cy)
 	}
 	return f
 }
 
 const minPondLevel = 0.02
 
-// waterWave lays the wave packet at distance r over cell c: sharp at the front,
-// fading behind it so only a few rings follow.
-func waterWave(c Cell, r, front, amp float64) Cell {
-	d := front - r
+// wave lays the rings at distance r over cell c: the first is tall, low ones
+// follow, and behind those the cell is open.
+func (w waterTrain) wave(c Cell, r float64) Cell {
+	d := w.front - r
 	var env float64
 	switch {
 	case d < -2.5:
 		return c
+	case d >= w.lag+0.5:
+		return Cell{Open: true}
 	case d < 0:
-		env = math.Exp(-(d * d) / 1.5)
+		env = w.amp * math.Exp(-(d*d)/1.5)
 	default:
-		env = math.Exp(-d / (1.5 * waterLambda))
+		env = max(w.amp*math.Exp(-d/(1.5*waterLambda)), waterFollow)
 	}
-	hgt := amp * env * math.Cos(2*math.Pi*d/waterLambda)
+	hgt := env * math.Cos(2*math.Pi*d/w.lambda)
 	switch {
 	case hgt > 0.2:
 		i := min(int((hgt-0.2)/0.8*float64(len(waterCrest))), len(waterCrest)-1)
@@ -145,62 +152,59 @@ func waterWave(c Cell, r, front, amp float64) Cell {
 	return c
 }
 
-// waterArt surfaces the art behind the front, from the middle out. Tall crests
-// still roll over it. It does not fade with the water.
-func waterArt(f Frame, sc Scene, s, front, cx, cy float64) {
+// waterArt floats the art on the water until the front has passed. Tall crests
+// roll over it.
+func waterArt(f Frame, sc Scene, train waterTrain, s, cx, cy float64) {
 	aw := 0
 	for _, a := range sc.Art {
 		aw = max(aw, len([]rune(a)))
 	}
 	x0, y0 := (sc.W-aw)/2, sc.Top
-	// On a small screen the front has too little room to uncover the edges, so
-	// the clock finishes what it started.
-	late := waterSmooth(waterArtLate, waterArtDone, s)
+	up := waterSmooth(waterFall, s)
 	for dy, a := range sc.Art {
 		for dx, r := range []rune(a) {
 			x, y := x0+dx, y0+dy
-			if y < 0 || y >= len(f) || x < 0 || x >= len(f[y]) {
+			if y < 0 || y >= len(f) || x < 0 || x >= len(f[y]) || f[y][x].Open {
 				continue
 			}
-			behind := front - math.Hypot(float64(x)-cx, (float64(y)-cy)*cellAspect)
-			level := max(waterSmooth(2, waterArtRise, behind), late)
+			behind := train.front - math.Hypot(float64(x)-cx, (float64(y)-cy)*cellAspect)
+			level := up * (1 - waterSmooth(train.lag, behind))
 			under := f[y][x]
 			if r == ' ' {
 				// Specks of water between the strokes would garble the letters.
-				if under.Glint == 0 {
+				if under.Glint <= waterArtCover {
 					f[y][x].Level *= 1 - level
 				}
 				continue
 			}
-			if level <= minPondLevel || under.Glint > waterArtCover && under.Level > level {
+			if level <= minPondLevel || under.Glint > waterArtCover || under.Level > level {
 				continue
 			}
-			// Fresh out of the water the letters glint, then take the logo color.
-			f[y][x] = Cell{Rune: r, Level: level, Glint: 0.8 * (1 - level)}
+			f[y][x] = Cell{Rune: r, Level: level}
 		}
 	}
 }
 
 // waterDrop draws the falling drop and its trail, accelerating into the impact.
-func waterDrop(f Frame, s, cx, cy, fade float64) {
-	if s >= waterImpact {
+func waterDrop(f Frame, s, cx, cy float64) {
+	if s < waterFall || s >= waterImpact {
 		return
 	}
-	p := s / waterImpact
+	p := (s - waterFall) / (waterImpact - waterFall)
 	head := p * p * cy
 	x := int(math.Round(cx))
 	trail := []struct {
 		r rune
 		l float64
 	}{{'|', 0.6}, {':', 0.42}, {'.', 0.26}, {'.', 0.14}}
-	waterSet(f, x, int(math.Round(head)), Cell{Rune: 'O', Level: fade, Glint: 0.8})
+	waterSet(f, x, int(math.Round(head)), Cell{Rune: 'O', Level: 1, Glint: 0.8})
 	for i, tr := range trail {
-		waterSet(f, x, int(math.Round(head))-1-i, Cell{Rune: tr.r, Level: tr.l * fade, Glint: 0.3})
+		waterSet(f, x, int(math.Round(head))-1-i, Cell{Rune: tr.r, Level: tr.l, Glint: 0.3})
 	}
 }
 
 // waterSplash is the burst at the impact: a flash and droplets thrown up in arcs.
-func waterSplash(f Frame, tau, cx, cy, fade float64) {
+func waterSplash(f Frame, tau, cx, cy float64) {
 	if tau < 0.22 {
 		k := 1 - tau/0.22
 		rad := 2.6 * k
@@ -209,7 +213,7 @@ func waterSplash(f Frame, tau, cx, cy, fade float64) {
 				d := math.Hypot(float64(dx), float64(dy)*cellAspect)
 				if d <= rad {
 					waterSet(f, int(math.Round(cx))+dx, int(math.Round(cy))+dy,
-						Cell{Rune: '@', Level: (0.5 + 0.5*k) * fade, Glint: k})
+						Cell{Rune: '@', Level: 0.5 + 0.5*k, Glint: k})
 				}
 			}
 		}
@@ -229,6 +233,6 @@ func waterSplash(f Frame, tau, cx, cy, fade float64) {
 			r = '.'
 		}
 		waterSet(f, int(math.Round(x)), int(math.Round(y)),
-			Cell{Rune: r, Level: (1 - tau/life) * fade, Glint: 0.6})
+			Cell{Rune: r, Level: 1 - tau/life, Glint: 0.6})
 	}
 }

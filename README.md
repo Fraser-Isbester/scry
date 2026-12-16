@@ -10,7 +10,7 @@
 
 Bosun is a terminal UI for operating Kubernetes clusters and fleets from a single keyboard-first deck. Connect to one cluster or merge an entire fleet into one table—every action routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that reads what is on screen and modifies clusters only with your explicit approval.
 
-By default, Bosun starts with a two-second splash, where a drop of water uncovers the logo and then the app. Any key skips it, `--splashless` turns it off, and `ui.animations: false` makes it a still logo for one second. It then opens the resource table under a three-line header (`Ctrl-E` toggles the full header), in a restrained charcoal palette ([`skins/bosun.yaml`](skins/bosun.yaml)) where Golden Yellow and Burnt Orange appear only for active focus, warnings, and destructive actions.
+By default, Bosun starts with a short splash, where a drop of water hits the logo and its ripple uncovers the app. Any key skips it, `--splashless` turns it off, and `ui.animations: false` makes it a still logo for one second. It then opens the resource table under a three-line header (`Ctrl-E` toggles the full header), in a restrained charcoal palette ([`skins/bosun.yaml`](skins/bosun.yaml)) where Golden Yellow and Burnt Orange appear only for active focus, warnings, and destructive actions.
 
 ## The header
 
@@ -365,7 +365,7 @@ bosun:
     logoless: false
     # Set to true to hide the crumbs. Default false
     crumbsless: false
-    # Skip the startup splash screen (about two seconds, one without animations; any key skips it). Default false, so the splash shows. --splashless also turns it off.
+    # Skip the startup splash screen (under two seconds; any key skips it). Default false, so the splash shows. --splashless also turns it off.
     splashless: false
     # Keep the single-line header bar as the compact header instead of the three lines. Default false
     oneLine: false

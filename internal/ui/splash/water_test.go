@@ -56,7 +56,7 @@ func waterFarthestLit(f Frame) float64 {
 
 func TestWaterFrontGrows(t *testing.T) {
 	prev := 0.0
-	for _, ms := range []int{450, 550, 700, 850, 1000} {
+	for _, ms := range []int{700, 800, 900, 1000, 1100} {
 		r := waterFarthestLit(waterFrame(time.Duration(ms)*time.Millisecond, 120, 40, nil))
 		if r <= prev {
 			t.Fatalf("front at %dms is %.1f, not past %.1f", ms, r, prev)
@@ -74,16 +74,37 @@ func TestWaterDropFalls(t *testing.T) {
 		}
 		return -1
 	}
-	if a, b := row(150*time.Millisecond), row(300*time.Millisecond); a < 0 || b <= a {
+	if a, b := row(400*time.Millisecond), row(550*time.Millisecond); a < 0 || b <= a {
 		t.Fatalf("drop rows %d then %d", a, b)
 	}
 }
 
-func TestWaterWithoutArtEndsBlank(t *testing.T) {
-	for _, sz := range [][2]int{{100, 30}, {15, 10}} {
-		for _, c := range waterFlat(waterFrame(WaterDuration, sz[0], sz[1], nil)) {
-			if c.Rune != 0 || c.Level != 0 {
-				t.Fatalf("%v: final frame is not blank: %+v", sz, c)
+func waterOpen(f Frame) (n int) {
+	for _, c := range waterFlat(f) {
+		if c.Open {
+			n++
+		}
+	}
+	return n
+}
+
+func TestWaterOpensUntilNothingIsLeft(t *testing.T) {
+	for _, sz := range [][2]int{{100, 30}, {250, 70}, {15, 10}, {1, 1}} {
+		if n := waterOpen(waterFrame(OpenFrom, sz[0], sz[1], waterTestArt)); n != 0 {
+			t.Fatalf("%v: %d cells open too early", sz, n)
+		}
+		prev := 0
+		for i := 1; i <= 8; i++ {
+			at := OpenFrom + (WaterDuration-OpenFrom)*time.Duration(i)/8
+			n := waterOpen(waterFrame(at, sz[0], sz[1], waterTestArt))
+			if n < prev {
+				t.Fatalf("%v: %d open cells after %d", sz, n, prev)
+			}
+			prev = n
+		}
+		for _, c := range waterFlat(waterFrame(WaterDuration, sz[0], sz[1], waterTestArt)) {
+			if c != (Cell{Open: true}) {
+				t.Fatalf("%v: final frame holds %+v", sz, c)
 			}
 		}
 	}
@@ -101,34 +122,16 @@ func waterArtCells(f Frame) (n int) {
 	return n
 }
 
-func TestWaterArtSurfacesAfterImpact(t *testing.T) {
-	for _, at := range []time.Duration{0, 200 * time.Millisecond, 350 * time.Millisecond} {
-		if n := waterArtCells(waterFrame(at, 100, 30, waterTestArt)); n != 0 {
-			t.Fatalf("%d art cells at %v, before the drop landed", n, at)
-		}
-	}
-	if n := waterArtCells(waterFrame(800*time.Millisecond, 100, 30, waterTestArt)); n == 0 {
-		t.Fatal("no art behind the front")
-	}
-}
-
-func TestWaterEndsOnArt(t *testing.T) {
-	want := 34 // the glyphs of waterTestArt
+func TestWaterWashesTheArtAway(t *testing.T) {
+	const glyphs = 34 // of waterTestArt
 	for _, sz := range [][2]int{{100, 30}, {24, 10}, {250, 70}} {
-		f := waterFrame(WaterDuration, sz[0], sz[1], waterTestArt)
-		n := 0
-		for _, c := range waterFlat(f) {
-			if c.Rune == 0 {
-				continue
-			}
-			n++
-			if c.Rune != '#' || c.Level != 1 || c.Glint != 0 {
-				t.Fatalf("%v: final frame holds %+v", sz, c)
-			}
+		if n := waterArtCells(waterFrame(waterFall*1000*time.Millisecond, sz[0], sz[1], waterTestArt)); n != glyphs {
+			t.Fatalf("%v: %d art cells before the drop, want %d", sz, n, glyphs)
 		}
-		if n != want {
-			t.Fatalf("%v: %d cells, want %d", sz, n, want)
-		}
+	}
+	// Letters bob between the crests on the way, so only the end is exact.
+	if n := waterArtCells(waterFrame(time.Second, 100, 30, waterTestArt)); n != 0 {
+		t.Fatalf("%d art cells left", n)
 	}
 	// Art wider than the screen is cropped, not a panic.
 	waterFrame(time.Second, 5, 1, waterTestArt)

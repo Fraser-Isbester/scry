@@ -63,40 +63,38 @@ func TestSplashWaterStartsAtFirstDraw(t *testing.T) {
 	r.clock = r.clock.Add(time.Hour)
 
 	first := r.drawAfter(0)
-	assert.False(t, r.Settled(), "time before the first draw is not played")
-	assert.NotContains(t, first, LogoBig[0])
-	assert.NotContains(t, first, "Revision")
+	assert.False(t, r.Ready(), "time before the first draw is not played")
+	assert.Contains(t, first, "Revision v1.2.3")
 	assert.NotContains(t, first, "#", "the page beneath is hidden")
 }
 
-func TestSplashWaterSettlesOnTheStillSplash(t *testing.T) {
-	for _, sz := range [][2]int{{100, 30}, {40, 20}, {20, 5}} {
-		r := newSplashRig(t, sz[0], sz[1])
-		r.drawAfter(0)
-		settled := r.drawAfter(splash.WaterDuration)
-		assert.True(t, r.Settled())
-		assert.False(t, r.Revealed())
+func TestSplashWaterWaitsForThePageBeneath(t *testing.T) {
+	r := newSplashRig(t, 100, 30)
+	r.drawAfter(0)
+	held := r.drawAfter(time.Minute)
+	assert.True(t, r.Ready())
+	assert.False(t, r.Revealed())
+	assert.NotContains(t, held, "#")
 
-		r.water = nil
-		assert.Equal(t, r.drawAfter(0), settled, "%v", sz)
-	}
+	r.Reveal()
+	assert.Equal(t, held, r.drawAfter(0), "the water goes on from where it waited")
 }
 
 func TestSplashRevealUncoversThePageBeneath(t *testing.T) {
+	const opening = splash.WaterDuration - splash.OpenFrom
 	r := newSplashRig(t, 100, 30)
 	r.drawAfter(0)
-	settled := r.drawAfter(splash.WaterDuration)
+	r.drawAfter(splash.OpenFrom)
 	r.Reveal()
-	assert.Equal(t, settled, r.drawAfter(time.Minute), "the ring starts at its first draw")
 
-	half := strings.Split(r.drawAfter(splash.RevealDuration*2/3), "\n")
-	mid := []rune(half[13])
+	rows := strings.Split(r.drawAfter(opening/2), "\n")
+	mid, rev := []rune(rows[13]), []rune(rows[layoutSplash(100, 30).rev])
 	assert.Equal(t, '#', mid[50], "open in the middle")
-	assert.Equal(t, ' ', mid[0], "still covered at the edge")
-	assert.Contains(t, string(mid), "O", "the ring in between")
+	assert.NotEqual(t, '#', mid[0], "still covered at the edge")
+	assert.Equal(t, '#', rev[50], "the revision goes with the splash")
 	assert.False(t, r.Revealed())
 
-	last := r.drawAfter(splash.RevealDuration)
+	last := r.drawAfter(opening / 2)
 	assert.Equal(t, strings.Repeat(strings.Repeat("#", 100)+"\n", 30), last)
 	assert.True(t, r.Revealed())
 }
@@ -109,7 +107,7 @@ func TestSplashWaterAnySize(t *testing.T) {
 		}
 		r.Reveal()
 		for range 4 {
-			r.drawAfter(splash.RevealDuration / 3)
+			r.drawAfter((splash.WaterDuration - splash.OpenFrom) / 3)
 		}
 	}
 }
@@ -119,4 +117,15 @@ func TestSplashPaletteWithTerminalColors(t *testing.T) {
 	styles.Bosun.Body.FgColor = config.DefaultColor
 	p := newSplashPalette(styles)
 	assert.Equal(t, p.logo, p.fg, "no glint toward a color that is not known")
+}
+
+func TestSplashPaletteKeepsTheTerminalsLogoColor(t *testing.T) {
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	p := splashPalette{bg: tcell.ColorDefault, fg: tcell.ColorDefault, logo: tcell.ColorDefault}
+	p.set(screen, 0, 0, splash.Cell{Rune: 'O', Level: 1})
+	_, _, style, _ := screen.GetContent(0, 0)
+	fg, _, _ := style.Decompose()
+	assert.Equal(t, tcell.ColorDefault, fg, "black would not show on a black terminal")
 }

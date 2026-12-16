@@ -13,17 +13,13 @@ import (
 
 const (
 	// SplashAnimation is how long the animated splash takes from its first draw.
-	SplashAnimation = splash.WaterDuration + splash.RevealDuration
-
-	// revisionFrom is when the revision shows, so it does not compete with the
-	// drop.
-	revisionFrom = 1300 * time.Millisecond
+	SplashAnimation = splash.WaterDuration
 	// minSplashLevel is the brightness below which a cell is left blank.
 	minSplashLevel = 0.02
 )
 
-// splashWater is the animation of the splash. Each part is timed from its first
-// draw, so a slow start never skips the drop. Only the UI goroutine uses it.
+// splashWater is the animation of the splash. It is timed from its first draw, so
+// a slow start never skips the drop. Only the UI goroutine uses it.
 type splashWater struct {
 	now       func() time.Time
 	start     time.Time
@@ -36,23 +32,22 @@ func (s *Splash) Animate() {
 	s.water = &splashWater{now: time.Now}
 }
 
-// Settled tells if the water is gone and only the logo is left. What comes next
-// can then be shown beneath the splash, and uncovered with Reveal.
-func (s *Splash) Settled() bool {
-	return s.water == nil || s.water.revealing || s.water.elapsed >= splash.WaterDuration
+// Ready tells if the screen is about to open in the wake of the drop. It waits for
+// Reveal, which is called once there is a page beneath to uncover.
+func (s *Splash) Ready() bool {
+	return s.water == nil || s.water.elapsed >= splash.OpenFrom
 }
 
-// Reveal starts the ring that uncovers the page drawn beneath the splash.
+// Reveal lets the screen open to the page drawn beneath the splash.
 func (s *Splash) Reveal() {
-	if s.water == nil || s.water.revealing {
-		return
+	if s.water != nil {
+		s.water.revealing = true
 	}
-	s.water.revealing, s.water.start, s.water.elapsed = true, time.Time{}, 0
 }
 
 // Revealed tells if nothing of the splash is left on screen.
 func (s *Splash) Revealed() bool {
-	return s.water == nil || s.water.revealing && s.water.elapsed >= splash.RevealDuration
+	return s.water == nil || s.water.elapsed >= splash.WaterDuration
 }
 
 func (w *splashWater) tick() time.Duration {
@@ -61,63 +56,52 @@ func (w *splashWater) tick() time.Duration {
 		w.start = now
 	}
 	w.elapsed = now.Sub(w.start)
+	if !w.revealing && w.elapsed > splash.OpenFrom {
+		// Hold the clock too, so that the water does not jump ahead when let go.
+		w.start, w.elapsed = now.Add(-splash.OpenFrom), splash.OpenFrom
+	}
 
 	return w.elapsed
 }
 
+// drawWater leaves open cells as the page beneath drew them.
 func (s *Splash) drawWater(screen tcell.Screen) {
 	x, y, w, h := s.GetRect()
-	t := s.water.tick()
 	l := layoutSplash(w, h)
-	scene := splash.Scene{W: w, H: h, Art: l.art, Top: l.top}
-	if s.water.revealing {
-		s.drawReveal(screen, splash.Reveal(t, scene))
-
-		return
-	}
-
+	frame := splash.Water(s.water.tick(), splash.Scene{W: w, H: h, Art: l.art, Top: l.top})
 	p := newSplashPalette(s.styles)
-	for dy, row := range splash.Water(t, scene) {
+	for dy, row := range frame {
 		for dx, c := range row {
-			p.set(screen, x+dx, y+dy, c)
+			if !c.Open {
+				p.set(screen, x+dx, y+dy, c)
+			}
 		}
 	}
-	if t >= revisionFrom {
-		s.drawRevision(screen, l.rev)
-	}
+	s.drawRevisionAround(screen, l.rev, frame)
 }
 
-// drawReveal draws the still splash but for what the ring has passed, which is
-// put back as the page beneath drew it.
-func (s *Splash) drawReveal(screen tcell.Screen, ring splash.Ring) {
-	type beneath struct {
-		x, y  int
+// drawRevisionAround draws the revision but for the cells that are open or under a crest.
+func (s *Splash) drawRevisionAround(screen tcell.Screen, row int, frame splash.Frame) {
+	if row >= len(frame) {
+		return
+	}
+	type kept struct {
+		x     int
 		r     rune
 		comb  []rune
 		style tcell.Style
 	}
-	x, y, w, h := s.GetRect()
-	open := make([]beneath, 0, w*h)
-	for dy := range h {
-		for dx := range w {
-			if _, ok := ring.At(dx, dy); ok {
-				r, comb, style, _ := screen.GetContent(x+dx, y+dy)
-				open = append(open, beneath{x: x + dx, y: y + dy, r: r, comb: comb, style: style})
-			}
+	x, y, _, _ := s.GetRect()
+	var keep []kept
+	for dx, c := range frame[row] {
+		if c.Open || c.Glint > 0 {
+			r, comb, style, _ := screen.GetContent(x+dx, y+row)
+			keep = append(keep, kept{x: x + dx, r: r, comb: comb, style: style})
 		}
 	}
-
-	s.drawStill(screen)
-	for _, b := range open {
-		screen.SetContent(b.x, b.y, b.r, b.comb, b.style)
-	}
-	p := newSplashPalette(s.styles)
-	for dy := range h {
-		for dx := range w {
-			if c, _ := ring.At(dx, dy); c.Rune != 0 {
-				p.set(screen, x+dx, y+dy, c)
-			}
-		}
+	s.drawRevision(screen, row)
+	for _, b := range keep {
+		screen.SetContent(b.x, y+row, b.r, b.comb, b.style)
 	}
 }
 
@@ -140,6 +124,12 @@ func (p splashPalette) set(s tcell.Screen, x, y int, c splash.Cell) {
 	st := tcell.StyleDefault.Background(p.bg)
 	if c.Rune == 0 || c.Level <= minSplashLevel {
 		s.SetContent(x, y, ' ', nil, st)
+
+		return
+	}
+	if r, _, _ := p.logo.RGB(); r < 0 {
+		// Nor can a logo in the terminal's own color: dim is all there is.
+		s.SetContent(x, y, c.Rune, nil, st.Foreground(p.logo).Dim(c.Level < 0.5).Bold(c.Level > 0.8))
 
 		return
 	}
