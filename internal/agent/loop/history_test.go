@@ -148,3 +148,56 @@ func TestCapText(t *testing.T) {
 	assert.Equal(t, "ab…", capText("abcdef", 2))
 	assert.Equal(t, "…", capText("é", 1), "never cuts a rune in two")
 }
+
+func thinking(m agent.Message) agent.Message {
+	b := agent.Block{Kind: agent.BlockOpaque, Provider: "anthropic", Raw: json.RawMessage(`{"type":"thinking"}`)}
+	m.Blocks = append([]agent.Block{b}, m.Blocks...)
+
+	return m
+}
+
+func thoughts(msgs []agent.Message) []int {
+	var at []int
+	for i := range msgs {
+		for j := range msgs[i].Blocks {
+			if msgs[i].Blocks[j].Kind == agent.BlockOpaque {
+				at = append(at, i)
+			}
+		}
+	}
+
+	return at
+}
+
+// The system prompt changes with every turn, and a model may refuse thinking
+// that was about another one.
+func TestFitKeepsTheThinkingOfThisTurnOnly(t *testing.T) {
+	h := []agent.Message{
+		user("a"), thinking(use("1", "get", "c")), result("1", "r"), thinking(answer("b")),
+		user("c"), thinking(use("2", "get", "c")), result("2", "r"),
+	}
+	got := fit(h, 0, 1000)
+	assert.Equal(t, []int{5}, thoughts(got))
+	assert.Len(t, got, len(h))
+	pairs(t, got)
+	assert.Equal(t, []int{1, 3, 5}, thoughts(h), "the history itself is kept")
+}
+
+// Thinking is about what came before it: once that is shortened, it goes too.
+func TestFitDropsThinkingAboutWhatItShortened(t *testing.T) {
+	h := []agent.Message{
+		user("a"), use("1", "get", "c"), result("1", big(4000)), answer("b"),
+		user("c"), thinking(use("2", "get", "c")), result("2", "r"),
+	}
+	got := fit(h, 0, 500)
+	assert.Empty(t, thoughts(got))
+	pairs(t, got)
+}
+
+func TestFitLeavesNoEmptyMessage(t *testing.T) {
+	only := agent.Message{Role: agent.RoleAssistant}
+	got := fit([]agent.Message{user("a"), thinking(only), user("b")}, 0, 1000)
+	for i := range got {
+		assert.NotEmpty(t, got[i].Blocks, "message %d", i)
+	}
+}
