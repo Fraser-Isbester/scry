@@ -33,11 +33,11 @@ func TestRefreshClusterFailuresDoNotExit(t *testing.T) {
 
 	a := NewApp(cfg)
 	a.factory = watch.NewFactory(conn)
-	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.K9s)
+	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Bosun)
 	a.initFleet()
 	require.NotNil(t, a.currentSession())
 
-	limit := int(cfg.K9s.MaxConnRetry)
+	limit := int(cfg.Bosun.MaxConnRetry)
 	require.Positive(t, limit)
 
 	// Fail well past the threshold: app must stay up and report Failed.

@@ -14,7 +14,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
-// Env represent K9s and K8s available environment variables.
+// Env represent Bosun and K8s available environment variables.
 type Env map[string]string
 
 // EnvRX match $XXX, $!XXX, ${XXX} or ${!XXX} custom arg.

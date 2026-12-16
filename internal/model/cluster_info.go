@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -30,8 +31,11 @@ import (
 const (
 	// fleetFetchTimeout bounds how long a refresh waits on the members of a fleet.
 	fleetFetchTimeout = 2 * time.Second
-	// fleetFetchers is the number of members queried at once.
-	fleetFetchers = 4
+	// fleetFetchers is the number of members queried at once. Every member is
+	// another cluster: the calls share no server. With 4, 120 clusters of
+	// realistic latency were covered 13 at a time and took 9 rounds to be
+	// covered at all; 64 covers them in one round (see fleet_scale_test.go).
+	fleetFetchers = 64
 	// fleetSettle bounds how long the load of the fleet waits for the members
 	// that have not told their usage yet: it is not a figure before they do.
 	fleetSettle = 5 * time.Second
@@ -40,10 +44,10 @@ const (
 	// released there, among those of other tools.
 	releasesURL = "https://api.github.com/repos/Fraser-Isbester/homebrew-tap/releases?per_page=30"
 	// releaseTagPrefix marks the releases that are of this tool.
-	releaseTagPrefix = "bosun-"
-	cacheSize        = 10
-	cacheExpiry      = 1 * time.Hour
-	k9sLatestRevKey  = "k9sRev"
+	releaseTagPrefix  = "bosun-"
+	cacheSize         = 10
+	cacheExpiry       = 1 * time.Hour
+	bosunLatestRevKey = "bosunRev"
 )
 
 // ClusterInfoListener registers a listener for model changes.
@@ -57,11 +61,14 @@ type ClusterInfoListener interface {
 
 // ClusterMeta represents cluster meta data.
 type ClusterMeta struct {
-	Context, Cluster    string
-	User                string
-	K9sVer, K9sLatest   string
-	K8sVer              string
-	Cpu, Mem, Ephemeral int
+	Context, Cluster      string
+	User                  string
+	BosunVer, BosunLatest string
+	K8sVer                string
+	Cpu, Mem, Ephemeral   int
+	// MetricsAvailable reports whether CPU and memory figures came from a
+	// successful read, distinguishing 0% utilization from unavailable metrics.
+	MetricsAvailable bool
 	// Metrics tells which source the usage comes from. Its zero value is the
 	// default source, which has nothing to tell.
 	Metrics MetricsInfo
@@ -70,6 +77,14 @@ type ClusterMeta struct {
 	// GPU tells what the GPUs of the cluster add up to. It is nil if it has
 	// none, or in fleet mode, where the fleet tells.
 	GPU *GPUMeta
+	// State is the state of the connection of the cluster. With a fleet it is
+	// what the members tell, in Fleet.
+	State fleet.Health
+	// Nodes tells the nodes of the cluster, or of the fleet in fleet mode.
+	Nodes NodeMeta
+	// Inbound is the rate of changes coming in from the cluster, or from the
+	// fleet in fleet mode.
+	Inbound InboundMeta
 }
 
 // GPUMeta tells what the GPUs of a cluster, or of the clusters of a fleet, add
@@ -153,6 +168,10 @@ type FleetMeta struct {
 	// GPU tells what the GPUs of the members add up to. It is nil if they have
 	// none.
 	GPU *GPUMeta
+	// Nodes tells what the nodes of the members that can be reached add up to.
+	Nodes NodeMeta
+	// Inbound is the rate of changes coming in from the members.
+	Inbound InboundMeta
 }
 
 // Ready returns the number of members that are ready.
@@ -201,7 +220,8 @@ func fleetDiffers(a, b *FleetMeta) bool {
 		return a != b
 	}
 
-	return a.Name != b.Name || a.Late != b.Late || !slices.Equal(a.Members, b.Members) || gpuDiffers(a.GPU, b.GPU)
+	return a.Name != b.Name || a.Late != b.Late || a.Measured != b.Measured || !slices.Equal(a.Members, b.Members) || gpuDiffers(a.GPU, b.GPU) ||
+		a.Nodes != b.Nodes || a.Inbound != b.Inbound
 }
 
 // FleetRef is a cluster of the fleet, as the header fetches its details.
@@ -220,6 +240,12 @@ type FleetRef struct {
 	// GPU fetches what the cluster's GPUs add up to. It is nil if the cluster
 	// has no connection.
 	GPU func(context.Context) (gpu.Summary, error)
+	// Nodes counts the nodes of the cluster, whether or not it has a source of
+	// usage. It is nil if the cluster has no connection.
+	Nodes func(context.Context) (NodeCount, error)
+	// Changes tells how many changes its informers saw in a window. It is nil
+	// if the cluster has no connection.
+	Changes func(window time.Duration) uint64
 }
 
 // FleetView lists the clusters of the fleet.
@@ -237,7 +263,7 @@ func NewClusterMeta() *ClusterMeta {
 		Context:   client.NA,
 		Cluster:   client.NA,
 		User:      client.NA,
-		K9sVer:    client.NA,
+		BosunVer:  client.NA,
 		K8sVer:    client.NA,
 		Cpu:       0,
 		Mem:       0,
@@ -247,7 +273,10 @@ func NewClusterMeta() *ClusterMeta {
 
 // Deltas diffs cluster meta return true if different, false otherwise.
 func (c *ClusterMeta) Deltas(n *ClusterMeta) bool {
-	if c.Cpu != n.Cpu || c.Mem != n.Mem || c.Ephemeral != n.Ephemeral || c.Metrics != n.Metrics || gpuDiffers(c.GPU, n.GPU) {
+	if c.Cpu != n.Cpu || c.Mem != n.Mem || c.Ephemeral != n.Ephemeral || c.MetricsAvailable != n.MetricsAvailable || c.Metrics != n.Metrics || gpuDiffers(c.GPU, n.GPU) {
+		return true
+	}
+	if c.State != n.State || c.Nodes != n.Nodes || c.Inbound != n.Inbound {
 		return true
 	}
 
@@ -259,8 +288,8 @@ func (c *ClusterMeta) Deltas(n *ClusterMeta) bool {
 		c.Cluster != n.Cluster ||
 		c.User != n.User ||
 		c.K8sVer != n.K8sVer ||
-		c.K9sVer != n.K9sVer ||
-		c.K9sLatest != n.K9sLatest
+		c.BosunVer != n.BosunVer ||
+		c.BosunLatest != n.BosunLatest
 }
 
 // ClusterInfo models cluster metadata.
@@ -269,7 +298,7 @@ type ClusterInfo struct {
 	factory   dao.Factory
 	data      *ClusterMeta
 	version   string
-	cfg       *config.K9s
+	cfg       *config.Bosun
 	listeners []ClusterInfoListener
 	cache     *cache.LRUExpireCache
 	mx        sync.RWMutex
@@ -278,13 +307,25 @@ type ClusterInfo struct {
 	versions map[string]string
 	loads    map[string]client.ClusterMetrics
 	gpus     map[string]gpu.Summary
+	nodes    map[string]NodeCount
+	// asked holds, per member, the order in which it was last asked, which
+	// tells whom to ask first: askSeq counts the members asked.
+	asked  map[string]uint64
+	askSeq uint64
+	// cutOff holds the members the deadline cut off when last asked.
+	cutOff map[string]bool
 	// answered holds the members that told their usage, or why not, since they
 	// are ready. settleFrom is when the load of the fleet started to wait on
 	// the others.
 	answered   map[string]struct{}
 	settleFrom time.Time
+	// filling holds the clusters whose nodes were still being listed when they
+	// were last asked, a single one under its blank name.
+	filling map[string]struct{}
 	// fetchTimeout bounds the wait for the members of a fleet.
 	fetchTimeout time.Duration
+	// fetchers is how many members are asked at once, fleetFetchers if zero.
+	fetchers int
 	// refreshFn replaces the refresh in tests.
 	refreshFn func()
 	// stragglers counts the fetches in flight; tests join them.
@@ -294,6 +335,7 @@ type ClusterInfo struct {
 	// straggler from overwriting what a later round told of the same member.
 	round                         uint64
 	loadRound, gpuRound, verRound rounds
+	nodeRound                     rounds
 	refreshing                    bool
 	nextRefresh                   *refreshWait
 }
@@ -336,7 +378,7 @@ type refreshWait struct {
 }
 
 // NewClusterInfo returns a new instance.
-func NewClusterInfo(f dao.Factory, v string, cfg *config.K9s) *ClusterInfo {
+func NewClusterInfo(f dao.Factory, v string, cfg *config.Bosun) *ClusterInfo {
 	c := ClusterInfo{
 		factory: f,
 		cluster: NewCluster(f),
@@ -349,8 +391,8 @@ func NewClusterInfo(f dao.Factory, v string, cfg *config.K9s) *ClusterInfo {
 	return &c
 }
 
-func (c *ClusterInfo) fetchK9sLatestRev() string {
-	rev, ok := c.cache.Get(k9sLatestRevKey)
+func (c *ClusterInfo) fetchBosunLatestRev() string {
+	rev, ok := c.cache.Get(bosunLatestRevKey)
 	if ok {
 		return rev.(string)
 	}
@@ -359,7 +401,7 @@ func (c *ClusterInfo) fetchK9sLatestRev() string {
 	if err != nil {
 		slog.Warn("bosun latest rev fetch failed", slogs.Error, err)
 	} else {
-		c.cache.Add(k9sLatestRevKey, latestRev, cacheExpiry)
+		c.cache.Add(bosunLatestRevKey, latestRev, cacheExpiry)
 	}
 
 	return latestRev
@@ -405,11 +447,14 @@ func (c *ClusterInfo) fleetMeta(v *FleetView) *FleetMeta {
 	if c.gpus == nil {
 		c.gpus = make(map[string]gpu.Summary)
 	}
+	if c.nodes == nil {
+		c.nodes = make(map[string]NodeCount)
+	}
 	if c.answered == nil {
 		c.answered = make(map[string]struct{})
 	}
 	if c.loadRound == nil {
-		c.loadRound, c.gpuRound, c.verRound = make(rounds), make(rounds), make(rounds)
+		c.loadRound, c.gpuRound, c.verRound, c.nodeRound = make(rounds), make(rounds), make(rounds), make(rounds)
 	}
 	c.round++
 	round := c.round
@@ -417,8 +462,14 @@ func (c *ClusterInfo) fleetMeta(v *FleetView) *FleetMeta {
 	for _, m := range v.Members {
 		// Every member asked has rounds to close when it leaves, even one
 		// that never answered.
-		for _, r := range []rounds{c.loadRound, c.gpuRound, c.verRound} {
+		for _, r := range []rounds{c.loadRound, c.gpuRound, c.verRound, c.nodeRound} {
 			r[m.Name] += 0
+		}
+		if m.Nodes == nil || m.Health != fleet.Live {
+			// A cluster that can't be reached, or whose cache is frozen, is left out, and what it told
+			// before is not kept as current.
+			c.nodeRound.take(m.Name, round, true)
+			delete(c.nodes, m.Name)
 		}
 		if m.Load == nil || m.Health != fleet.Ready {
 			// What can't be measured now doesn't count in the fleet's load.
@@ -436,35 +487,7 @@ func (c *ClusterInfo) fleetMeta(v *FleetView) *FleetMeta {
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	sem := make(chan struct{}, fleetFetchers)
-	done := make(chan struct{}, len(v.Members))
-	var pending int
-	for _, m := range v.Members {
-		if m.Version == nil || (m.Health != fleet.Ready && m.Health != fleet.Degraded) {
-			continue
-		}
-		pending++
-		c.stragglers.Add(1)
-		go func() {
-			defer c.stragglers.Done()
-			defer func() { done <- struct{}{} }()
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-			case <-ctx.Done():
-				return
-			}
-			c.fetchMember(ctx, &m, round)
-		}()
-	}
-wait:
-	for ; pending > 0; pending-- {
-		select {
-		case <-done:
-		case <-ctx.Done():
-			break wait
-		}
-	}
+	c.askMembers(ctx, v, round)
 
 	c.mx.Lock()
 	defer c.mx.Unlock()
@@ -483,6 +506,8 @@ wait:
 	}
 
 	c.setLoad(v, meta, round)
+	c.setNodes(v, meta, round)
+	meta.Inbound = fleetInbound(v)
 
 	sum := c.gpuTotal()
 	meta.GPU = newGPUMeta(&sum, len(c.gpus))
@@ -491,6 +516,113 @@ wait:
 	}
 
 	return meta
+}
+
+// askMembers asks the members that can be reached, at most fleetFetchers at a
+// time, until all are asked or ctx is over. A fleet too big for one round is
+// covered by the next ones: the members are asked in turn, those that were
+// asked longest ago first, and so a few that hang cost a place once a turn, not
+// in every round, and none is left behind for good.
+func (c *ClusterInfo) askMembers(ctx context.Context, v *FleetView, round uint64) {
+	var todo []*FleetRef
+	for i := range v.Members {
+		m := &v.Members[i]
+		if (m.Version == nil && m.Nodes == nil) || (m.Health != fleet.Ready && m.Health != fleet.Degraded) {
+			continue
+		}
+		todo = append(todo, m)
+	}
+	if len(todo) == 0 {
+		return
+	}
+	c.mx.Lock()
+	if c.asked == nil {
+		c.asked = make(map[string]uint64)
+	}
+	last := maps.Clone(c.asked)
+	c.mx.Unlock()
+	slices.SortStableFunc(todo, func(a, b *FleetRef) int { return cmp.Compare(last[a.Name], last[b.Name]) })
+
+	queue := make(chan *FleetRef, len(todo))
+	for _, m := range todo {
+		queue <- m
+	}
+	close(queue)
+
+	workers := min(cmp.Or(c.fetchers, fleetFetchers), len(todo))
+	done := make(chan struct{}, workers)
+	for range workers {
+		c.stragglers.Add(1)
+		go func() {
+			defer c.stragglers.Done()
+			defer func() { done <- struct{}{} }()
+			for m := range queue {
+				if ctx.Err() != nil {
+					return
+				}
+				c.mx.Lock()
+				c.askSeq++
+				prev := c.asked[m.Name]
+				c.asked[m.Name] = c.askSeq
+				c.mx.Unlock()
+				c.fetchMember(ctx, m, round)
+				c.settleAsked(ctx, m.Name, prev)
+			}
+		}()
+	}
+wait:
+	for range workers {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			break wait
+		}
+	}
+}
+
+// settleAsked says what asking a member came to. One that the deadline cut off
+// is asked first the next time, once: it may only have been unlucky in its
+// place. One that is cut off again keeps the place it was asked in, at the back.
+func (c *ClusterInfo) settleAsked(ctx context.Context, name string, prev uint64) {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+	if c.cutOff == nil {
+		c.cutOff = make(map[string]bool)
+	}
+	switch {
+	case ctx.Err() == nil:
+		delete(c.cutOff, name)
+	case !c.cutOff[name]:
+		c.cutOff[name] = true
+		c.asked[name] = prev
+	}
+}
+
+// setNodes adds up the nodes of the members that told. The lock is held.
+func (c *ClusterInfo) setNodes(v *FleetView, meta *FleetMeta, round uint64) {
+	n := NodeMeta{Reporting: len(c.nodes), Clusters: len(v.Members), Late: late(c.nodeRound, c.nodes, round)}
+	for _, k := range c.nodes {
+		n.Ready, n.Total = n.Ready+k.Ready, n.Total+k.Total
+	}
+	meta.Nodes = n
+}
+
+// fleetInbound sums the changes the informers of the members saw. Silence is
+// quiet only if every member can be reached.
+func fleetInbound(v *FleetView) InboundMeta {
+	var n uint64
+	reachable := len(v.Members) > 0
+	for i := range v.Members {
+		m := &v.Members[i]
+		if m.Health != fleet.Live {
+			reachable = false
+		}
+		if m.Changes != nil && (m.Health == fleet.Live || m.Health == fleet.Stale) {
+			n += m.Changes(inboundWindow)
+		}
+	}
+
+	return newInbound(n, reachable)
 }
 
 // forgetLeft drops what was told of the clusters that are not members of v, or
@@ -506,7 +638,7 @@ func (c *ClusterInfo) forgetLeft(v *FleetView, round uint64) {
 			in[m.Name] = struct{}{}
 		}
 	}
-	for _, r := range []rounds{c.loadRound, c.gpuRound, c.verRound} {
+	for _, r := range []rounds{c.loadRound, c.gpuRound, c.verRound, c.nodeRound} {
 		for name := range r {
 			if _, ok := in[name]; !ok {
 				r[name] = round
@@ -515,6 +647,10 @@ func (c *ClusterInfo) forgetLeft(v *FleetView, round uint64) {
 	}
 	forgetOthers(c.loads, in)
 	forgetOthers(c.gpus, in)
+	forgetOthers(c.nodes, in)
+	forgetOthers(c.filling, in)
+	forgetOthers(c.asked, in)
+	forgetOthers(c.cutOff, in)
 	forgetOthers(c.versions, in)
 	forgetOthers(c.answered, in)
 }
@@ -582,6 +718,12 @@ func (c *ClusterInfo) settling(v *FleetView) bool {
 // fetchMember asks a member for its load, GPUs and version, and keeps what it
 // answers unless a later round has told better.
 func (c *ClusterInfo) fetchMember(ctx context.Context, m *FleetRef, round uint64) {
+	// Nodes first: they are counted whatever the usage says, and whether or not
+	// there is a source of it.
+	c.fetchNodes(ctx, m, round)
+	if m.Version == nil {
+		return
+	}
 	if m.Load != nil && m.Health == fleet.Ready {
 		mx, err := m.Load(ctx)
 		// Judged once: the deadline may pass between two looks at it.
@@ -618,6 +760,53 @@ func (c *ClusterInfo) fetchMember(ctx context.Context, m *FleetRef, round uint64
 		c.versions[m.Name] = ver
 	}
 	c.mx.Unlock()
+}
+
+// setFilling notes whether the nodes of a cluster are still being listed, as
+// the error of asking for them tells. The lock is held.
+func (c *ClusterInfo) setFilling(name string, err error) {
+	if !errors.Is(err, ErrNodesPending) {
+		delete(c.filling, name)
+		return
+	}
+	if c.filling == nil {
+		c.filling = make(map[string]struct{})
+	}
+	c.filling[name] = struct{}{}
+}
+
+// NodesFilling tells if a cluster was still listing its nodes at the last
+// refresh: the count will be better in a moment.
+func (c *ClusterInfo) NodesFilling() bool {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	return len(c.filling) > 0
+}
+
+// fetchNodes keeps the node count of a member, or forgets it if it can't be
+// told, a cache that is still filling among the reasons: that is no count of
+// zero. A round older than the one that last stored it is dropped.
+func (c *ClusterInfo) fetchNodes(ctx context.Context, m *FleetRef, round uint64) {
+	if m.Nodes == nil || m.Health != fleet.Live {
+		return
+	}
+	n, err := m.Nodes(ctx)
+	told := err == nil || ctx.Err() == nil
+	c.mx.Lock()
+	defer c.mx.Unlock()
+	if !c.nodeRound.take(m.Name, round, told) {
+		return
+	}
+	c.setFilling(m.Name, err)
+	switch {
+	case err == nil:
+		c.nodes[m.Name] = n
+	case told:
+		delete(c.nodes, m.Name)
+	default:
+		// Not answering in time tells nothing: the earlier count stays, late.
+	}
 }
 
 // fetchGPU keeps what the GPUs of a member add up to, or forgets it if they
@@ -729,6 +918,45 @@ func (c *ClusterInfo) runRefresh() {
 	c.refresh()
 }
 
+// stateWithNodes is the state of a cluster that answers, given the error of
+// counting its nodes. A cache still filling means all that is known is that
+// the server answers, which is not live.
+func stateWithNodes(err error) fleet.Health {
+	if errors.Is(err, ErrNodesPending) {
+		return fleet.Syncing
+	}
+
+	return fleet.Live
+}
+
+// singleNodes counts the nodes of the one cluster, which are read whole or not
+// at all, and never as zero, and tells the state that makes of it.
+func (c *ClusterInfo) singleNodes(ctx context.Context, cluster *Cluster) (NodeMeta, fleet.Health) {
+	n, err := cluster.Nodes(ctx)
+	c.mx.Lock()
+	c.setFilling("", err)
+	c.mx.Unlock()
+	if err != nil {
+		return NodeMeta{Clusters: 1}, stateWithNodes(err)
+	}
+
+	return NodeMeta{Ready: n.Ready, Total: n.Total, Reporting: 1, Clusters: 1}, fleet.Live
+}
+
+// settleSingle has the state of the one cluster and its rate of changes agree:
+// one that was not connected to is offline, and its silence is not calm, nor
+// is that of a cache still filling.
+func settleSingle(data *ClusterMeta) {
+	switch data.State {
+	case fleet.Live:
+	case fleet.Syncing:
+		data.Inbound = newInbound(data.Inbound.Changes, false)
+	default:
+		data.State = fleet.Offline
+		data.Inbound = newInbound(0, false)
+	}
+}
+
 func (c *ClusterInfo) refresh() {
 	c.mx.RLock()
 	factory, cluster := c.factory, c.cluster
@@ -742,10 +970,14 @@ func (c *ClusterInfo) refresh() {
 		data.K8sVer = cluster.Version()
 		ctx, cancel := context.WithTimeout(context.Background(), factory.Client().Config().CallTimeout())
 		defer cancel()
+		// Counted before the usage, which may fail or not exist.
+		data.Nodes, data.State = c.singleNodes(ctx, cluster)
+		data.Inbound = clusterInbound(factory)
 		var mx client.ClusterMetrics
 		err := cluster.Metrics(ctx, &mx)
 		if err == nil {
 			data.Cpu, data.Mem, data.Ephemeral = mx.PercCPU, mx.PercMEM, mx.PercEphemeral
+			data.MetricsAvailable = true
 		}
 		data.Metrics = newMetricsInfo(client.DialMetrics(factory.Client()).Status(), err != nil)
 	}
@@ -761,8 +993,10 @@ func (c *ClusterInfo) refresh() {
 			data.Fleet = c.fleetMeta(v)
 			if data.Fleet.Measured > 0 {
 				data.Cpu, data.Mem = data.Fleet.Cpu, data.Fleet.Mem
+				data.MetricsAvailable = true
 			} else {
 				data.Cpu, data.Mem = 0, 0
+				data.MetricsAvailable = false
 			}
 		} else {
 			// Out of fleet mode nothing of the members is shown or kept.
@@ -772,18 +1006,25 @@ func (c *ClusterInfo) refresh() {
 			c.mx.Unlock()
 		}
 	}
-	data.K9sVer = c.version
-	v1 := NewSemVer(data.K9sVer)
+	if data.Fleet == nil {
+		settleSingle(data)
+	}
+	if data.Fleet != nil {
+		data.Nodes, data.Inbound = data.Fleet.Nodes, data.Fleet.Inbound
+		data.State = fleetState(data.Fleet)
+	}
+	data.BosunVer = c.version
+	v1 := NewSemVer(data.BosunVer)
 
 	var latestRev string
 	if c.cfg != nil && !c.cfg.SkipLatestRevCheck {
-		latestRev = c.fetchK9sLatestRev()
+		latestRev = c.fetchBosunLatestRev()
 	}
 	v2 := NewSemVer(latestRev)
 
-	data.K9sVer, data.K9sLatest = v1.String(), v2.String()
+	data.BosunVer, data.BosunLatest = v1.String(), v2.String()
 	if v1.IsCurrent(v2) {
-		data.K9sLatest = ""
+		data.BosunLatest = ""
 	}
 
 	c.mx.RLock()
@@ -797,6 +1038,37 @@ func (c *ClusterInfo) refresh() {
 	c.mx.Lock()
 	c.data = data
 	c.mx.Unlock()
+}
+
+// fleetState is the state of the fleet as one connection: live if every member
+// is, else the worst of them.
+func fleetState(f *FleetMeta) fleet.Health {
+	s := f.Counts()
+	switch {
+	case s.Live == s.Total && s.Total > 0:
+		return fleet.Live
+	case s.Live == 0 && s.Stale == 0 && s.Offline == s.Total:
+		return fleet.Offline
+	case s.Stale > 0 || s.Offline > 0:
+		return fleet.Stale
+	case s.Syncing > 0:
+		return fleet.Syncing
+	default:
+		return fleet.Connecting
+	}
+}
+
+// clusterInbound is the rate of changes of the one cluster, from the cache it
+// reads.
+func clusterInbound(f dao.Factory) InboundMeta {
+	w, ok := f.(interface {
+		Changes(window time.Duration) uint64
+	})
+	if !ok {
+		return newInbound(0, true)
+	}
+
+	return newInbound(w.Changes(inboundWindow), true)
 }
 
 // AddListener adds a new model listener.

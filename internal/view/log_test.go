@@ -114,8 +114,8 @@ func TestLogViewSave(t *testing.T) {
 
 	dd := "/tmp/test-dumps/na"
 	require.NoError(t, ensureDumpDir(dd))
-	app.Config.K9s.ScreenDumpDir = "/tmp/test-dumps"
-	dir := app.Config.K9s.ContextScreenDumpDir()
+	app.Config.Bosun.ScreenDumpDir = "/tmp/test-dumps"
+	dir := app.Config.Bosun.ContextScreenDumpDir()
 	c1, err := os.ReadDir(dir)
 	require.NoError(t, err, "Dir: %q", dir)
 	v.SaveCmd(nil)

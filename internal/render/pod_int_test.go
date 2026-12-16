@@ -650,8 +650,8 @@ func Test_podRequests(t *testing.T) {
 
 func Test_readinessGateStats(t *testing.T) {
 	const (
-		gate1 = "k9s.derailed.com/gate1"
-		gate2 = "k9s.derailed.com/gate2"
+		gate1 = "bosun.derailed.com/gate1"
+		gate2 = "bosun.derailed.com/gate2"
 	)
 
 	uu := map[string]struct {

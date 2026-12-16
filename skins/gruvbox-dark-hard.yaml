@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# K9s Gruvbox Dark Skin
+# Bosun Gruvbox Dark Skin
 # -----------------------------------------------------------------------------
 
 # Styles...
@@ -15,7 +15,7 @@ magenta: &magenta "#b16185"
 blue: &blue "#448488"
 red: &red "#cc231c"
 
-k9s:
+bosun:
   body:
     fgColor: *foreground
     bgColor: *background

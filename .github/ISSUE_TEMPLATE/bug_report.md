@@ -8,7 +8,7 @@ assignees: ''
 ---
 
 
-<img src="https://raw.githubusercontent.com/derailed/k9s/master/assets/k9s_err.png" align="right" width="100" height="auto"/>
+<img src="https://raw.githubusercontent.com/Fraser-Isbester/bosun/master/assets/bosun-emblem.png" align="right" width="100" height="auto"/>
 
 <br/>
 <br/>
@@ -26,7 +26,7 @@ Steps to reproduce the behavior:
 4. See error
 
 **Historical Documents**
-When applicable please include any supporting artifacts: k9s debug logs, configurations, resource manifests, ...
+When applicable please include any supporting artifacts: bosun debug logs, configurations, resource manifests, ...
 
 **Expected behavior**
 A clear and concise description of what you expected to happen.
@@ -37,7 +37,7 @@ If applicable, add screenshots to help explain your problem.
 **Versions (please complete the following information):**
 
 - OS: [e.g. OSX]
-- K9s: [e.g. 0.1.0]
+- Bosun: [e.g. 0.1.0]
 - K8s: [e.g. 1.11.0]
 
 **Additional context**

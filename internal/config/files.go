@@ -17,13 +17,13 @@ import (
 )
 
 const (
-	// EnvConfigDir represents k9s configuration dir env var.
+	// EnvConfigDir represents bosun configuration dir env var.
 	EnvConfigDir = "BOSUN_CONFIG_DIR"
 
-	// EnvLogsDir represents k9s logs dir env var.
+	// EnvLogsDir represents bosun logs dir env var.
 	EnvLogsDir = "BOSUN_LOGS_DIR"
 
-	// AppName tracks k9s app name.
+	// AppName tracks bosun app name.
 	AppName = "bosun"
 
 	LogsFile = "bosun.log"
@@ -44,7 +44,7 @@ var (
 )
 
 var (
-	// AppConfigDir tracks main k9s config home directory.
+	// AppConfigDir tracks main bosun config home directory.
 	AppConfigDir string
 
 	// AppSkinsDir tracks skins data directory.
@@ -56,10 +56,10 @@ var (
 	// AppContextsDir tracks contexts data directory.
 	AppContextsDir string
 
-	// AppConfigFile tracks k9s config file.
+	// AppConfigFile tracks bosun config file.
 	AppConfigFile string
 
-	// AppLogFile tracks k9s logs file.
+	// AppLogFile tracks bosun logs file.
 	AppLogFile string
 
 	// AppViewsFile tracks custom views config file.
@@ -78,7 +78,7 @@ var (
 	AppHotKeysFile string
 )
 
-// InitLogLoc initializes K9s logs location.
+// InitLogLoc initializes Bosun logs location.
 func InitLogLoc() error {
 	var appLogDir string
 	switch {
@@ -105,9 +105,8 @@ func InitLogLoc() error {
 	return nil
 }
 
-// InitLocs initializes k9s artifacts locations.
+// InitLocs initializes bosun artifacts locations.
 func InitLocs() error {
-	copyLegacyDirs()
 	if isEnvSet(EnvConfigDir) {
 		return initEnvLocs()
 	}

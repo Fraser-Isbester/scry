@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Tables k9s makes up are not merged across clusters, but for the few each
+// Tables bosun makes up are not merged across clusters, but for the few each
 // cluster's session holds.
 func TestFleetFansOutClusterResourcesOnly(t *testing.T) {
 	e := newFanEnv(t, "east", "west")

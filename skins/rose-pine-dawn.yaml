@@ -21,8 +21,8 @@ highlight_med: &highlight_med "#dfdad9"
 highlight_high: &highlight_high "#cecacd"
 
 # Skin...
-k9s:
-  # General K9s styles
+bosun:
+  # General Bosun styles
   body:
     fgColor: *text
     bgColor: *base
@@ -52,7 +52,7 @@ k9s:
     sectionColor: *subtle
     cpuColor: *foam
     memColor: *iris
-    k9sRevColor: *rose
+    bosunRevColor: *rose
   # Dialog styles.
   dialog:
     fgColor: *text

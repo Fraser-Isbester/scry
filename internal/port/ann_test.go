@@ -20,7 +20,7 @@ func TestPreferredPorts(t *testing.T) {
 	}{
 		"no-ports": {
 			anns: port.Annotations{
-				port.K9sPortForwardsKey: "c1::4321:p1",
+				port.BosunPortForwardsKey: "c1::4321:p1",
 			},
 			err: errors.New("no exposed ports"),
 		},
@@ -32,7 +32,7 @@ func TestPreferredPorts(t *testing.T) {
 		},
 		"single-numb": {
 			anns: port.Annotations{
-				port.K9sPortForwardsKey: "c1::4321:1234",
+				port.BosunPortForwardsKey: "c1::4321:1234",
 			},
 			specs: port.ContainerPortSpecs{
 				{Container: "c1", PortName: "p1", PortNum: "1234"},
@@ -41,7 +41,7 @@ func TestPreferredPorts(t *testing.T) {
 		},
 		"single-same": {
 			anns: port.Annotations{
-				port.K9sPortForwardsKey: "c1::1234",
+				port.BosunPortForwardsKey: "c1::1234",
 			},
 			specs: port.ContainerPortSpecs{
 				{Container: "c1", PortName: "p1", PortNum: "1234"},
@@ -50,7 +50,7 @@ func TestPreferredPorts(t *testing.T) {
 		},
 		"single-mismatch": {
 			anns: port.Annotations{
-				port.K9sPortForwardsKey: "c2::4321:p1",
+				port.BosunPortForwardsKey: "c2::4321:p1",
 			},
 			specs: port.ContainerPortSpecs{
 				{Container: "c1", PortName: "p1", PortNum: "1234"},
@@ -58,7 +58,7 @@ func TestPreferredPorts(t *testing.T) {
 		},
 		"multi": {
 			anns: port.Annotations{
-				port.K9sPortForwardsKey: "c1::4321:1234,c1::5432:2345",
+				port.BosunPortForwardsKey: "c1::4321:1234,c1::5432:2345",
 			},
 			specs: port.ContainerPortSpecs{
 				{Container: "c1", PortName: "p1", PortNum: "1234"},
@@ -68,7 +68,7 @@ func TestPreferredPorts(t *testing.T) {
 		},
 		"multi-mismatch": {
 			anns: port.Annotations{
-				port.K9sPortForwardsKey: "c1::4321:1234,c1::5432:2345",
+				port.BosunPortForwardsKey: "c1::4321:1234,c1::5432:2345",
 			},
 			specs: port.ContainerPortSpecs{
 				{Container: "c1", PortName: "p1", PortNum: "1234"},

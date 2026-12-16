@@ -32,7 +32,7 @@ func TestCronJobBindKeysReadOnly(t *testing.T) {
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
-			cfg.K9s.ReadOnly = u.readOnly
+			cfg.Bosun.ReadOnly = u.readOnly
 			c := CronJob{ResourceViewer: &cronJobViewerStub{app: NewApp(cfg)}}
 
 			aa := ui.NewKeyActions()

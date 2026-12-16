@@ -54,6 +54,13 @@ type Factory struct {
 	// gen counts terminations, subs the live subscriptions, see Subscribe.
 	gen  atomic.Uint64
 	subs atomic.Int64
+	// meter counts the changes the informers see, see Changes. counted holds
+	// the informers it was asked to count and their keys, under cmx, so that each is counted
+	// once. now is the clock, nil for the time.
+	meter   changeMeter
+	cmx     sync.Mutex
+	counted map[cache.SharedIndexInformer]string
+	now     func() time.Time
 }
 
 // NewFactory returns a new informers factory.
@@ -105,6 +112,9 @@ func (f *Factory) Terminate() {
 	f.stops++
 	f.stopMetas()
 	f.rbac.clear()
+	f.cmx.Lock()
+	clear(f.counted)
+	f.cmx.Unlock()
 	if f.stopChan != nil {
 		close(f.stopChan)
 		f.stopChan = nil
@@ -487,6 +497,8 @@ func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInfo
 		return inf, nil
 	}
 
+	// One handler per informer counts what it sees, whoever else subscribes.
+	f.countChanges(countKey(ns, gvr), inf.Informer())
 	if stopCh != nil {
 		fact.Start(stopCh)
 	}
@@ -573,6 +585,7 @@ func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, cha
 					delete(f.reads, k)
 				}
 			}
+			f.forgetCounted(evict)
 			// Its subscriptions went with it: whoever watches rebinds.
 			f.gen.Add(1)
 		}

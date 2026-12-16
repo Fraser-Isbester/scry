@@ -206,7 +206,7 @@ func newLoopEnv(t *testing.T, proto string) *loopEnv {
 	require.NoError(t, cfg.Validate())
 
 	a := e.app
-	a.Config.K9s.Agent = cfg
+	a.Config.Bosun.Agent = cfg
 	a.agentQueue = func(f func()) { e.ui <- f }
 	a.agentUI = func(f func()) { e.ui <- f }
 	a.SetAgentOpener(loop.Open)

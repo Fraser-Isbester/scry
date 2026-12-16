@@ -11,7 +11,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 
-// Context tracks K9s context configuration.
+// Context tracks Bosun context configuration.
 type Context struct {
 	ClusterName  string          `yaml:"cluster,omitempty"`
 	ReadOnly     *bool           `yaml:"readOnly,omitempty"`

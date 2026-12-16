@@ -26,7 +26,7 @@ func init() {
 	// Switching context loads the aliases, and generates their file in the
 	// config dir: keep it out of the source tree.
 	if config.AppConfigDir == "" {
-		config.AppConfigDir = filepath.Join(os.TempDir(), "k9s-view-test-config")
+		config.AppConfigDir = filepath.Join(os.TempDir(), "bosun-view-test-config")
 	}
 }
 

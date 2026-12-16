@@ -71,7 +71,7 @@ plugins:
           echo "Waiting for pod to be ready."
           if ! kubectl --context $CONTEXT -n $NAMESPACE wait --for=condition=Ready pod/$INPUT_PODNAME --timeout=60s; then
             echo "Pod did not become Ready. Likely a ReadWriteOnce conflict."
-            echo "Press Enter to return to k9s."
+            echo "Press Enter to return to bosun."
             read dummy
             kubectl --context $CONTEXT -n $NAMESPACE delete pod $INPUT_PODNAME --ignore-not-found --grace-period=0 --force >/dev/null 2>&1
             exit 0

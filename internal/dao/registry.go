@@ -25,7 +25,7 @@ import (
 
 const (
 	crdCat   = "crd"
-	k9sCat   = "k9s"
+	bosunCat = "bosun"
 	helmCat  = "helm"
 	scaleCat = "scale"
 
@@ -169,22 +169,22 @@ func IsCRD(r *metav1.APIResource) bool {
 // IsK8sMeta checks for non resource meta.
 func IsK8sMeta(m *metav1.APIResource) bool {
 	return !slices.ContainsFunc(m.Categories, func(category string) bool {
-		return category == k9sCat || category == helmCat
+		return category == bosunCat || category == helmCat
 	})
 }
 
-// fleetWide are the resources k9s makes up that a fleet lists from every
+// fleetWide are the resources bosun makes up that a fleet lists from every
 // cluster: what they show is held by the cluster's own session.
 var fleetWide = []*client.GVR{client.PfGVR, client.HmGVR, client.HmhGVR}
 
-// IsFleetWide checks if a resource k9s makes up is listed across the clusters of a fleet.
+// IsFleetWide checks if a resource bosun makes up is listed across the clusters of a fleet.
 func IsFleetWide(gvr *client.GVR) bool {
 	return slices.Contains(fleetWide, gvr)
 }
 
-// IsK9sMeta checks for non resource meta.
-func IsK9sMeta(m *metav1.APIResource) bool {
-	return slices.Contains(m.Categories, k9sCat)
+// IsBosunMeta checks for non resource meta.
+func IsBosunMeta(m *metav1.APIResource) bool {
+	return slices.Contains(m.Categories, bosunCat)
 }
 
 // IsScalable check if the resource can be scaled
@@ -239,26 +239,26 @@ func (m *Meta) LoadResources(f Factory) error {
 
 // BOZO!! Need countermeasures for direct commands!
 func loadNonResource(m ResourceMetas) {
-	loadK9s(m)
+	loadBosun(m)
 	loadRBAC(m)
 	loadHelm(m)
 }
 
-func loadK9s(m ResourceMetas) {
+func loadBosun(m ResourceMetas) {
 	m[client.WkGVR] = &metav1.APIResource{
 		Name:         "workloads",
 		Kind:         "Workload",
 		SingularName: "workload",
 		Namespaced:   true,
 		ShortNames:   []string{"wk"},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.AliGVR] = &metav1.APIResource{
 		Name:         "aliases",
 		Kind:         "Aliases",
 		SingularName: "alias",
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.CtGVR] = &metav1.APIResource{
 		Name:         client.CtGVR.String(),
@@ -266,7 +266,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "context",
 		ShortNames:   []string{"ctx"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.FlGVR] = &metav1.APIResource{
 		Name:         client.FlGVR.String(),
@@ -274,7 +274,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "fleet",
 		ShortNames:   []string{"fleet"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.MeshGVR] = &metav1.APIResource{
 		Name:         "mesh",
@@ -282,7 +282,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "mesh",
 		ShortNames:   []string{"istio"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.DriftGVR] = &metav1.APIResource{
 		Name:         "drift",
@@ -290,7 +290,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "drift",
 		Namespaced:   true,
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.TrafficGVR] = &metav1.APIResource{
 		Name:         "traffic",
@@ -299,7 +299,7 @@ func loadK9s(m ResourceMetas) {
 		ShortNames:   []string{"tf"},
 		Namespaced:   true,
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.FlowGVR] = &metav1.APIResource{
 		Name:         "flow",
@@ -308,7 +308,7 @@ func loadK9s(m ResourceMetas) {
 		ShortNames:   []string{"inbound"},
 		Namespaced:   true,
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.GpuGVR] = &metav1.APIResource{
 		Name:         "gpu",
@@ -316,7 +316,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "gpu",
 		ShortNames:   []string{"gpus"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.WatchGVR] = &metav1.APIResource{
 		Name:         "watches",
@@ -324,7 +324,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "watch",
 		ShortNames:   []string{"watch"},
 		Verbs:        []string{verbDelete},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.PermGVR] = &metav1.APIResource{
 		Name:         "perms",
@@ -332,7 +332,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "perm",
 		ShortNames:   []string{"perm", "permissions"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.AgentGVR] = &metav1.APIResource{
 		Name:         "agents",
@@ -340,7 +340,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "agent",
 		ShortNames:   []string{"agent-sessions"},
 		Verbs:        []string{verbDelete},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.PfGVR] = &metav1.APIResource{
 		Name:         "portforwards",
@@ -349,14 +349,14 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "portforward",
 		ShortNames:   []string{"pf"},
 		Verbs:        []string{verbDelete},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.CoGVR] = &metav1.APIResource{
 		Name:         "containers",
 		Kind:         "Containers",
 		SingularName: "container",
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 }
 
@@ -381,23 +381,23 @@ func loadRBAC(m ResourceMetas) {
 	m[client.RbacGVR] = &metav1.APIResource{
 		Name:       "rbacs",
 		Kind:       "Rules",
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 	m[client.PolGVR] = &metav1.APIResource{
 		Name:       "policies",
 		Kind:       "Rules",
 		Namespaced: true,
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 	m[client.UsrGVR] = &metav1.APIResource{
 		Name:       "users",
 		Kind:       "User",
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 	m[client.GrpGVR] = &metav1.APIResource{
 		Name:       "groups",
 		Kind:       "Group",
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 }
 

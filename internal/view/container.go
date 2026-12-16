@@ -30,7 +30,7 @@ type Container struct {
 func NewContainer(gvr *client.GVR) ResourceViewer {
 	c := Container{}
 	c.ResourceViewer = NewLogsExtender(NewBrowser(gvr), c.logOptions)
-	c.SetEnvFn(c.k9sEnv)
+	c.SetEnvFn(c.bosunEnv)
 	c.GetTable().SetEnterFn(c.viewLogs)
 	c.GetTable().SetDecorateFn(c.decorateRows)
 	c.GetTable().SetSortCol("IDX", true)
@@ -98,7 +98,7 @@ func (c *Container) bindKeys(aa *ui.KeyActions) {
 	})
 }
 
-func (c *Container) k9sEnv() (Env, error) {
+func (c *Container) bosunEnv() (Env, error) {
 	tbl := c.GetTable()
 	path := tbl.GetSelectedItem()
 	row := tbl.GetSelectedRow(path)
@@ -119,7 +119,7 @@ func (c *Container) logOptions(_ string, prev bool) (*dao.LogOptions, error) {
 		return nil, errors.New("nothing selected")
 	}
 
-	cfg := c.App().Config.K9s.Logger
+	cfg := c.App().Config.Bosun.Logger
 	opts := dao.LogOptions{
 		Path:            c.GetTable().Path,
 		Container:       path,

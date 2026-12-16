@@ -87,6 +87,7 @@ func TestPortForwardStartsOnRowCluster(t *testing.T) {
 func TestPortForwardRefusedOnUnreachableCluster(t *testing.T) {
 	e := newRouteEnv(t)
 	b := e.browser(t, client.PodGVR)
+	e.awaitWatches(t, e.b)
 	e.failCluster(t, e.b)
 	before := len(e.b.Requests())
 

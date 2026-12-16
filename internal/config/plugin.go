@@ -50,7 +50,7 @@ type PluginInput struct {
 	Options  []string        `yaml:"options"`
 }
 
-// Plugin describes a K9s plugin.
+// Plugin describes a Bosun plugin.
 type Plugin struct {
 	Scopes          []string      `yaml:"scopes"`
 	Args            []string      `yaml:"args"`
@@ -118,7 +118,7 @@ func NewPlugins() Plugins {
 	}
 }
 
-// Load K9s plugins.
+// Load Bosun plugins.
 func (p Plugins) Load(path string, loadExtra bool) error {
 	var errs error
 

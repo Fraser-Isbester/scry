@@ -4,7 +4,7 @@
 .envrc
 cov.out
 execs
-/k9s
+/bosun
 /k8s
 dist
 notes

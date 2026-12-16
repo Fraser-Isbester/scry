@@ -256,11 +256,11 @@ func decorateCpuMemHeaderRows(app *App, data *model1.TableData) {
 			if n > 100 {
 				n = 100
 			}
-			severity := app.Config.K9s.Thresholds.LevelFor(check, n)
+			severity := app.Config.Bosun.Thresholds.LevelFor(check, n)
 			if severity == config.SeverityLow {
 				return true
 			}
-			color := app.Config.K9s.Thresholds.SeverityColor(check, n)
+			color := app.Config.Bosun.Thresholds.SeverityColor(check, n)
 			if color != "" {
 				data.SetField(i, colIndex, "["+color+"::b]"+re.Row.Fields[colIndex])
 			}

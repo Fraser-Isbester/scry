@@ -34,20 +34,20 @@ func TestFleetFlagsParsing(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			// Build a private command so the global one isn't polluted.
-			oldFlags, oldRoot := k9sFlags, rootCmd
-			defer func() { k9sFlags, rootCmd = oldFlags, oldRoot }()
-			k9sFlags = config.NewFlags()
+			oldFlags, oldRoot := bosunFlags, rootCmd
+			defer func() { bosunFlags, rootCmd = oldFlags, oldRoot }()
+			bosunFlags = config.NewFlags()
 			rootCmd = &cobra.Command{Use: "bosun", Run: func(*cobra.Command, []string) {}}
-			initK9sFlags()
+			initBosunFlags()
 
 			rootCmd.SetArgs(u.args)
 			require.NoError(t, rootCmd.Execute())
 			if len(u.contexts) == 0 {
-				assert.Empty(t, *k9sFlags.Contexts)
+				assert.Empty(t, *bosunFlags.Contexts)
 			} else {
-				assert.Equal(t, u.contexts, *k9sFlags.Contexts)
+				assert.Equal(t, u.contexts, *bosunFlags.Contexts)
 			}
-			assert.Equal(t, u.fleet, *k9sFlags.Fleet)
+			assert.Equal(t, u.fleet, *bosunFlags.Fleet)
 		})
 	}
 }

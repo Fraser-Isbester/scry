@@ -1,0 +1,4 @@
+bosun:
+  agent:
+    provider: other
+    model: test-model

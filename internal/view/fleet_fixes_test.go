@@ -35,7 +35,7 @@ func (r *routeEnv) failCluster(t *testing.T, c *fakecluster.Cluster) {
 
 	name := c.Name()
 	c.SetReachable(false)
-	for range int(r.app.Config.K9s.MaxConnRetry) + 2 {
+	for range int(r.app.Config.Bosun.MaxConnRetry) + 2 {
 		r.app.checkFleet(t.Context())
 	}
 	s, ok := r.app.fleet.Get(fleet.ClusterName(name))

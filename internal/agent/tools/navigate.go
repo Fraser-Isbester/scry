@@ -14,7 +14,7 @@ import (
 
 var _ agent.ToolSet = (*NavigateTools)(nil)
 
-// NavigateTools exposes the navigate_view tool for driving the k9s UI.
+// NavigateTools exposes the navigate_view tool for driving the bosun UI.
 type NavigateTools struct {
 	nav   agent.Navigator
 	specs []agent.ToolSpec
@@ -34,7 +34,7 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 		return nil
 	}
 	schema := objectSchema([]string{argView}, props{
-		argView:      sStr("Target k9s view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
+		argView:      sStr("Target bosun view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
 		argCluster:   sStr("Optional kube context name to switch to or pin."),
 		argNamespace: sStr("Optional namespace to scope the view to."),
 		argResource:  sStr("Optional resource name (e.g. pod-name or ns/name) for detail views like logs, yaml, or describe."),
@@ -46,7 +46,7 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 		specs: []agent.ToolSpec{
 			{
 				Name: toolNavigate,
-				Description: "Navigate the k9s UI to a specific view (pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents), " +
+				Description: "Navigate the bosun UI to a specific view (pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents), " +
 					"optionally scoped by cluster, namespace, resource, or filter.",
 				InputSchema: schema,
 				Mutating:    false,

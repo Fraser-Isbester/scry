@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-// Package fleet manages the set of clusters a k9s session is connected to.
+// Package fleet manages the set of clusters a bosun session is connected to.
 //
 // It must not import the model or view packages: they build on it.
 package fleet

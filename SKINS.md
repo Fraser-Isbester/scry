@@ -1,7 +1,46 @@
-# Skin Gallery
+# Bosun Skins
 
-## Index
+Bosun ships with a built-in charcoal default skin ([`skins/bosun.yaml`](skins/bosun.yaml)), grounded in the design tokens defined in [`assets/design/DESIGN.md`](assets/design/DESIGN.md).
 
+## Using a skin
+
+1. Copy a skin file from [`skins/`](skins/) into `$XDG_CONFIG_HOME/bosun/skins/` (default `~/.config/bosun/skins/`).
+2. Select it in `$XDG_CONFIG_HOME/bosun/config.yaml` under the `bosun:` root key:
+
+```yaml
+bosun:
+  ui:
+    skin: bosun
+```
+
+You can also override the skin per context in `$XDG_DATA_HOME/bosun/clusters/<cluster>/<context>/config.yaml` (`bosun.skin`), or for a single session via `BOSUN_SKIN=<name>`.
+
+Every skin file uses `bosun:` as its root key. See [`skins/bosun.yaml`](skins/bosun.yaml) for the complete reference schema.
+
+## Default Palette (`bosun`)
+
+| Role | Name | Hex | Usage |
+| :--- | :--- | :--- | :--- |
+| Background | Ink | `#141414` | Canvas, table and header background |
+| Surface | Surface | `#262626` | Active crumb, dialogs |
+| Selection | Selection | `#2e2e2e` | Cursor row, chart and xray cursor |
+| Border | Border | `#444444` | Pane borders |
+| Graphic | Graphic | `#585858` | Chart and xray lines |
+| Text Primary | Text | `#e6e6e6` | Primary readable text |
+| Text Muted | Muted | `#a8a8a8` | Headers, metadata, hints; `#717171` for the faintest |
+| Info / Mark | Steel | `#7aa2cc` | Titles, the current context, YAML keys, marked rows |
+| Good | Sage | `#72b58e` | Healthy, added and new |
+| Attention | Golden Yellow | `#FFC21A` | Active sort, filters, warnings, pending states |
+| Alert | Burnt Orange | `#E25817` | Broken and destructive only: errors and kills |
+
+A marked row keeps its status colour. It gets a `▌` in the mark colour at its
+left edge and a background tinted from the mark colour and the table
+background, so any skin gets a tint that suits it. Set `markColor` under
+`views.table` to change it.
+
+## Gallery
+
+- [bosun](#bosun) (default)
 - [911](#911)
 - [axual](#axual)
 - [black-and-wtf](#black-and-wtf)
@@ -46,6 +85,10 @@
 - [stock](#stock)
 - [transparent](#transparent)
 - [vercel](#vercel)
+
+## bosun
+
+[`bosun.yaml`](skins/bosun.yaml) — Built-in default charcoal skin. See [`assets/design/DESIGN.md`](assets/design/DESIGN.md) for the full design system.
 
 ## 911
 

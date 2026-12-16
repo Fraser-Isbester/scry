@@ -20,7 +20,7 @@ type HotKeys struct {
 	HotKey map[string]HotKey `yaml:"hotKeys"`
 }
 
-// HotKey describes a K9s hotkey.
+// HotKey describes a Bosun hotkey.
 type HotKey struct {
 	ShortCut    string `yaml:"shortCut"`
 	Override    bool   `yaml:"override"`
@@ -36,7 +36,7 @@ func NewHotKeys() HotKeys {
 	}
 }
 
-// Load K9s plugins.
+// Load Bosun plugins.
 func (h HotKeys) Load(path string) error {
 	if err := h.LoadHotKeys(AppHotKeysFile); err != nil {
 		return err

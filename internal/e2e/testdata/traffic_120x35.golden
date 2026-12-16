@@ -1,10 +1,6 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all       <d>     Diff                ____  __ ________
- Current: alpha                                    <1> shop      <?>     Help               |    |/  /   __   \_______
- K9r Rev: ~ver                                     <2> default   <enter> Services           |       /\____    /\_  __ \
- CPU:     n/a                                                    <t>     Toggle Flagged Only|    \   \  /    /  |  | \/
- MEM:     n/a                                                    <w>     Warp To Namespace  |____|\__ \/____/   |__|
-                                                                                                     \/
-
+ ad-hoc [RW] · ns shop
+ 3/3 reachable                                                                               nodes 0/6 ready  ⇣ ~in
+ <enter> services  <d> diff  <t> toggle flagged only  <ctrl-y> ask agent  <ctrl-e> more                     agent: idle
 ┌───────────────────────────────────────────────── traffic(shop)[2/3] ─────────────────────────────────────────────────┐
 │ NAME   CLUSTERS             ENDPOINTS    FAILOVER                FLAGS↓                            VS LOCALITIES     │
 │ db     alpha|-    |-        1/1|  -|  -  none                    single-cluster                    0  us-east-1/a|-  │
@@ -30,5 +26,9 @@
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  <traffic>
+ traffic

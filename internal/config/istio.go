@@ -15,7 +15,7 @@ type Istio struct {
 }
 
 // IstioRootNamespace returns the Istio root namespace.
-func (k *K9s) IstioRootNamespace() string {
+func (k *Bosun) IstioRootNamespace() string {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 

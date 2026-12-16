@@ -10,7 +10,7 @@ plugins:
     args:
       - split-window
       - -v
-      - k9s
+      - bosun
       - --context
       - $CONTEXT
       - --command
@@ -27,7 +27,7 @@ plugins:
     args:
       - split-window
       - -h
-      - k9s
+      - bosun
       - --context
       - $CONTEXT
       - --command

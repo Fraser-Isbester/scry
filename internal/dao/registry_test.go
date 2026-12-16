@@ -26,7 +26,7 @@ func TestMetaFor(t *testing.T) {
 				Name:       "policies",
 				Kind:       "Rules",
 				Namespaced: true,
-				Categories: []string{k9sCat},
+				Categories: []string{bosunCat},
 			},
 		},
 

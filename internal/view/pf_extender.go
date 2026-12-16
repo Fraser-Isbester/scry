@@ -291,13 +291,13 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 			ports = append(ports, port.NewPortSpec(co, p.Name, p.ContainerPort))
 		}
 	}
-	if spec, ok := anns[port.K9sAutoPortForwardsKey]; ok {
+	if spec, ok := anns[port.BosunAutoPortForwardsKey]; ok {
 		pfs, err := port.ParsePFs(spec)
 		if err != nil {
 			return err
 		}
 
-		pts, err := pfs.ToTunnels(v.App().Config.K9s.PortForwardAddress, ports, port.IsPortFree)
+		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, ports, port.IsPortFree)
 		if err != nil {
 			return err
 		}

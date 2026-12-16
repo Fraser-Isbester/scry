@@ -15,7 +15,7 @@ import (
 
 // Config tracks a context configuration.
 type Config struct {
-	Context *Context `yaml:"k9s"`
+	Context *Context `yaml:"bosun"`
 	mx      sync.RWMutex
 }
 

@@ -1,4 +1,0 @@
-k9s:
-  fleets:
-    prod:
-      contexts: []

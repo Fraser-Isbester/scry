@@ -22,22 +22,25 @@ func TestIndicatorReset(t *testing.T) {
 }
 
 func TestIndicatorInfo(t *testing.T) {
-	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), config.NewStyles())
+	styles := config.NewStyles()
+	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), styles)
 	i.Info("Blee")
 
-	assert.Equal(t, "[lawngreen::b] <Blee> \n", i.GetText(false))
+	assert.Equal(t, "["+styles.Frame().Status.NewColor.String()+"::b]Blee[-::-]\n", i.GetText(false))
 }
 
 func TestIndicatorWarn(t *testing.T) {
-	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), config.NewStyles())
+	styles := config.NewStyles()
+	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), styles)
 	i.Warn("Blee")
 
-	assert.Equal(t, "[mediumvioletred::b] <Blee> \n", i.GetText(false))
+	assert.Equal(t, "["+styles.Frame().Status.PendingColor.String()+"::b]Blee[-::-]\n", i.GetText(false))
 }
 
 func TestIndicatorErr(t *testing.T) {
-	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), config.NewStyles())
+	styles := config.NewStyles()
+	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), styles)
 	i.Err("Blee")
 
-	assert.Equal(t, "[orangered::b] <Blee> \n", i.GetText(false))
+	assert.Equal(t, "["+styles.Frame().Status.ErrorColor.String()+"::b]Blee[-::-]\n", i.GetText(false))
 }

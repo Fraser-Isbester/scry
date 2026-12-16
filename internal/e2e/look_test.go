@@ -20,12 +20,14 @@ func TestSingleClusterLook(t *testing.T) {
 	h := e2e.Start(t, e2e.Options{Args: []string{"--context", "alpha"}, Seed: seedWorkloads})
 
 	s := h.WaitFor("web-alpha-3")
+	assert.Contains(t, s, "BOSUN")
 	assert.NotContains(t, s, "CLUSTER")
 	assert.NotContains(t, s, "Fleet:")
+	assert.NotContains(t, s, "ad-hoc")
 	h.Golden("single_200x50")
 }
 
-// A fleet adds the CLUSTER column, the fleet header and the title tally.
+// A fleet adds the CLUSTER column, the count of reachable clusters and the title tally.
 func TestFleetLook(t *testing.T) {
 	t.Parallel()
 
@@ -39,12 +41,13 @@ func TestFleetLook(t *testing.T) {
 				Cols: sz.cols, Rows: sz.rows, Seed: seedWorkloads,
 			})
 
-			h.WaitFor("(3/3 ready)", 10*time.Second)
+			h.WaitFor("3/3 reachable", 10*time.Second)
 			h.WaitFor("web-charlie-3")
 			// The clusters fill the table in as they answer.
 			s := h.WaitFor("live · 3/3")
+			assert.Contains(t, s, "BOSUN")
 			assert.Contains(t, s, "CLUSTER")
-			assert.Contains(t, s, "Fleet:")
+			assert.Contains(t, s, "ad-hoc [RW]")
 			h.Golden(sz.name)
 		})
 	}

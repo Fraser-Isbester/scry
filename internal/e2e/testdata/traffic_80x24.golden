@@ -1,10 +1,6 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all
- Current: alpha                                    <1> shop
- K9r Rev: ~ver                                     <2> default
- CPU:     n/a
- MEM:     n/a
-
-
+ ad-hoc [RW] · ns shop
+ 3/3 reachable                                       nodes 0/6 ready  ⇣ ~in
+ <enter> services  <d> diff  <ctrl-y> ask agent  <ctrl-e> more      agent: idle
 ┌───────────────────────────── traffic(shop)[2/3] ─────────────────────────────┐
 │ NAME   CLUSTERS             ENDPOINTS    FAILOVER                FLAGS↓      │
 │ db     alpha|-    |-        1/1|  -|  -  none                    single-clus │
@@ -19,5 +15,9 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
-  <traffic>
+ traffic

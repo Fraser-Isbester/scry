@@ -37,7 +37,7 @@ var _ data.KubeSettings = (*client.Config)(nil)
 
 var (
 	version, commit, date, skipLatestRevCheck = "dev", "dev", client.NA, ""
-	k9sFlags                                  *config.Flags
+	bosunFlags                                *config.Flags
 	k8sFlags                                  *genericclioptions.ConfigFlags
 
 	rootCmd = &cobra.Command{
@@ -70,7 +70,7 @@ func init() {
 	})
 
 	rootCmd.AddCommand(versionCmd(), infoCmd())
-	initK9sFlags()
+	initBosunFlags()
 	initK8sFlags()
 	rootCmd.AddCommand(mcpCmd())
 }
@@ -82,17 +82,17 @@ func Execute() {
 	}
 }
 
-func run(*cobra.Command, []string) error {
+func run(c *cobra.Command, _ []string) error {
 	if err := config.InitLocs(); err != nil {
 		return err
 	}
 	logFile, err := os.OpenFile(
-		*k9sFlags.LogFile,
+		*bosunFlags.LogFile,
 		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
 		data.DefaultFileMod,
 	)
 	if err != nil {
-		return fmt.Errorf("log file %q init failed: %w", *k9sFlags.LogFile, err)
+		return fmt.Errorf("log file %q init failed: %w", *bosunFlags.LogFile, err)
 	}
 	defer func() {
 		if logFile != nil {
@@ -110,11 +110,13 @@ func run(*cobra.Command, []string) error {
 	}()
 
 	slog.SetDefault(slog.New(tint.NewTextHandler(logFile, &tint.Options{
-		Level:      parseLevel(*k9sFlags.LogLevel),
+		Level:      parseLevel(*bosunFlags.LogLevel),
 		TimeFormat: time.RFC3339,
 	})))
 
 	slog.Info("🐶 Bosun starting up...")
+	bosunFlags.HeadlessSet = c.Flags().Changed("headless")
+	bosunFlags.SplashlessSet = c.Flags().Changed("splashless")
 	cfg, err := loadConfiguration()
 	if cfg == nil {
 		// Fleet selection errors can't be recovered from.
@@ -122,17 +124,17 @@ func run(*cobra.Command, []string) error {
 	}
 	if err != nil {
 		// Only warn if there's an actual context configured
-		if cfg.K9s.ActiveContextName() != "" {
+		if cfg.Bosun.ActiveContextName() != "" {
 			slog.Warn("Fail to load global/context configuration", slogs.Error, err)
 		}
 	}
 	app := view.NewApp(cfg)
 	app.SetAgentOpener(loop.Open)
-	if app.Config.K9s.DefaultView != "" {
-		app.Config.SetActiveView(app.Config.K9s.DefaultView)
+	if app.Config.Bosun.DefaultView != "" {
+		app.Config.SetActiveView(app.Config.Bosun.DefaultView)
 	}
 
-	if err := app.Init(version, int(*k9sFlags.RefreshRate)); err != nil {
+	if err := app.Init(version, int(*bosunFlags.RefreshRate)); err != nil {
 		return err
 	}
 	if err := app.Run(); err != nil {
@@ -147,18 +149,18 @@ func run(*cobra.Command, []string) error {
 
 func loadConfiguration() (*config.Config, error) {
 	k8sCfg := client.NewConfig(k8sFlags)
-	k9sCfg := config.NewConfig(k8sCfg)
+	bosunCfg := config.NewConfig(k8sCfg)
 	var errs error
 
 	// Fleets live in the config file, so load it before dialing anything.
-	if err := k9sCfg.Load(config.AppConfigFile, false); err != nil {
+	if err := bosunCfg.Load(config.AppConfigFile, false); err != nil {
 		errs = errors.Join(errs, err)
 	}
-	sel, err := k9sCfg.ResolveFleet(k9sFlags, k8sFlags)
+	sel, err := bosunCfg.ResolveFleet(bosunFlags, k8sFlags)
 	if err != nil {
 		return nil, fmt.Errorf("fleet selection failed: %w", err)
 	}
-	k9sCfg.SetFleetSelection(sel)
+	bosunCfg.SetFleetSelection(sel)
 	if sel.Current != "" {
 		// Single cluster startup runs unchanged against the current context.
 		k8sFlags.Context = &sel.Current
@@ -168,29 +170,29 @@ func loadConfiguration() (*config.Config, error) {
 	if err != nil {
 		errs = errors.Join(errs, err)
 	}
-	k9sCfg.SetConnection(conn)
+	bosunCfg.SetConnection(conn)
 
-	k9sCfg.K9s.Override(k9sFlags)
-	if err := k9sCfg.Refine(k8sFlags, k9sFlags, k8sCfg); err != nil {
+	bosunCfg.Bosun.Override(bosunFlags)
+	if err := bosunCfg.Refine(k8sFlags, bosunFlags, k8sCfg); err != nil {
 		slog.Error("Fail to refine bosun config", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 	if skipLatestRevCheck != "" {
 		if b, err := strconv.ParseBool(skipLatestRevCheck); err == nil {
-			k9sCfg.K9s.SkipLatestRevCheck = b
+			bosunCfg.Bosun.SkipLatestRevCheck = b
 		}
 	}
 
 	// Try to access server version if that fail. Connectivity issue?
 	// Skip connectivity checks if no context is configured
-	if k9sCfg.K9s.ActiveContextName() != "" {
+	if bosunCfg.Bosun.ActiveContextName() != "" {
 		if !conn.CheckConnectivity() {
-			ctx := k9sCfg.K9s.ActiveContextName()
+			ctx := bosunCfg.Bosun.ActiveContextName()
 			errs = errors.Join(errs, fmt.Errorf("cannot connect to context: %s", ctx))
 		}
 		if !conn.ConnectionOK() {
 			slog.Warn("💣 Kubernetes connectivity toast!")
-			errs = errors.Join(errs, fmt.Errorf("k8s connection failed for context: %s", k9sCfg.K9s.ActiveContextName()))
+			errs = errors.Join(errs, fmt.Errorf("k8s connection failed for context: %s", bosunCfg.Bosun.ActiveContextName()))
 		} else {
 			slog.Info("✅ Kubernetes connectivity OK")
 		}
@@ -198,12 +200,12 @@ func loadConfiguration() (*config.Config, error) {
 		slog.Info("No context configured")
 	}
 
-	if err := k9sCfg.Save(false); err != nil {
+	if err := bosunCfg.Save(false); err != nil {
 		slog.Error("Bosun config save failed", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 
-	return k9sCfg, errs
+	return bosunCfg, errs
 }
 
 func parseLevel(level string) slog.Level {
@@ -219,94 +221,94 @@ func parseLevel(level string) slog.Level {
 	}
 }
 
-func initK9sFlags() {
-	k9sFlags = config.NewFlags()
+func initBosunFlags() {
+	bosunFlags = config.NewFlags()
 	rootCmd.Flags().Float32VarP(
-		k9sFlags.RefreshRate,
+		bosunFlags.RefreshRate,
 		"refresh", "r",
 		config.DefaultRefreshRate,
 		"Specify the default refresh rate as a float (sec)",
 	)
 	rootCmd.Flags().StringVarP(
-		k9sFlags.LogLevel,
+		bosunFlags.LogLevel,
 		"logLevel", "l",
 		config.DefaultLogLevel,
 		"Specify a log level (error, warn, info, debug)",
 	)
 	rootCmd.Flags().StringVarP(
-		k9sFlags.LogFile,
+		bosunFlags.LogFile,
 		"logFile", "",
 		config.AppLogFile,
 		"Specify the log file",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Headless,
+		bosunFlags.Headless,
 		"headless",
-		false,
-		"Turn Bosun header off",
+		config.DefaultHeadless,
+		"Turn Bosun header off (compact 1-row bridge bar)",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Logoless,
+		bosunFlags.Logoless,
 		"logoless",
 		false,
 		"Turn Bosun logo off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Crumbsless,
+		bosunFlags.Crumbsless,
 		"crumbsless",
 		false,
 		"Turn Bosun crumbs off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Splashless,
+		bosunFlags.Splashless,
 		"splashless",
-		false,
+		config.DefaultSplashless,
 		"Turn Bosun splash screen off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Invert,
+		bosunFlags.Invert,
 		"invert",
 		false,
 		"Invert skin (dark to light, light to dark), preserving colors",
 	)
 	rootCmd.Flags().BoolVarP(
-		k9sFlags.AllNamespaces,
+		bosunFlags.AllNamespaces,
 		"all-namespaces", "A",
 		false,
 		"Launch Bosun in all namespaces",
 	)
 	rootCmd.Flags().StringVarP(
-		k9sFlags.Command,
+		bosunFlags.Command,
 		"command", "c",
 		config.DefaultCommand,
 		"Overrides the default resource to load when the application launches",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.ReadOnly,
+		bosunFlags.ReadOnly,
 		"readonly",
 		false,
 		"Sets readOnly mode by overriding readOnly configuration setting",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Write,
+		bosunFlags.Write,
 		"write",
 		false,
 		"Sets write mode by overriding the readOnly configuration setting",
 	)
 	rootCmd.Flags().StringVar(
-		k9sFlags.ScreenDumpDir,
+		bosunFlags.ScreenDumpDir,
 		"screen-dump-dir",
 		"",
 		"Sets a path to a dir for a screen dumps",
 	)
 	rootCmd.Flags().StringSliceVar(
-		k9sFlags.Contexts,
+		bosunFlags.Contexts,
 		"contexts",
 		nil,
 		"Comma separated kubeconfig contexts to connect to at once (repeatable)",
 	)
 	rootCmd.Flags().StringVar(
-		k9sFlags.Fleet,
+		bosunFlags.Fleet,
 		"fleet",
 		"",
 		"The name of a fleet of contexts defined in the Bosun config",

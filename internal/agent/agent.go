@@ -2,7 +2,7 @@
 // Copyright Authors of K9s
 
 // Package agent models a conversation with a language model that reads and
-// changes the clusters of a k9s session through tools.
+// changes the clusters of a bosun session through tools.
 //
 // It holds the domain types and the interfaces that the panel, the loop, the
 // providers and the tools meet at. It has no behavior of its own.
@@ -262,7 +262,7 @@ type ViewSource interface {
 	Snapshot(ctx context.Context) (ViewSnapshot, error)
 }
 
-// NavTarget describes a k9s view the agent wants to open for the user.
+// NavTarget describes a bosun view the agent wants to open for the user.
 type NavTarget struct {
 	View      string
 	Cluster   string
@@ -271,7 +271,7 @@ type NavTarget struct {
 	Filter    string
 }
 
-// Navigator drives the k9s UI to a requested view.
+// Navigator drives the bosun UI to a requested view.
 type Navigator interface {
 	Navigate(ctx context.Context, target *NavTarget) error
 }

@@ -28,7 +28,7 @@
   "reportingInstance": "",
   "source": {
     "component": "kubelet",
-    "host": "gke-k9s-default-pool-0fa2fb89-qnkc"
+    "host": "gke-bosun-default-pool-0fa2fb89-qnkc"
   },
   "type": "Normal"
 }
