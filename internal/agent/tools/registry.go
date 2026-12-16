@@ -212,6 +212,25 @@ func (r *Registry) Specs() []agent.ToolSpec {
 	return out
 }
 
+// audited is how the audit log names what a call is about: without the
+// arguments of a command, which may hold a password.
+func (r *Registry) audited(c agent.ToolCall, act *agent.Action) string {
+	t, ok := r.byName[c.Name]
+	if !ok || (t.audited == nil && !t.batch) {
+		return act.Object
+	}
+	var a args
+	_ = json.Unmarshal(c.Args, &a)
+	if t.audited != nil {
+		return t.audited(&a)
+	}
+	if len(a.Changes) != 1 {
+		return act.Object
+	}
+
+	return r.audited(agent.ToolCall{Name: a.Changes[0].Tool, Args: a.Changes[0].Args}, act)
+}
+
 // Describe implements agent.ToolSet.
 func (r *Registry) Describe(c agent.ToolCall) agent.Action {
 	t, ok := r.byName[c.Name]

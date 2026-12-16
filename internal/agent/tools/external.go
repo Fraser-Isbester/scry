@@ -87,7 +87,7 @@ func (g *guarded) newChange(ctx context.Context, c agent.ToolCall) *change {
 	mode, since := r.asked()
 
 	return &change{
-		ctx: ctx, r: r, rec: rec, start: rec.At, external: true, mode: mode, since: since,
+		ctx: ctx, r: r, rec: rec, start: rec.At, external: true, object: g.server, mode: mode, since: since,
 		check: func() error {
 			if rec.Mutating && !r.spend() {
 				return r.overBudget()

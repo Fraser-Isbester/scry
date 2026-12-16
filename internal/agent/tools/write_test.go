@@ -321,7 +321,7 @@ func TestLabelsAndAnnotations(t *testing.T) {
 	require.False(t, res.IsError, res.Text)
 	o, _ := e.cl["east"].Get(deployGVR, "default", "api")
 	assert.Equal(t, map[string]string{"b": "2", "c": "3"}, o.GetLabels())
-	assert.Contains(t, e.asked[1].Summary, "label deployment default/api: c=3 a-")
+	assert.Contains(t, e.asked[1].Summary, "label deployment default/api: c a-")
 
 	res = e.call("label_resource", map[string]any{"cluster": "east", "resource": "deploy", "name": "api", "namespace": "default"})
 	assert.True(t, res.IsError)

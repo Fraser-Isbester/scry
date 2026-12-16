@@ -84,8 +84,10 @@ type tool struct {
 
 	// describe summarizes a call, from arguments that may be incomplete.
 	describe func(a *args) (verb, object string)
-	read     func(cc *callCtx) (*output, error)
-	plan     func(cc *callCtx) (*plan, error)
+	// audited is the object for the audit log, if it is not the same.
+	audited func(a *args) string
+	read    func(cc *callCtx) (*output, error)
+	plan    func(cc *callCtx) (*plan, error)
 
 	schema   json.RawMessage
 	compiled *gojsonschema.Schema

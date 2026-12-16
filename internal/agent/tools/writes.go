@@ -200,6 +200,9 @@ func writeTools() []*tool {
 			describe: func(a *args) (string, string) {
 				return "exec", fmt.Sprintf("%s/%s: %s", a.Namespace, a.Pod, shellLine(a.Command))
 			},
+			audited: func(a *args) string {
+				return fmt.Sprintf("%s/%s: %s", a.Namespace, a.Pod, shellLine(a.Command[:min(len(a.Command), 1)]))
+			},
 			plan: planExec,
 		},
 	}
@@ -335,10 +338,8 @@ func planMeta(cc *callCtx, field string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	var parts []string
-	for _, key := range sortedKeys(cc.a.Set) {
-		parts = append(parts, key+"="+cc.a.Set[key])
-	}
+	// The names only: a summary is not redacted, and the detail has the values.
+	parts := sortedKeys(cc.a.Set)
 	for _, key := range cc.a.Remove {
 		parts = append(parts, key+"-")
 	}

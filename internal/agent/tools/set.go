@@ -26,6 +26,8 @@ type change struct {
 	start    time.Time
 	cluster  string // blank for a tool of an external server
 	external bool
+	// object is what the user is shown. The record has it without arguments.
+	object string
 	// mode is the one that was on when the change was asked for.
 	mode  agent.Mode
 	since int // see strictestSince
@@ -230,14 +232,15 @@ func (r *Registry) newRecord(c agent.ToolCall) *Record {
 
 	return &Record{
 		At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: c.Name, Decision: DecisionNA, ArgsDigest: digest(c.Args),
-		Verb: act.Verb, Object: act.Object, Cluster: act.Cluster, Mutating: act.Mutating,
+		Verb: act.Verb, Object: r.audited(c, &act), Cluster: act.Cluster, Mutating: act.Mutating,
 	}
 }
 
 // newChange is the change of a call to a write tool.
 func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) *change {
 	mode, since := r.asked()
-	c := &change{ctx: ctx, r: r, start: r.o.Now(), rec: r.newRecord(call), cluster: r.Describe(call).Cluster, mode: mode, since: since}
+	act := r.Describe(call)
+	c := &change{ctx: ctx, r: r, start: r.o.Now(), rec: r.newRecord(call), cluster: act.Cluster, object: act.Object, mode: mode, since: since}
 	cc := &callCtx{ctx: ctx, r: r}
 	c.prepare = func(ctx context.Context) (*plan, error) {
 		if err := validate(t.compiled, call.Args); err != nil {

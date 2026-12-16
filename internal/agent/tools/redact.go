@@ -25,6 +25,8 @@ const (
 var (
 	// credentialLine matches the fields of a kubeconfig that carry credentials, wherever they appear.
 	credentialLine = regexp.MustCompile(`(?i)\b((?:client-key-data|client-key|id-token|refresh-token|access-token)"?\s*[:=]\s*)("[^"\n]*"|\S+)`)
+	// secretManifest matches the kind of a Secret in a manifest.
+	secretManifest = regexp.MustCompile(`\bkind"?\s*:\s*"?Secret\b`)
 	bearerLine     = regexp.MustCompile(`(?m)^(\s*"?token"?\s*:\s*)[A-Za-z0-9._~+/=-]{24,}\s*$`)
 	privateKey     = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z)`)
 )
@@ -65,7 +67,18 @@ func redactObject(o *unstructured.Unstructured, showManaged, reveal bool) {
 	case kindConfigMap:
 		redactConfigMap(o)
 	}
+	dropCopiedSecret(o)
 	scrubValues(o.Object)
+}
+
+// dropCopiedSecret removes the annotation that kubectl writes, if it holds a
+// Secret: it may have been put on an object of any kind.
+func dropCopiedSecret(o *unstructured.Unstructured) {
+	anns := o.GetAnnotations()
+	if v, ok := anns[lastApplied]; ok && secretManifest.MatchString(v) {
+		delete(anns, lastApplied)
+		o.SetAnnotations(anns)
+	}
 }
 
 func redactSecret(o *unstructured.Unstructured, reveal bool) {

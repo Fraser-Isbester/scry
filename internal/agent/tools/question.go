@@ -19,7 +19,7 @@ func (r *Registry) approval(live []*change) *agent.Approval {
 
 		return &agent.Approval{
 			Tool:     c.rec.Tool,
-			Action:   agent.Action{Verb: c.rec.Verb, Object: c.rec.Object, Cluster: c.cluster, Mutating: c.rec.Mutating},
+			Action:   agent.Action{Verb: c.rec.Verb, Object: c.object, Cluster: c.cluster, Mutating: c.rec.Mutating},
 			Summary:  c.plan.summary,
 			Detail:   c.plan.detail,
 			CanTrust: !c.plan.noTrust,
