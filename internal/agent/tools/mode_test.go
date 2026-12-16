@@ -402,3 +402,20 @@ func TestAHeldCallKeepsTheModesSinceItWasAskedFor(t *testing.T) {
 	assert.Equal(t, 1, judged)
 	assert.Len(t, e.asked, 2, "both changes are asked about")
 }
+
+// The reason for an allow is not why the user is asked.
+func TestAnAllowIsNotAReasonToAsk(t *testing.T) {
+	g := &gate{}
+	e := modeEnv(t, agent.ModeAuto, g)
+	g.say = func([]tools.Proposal) (tools.Verdict, error) {
+		return tools.Verdict{Allow: true, Reason: "they asked for it", Model: "light-1"}, e.reg.SetMode(agent.ModeSafety)
+	}
+	require.False(t, e.call("scale", scaleEast).IsError)
+	require.Len(t, e.asked, 1)
+	assert.Empty(t, e.asked[0].Reason)
+	rec := e.audit.last()
+	assert.Empty(t, rec.Reason)
+	assert.Equal(t, "light-1", rec.Gatekeeper)
+	assert.Equal(t, tools.ByUser, rec.DecidedBy)
+	assert.Equal(t, "safety", rec.Mode)
+}

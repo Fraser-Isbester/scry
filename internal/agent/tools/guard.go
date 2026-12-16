@@ -114,6 +114,11 @@ func (r *Registry) decide(ctx context.Context, live []*change, report func(agent
 		return out
 	}
 
+	if v.Allow {
+		// A stricter mode took over: that the gatekeeper allowed it is not why the user is asked.
+		out.reason = ""
+	}
+
 	return r.askUser(ctx, live, report, &out)
 }
 
