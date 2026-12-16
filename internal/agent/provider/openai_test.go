@@ -185,6 +185,10 @@ func TestOpenAICallsKeepWhatTheProviderAttached(t *testing.T) {
 			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"get","arguments":"{}"}},{"index":1,"id":"b","type":"function","function":{"name":"get","arguments":"{}"}}]}}]}`,
 			`{"choices":[{"delta":{"tool_calls":[{"index":0,"extra_content":` + sig + `,"function":{"arguments":""}}]},"finish_reason":"tool_calls"}]}`,
 		},
+		"then null": {
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","extra_content":` + sig + `,"function":{"name":"get","arguments":""}},{"index":1,"id":"b","type":"function","extra_content":null,"function":{"name":"get","arguments":"{}"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"extra_content":null,"function":{"arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rp := newReplay(t, func(_ int, w http.ResponseWriter, _ *http.Request) {

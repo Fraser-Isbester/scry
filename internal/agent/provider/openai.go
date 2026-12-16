@@ -278,7 +278,7 @@ func (s *oaiStream) fragment(tc *oaiToolCall, pos int) []agent.StreamEvent {
 		call.name = tc.Function.Name
 	}
 	call.args.WriteString(tc.Function.Arguments)
-	if len(tc.ExtraContent) > 0 {
+	if x := string(tc.ExtraContent); x != "" && x != "null" {
 		call.extra = tc.ExtraContent
 	}
 	if call.started || call.name == "" {
