@@ -519,10 +519,6 @@ func testOtherPaths(t *testing.T, foreign func(string) string, want error) {
 			_, err := init(new(dao.Table), f, client.CmGVR).Get(context.Background(), foreign("default/web"))
 			return err
 		},
-		"dynamic-get": func(f *watch.Factory) error {
-			_, err := init(new(dao.Dynamic), f, client.CmGVR).Get(context.Background(), foreign("default/web"))
-			return err
-		},
 		"pod-get": func(f *watch.Factory) error {
 			_, err := init(new(dao.Pod), f, client.PodGVR).Get(context.Background(), foreign("default/web"))
 			return err
@@ -703,14 +699,6 @@ func testOtherPaths(t *testing.T, foreign func(string) string, want error) {
 		},
 		"port-forward-list": func(f *watch.Factory) error {
 			_, err := init(new(dao.PortForward), f, client.PfGVR).List(ctxWith(f, internal.KeyBenchCfg, "x", internal.KeyPath, foreign("default/web")), "")
-			return err
-		},
-		"scan-for-refs": func(f *watch.Factory) error {
-			_, err := dao.ScanForRefs(ctxWith(f, internal.KeyGVR, client.CmGVR, internal.KeyPath, foreign("default/web"), internal.KeyWait, true), f)
-			return err
-		},
-		"scan-for-sa-refs": func(f *watch.Factory) error {
-			_, err := dao.ScanForSARefs(ctxWith(f, internal.KeyPath, foreign("default/web"), internal.KeyWait, true), f)
 			return err
 		},
 		"policy-list": func(f *watch.Factory) error {

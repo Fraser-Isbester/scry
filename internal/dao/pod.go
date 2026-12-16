@@ -312,110 +312,6 @@ func (p *Pod) TailLogs(ctx context.Context, opts *LogOptions) ([]LogChan, error)
 	return outs, nil
 }
 
-// ScanSA scans for ServiceAccount refs.
-func (p *Pod) ScanSA(_ context.Context, fqn string, wait bool) (Refs, error) {
-	fqn, err := p.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := p.getFactory().List(p.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var pod v1.Pod
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &pod)
-		if err != nil {
-			return nil, errors.New("expecting Deployment resource")
-		}
-		// Just pick controller less pods...
-		if len(pod.OwnerReferences) > 0 {
-			continue
-		}
-		if serviceAccountMatches(pod.Spec.ServiceAccountName, n) {
-			refs = append(refs, Ref{
-				GVR: p.GVR(),
-				FQN: client.FQN(pod.Namespace, pod.Name),
-			})
-		}
-	}
-
-	return refs, nil
-}
-
-// Scan scans for cluster resource refs.
-func (p *Pod) Scan(_ context.Context, gvr *client.GVR, fqn string, wait bool) (Refs, error) {
-	fqn, err := p.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := p.getFactory().List(p.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var pod v1.Pod
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &pod)
-		if err != nil {
-			return nil, errors.New("expecting Pod resource")
-		}
-		// Just pick controller less pods...
-		if len(pod.OwnerReferences) > 0 {
-			continue
-		}
-		switch gvr {
-		case client.CmGVR:
-			if !hasConfigMap(&pod.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: p.GVR(),
-				FQN: client.FQN(pod.Namespace, pod.Name),
-			})
-		case client.SecGVR:
-			found, err := hasSecret(p.Factory, &pod.Spec, pod.Namespace, n, wait)
-			if err != nil {
-				slog.Warn("Locate secret failed",
-					slogs.FQN, fqn,
-					slogs.Error, err,
-				)
-				continue
-			}
-			if !found {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: p.GVR(),
-				FQN: client.FQN(pod.Namespace, pod.Name),
-			})
-		case client.PvcGVR:
-			if !hasPVC(&pod.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: p.GVR(),
-				FQN: client.FQN(pod.Namespace, pod.Name),
-			})
-		case client.PcGVR:
-			if !hasPC(&pod.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: p.GVR(),
-				FQN: client.FQN(pod.Namespace, pod.Name),
-			})
-		}
-	}
-
-	return refs, nil
-}
-
 // ----------------------------------------------------------------------------
 // Helpers...
 
@@ -582,10 +478,6 @@ func lineTime(bb []byte) (time.Time, bool) {
 	return t, err == nil
 }
 
-func readLogs(ctx context.Context, stream io.ReadCloser, out chan<- *LogItem, opts *LogOptions) streamResult {
-	return readLogsFrom(ctx, stream, out, opts, new(streamState))
-}
-
 func readLogsFrom(ctx context.Context, stream io.ReadCloser, out chan<- *LogItem, opts *LogOptions, st *streamState) streamResult {
 	defer func() {
 		if err := stream.Close(); err != nil && !errors.Is(err, io.ErrClosedPipe) {
@@ -650,15 +542,6 @@ func readLogsFrom(ctx context.Context, stream io.ReadCloser, out chan<- *LogItem
 		)
 		return streamError
 	}
-}
-
-// MetaFQN returns a fully qualified resource name.
-func MetaFQN(m *metav1.ObjectMeta) string {
-	if m.Namespace == "" {
-		return m.Name
-	}
-
-	return FQN(m.Namespace, m.Name)
 }
 
 // GetPodSpec returns a pod spec given a resource.
