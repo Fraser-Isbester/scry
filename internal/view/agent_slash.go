@@ -90,15 +90,30 @@ func (in *agentInput) hints() (matches []slashSpec, sel int, completing bool) {
 }
 
 // complete replaces a partly typed slash command with the selected one, as Tab
-// does in the command prompt. It returns false when there is nothing to complete.
+// does in the command prompt, or else finishes the name being typed. It
+// returns false when there is nothing to complete.
 func (in *agentInput) complete() bool {
-	mm, sel, completing := in.hints()
-	if !completing {
+	if mm, sel, completing := in.hints(); completing {
+		in.SetText(mm[sel].completion())
+
+		return true
+	}
+	g := in.ghostWord()
+	if g == "" {
 		return false
 	}
-	in.SetText(mm[sel].completion())
+	in.insert([]rune(g)...)
 
 	return true
+}
+
+// ghostWord is the rest of the name being typed, when the cursor is at its end.
+func (in *agentInput) ghostWord() string {
+	if in.disabled || in.cur != len(in.buf) {
+		return ""
+	}
+
+	return wordGhost(in.words, string(in.buf))
 }
 
 // cycle moves the selection among the hinted commands. It leaves Up and Down
@@ -114,13 +129,16 @@ func (in *agentInput) cycle(delta int) bool {
 	return true
 }
 
-// drawGhost shows, after the cursor, the rest of the command Tab would complete to.
+// drawGhost shows, after the cursor, the rest of what Tab would complete to:
+// the command, or the name.
 func (in *agentInput) drawGhost(screen tcell.Screen, x, y, w int) {
 	if in.cur != len(in.buf) {
 		return
 	}
 	mm, sel, completing := in.hints()
 	if !completing {
+		printAt(screen, x, y, w, in.ghostWord(), in.theme.dim)
+
 		return
 	}
 	if typed := len(in.buf) - 1; typed < len(mm[sel].name) {

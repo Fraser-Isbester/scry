@@ -941,6 +941,7 @@ With `vertex`, `provider: anthropic` runs Claude and `provider: openai` runs Gem
 | `ctrl-n`   | Stop the turn that is running. Shown in the hints and the status line only while one runs. |
 | `enter`    | Send. `ctrl-j`, `alt-enter` or `shift-enter` add a new line; a pasted text keeps its lines. |
 | `up`/`down`| Move in the text, then browse what you sent before.                                  |
+| `tab`      | Take what is shown dimmed after the cursor: the rest of a `/command`, or of a cluster, alias, fleet, namespace or resource name. `right` at the end does the same. |
 | `pgup`/`pgdn` | Scroll. `ctrl-e` jumps to the end and follows the answer again.                   |
 | `ctrl-t`   | Expand or collapse the details of the tool calls.                                    |
 | `ctrl-o`   | Change the width of the panel: narrow, wide, full.                                   |

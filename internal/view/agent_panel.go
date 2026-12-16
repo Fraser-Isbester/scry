@@ -57,7 +57,10 @@ type agentHost struct {
 	slash      func(string) bool // /cmd in the input box; returns true if handled
 	slashCmds  []slashSpec       // what is hinted while a /cmd is typed
 	watchCount func() int        // active background watches
-	tickEvery  time.Duration
+	// words fetches the names the input completes, and gives them to done on
+	// the UI goroutine. Nil completes none.
+	words     func(done func([]string))
+	tickEvery time.Duration
 }
 
 type inlineApproval struct {
@@ -94,6 +97,8 @@ type agentPanel struct {
 	tickStop        chan struct{}
 	pendingApproval *inlineApproval
 	queuedPrompts   []string
+	wordsAt         time.Time // when the names to complete were last asked for
+	wordsBusy       bool
 }
 
 func newAgentPanel(h *agentHost, conv agent.Conversation) *agentPanel {
@@ -472,6 +477,7 @@ func (p *agentPanel) Hints() model.MenuHints {
 func (p *agentPanel) Focus(delegate func(p tview.Primitive)) {
 	p.Box.Focus(delegate)
 	p.in.Box.Focus(delegate)
+	p.refreshWords()
 }
 
 // Blur takes the focus away.
@@ -540,6 +546,7 @@ func (p *agentPanel) InputHandler() func(*tcell.EventKey, func(tview.Primitive))
 				p.host.cycleMode()
 			}
 		default:
+			p.refreshWords()
 			p.in.InputHandler()(evt, setFocus)
 		}
 	})

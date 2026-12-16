@@ -652,6 +652,7 @@ func (a *App) newAgentHost() *agentHost {
 	h.newSession = a.newAgentSession
 	h.slash = a.agentSlashCmd
 	h.slashCmds = agentSlashSpecs()
+	h.words = a.agentWords
 	h.watchCount = func() int {
 		if a.agentWatch == nil {
 			return 0
