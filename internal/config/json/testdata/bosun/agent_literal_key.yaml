@@ -1,0 +1,5 @@
+bosun:
+  agent:
+    provider: anthropic
+    model: test-model
+    apiKey: not-a-real-key

@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Operandi Tinted skin for k9s
+# Modus Operandi Tinted skin for bosun
 #
 # Light theme with warm, subtly tinted backgrounds.
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#894000"
 killColor: &kill "#721045"
 
 # Skin...
-k9s:
+bosun:
   body:
     fgColor: *foreground
     bgColor: *background

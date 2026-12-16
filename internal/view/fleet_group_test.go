@@ -134,7 +134,7 @@ func TestGroupingSwitches(t *testing.T) {
 	assert.False(t, a.grouping(), "the config says no")
 
 	on := true
-	a.Config.K9s.FleetView = &config.FleetView{Grouped: &on}
+	a.Config.Bosun.FleetView = &config.FleetView{Grouped: &on}
 	assert.True(t, a.grouping())
 
 	a.setGrouping(false)
@@ -164,9 +164,9 @@ func TestGroupable(t *testing.T) {
 	assert.False(t, e.app.groupable(client.CmGVR))
 	assert.False(t, e.app.groupable(client.PodGVR))
 	assert.False(t, e.app.groupable(client.NodeGVR))
-	assert.False(t, e.app.groupable(client.CtGVR), "made up by k9s")
+	assert.False(t, e.app.groupable(client.CtGVR), "made up by bosun")
 
-	e.app.Config.K9s.FleetView = &config.FleetView{Ungrouped: []string{"deployments"}}
+	e.app.Config.Bosun.FleetView = &config.FleetView{Ungrouped: []string{"deployments"}}
 	assert.False(t, e.app.groupable(client.DpGVR))
 }
 
@@ -256,7 +256,7 @@ func TestFleetModeCommand(t *testing.T) {
 	e := newRouteEnv(t)
 	a := e.app
 	old := config.AppConfigFile
-	config.AppConfigFile = filepath.Join(t.TempDir(), "k9s", "config.yaml")
+	config.AppConfigFile = filepath.Join(t.TempDir(), "bosun", "config.yaml")
 	t.Cleanup(func() { config.AppConfigFile = old })
 
 	require.NoError(t, a.fleetMode([]string{"on"}))
@@ -267,7 +267,7 @@ func TestFleetModeCommand(t *testing.T) {
 
 	require.NoError(t, a.fleetMode([]string{"OFF"}))
 	assert.False(t, a.grouping())
-	assert.False(t, a.Config.K9s.FleetGrouped())
+	assert.False(t, a.Config.Bosun.FleetGrouped())
 	bb, err = os.ReadFile(config.AppConfigFile)
 	require.NoError(t, err)
 	assert.Contains(t, string(bb), "grouped: false")

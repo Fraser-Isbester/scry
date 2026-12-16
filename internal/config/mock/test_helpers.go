@@ -61,6 +61,8 @@ func NewMockConfig(t testing.TB) *config.Config {
 	cfg := config.NewConfig(
 		NewMockKubeSettings(&flags),
 	)
+	// Tests drive keys at once: the one-second splash would swallow the first.
+	cfg.Bosun.UI.Splashless = true
 
 	return cfg
 }

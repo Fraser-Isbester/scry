@@ -21,7 +21,7 @@ type PortForward struct {
 	ResourceViewer
 }
 
-// NewPortForward returns a new viewer. Port forwards are local to this k9s,
+// NewPortForward returns a new viewer. Port forwards are local to this bosun,
 // each held by the session of the cluster it was made against: with a fleet the
 // view lists those of every cluster.
 func NewPortForward(gvr *client.GVR) ResourceViewer {

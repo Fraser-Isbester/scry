@@ -72,15 +72,15 @@ func (a *App) Fleet() *fleet.Fleet {
 
 // initFleet creates the fleet and adopts the initial connection and factory
 // as a regular ephemeral member. A connection that is not usable yet is not
-// adopted in single-cluster mode: the fleet stays empty, as k9s can run without
+// adopted in single-cluster mode: the fleet stays empty, as bosun can run without
 // a reachable cluster.
 func (a *App) initFleet() {
 	conn := a.Conn()
 	a.fleet = fleet.New(conn.Config(), fleet.Options{
 		Dialer:     a.dialer,
-		ProxyFor:   a.Config.K9s.ContextProxy,
+		ProxyFor:   a.Config.Bosun.ContextProxy,
 		MetricsFor: a.metricsSpecFor,
-		FailAfter:  int(a.Config.K9s.MaxConnRetry),
+		FailAfter:  int(a.Config.Bosun.MaxConnRetry),
 		OnReady:    a.activateSession,
 	})
 	if !conn.ConnectionOK() && !a.multiCluster() {
@@ -237,15 +237,36 @@ func (a *App) refreshWhenDialed(ctx context.Context) {
 	a.fleetMx.Lock()
 	done := a.dialDone
 	a.fleetMx.Unlock()
-	if done == nil || a.clusterModel == nil {
+	if a.clusterModel == nil {
 		return
 	}
-	select {
-	case <-done:
-		a.clusterModel.Refresh()
-	case <-ctx.Done():
+	if done != nil {
+		select {
+		case <-done:
+			a.clusterModel.Refresh()
+		case <-ctx.Done():
+			return
+		}
+	}
+	// Nodes are listed in the background: what is missing of them comes within
+	// moments, not a refresh period later. A cluster that takes longer is left
+	// to the period.
+	for range nodesFillTries {
+		select {
+		case <-time.After(nodesFillEvery):
+		case <-ctx.Done():
+			return
+		}
+		if a.clusterModel.NodesFilling() {
+			a.clusterModel.Refresh()
+		}
 	}
 }
+
+const (
+	nodesFillEvery = time.Second
+	nodesFillTries = 10
+)
 
 // dialFleet connects all members in the selection (already-registered contexts
 // are skipped by Fleet.Dial) and flashes a summary. It returns an error only if

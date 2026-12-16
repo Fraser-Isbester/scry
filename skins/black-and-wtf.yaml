@@ -16,7 +16,7 @@ slate: &slate "slategray"
 gray: &gray "gray"
 
 # Skin...
-k9s:
+bosun:
   body:
     fgColor: *fg
     bgColor: *bg

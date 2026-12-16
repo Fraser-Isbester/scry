@@ -88,6 +88,6 @@ go test -tags e2e -count=1 -timeout 30m ./internal/e2e/...   # ~8 min; run it wh
 - Define the interface where it is used, keep it small, and put a new concern
   in its own file with its own test rather than widening an existing type.
 - Comments say why, or what would surprise. They do not narrate the code.
-- Config keys and cluster-side identifiers that still read `k9s` (the `k9s:`
-  key, `k9scli.io/*` annotations, the `k9s-agent` field manager) are kept on
-  purpose: existing configs and clusters depend on them.
+- Config keys and cluster-side identifiers use Bosun naming everywhere: the
+  `bosun:` root key, `bosun.io/*` annotations, and the `bosun-agent` field
+  manager. `LICENSE`, `NOTICE`, and copyright headers stay intact.

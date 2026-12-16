@@ -40,12 +40,12 @@ func TestSkinnedContext(t *testing.T) {
 		Context:     &ct,
 	}
 
-	cfg.Config.K9s = config.NewK9s(
+	cfg.Config.Bosun = config.NewBosun(
 		mock.NewMockConnection(),
 		mock.NewMockKubeSettings(&flags))
-	_, err = cfg.Config.K9s.ActivateContext("ct-1-1")
+	_, err = cfg.Config.Bosun.ActivateContext("ct-1-1")
 	require.NoError(t, err)
-	cfg.Config.K9s.UI = config.UI{Skin: "black-and-wtf", Logo: "CUSTOM"}
+	cfg.Config.Bosun.UI = config.UI{Skin: "black-and-wtf", Logo: "CUSTOM"}
 	cfg.Styles = config.NewStyles()
 	s := newMockSynchronizer(cfg.Styles)
 	cfg.RefreshStyles(s)
@@ -82,10 +82,10 @@ func (synchronizer) QueueUpdate(func())     {}
 func TestRefreshStylesLogo(t *testing.T) {
 	cfg := ui.Configurator{Config: mock.NewMockConfig(t), Styles: config.NewStyles()}
 	s := newMockSynchronizer(cfg.Styles)
-	cfg.Config.K9s.UI.Logo = "GLOBAL"
+	cfg.Config.Bosun.UI.Logo = "GLOBAL"
 	cfg.RefreshStyles(s)
 	assert.Contains(t, s.Logo().Logo().GetText(false), "GLOBAL")
-	ct, err := cfg.Config.K9s.ActivateContext("ct-1-1")
+	ct, err := cfg.Config.Bosun.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	ct.Logo = "CONTEXT"
 	cfg.RefreshStyles(s)

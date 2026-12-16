@@ -1,6 +1,6 @@
 plugins:
   # kcp: browse the full workspace tree and switch with Enter (kubectl ws -i).
-  # kcp-ws is found via PATH: kcp/k9s-kcp adds the kcp dir to it and restarts k9s
+  # kcp-ws is found via PATH: kcp/bosun-kcp adds the kcp dir to it and restarts bosun
   # on the new workspace automatically.
   kcp-ws-tree:
     shortCut: Shift-W

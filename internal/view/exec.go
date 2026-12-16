@@ -70,7 +70,7 @@ func kubectlFlags(a *App, kctx string, insecure bool) []string {
 		args = append(args, "--insecure-skip-tls-verify")
 	}
 	if kctx == "" {
-		kctx = a.Config.K9s.ActiveContextName()
+		kctx = a.Config.Bosun.ActiveContextName()
 	}
 	args = append(args, "--context", kctx)
 	if kcfg := cfg.Flags().KubeConfig; kcfg != nil && *kcfg != "" {
@@ -248,9 +248,9 @@ func clearScreen() {
 }
 
 const (
-	k9sShell           = "k9s-shell"
-	k9sShellRetryCount = 50
-	k9sShellRetryDelay = 2 * time.Second
+	bosunShell           = "bosun-shell"
+	bosunShellRetryCount = 50
+	bosunShellRetryDelay = 2 * time.Second
 )
 
 // launchNodeShell opens a shell on a node of the cluster r stands for.
@@ -281,7 +281,7 @@ func launchNodeShell(v model.Igniter, a *App, r *rowRef, node string) {
 }
 
 func launchPodShell(v model.Igniter, a *App, r *rowRef) {
-	if a.Config.K9s.ShellPod == nil {
+	if a.Config.Bosun.ShellPod == nil {
 		slog.Error("Shell pod not configured!")
 		return
 	}
@@ -296,8 +296,8 @@ func launchPodShell(v model.Igniter, a *App, r *rowRef) {
 	v.Stop()
 	defer v.Start()
 
-	ns := a.Config.K9s.ShellPod.Namespace
-	if err := sshIn(a, r, client.FQN(ns, k9sShellPodName()), k9sShell); err != nil {
+	ns := a.Config.Bosun.ShellPod.Namespace
+	if err := sshIn(a, r, client.FQN(ns, bosunShellPodName()), bosunShell); err != nil {
 		a.Flash().Errf("Launching node shell failed: %s", err)
 	}
 }
@@ -308,7 +308,7 @@ func sshIn(a *App, r *rowRef, fqn, co string) error {
 		slog.Warn("os detect failed", slogs.Error, err)
 	}
 
-	opts := sshOptsFor(a.Config.K9s.ShellPod, r, fqn, co, platform)
+	opts := sshOptsFor(a.Config.Bosun.ShellPod, r, fqn, co, platform)
 	slog.Debug("Running command with args", slogs.Args, opts.args)
 	if err := runK(a, opts); err != nil {
 		return fmt.Errorf("shell exec failed: %w", err)
@@ -342,9 +342,9 @@ func sshOptsFor(cfg *config.ShellPod, r *rowRef, fqn, co, platform string) *shel
 	}
 }
 
-// nukeK9sShell deletes the shell pod k9s may have left on any cluster it is
+// nukeBosunShell deletes the shell pod bosun may have left on any cluster it is
 // connected to.
-func nukeK9sShell(a *App) error {
+func nukeBosunShell(a *App) error {
 	var errs error
 	for _, r := range a.sessionRefs() {
 		errs = errors.Join(errs, nukeShellPod(a, &r))
@@ -353,18 +353,22 @@ func nukeK9sShell(a *App) error {
 	return errs
 }
 
-// nukeShellPod deletes the shell pod k9s may have left on the cluster r stands
-// for, if the context it is reached with has node shells.
+// nukeShellPod deletes the shell pod bosun may have left on the cluster r stands
+// for, if the context it is reached with has node shells. A read-only one had
+// none opened, and nothing is written to it.
 func nukeShellPod(a *App, r *rowRef) error {
-	ct, err := a.Config.K9s.ContextFor(r.Context)
+	if a.Config.IsReadOnlyFor(r.Context) {
+		return nil
+	}
+	ct, err := a.Config.Bosun.ContextFor(r.Context)
 	if err != nil {
 		return err
 	}
-	if !ct.FeatureGates.NodeShell || a.Config.K9s.ShellPod == nil {
+	if !ct.FeatureGates.NodeShell || a.Config.Bosun.ShellPod == nil {
 		return nil
 	}
 
-	ns := a.Config.K9s.ShellPod.Namespace
+	ns := a.Config.Bosun.ShellPod.Namespace
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 
@@ -373,7 +377,7 @@ func nukeShellPod(a *App, r *rowRef) error {
 		return err
 	}
 
-	err = dial.CoreV1().Pods(ns).Delete(ctx, k9sShellPodName(), metav1.DeleteOptions{})
+	err = dial.CoreV1().Pods(ns).Delete(ctx, bosunShellPodName(), metav1.DeleteOptions{})
 	if kerrors.IsNotFound(err) {
 		return nil
 	}
@@ -383,8 +387,8 @@ func nukeShellPod(a *App, r *rowRef) error {
 
 func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 	var (
-		spo  = a.Config.K9s.ShellPod
-		spec = k9sShellPod(node, spo)
+		spo  = a.Config.Bosun.ShellPod
+		spec = bosunShellPod(node, spo)
 	)
 
 	dial, err := r.Conn.Dial()
@@ -397,13 +401,13 @@ func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 		return err
 	}
 
-	for i := range k9sShellRetryCount {
-		o, err := r.Factory.Get(client.PodGVR, client.FQN(spo.Namespace, k9sShellPodName()), true, labels.Everything())
+	for i := range bosunShellRetryCount {
+		o, err := r.Factory.Get(client.PodGVR, client.FQN(spo.Namespace, bosunShellPodName()), true, labels.Everything())
 		if err != nil {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(k9sShellRetryDelay):
+			case <-time.After(bosunShellRetryDelay):
 				continue
 			}
 		}
@@ -423,24 +427,24 @@ func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(k9sShellRetryDelay):
+		case <-time.After(bosunShellRetryDelay):
 		}
 	}
 
 	return fmt.Errorf("unable to launch shell pod on node %s", node)
 }
 
-func k9sShellPodName() string {
-	return fmt.Sprintf("%s-%d", k9sShell, os.Getpid())
+func bosunShellPodName() string {
+	return fmt.Sprintf("%s-%d", bosunShell, os.Getpid())
 }
 
-func k9sShellPod(node string, cfg *config.ShellPod) *v1.Pod {
+func bosunShellPod(node string, cfg *config.ShellPod) *v1.Pod {
 	var grace int64
 	var priv = true
 
 	slog.Debug("Shell pod config", slogs.ShellPodCfg, cfg)
 	c := v1.Container{
-		Name:            k9sShell,
+		Name:            bosunShell,
 		Image:           cfg.Image,
 		ImagePullPolicy: cfg.ImagePullPolicy,
 		VolumeMounts: []v1.VolumeMount{
@@ -492,7 +496,7 @@ func k9sShellPod(node string, cfg *config.ShellPod) *v1.Pod {
 	}
 	return &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      k9sShellPodName(),
+			Name:      bosunShellPodName(),
 			Namespace: cfg.Namespace,
 			Labels:    cfg.Labels,
 		},

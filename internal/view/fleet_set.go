@@ -293,7 +293,7 @@ func (a *App) planSelector(s *cmd.ContextSelector) (config.FleetSelection, strin
 
 // fleetNames returns the names of the fleets defined in the config.
 func (a *App) fleetNames() []string {
-	if a.Config == nil || a.Config.K9s == nil {
+	if a.Config == nil || a.Config.Bosun == nil {
 		return nil
 	}
 
@@ -425,7 +425,7 @@ func (a *App) namespaceAfter(pl *contextPlan) (string, error) {
 		}
 	}
 
-	return a.Config.K9s.ContextNamespace(current)
+	return a.Config.Bosun.ContextNamespace(current)
 }
 
 // useContextArg applies the context argument of a command: one context, an
@@ -517,12 +517,20 @@ func (a *App) fleetView() *model.FleetView {
 			if conn := s.Conn(); conn != nil {
 				ref.Metrics = func() client.MetricsStatus { return client.DialMetrics(conn).Status() }
 			}
-			if f := s.Factory(); f != nil && s.Conn() != nil && s.Conn().HasMetrics() {
-				ref.Load = func(ctx context.Context) (client.ClusterMetrics, error) {
-					var mx client.ClusterMetrics
-					err := model.NewCluster(f).Metrics(ctx, &mx)
+			if f := s.Factory(); f != nil && s.Conn() != nil {
+				// One model for both: the nodes it counts are the ones the
+				// usage is measured over, listed once.
+				cl := model.NewCluster(f)
+				// Nodes are counted whether or not there is a source of usage.
+				ref.Nodes = cl.Nodes
+				ref.Changes = f.Changes
+				if s.Conn().HasMetrics() {
+					ref.Load = func(ctx context.Context) (client.ClusterMetrics, error) {
+						var mx client.ClusterMetrics
+						err := cl.Metrics(ctx, &mx)
 
-					return mx, err
+						return mx, err
+					}
 				}
 			}
 		} else if _, ok := a.fleet.Skipped()[n]; ok {

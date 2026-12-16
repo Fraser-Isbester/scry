@@ -1,8 +1,8 @@
-k9s:
+bosun:
   liveViewAutoRefresh: true
   gpuVendors:
     bozo: bozo/gpu.com
-  screenDumpDir: /tmp/k9s-test/screen-dumps
+  screenDumpDir: /tmp/bosun-test/screen-dumps
   refreshRate: 100
   apiServerTimeout: 30s
   maxConnRetry: 5
@@ -15,6 +15,8 @@ k9s:
     logoless: false
     crumbsless: false
     splashless: false
+    oneLine: false
+    animations: true
     reactive: false
     noIcons: false
     invert: false

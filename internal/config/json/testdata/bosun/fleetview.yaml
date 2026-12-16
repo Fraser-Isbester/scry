@@ -1,0 +1,6 @@
+bosun:
+  fleetView:
+    grouped: false
+    ungrouped:
+      - configmaps
+      - apps/v1/daemonsets

@@ -1,10 +1,6 @@
- Fleet:   ad-hoc [RW] (2/3 ready)                  <0> all       <d>     Diff                                                                                                ____  __ ________
- Current: alpha                                    <1> default   <?>     Help                                                                                               |    |/  /   __   \_______
- K9r Rev: ~ver                                                   <t>     Toggle Drifted Only                                                                                |       /\____    /\_  __ \
- CPU:     n/a                                                    <w>     Warp To Namespace                                                                                  |    \   \  /    /  |  | \/
- MEM:     n/a                                                    <enter> Workloads                                                                                          |____|\__ \/____/   |__|
-                                                                                                                                                                                     \/
-
+ ad-hoc [RW] · ns default                                                                                                                                                                         BOSUN
+ 2/3 reachable · 1 offline                                                                                                                        nodes ──────────── 0/4 ready 2/3 reporting    ⇣ stale
+ <enter> workloads  <d> diff  <t> toggle drifted only  <w> warp to namespace  <ctrl-y> ask agent  <ctrl-e> more                                                                             agent: idle
 ┌───────────────────────────────────────────────────────────────────────────────────── drift(default)[3/5 !bravo] ─────────────────────────────────────────────────────────────────────────────────────┐
 │ KIND                       NAME                          CLUSTERS                IMAGES                REPLICAS                READY                 REV                   DRIFT↓                    │
 │ Deployment                 web-charlie-1                 1/2                     same                  -|1                     -|1                   same                  missing                   │
@@ -45,5 +41,9 @@
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  <drift>
+ drift

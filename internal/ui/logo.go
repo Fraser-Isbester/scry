@@ -21,7 +21,7 @@ const (
 	LogoArtHeight = 6
 )
 
-// Logo represents a K9s logo.
+// Logo represents a Bosun logo.
 type Logo struct {
 	*tview.Flex
 

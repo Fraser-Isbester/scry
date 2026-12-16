@@ -1,4 +1,0 @@
-k9s:
-  agent:
-    provider: other
-    model: test-model

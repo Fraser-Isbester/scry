@@ -1,6 +1,0 @@
-k9s:
-  fleetView:
-    grouped: false
-    ungrouped:
-      - configmaps
-      - apps/v1/daemonsets

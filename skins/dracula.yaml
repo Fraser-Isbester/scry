@@ -17,8 +17,8 @@ red: &red "#ff5555"
 yellow: &yellow "#f1fa8c"
 
 # Skin...
-k9s:
-  # General K9s styles
+bosun:
+  # General Bosun styles
   body:
     fgColor: *foreground
     bgColor: *background

@@ -211,7 +211,7 @@ func (l *LogsExtender) newMultiLog(paths []string, prev bool) (*Log, error) {
 
 // buildLogOpts(path, co, prev, false, config.DefaultLoggerTailCount),.
 func (l *LogsExtender) buildLogOpts(path, co string, prevLogs bool) *dao.LogOptions {
-	cfg := l.App().Config.K9s.Logger
+	cfg := l.App().Config.Bosun.Logger
 	opts := dao.LogOptions{
 		Path:          path,
 		Container:     co,
@@ -230,7 +230,7 @@ func (l *LogsExtender) buildLogOpts(path, co string, prevLogs bool) *dao.LogOpti
 func podLogOptions(app *App, fqn string, prev bool, m *metav1.ObjectMeta, spec *v1.PodSpec) *dao.LogOptions {
 	var (
 		cc   = fetchContainers(m, spec, true)
-		cfg  = app.Config.K9s.Logger
+		cfg  = app.Config.Bosun.Logger
 		opts = dao.LogOptions{
 			Path:            fqn,
 			Lines:           cfg.TailCount,

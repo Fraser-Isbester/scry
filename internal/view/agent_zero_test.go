@@ -21,7 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// zeroEnv is an app with an opener and no k9s.agent, as k9s starts.
+// zeroEnv is an app with an opener and no bosun.agent, as bosun starts.
 type zeroEnv struct {
 	*wireEnv
 	found    []discover.Candidate

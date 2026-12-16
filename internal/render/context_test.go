@@ -16,7 +16,7 @@ import (
 func TestContextHeader(t *testing.T) {
 	var c render.Context
 
-	assert.Len(t, c.Header(""), 6)
+	assert.Len(t, c.Header(""), 7, "the last is the hidden one that orders by reach")
 }
 
 // The fleet columns are for the default view, not only for the wide one.
@@ -50,7 +50,7 @@ func TestContextRender(t *testing.T) {
 			},
 			e: model1.Row{
 				ID:     "c1",
-				Fields: model1.Fields{"c1", "c1", "u1", "ns1", "", ""},
+				Fields: model1.Fields{"c1", "c1", "u1", "ns1", "", "", "5"},
 			},
 		},
 		"fleet_member": {
@@ -63,7 +63,7 @@ func TestContextRender(t *testing.T) {
 			},
 			e: model1.Row{
 				ID:     "c1",
-				Fields: model1.Fields{"c1", "c1", "u1", "ns1", "member", "degraded"},
+				Fields: model1.Fields{"c1", "c1", "u1", "ns1", "member", "degraded", "5"},
 			},
 		},
 	}
@@ -88,4 +88,27 @@ type config struct{}
 
 func (config) CurrentContextName() (string, error) {
 	return "fred", nil
+}
+
+// Contexts can be ordered with the ones that can't be reached first, by a
+// column that is not shown.
+func TestContextReachOrdersTheWorstFirst(t *testing.T) {
+	var c render.Context
+	idx, ok := c.Header("").IndexOf(render.ReachCol, true)
+	require.True(t, ok)
+	assert.True(t, c.Header("")[idx].Hide)
+
+	rank := func(health string) string {
+		var r model1.Row
+		require.NoError(t, c.Render(&render.NamedContext{
+			Name: "c1", Context: &api.Context{}, Config: &config{}, Fleet: "member", Health: health,
+		}, "", &r))
+
+		return r.Fields[idx]
+	}
+	order := []string{"offline", "stale", "syncing", "connecting", "live", ""}
+	for i := 1; i < len(order); i++ {
+		assert.Less(t, rank(order[i-1]), rank(order[i]), "%q before %q", order[i-1], order[i])
+	}
+	assert.Equal(t, rank("offline"), rank("skipped"), "a cluster that was not dialed can't be reached either")
 }

@@ -22,7 +22,7 @@ import (
 func TestContextsViewMakesFleet(t *testing.T) {
 	t.Parallel()
 
-	h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--context", "alpha"}, Seed: seedWorkloads})
+	h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--headless=false", "--context", "alpha"}, Seed: seedWorkloads})
 	h.WaitFor("web-alpha-3")
 	require.NotContains(t, h.Screen(), "Fleet:")
 
@@ -35,7 +35,7 @@ func TestContextsViewMakesFleet(t *testing.T) {
 	h.Press("u")
 
 	s = h.WaitFor("(2/2 ready)")
-	assert.Contains(t, s, "Current: bravo", "the context under the cursor, being marked, becomes the current context")
+	assert.Regexp(t, `Current:\s+bravo`, s, "the context under the cursor, being marked, becomes the current context")
 	s = h.WaitFor("web-bravo-3")
 	assert.Contains(t, s, "web-alpha-1")
 	assert.NotContains(t, s, "charlie")
@@ -91,7 +91,7 @@ func TestDrift(t *testing.T) {
 	assert.Contains(t, s, "+  - image: api:2")
 }
 
-const readOnlyBravo = `k9s:
+const readOnlyBravo = `bosun:
   cluster: bravo
   readOnly: true
 `

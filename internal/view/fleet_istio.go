@@ -36,11 +36,11 @@ type meshState struct {
 
 // istioRootNS returns the namespace Istio is installed in.
 func (a *App) istioRootNS() string {
-	if a.Config == nil || a.Config.K9s == nil {
+	if a.Config == nil || a.Config.Bosun == nil {
 		return config.DefaultIstioRootNamespace
 	}
 
-	return a.Config.K9s.IstioRootNamespace()
+	return a.Config.Bosun.IstioRootNamespace()
 }
 
 // currentFactory returns the factory of the current context's cluster.
@@ -296,7 +296,7 @@ func (a *App) istioEnv() *istio.Env {
 func (a *App) flowEnv() *model.FlowEnv {
 	return &model.FlowEnv{
 		Members:  a.flowClusters,
-		Settings: a.Config.K9s.TrafficSettings(),
+		Settings: a.Config.Bosun.TrafficSettings(),
 	}
 }
 

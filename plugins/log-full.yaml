@@ -1,5 +1,5 @@
 plugins:
-  # See https://k9scli.io/topics/plugins/
+  # See https://github.com/Fraser-Isbester/bosun#plugins
   raw-logs-follow:
     shortCut: Ctrl-G
     description: logs -f

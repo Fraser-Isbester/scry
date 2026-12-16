@@ -140,7 +140,7 @@ func TestK8sEnv(t *testing.T) {
 	assert.Equal(t, cfg, env["KUBECONFIG"])
 }
 
-func TestK9sEnv(t *testing.T) {
+func TestBosunEnv(t *testing.T) {
 	cl, ctx, cfg, u := "cluster1", "context1", "cfg1", "user1"
 	flags := genericclioptions.ConfigFlags{
 		ClusterName:  &cl,

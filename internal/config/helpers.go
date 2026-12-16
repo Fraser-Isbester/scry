@@ -49,8 +49,8 @@ func UserTmpDir() (string, error) {
 	return dir, nil
 }
 
-// MustK9sUser establishes current user identity or fail.
-func MustK9sUser() string {
+// MustBosunUser establishes current user identity or fail.
+func MustBosunUser() string {
 	usr, err := user.Current()
 	if err != nil {
 		envUsr := os.Getenv("USER")

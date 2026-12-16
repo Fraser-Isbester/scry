@@ -119,7 +119,7 @@ func (t *Table) build(first, last int) {
 		hdr     = v.data.Header()
 		color   = model1.DefaultColorer
 		styles  = t.styles.Table()
-		markFg  = styles.MarkColor.Color()
+		tint    = markTint(styles.MarkColor.Color(), styles.BgColor.Color())
 		cluster = model1.ClusterColName
 	)
 	if t.colorerFn != nil {
@@ -143,11 +143,11 @@ func (t *Table) build(first, last int) {
 			v.nbuilt++
 		}
 		v.built[r] = v.gen
-		t.buildRow(r, &re, hdr, ns, color, cluster, markFg)
+		t.buildRow(r, &re, hdr, ns, color, cluster, tint)
 	}
 }
 
-func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string, color model1.ColorerFunc, clusterCol string, markFg tcell.Color) {
+func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string, color model1.ColorerFunc, clusterCol string, tint tcell.Color) {
 	v := &t.view
 	var (
 		col     int
@@ -194,7 +194,7 @@ func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string,
 				field = formatCell(field, v.pads[c])
 			}
 		}
-		if h[c].Clusters && !marked {
+		if h[c].Clusters {
 			field = t.colorClusters(field)
 		}
 
@@ -207,7 +207,9 @@ func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string,
 			cell.SetTextColor(cc)
 		}
 		if marked {
-			cell.SetTextColor(markFg)
+			// The row keeps the color of its status, so a marked failing row
+			// still reads as failing. The mark is the tint and the glyph.
+			cell.SetBackgroundColor(tint)
 		}
 		if stale {
 			cell.SetAttributes(tcell.AttrDim)
@@ -312,6 +314,11 @@ func (t *Table) refreshVisibleAges() {
 
 // Draw draws the table, with cells for the rows it shows.
 func (t *Table) Draw(screen tcell.Screen) {
+	t.drawCells(screen)
+	t.drawMarks(screen)
+}
+
+func (t *Table) drawCells(screen tcell.Screen) {
 	t.materialize()
 	t.refreshVisibleAges()
 	t.SelectTable.Table.Draw(screen)

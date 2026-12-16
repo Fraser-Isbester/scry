@@ -51,7 +51,7 @@ func (s SyncStatus) Summary() string {
 		case s.Syncing || s.SyncingClusters > 0:
 			return "syncing…"
 		case s.StaleClusters > 0:
-			return "stale"
+			return labelStale
 		case s.OfflineClusters > 0:
 			return offlineWord
 		default:

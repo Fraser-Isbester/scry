@@ -1,10 +1,6 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <c>      Cordon     <u> Uncordon                                                                                          ____  __ ________
- Current: alpha                                    <ctrl-d> Delete     <y> YAML                                                                                             |    |/  /   __   \_______
- K9r Rev: ~ver                                     <d>      Describe                                                                                                        |       /\____    /\_  __ \
- CPU:     0% (2/3)                                 <r>      Drain                                                                                                           |    \   \  /    /  |  | \/
- MEM:     0% (2/3)                                 <e>      Edit                                                                                                            |____|\__ \/____/   |__|
- GPU:     alloc 6/8 · util 60% · 1 idle            <?>      Help                                                                                                                     \/
- Metrics: prom 2 · ms 1
+ ad-hoc [RW] · ns all                                                                                                          cpu   ────────────   0%   mem ────────────   0% 2/3 reporting      BOSUN
+ 3/3 reachable                                                                                                                 nodes ──────────── 0/3 ready  ⇣ ~in
+ <d> describe  <y> yaml  <c> cordon  <u> uncordon  <r> drain  <ctrl-y> ask agent  <ctrl-e> more                                                                                             agent: idle
 ┌────────────────────────────────────────────────────────────────────────────────────── nodes(all)[3] live · 3/3 ──────────────────────────────────────────────────────────────────────────────────────┐
 │ NAME↑        STATUS      ROLE         TAINTS      VERSION           PODS      CPU      CPU/A       %CPU       MEM       MEM/A       %MEM       GPU       GPU%       GMEM% CLUSTER        AGE         │
 │ gpu-a1                   <none>       0                                1      n/a          0        n/a       n/a           0        n/a       2/2        92%         90% alpha          ~age        │
@@ -45,5 +41,9 @@
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  <node>
+ node

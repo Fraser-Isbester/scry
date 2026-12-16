@@ -102,13 +102,13 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 	if lerr := config.InitLocs(); lerr != nil {
 		return lerr
 	}
-	logFile, err := os.OpenFile(*k9sFlags.LogFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, data.DefaultFileMod)
+	logFile, err := os.OpenFile(*bosunFlags.LogFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, data.DefaultFileMod)
 	if err != nil {
-		return fmt.Errorf("log file %q init failed: %w", *k9sFlags.LogFile, err)
+		return fmt.Errorf("log file %q init failed: %w", *bosunFlags.LogFile, err)
 	}
 	defer func() { _ = logFile.Close() }()
 	slog.SetDefault(slog.New(tint.NewTextHandler(logFile, &tint.Options{
-		Level:      parseLevel(*k9sFlags.LogLevel),
+		Level:      parseLevel(*bosunFlags.LogLevel),
 		TimeFormat: time.RFC3339,
 		NoColor:    true,
 	})))
@@ -145,8 +145,8 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 	defer stop()
 
 	fl := fleet.New(conn.Config(), fleet.Options{
-		ProxyFor:  cfg.K9s.ContextProxy,
-		FailAfter: int(cfg.K9s.MaxConnRetry),
+		ProxyFor:  cfg.Bosun.ContextProxy,
+		FailAfter: int(cfg.Bosun.MaxConnRetry),
 		OnReady:   func(s *fleet.Session) { s.Activate(cfg.ActiveNamespace()) },
 	})
 	defer fl.Close()
@@ -171,7 +171,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 		Fleet:         currentFleet{fl, fleet.ClusterName(conn.ActiveContext())},
 		ReadOnly:      cfg.IsReadOnlyFor,
 		Aliases:       func() map[string]string { return cfg.FleetSelection().Aliases },
-		RootNS:        cfg.K9s.IstioRootNamespace(),
+		RootNS:        cfg.Bosun.IstioRootNamespace(),
 		Approver:      tools.Preauthorized{},
 		Auditor:       auditor,
 		Writes:        len(allowed) > 0,

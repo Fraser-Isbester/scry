@@ -57,7 +57,7 @@ func (a *App) grouping() bool {
 	case groupOff:
 		return false
 	default:
-		return a.Config.K9s.FleetGrouped()
+		return a.Config.Bosun.FleetGrouped()
 	}
 }
 
@@ -66,7 +66,7 @@ func (a *App) grouping() bool {
 // others stay a row per cluster, with their actions.
 func (a *App) groupable(gvr *client.GVR) bool {
 	return a.isFleet() && model.IsClusterResource(gvr) && model.HasGroupSpec(gvr) &&
-		fleetgroup.Groupable(gvr, a.Config.K9s.FleetUngrouped())
+		fleetgroup.Groupable(gvr, a.Config.Bosun.FleetUngrouped())
 }
 
 // setGrouping makes the views of the session show a row per object, or per

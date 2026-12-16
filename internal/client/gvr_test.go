@@ -109,7 +109,7 @@ func TestGVRAsResourceName(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "deployments.v1.apps"},
 		"core":  {client.PodGVR.String(), "pods"},
-		"k9s":   {client.UsrGVR.String(), "users"},
+		"bosun": {client.UsrGVR.String(), "users"},
 		"empty": {"", ""},
 	}
 
@@ -128,7 +128,7 @@ func TestToR(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "deployments"},
 		"core":  {client.PodGVR.String(), "pods"},
-		"k9s":   {client.UsrGVR.String(), "users"},
+		"bosun": {client.UsrGVR.String(), "users"},
 		"empty": {"", ""},
 	}
 
@@ -147,7 +147,7 @@ func TestToG(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "apps"},
 		"core":  {client.PodGVR.String(), ""},
-		"k9s":   {client.UsrGVR.String(), ""},
+		"bosun": {client.UsrGVR.String(), ""},
 		"empty": {"", ""},
 	}
 
@@ -166,7 +166,7 @@ func TestToV(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "v1"},
 		"core":  {"v1beta1/pods", "v1beta1"},
-		"k9s":   {client.UsrGVR.String(), ""},
+		"bosun": {client.UsrGVR.String(), ""},
 		"empty": {"", ""},
 	}
 
@@ -184,7 +184,7 @@ func TestToString(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String()},
 		"core":  {"v1beta1/pods"},
-		"k9s":   {client.UsrGVR.String()},
+		"bosun": {client.UsrGVR.String()},
 		"empty": {""},
 	}
 

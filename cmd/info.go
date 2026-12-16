@@ -53,7 +53,7 @@ func printLogo(c color.Paint) {
 	_, _ = fmt.Fprintln(out)
 }
 
-// getScreenDumpDirForInfo get default screen dump config dir or from config.K9sConfigFile configuration.
+// getScreenDumpDirForInfo get default screen dump config dir or from config.BosunConfigFile configuration.
 func getScreenDumpDirForInfo() string {
 	if config.AppConfigFile == "" {
 		return config.AppDumpsDir
@@ -70,9 +70,9 @@ func getScreenDumpDirForInfo() string {
 		slog.Error("Unable to unmarshal bosun config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
-	if cfg.K9s == nil {
+	if cfg.Bosun == nil {
 		return config.AppDumpsDir
 	}
 
-	return cfg.K9s.AppScreenDumpDir()
+	return cfg.Bosun.AppScreenDumpDir()
 }

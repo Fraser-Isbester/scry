@@ -11,7 +11,7 @@ import (
 )
 
 func TestIstioRootNamespace(t *testing.T) {
-	k := new(config.K9s)
+	k := new(config.Bosun)
 	assert.Equal(t, "istio-system", k.IstioRootNamespace())
 
 	k.Istio = &config.Istio{RootNamespace: "  "}
@@ -20,7 +20,7 @@ func TestIstioRootNamespace(t *testing.T) {
 	k.Istio = &config.Istio{RootNamespace: "mesh-root"}
 	assert.Equal(t, "mesh-root", k.IstioRootNamespace())
 
-	other := new(config.K9s)
+	other := new(config.Bosun)
 	other.Merge(k)
 	assert.Equal(t, "mesh-root", other.IstioRootNamespace())
 }

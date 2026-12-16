@@ -17,6 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// usageOfTwo is the header telling that two of three clusters report usage, in
+// words or, on a narrow screen, in figures.
+var usageOfTwo = regexp.MustCompile(`\b2/3 reporting|\(2/3\)`)
+
 const (
 	promNS  = "monitoring"
 	promSvc = "http:prometheus-operated:9090"
@@ -24,7 +28,7 @@ const (
 
 // gpuConfig binds alpha and bravo to a Prometheus behind the API server. charlie
 // has GPUs and no source.
-const gpuConfig = `k9s:
+const gpuConfig = `bosun:
   skipLatestRevCheck: true
   refreshRate: 1
   metrics:
@@ -65,14 +69,15 @@ func seedGPUs(name string, c *fakecluster.Cluster) {
 	}
 }
 
-func startGPUFleet(t *testing.T, cols, rows int) *e2e.Harness {
+func startGPUFleet(t *testing.T, cols, rows int, extraArgs ...string) *e2e.Harness {
 	t.Helper()
 
+	args := append([]string{"--contexts", e2e.ContextList(fleetSize)}, extraArgs...)
 	h := e2e.Start(t, e2e.Options{
-		Clusters: fleetSize, Args: []string{"--contexts", e2e.ContextList(fleetSize)},
+		Clusters: fleetSize, Args: args,
 		Cols: cols, Rows: rows, Seed: seedGPUs, Config: gpuConfig,
 	})
-	h.WaitFor("(3/3 ready)", time.Minute)
+	h.WaitFor(regexp.MustCompile(`\(3/3 ready\)|\b3/3 reachable`), time.Minute)
 	// The pods it opens on: keys sent before they show go to a view about to
 	// be replaced.
 	h.WaitFor("web-charlie-3")
@@ -97,6 +102,8 @@ func TestGPUView(t *testing.T) {
 			h.WaitFor("job-charlie")
 			s := h.WaitFor(regexp.MustCompile(`no (GPU )?metrics:`))
 			assert.Contains(t, s, "alloc 6/8", "the GPUs the pods ask for, out of those the nodes have")
+			h.WaitFor(usageOfTwo)
+			h.WaitFor("/3 ready") // the nodes of every cluster are counted
 			h.Golden(sz.name)
 		})
 	}
@@ -106,7 +113,7 @@ func TestGPUView(t *testing.T) {
 func TestGPUHeaderLine(t *testing.T) {
 	t.Parallel()
 
-	h := startGPUFleet(t, 200, 50)
+	h := startGPUFleet(t, 200, 50, "--headless=false")
 
 	s := h.WaitFor(regexp.MustCompile(`GPU: +alloc 6/8 · util \d+%`))
 	assert.Contains(t, s, "Metrics:")
@@ -162,6 +169,8 @@ func TestGPUColumns(t *testing.T) {
 	h.WaitFor("gpu-a1")
 	s = h.WaitFor("GMEM%")
 	assert.Contains(t, s, "2/2", "gpu-a1: both GPUs asked for")
+	h.WaitFor(usageOfTwo)
+	h.WaitFor("/3 ready") // the nodes of every cluster are counted
 	h.Golden("gpu_nodes_200x50")
 }
 

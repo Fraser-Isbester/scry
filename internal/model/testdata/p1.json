@@ -62,7 +62,7 @@
     ],
     "dnsPolicy": "ClusterFirst",
     "enableServiceLinks": true,
-    "nodeName": "gke-k9s-default-pool-0fa2fb89-lbtf",
+    "nodeName": "gke-bosun-default-pool-0fa2fb89-lbtf",
     "priority": 0,
     "restartPolicy": "Always",
     "schedulerName": "default-scheduler",

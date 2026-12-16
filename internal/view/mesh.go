@@ -49,7 +49,7 @@ func (*Mesh) showIstiod(app *App, _ ui.Tabular, _ *client.GVR, cluster string) {
 	}
 }
 
-// hasSynced tells if what the view lists is ready to be. What k9s makes up
+// hasSynced tells if what the view lists is ready to be. What bosun makes up
 // does not come from informers: it always is.
 func (b *Browser) hasSynced() (bool, error) {
 	b.mx.RLock()

@@ -60,7 +60,7 @@ func TestDeviceSamplesFromRealShapes(t *testing.T) {
 	require.Len(t, dd, 1)
 	d := dd[0]
 	// Without honor_labels the pod is the exporter's own: it is reported as is,
-	// k9s verifies holders against the API.
+	// bosun verifies holders against the API.
 	assert.Equal(t, "gpu-node-1", d.Node) // from Hostname
 	assert.Equal(t, "0", d.Index)
 	assert.Equal(t, "GPU-aaaa", d.UUID)

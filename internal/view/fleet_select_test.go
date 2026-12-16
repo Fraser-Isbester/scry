@@ -52,7 +52,7 @@ func captureFlash(t *testing.T, a *App) func() []model.LevelMessage {
 }
 
 func withFleets(a *App) {
-	a.Config.K9s.Fleets = map[string]*config.Fleet{
+	a.Config.Bosun.Fleets = map[string]*config.Fleet{
 		"prod": {
 			Contexts: []string{"beta", "gamma"},
 			Aliases:  map[string]string{"beta": "b"},

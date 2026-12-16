@@ -121,8 +121,8 @@ func (b *Browser) Init(ctx context.Context) error {
 		b.app.CmdBuff().Reset()
 	}
 	b.SetReadOnly(b.app.Config.IsReadOnly())
-	b.SetNoIcon(b.app.Config.K9s.UI.NoIcons)
-	b.SetFullGVR(b.app.Config.K9s.UI.UseFullGVRTitle)
+	b.SetNoIcon(b.app.Config.Bosun.UI.NoIcons)
+	b.SetFullGVR(b.app.Config.Bosun.UI.UseFullGVRTitle)
 	if slices.Contains(singleClusterGVRs, b.GVR()) {
 		b.SetClusterTag(b.clusterTag)
 	}
@@ -145,7 +145,7 @@ func (b *Browser) Init(ctx context.Context) error {
 	if row == 0 && b.GetRowCount() > 0 {
 		b.Select(1, 0)
 	}
-	b.GetModel().SetRefreshRate(b.App().Config.K9s.RefreshDuration())
+	b.GetModel().SetRefreshRate(b.App().Config.Bosun.RefreshDuration())
 
 	b.CmdBuff().SetSuggestionFn(b.suggestFilter())
 
@@ -953,7 +953,7 @@ func (b *Browser) refreshActions() {
 			b.Actions().ClearDanger()
 		}
 	}
-	if !dao.IsK9sMeta(b.meta) {
+	if !dao.IsBosunMeta(b.meta) {
 		aa.Add(ui.KeyY, ui.NewKeyActionWithOpts(yamlAction, b.viewCmd, ui.ActionOpts{Visible: true, Groups: ui.GroupFirst}))
 		aa.Add(ui.KeyD, ui.NewKeyActionWithOpts("Describe", b.describeCmd, ui.ActionOpts{Visible: true, Groups: ui.GroupFirst}))
 	}

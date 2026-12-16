@@ -19,7 +19,8 @@ import (
 func newHeaderTestApp(t *testing.T) (*App, *tview.Flex, tcell.SimulationScreen) {
 	t.Helper()
 	a := NewApp(mock.NewMockConfig(t))
-	a.Config.K9s.UI.Splashless = true
+	a.Config.Bosun.UI.Headless = false
+	a.Config.Bosun.UI.Splashless = true
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)
@@ -115,11 +116,11 @@ func TestHeaderStylesPreserveLayoutAndVisibility(t *testing.T) {
 	a, main, screen := newHeaderTestApp(t)
 	drawHeaderTest(main, screen, 120, 20)
 	header := main.ItemAt(0)
-	a.Config.K9s.UI.Logo = "GLOBAL"
+	a.Config.Bosun.UI.Logo = "GLOBAL"
 	a.ReloadStyles()
 	assert.Same(t, header, main.ItemAt(0))
 	assert.Contains(t, a.Logo().Logo().GetText(false), "GLOBAL")
-	ct, err := a.Config.K9s.ActivateContext("ct-1-1")
+	ct, err := a.Config.Bosun.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	ct.Logo = "CONTEXT"
 	a.ReloadStyles()
@@ -134,5 +135,22 @@ func TestHeaderStylesPreserveLayoutAndVisibility(t *testing.T) {
 	assert.False(t, a.showLogo)
 	assert.Nil(t, header.(*tview.Flex).ItemAt(2))
 	a.toggleHeader(false, false)
-	assert.Same(t, a.statusIndicator(), main.ItemAt(0))
+	assert.Same(t, a.slimHeader(), main.ItemAt(0), "the compact form is the three lines")
+	a.Config.Bosun.UI.OneLine = true
+	a.toggleHeader(false, false)
+	assert.Same(t, a.statusIndicator(), main.ItemAt(0), "unless the one-line bar is asked for")
+}
+
+// Headless used to mean the one-line bar; it now means the three lines, and
+// oneLine keeps the bar.
+func TestHeaderDefaultsToTheThreeLines(t *testing.T) {
+	a := NewApp(mock.NewMockConfig(t))
+	assert.True(t, a.Config.Bosun.IsHeadless())
+	assert.False(t, a.Config.Bosun.IsOneLine())
+	assert.True(t, a.Config.Bosun.IsSplashless())
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	a.layout(ctx)
+	main := a.Main.GetPrimitive("main").(*tview.Flex)
+	assert.Same(t, a.slimHeader(), main.ItemAt(0))
 }

@@ -38,7 +38,7 @@ const (
 	agentHowToSetUp    = "Set one of ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY,\n" +
 		"sign in with `ant auth login`, or with `gcloud auth application-default login`\n" +
 		"and a project in GOOGLE_CLOUD_PROJECT for Vertex AI.\n" +
-		"Then :agent use. Or configure k9s.agent in config.yaml."
+		"Then :agent use. Or configure bosun.agent in config.yaml."
 )
 
 // agentSession represents one concurrent agent conversation and its panel.
@@ -86,7 +86,7 @@ type agentState struct {
 }
 
 // SetAgentOpener sets how conversations are made. Without one the app has no
-// agent panel and no key for it. With one, the panel works without k9s.agent
+// agent panel and no key for it. With one, the panel works without bosun.agent
 // in the configuration: it looks for credentials in the environment.
 func (a *App) SetAgentOpener(op agent.Opener) {
 	a.agentOpen = op
@@ -105,11 +105,12 @@ func (a *App) bindAgentKeys() {
 
 // bodyView returns what takes the room between the header and the crumbs.
 func (a *App) bodyView() tview.Primitive {
-	if a.agentOpen == nil && a.Config.K9s.AgentConfig() == nil && a.Config.K9s.AgentError() == nil {
+	if a.agentOpen == nil && a.Config.Bosun.AgentConfig() == nil && a.Config.Bosun.AgentError() == nil {
 		return a.Content
 	}
 	a.agentBody = newAgentSplit(a.Content, nil)
 	a.agentBody.moved = a.agentMoved
+	a.agentBody.focusColor = func() tcell.Color { return a.Styles.Frame().Status.HighlightColor.Color() }
 
 	return a.agentBody
 }
@@ -251,8 +252,8 @@ func (a *App) hideAgent() {
 		return
 	}
 	a.agentBody.shown = false
-	if a.Config != nil && a.Config.K9s != nil {
-		a.EnableMouse(a.Config.K9s.UI.EnableMouse)
+	if a.Config != nil && a.Config.Bosun != nil {
+		a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
 	}
 	a.focusViews()
 }
@@ -300,7 +301,7 @@ func (a *App) ensureWatchManager() *watch.Manager {
 				case ev.TimedOut, ev.Action == watch.ActionTriage:
 					a.agentFlash(model.FlashWarn, "watch triage: "+msg)
 					divider := fmt.Sprintf("── ◉ Watch fired: %s (%s) ──", ev.Label, ev.Reason)
-					if a.Config.K9s.UI.NoIcons {
+					if a.Config.Bosun.UI.NoIcons {
 						divider = fmt.Sprintf("-- * Watch fired: %s (%s) --", ev.Label, ev.Reason)
 					}
 					verb := "fired"
@@ -312,7 +313,7 @@ func (a *App) ensureWatchManager() *watch.Manager {
 				default:
 					a.agentFlash(model.FlashInfo, msg)
 					notice := fmt.Sprintf("◉ Watch fired: %s (%s)", ev.Label, ev.Reason)
-					if a.Config.K9s.UI.NoIcons {
+					if a.Config.Bosun.UI.NoIcons {
 						notice = fmt.Sprintf("* Watch fired: %s (%s)", ev.Label, ev.Reason)
 					}
 					a.agentPanel.addNotice(agent.NoticeInfo, notice)
@@ -542,8 +543,8 @@ func (a *App) closeAgentSession(id string) error {
 				a.agentBody.panel = nil
 				a.agentBody.shown = false
 			}
-			if a.Config != nil && a.Config.K9s != nil {
-				a.EnableMouse(a.Config.K9s.UI.EnableMouse)
+			if a.Config != nil && a.Config.Bosun != nil {
+				a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
 			}
 		}
 	}
@@ -636,12 +637,13 @@ func (a *App) closeAgent() {
 func (a *App) newAgentHost() *agentHost {
 	h := &agentHost{
 		styles:    a.Styles,
-		noIcons:   a.Config.K9s.UI.NoIcons,
+		noIcons:   a.Config.Bosun.UI.NoIcons,
 		cluster:   a.agentTag,
 		flash:     a.agentFlash,
 		queue:     a.agentQ,
 		leave:     a.agentEscape,
 		hints:     a.agentRepin,
+		finished:  func() { a.slimHeader().Pulse(ui.PulseGood) },
 		preset:    a.agentCycle,
 		tickEvery: agentSpinEvery,
 	}
@@ -668,11 +670,11 @@ func (a *App) agentConfig() (*config.Agent, error) {
 		c := *a.agentCfg
 		return &c, nil
 	}
-	if err := a.Config.K9s.AgentError(); err != nil {
+	if err := a.Config.Bosun.AgentError(); err != nil {
 		return nil, err
 	}
 
-	return a.Config.K9s.AgentConfig(), nil
+	return a.Config.Bosun.AgentConfig(), nil
 }
 
 // agentTag tells how a cluster is shown in the panel: as everywhere else, by
@@ -999,7 +1001,7 @@ func (a *App) viewSnapshot() agent.ViewSnapshot {
 	return snap.ViewSnapshot()
 }
 
-// Navigate implements agent.Navigator, driving the main k9s viewport to the
+// Navigate implements agent.Navigator, driving the main bosun viewport to the
 // requested view, namespace, filter, cluster, or resource on the UI goroutine.
 func (a *App) Navigate(ctx context.Context, target *agent.NavTarget) error {
 	if target == nil {
@@ -1088,6 +1090,7 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 		return
 	}
 	before := a.GetFocus()
+	a.slimHeader().Pulse(ui.PulseAttention)
 	if a.agentBody != nil && !a.agentBody.shown {
 		a.agentBody.shown = true
 		a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+a.clusterLabel(ap.Action.Cluster))

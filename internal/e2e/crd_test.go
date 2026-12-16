@@ -17,7 +17,7 @@ import (
 )
 
 // widgetsConfig refreshes every 5 seconds: what shows sooner is told of.
-const widgetsConfig = `k9s:
+const widgetsConfig = `bosun:
   skipLatestRevCheck: true
   refreshRate: 5
 `

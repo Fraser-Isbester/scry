@@ -35,7 +35,7 @@ func NewNode(gvr *client.GVR) ResourceViewer {
 }
 
 func (n *Node) nodeContext(ctx context.Context) context.Context {
-	return context.WithValue(ctx, internal.KeyPodCounting, !n.App().Config.K9s.DisablePodCounting)
+	return context.WithValue(ctx, internal.KeyPodCounting, !n.App().Config.Bosun.DisablePodCounting)
 }
 
 func (n *Node) bindDangerousKeys(aa *ui.KeyActions) {

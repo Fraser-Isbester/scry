@@ -1,5 +1,5 @@
 # ----------------------------------------
-# Gruvbox Material Dark Soft Theme for k9s
+# Gruvbox Material Dark Soft Theme for bosun
 # ----------------------------------------
 foreground: &foreground "#ddc7a1"
 background: &background "#32302f"
@@ -13,7 +13,7 @@ magenta: &magenta "#d3869b"
 blue: &blue "#7daea3"
 red: &red "#ea6962"
 
-k9s:
+bosun:
   body:
     fgColor: *foreground
     bgColor: *background

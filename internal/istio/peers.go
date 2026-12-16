@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-// Package istio holds the logic behind k9s' Istio multi-cluster features:
+// Package istio holds the logic behind bosun' Istio multi-cluster features:
 // discovering the clusters of a mesh, resolving the mesh identity of a cluster
 // and feeding the mesh and drift views.
 //

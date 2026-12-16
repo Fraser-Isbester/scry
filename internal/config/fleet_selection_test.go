@@ -63,7 +63,7 @@ func TestPickCurrent(t *testing.T) {
 
 func TestNamedFleet(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	cfg.K9s.Fleets = map[string]*config.Fleet{
+	cfg.Bosun.Fleets = map[string]*config.Fleet{
 		"prod":  {Contexts: []string{"b", " a, b", "c"}, Aliases: map[string]string{"a": "x"}},
 		"empty": {},
 	}
@@ -77,7 +77,7 @@ func TestNamedFleet(t *testing.T) {
 
 	// What was handed out is a copy.
 	sel.Aliases["a"] = "changed"
-	assert.Equal(t, "x", cfg.K9s.Fleets["prod"].Aliases["a"])
+	assert.Equal(t, "x", cfg.Bosun.Fleets["prod"].Aliases["a"])
 
 	_, err = cfg.NamedFleet("nope")
 	require.ErrorContains(t, err, `fleet "nope" not found in config, available fleets: empty, prod`)

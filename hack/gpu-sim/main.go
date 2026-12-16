@@ -2,7 +2,7 @@
 // Copyright Authors of K9s
 
 // Command gpu-sim spins up a self-contained local multi-cluster GPU + vLLM
-// simulator backed by internal/fakecluster so k9s's :gpu views, topology domain
+// simulator backed by internal/fakecluster so bosun's :gpu views, topology domain
 // rollups (Shift-T), hardware fault badges, straggler/zombie detection, and
 // agent gpu_summary / inference_metrics tools can be exercised live in seconds.
 package main
@@ -31,7 +31,7 @@ import (
 )
 
 const (
-	simDir      = "/tmp/k9s-gpu-sim"
+	simDir      = "/tmp/bosun-gpu-sim"
 	promNS      = "monitoring"
 	promSvc     = "http:prometheus-operated:9090"
 	gpusPerNode = 4
@@ -769,13 +769,13 @@ func writeKubeconfig(path string, clusters []*fakecluster.Cluster) error {
 	return clientcmd.WriteToFile(*cfg, path)
 }
 
-func writeK9sConfig(path string, clusters []*fakecluster.Cluster) error {
+func writeBosunConfig(path string, clusters []*fakecluster.Cluster) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
 
 	var b strings.Builder
-	b.WriteString("k9s:\n")
+	b.WriteString("bosun:\n")
 	b.WriteString("  skipLatestRevCheck: true\n")
 	b.WriteString("  refreshRate: 2\n")
 	b.WriteString("  fleets:\n")
@@ -805,9 +805,9 @@ func writeK9sConfig(path string, clusters []*fakecluster.Cluster) error {
 	return os.WriteFile(path, []byte(b.String()), 0o600)
 }
 
-func printBanner(kubeconfigPath, k9sConfigDir string, clusters []*fakecluster.Cluster) {
+func printBanner(kubeconfigPath, bosunConfigDir string, clusters []*fakecluster.Cluster) {
 	fmt.Println("================================================================================")
-	fmt.Println("  K9s Multi-Cluster GPU + vLLM Simulator (live)")
+	fmt.Println("  Bosun Multi-Cluster GPU + vLLM Simulator (live)")
 	fmt.Println("================================================================================")
 	fmt.Println()
 	fmt.Println("Clusters (DCGM profiling metrics enabled):")
@@ -820,16 +820,16 @@ func printBanner(kubeconfigPath, k9sConfigDir string, clusters []*fakecluster.Cl
 		fmt.Printf("  %-16s  %s\n", c.Name(), promProxyURL(c))
 	}
 	fmt.Println()
-	fmt.Println("Launch k9s in another terminal:")
-	fmt.Printf("  KUBECONFIG=%s K9S_CONFIG_DIR=%s ./execs/k9s --fleet gpu-sim -c gpu\n", kubeconfigPath, k9sConfigDir)
+	fmt.Println("Launch bosun in another terminal:")
+	fmt.Printf("  KUBECONFIG=%s BOSUN_CONFIG_DIR=%s ./execs/bosun --fleet gpu-sim -c gpu\n", kubeconfigPath, bosunConfigDir)
 	fmt.Println()
-	fmt.Println("Try inside k9s:")
+	fmt.Println("Try inside bosun:")
 	fmt.Println("  Enter     Open GPU Detail View (try it on the 3-pod time-sliced H100 on h100-west-01!)")
 	fmt.Println("  Shift-T   Cycle Devices -> Nodes -> Topology Domains")
 	fmt.Println("  Shift-I   Filter idle / zombie GPUs")
 	fmt.Println("  Ctrl-X    Ask AI agent (gpu_summary / inference_metrics)")
 	fmt.Println()
-	fmt.Println("Press Ctrl-C to stop the simulator and clean up /tmp/k9s-gpu-sim.")
+	fmt.Println("Press Ctrl-C to stop the simulator and clean up /tmp/bosun-gpu-sim.")
 	fmt.Println("================================================================================")
 }
 
@@ -872,13 +872,13 @@ func run() error {
 		return fmt.Errorf("unable to write kubeconfig: %w", err)
 	}
 
-	k9sConfigDir := filepath.Join(simDir, "k9s")
-	k9sConfigPath := filepath.Join(k9sConfigDir, "config.yaml")
-	if err := writeK9sConfig(k9sConfigPath, clusters); err != nil {
-		return fmt.Errorf("unable to write k9s config: %w", err)
+	bosunConfigDir := filepath.Join(simDir, "bosun")
+	bosunConfigPath := filepath.Join(bosunConfigDir, "config.yaml")
+	if err := writeBosunConfig(bosunConfigPath, clusters); err != nil {
+		return fmt.Errorf("unable to write bosun config: %w", err)
 	}
 
-	printBanner(kubeconfigPath, k9sConfigDir, clusters)
+	printBanner(kubeconfigPath, bosunConfigDir, clusters)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

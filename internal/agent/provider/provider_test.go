@@ -351,7 +351,7 @@ func TestRunCommand(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "$HOME a b\n", string(out))
 
-	_, err = runCommand(t.Context(), []string{"definitely-not-a-command-k9s"})
+	_, err = runCommand(t.Context(), []string{"definitely-not-a-command-bosun"})
 	require.Error(t, err)
 	assert.Equal(t, "command not found", exitText(err))
 }
