@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -75,6 +77,28 @@ func NewFactory(clt client.Connection) *Factory {
 	}
 }
 
+// factoryEntry is a factory with the channel that stops its informers.
+type factoryEntry struct {
+	ns     string
+	fac    di.DynamicSharedInformerFactory
+	stopCh chan struct{}
+}
+
+// factoriesSnapshotLocked lists the factories so they can be started or waited
+// on without holding f.mx. The caller holds f.mx for writing.
+func (f *Factory) factoriesSnapshotLocked() []factoryEntry {
+	entries := make([]factoryEntry, 0, len(f.factories))
+	for ns, fac := range f.factories {
+		entries = append(entries, factoryEntry{
+			ns:     ns,
+			fac:    fac,
+			stopCh: f.stopChanForLocked(ns),
+		})
+	}
+
+	return entries
+}
+
 // Start initializes the informers until caller terminates the factory.
 func (f *Factory) Start(ns string) {
 	f.mx.Lock()
@@ -82,19 +106,7 @@ func (f *Factory) Start(ns string) {
 	if f.stopChan == nil {
 		f.stopChan = make(chan struct{})
 	}
-	type entry struct {
-		ns     string
-		fac    di.DynamicSharedInformerFactory
-		stopCh chan struct{}
-	}
-	entries := make([]entry, 0, len(f.factories))
-	for k, fac := range f.factories {
-		entries = append(entries, entry{
-			ns:     k,
-			fac:    fac,
-			stopCh: f.stopChanForLocked(k),
-		})
-	}
+	entries := f.factoriesSnapshotLocked()
 	f.mx.Unlock()
 
 	for _, e := range entries {
@@ -125,15 +137,8 @@ func (f *Factory) Terminate() {
 	}
 	f.nsLRU = nil
 	clear(f.reads)
-	for k := range f.factories {
-		delete(f.factories, k)
-	}
+	clear(f.factories)
 	f.forwarders.DeleteAll()
-}
-
-// ClearRBACCache drops all cached CanI authorization decisions.
-func (f *Factory) ClearRBACCache() {
-	f.rbac.clear()
 }
 
 func (f *Factory) canI(ns string, gvr *client.GVR, name string, verbs []string) (bool, error) {
@@ -358,29 +363,17 @@ func waitForInformer(inf informers.GenericInformer) {
 
 // WaitForCacheSync waits for all factories to update their cache.
 func (f *Factory) WaitForCacheSync() {
-	type entry struct {
-		ns     string
-		fac    di.DynamicSharedInformerFactory
-		stopCh chan struct{}
-	}
 	f.mx.Lock()
-	entries := make([]entry, 0, len(f.factories))
-	for ns, fac := range f.factories {
-		entries = append(entries, entry{
-			ns:     ns,
-			fac:    fac,
-			stopCh: f.stopChanForLocked(ns),
-		})
-	}
+	entries := f.factoriesSnapshotLocked()
 	f.mx.Unlock()
 
 	for _, e := range entries {
 		m := e.fac.WaitForCacheSync(e.stopCh)
 		for k, v := range m {
-			slog.Debug("CACHE `%q Loaded %t:%s",
+			slog.Debug("Cache synced",
 				slogs.Namespace, e.ns,
-				slogs.ResGrpVersion, v,
-				slogs.ResKind, k,
+				slogs.GVR, k,
+				slogs.Synced, v,
 			)
 		}
 	}
@@ -522,12 +515,8 @@ func (f *Factory) stopChanForLocked(ns string) chan struct{} {
 }
 
 func (f *Factory) touchLRULocked(ns string) {
-	for i, k := range f.nsLRU {
-		if k == ns {
-			f.nsLRU = append(f.nsLRU[:i], f.nsLRU[i+1:]...)
-			f.nsLRU = append(f.nsLRU, ns)
-			return
-		}
+	if i := slices.Index(f.nsLRU, ns); i >= 0 {
+		f.nsLRU = slices.Delete(f.nsLRU, i, i+1)
 	}
 	f.nsLRU = append(f.nsLRU, ns)
 }
@@ -644,12 +633,7 @@ func (f *Factory) Forwarders() Forwarders {
 	f.mx.RLock()
 	defer f.mx.RUnlock()
 
-	ff := make(Forwarders, len(f.forwarders))
-	for k, v := range f.forwarders {
-		ff[k] = v
-	}
-
-	return ff
+	return maps.Clone(f.forwarders)
 }
 
 // ForwarderFor returns a portforward for a given container or nil if none exists.
@@ -667,13 +651,9 @@ func (f *Factory) ForwarderFor(path string) (Forwarder, bool) {
 }
 
 // ValidatePortForwards check if pods are still around for portforwards.
-// BOZO!! Review!!!
 func (f *Factory) ValidatePortForwards() {
 	f.mx.RLock()
-	snapshot := make(Forwarders, len(f.forwarders))
-	for k, v := range f.forwarders {
-		snapshot[k] = v
-	}
+	snapshot := maps.Clone(f.forwarders)
 	f.mx.RUnlock()
 
 	for k, fwd := range snapshot {
@@ -683,9 +663,6 @@ func (f *Factory) ValidatePortForwards() {
 			return
 		}
 		paths := strings.Split(tokens[0], "|")
-		if len(paths) < 1 {
-			slog.Error("Invalid port-forward path", slogs.Path, tokens[0])
-		}
 		o, err := f.Get(client.PodGVR, paths[0], false, labels.Everything())
 		if err != nil {
 			fwd.Stop()

@@ -227,12 +227,7 @@ func (c *Cluster) review(w http.ResponseWriter, r *http.Request) {
 	verb, res := sar.Spec.ResourceAttributes.Verb, sar.Spec.ResourceAttributes.Resource
 
 	c.mx.Lock()
-	allowed := true
-	for _, k := range []string{verb + "/" + res, "*/" + res, verb + "/*", "*/*"} {
-		if _, ok := c.denied[k]; ok {
-			allowed = false
-		}
-	}
+	allowed := !c.deniedLocked(verb, res)
 	c.mx.Unlock()
 
 	reply(w, http.StatusCreated, map[string]any{

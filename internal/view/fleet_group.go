@@ -296,16 +296,21 @@ func (b *Browser) Draw(screen tcell.Screen) {
 
 // toggleGroupingCmd switches the view between a row per object and a row per
 // cluster, for the session.
-func (b *Browser) toggleGroupingCmd(*tcell.EventKey) *tcell.EventKey {
-	a := b.app
-	on := !a.grouping()
-	a.setGrouping(on)
-	a.restartTopView()
+// flashGrouping says how rows are shown now.
+func (a *App) flashGrouping(on bool) {
 	if on {
 		a.Flash().Info("Rows are grouped across clusters")
 	} else {
 		a.Flash().Info("Rows are shown per cluster")
 	}
+}
+
+func (b *Browser) toggleGroupingCmd(*tcell.EventKey) *tcell.EventKey {
+	a := b.app
+	on := !a.grouping()
+	a.setGrouping(on)
+	a.restartTopView()
+	a.flashGrouping(on)
 
 	return nil
 }
@@ -327,11 +332,7 @@ func (a *App) fleetMode(args []string) error {
 	a.setGrouping(on)
 	err := a.Config.SetFleetGrouped(on)
 	a.refreshViews()
-	if on {
-		a.Flash().Info("Rows are grouped across clusters")
-	} else {
-		a.Flash().Info("Rows are shown per cluster")
-	}
+	a.flashGrouping(on)
 
 	return err
 }

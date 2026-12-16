@@ -98,9 +98,9 @@ func newInfoView(t *testing.T) *ClusterInfo {
 func TestClusterInfoFleetThreeMembersOneFailed(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Version: "v1.30.1", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Alias: "bee", Version: "v1.29.4", Health: fleet.Ready},
-		model.FleetMember{Name: "gamma", Health: fleet.Failed},
+		model.FleetMember{Name: "alpha", Version: "v1.30.1", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Alias: "bee", Version: "v1.29.4", Health: fleet.Live},
+		model.FleetMember{Name: "gamma", Health: fleet.Offline},
 	)
 	curr.Fleet.Name = "prod"
 
@@ -120,8 +120,8 @@ func TestClusterInfoFleetThreeMembersOneFailed(t *testing.T) {
 func TestClusterInfoFleetAdHocAllReady(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Degraded},
+		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Stale},
 	)
 
 	ci.render(prev, curr)
@@ -129,8 +129,8 @@ func TestClusterInfoFleetAdHocAllReady(t *testing.T) {
 	assert.Equal(t, "Fleet:|ad-hoc [RW] ["+pendingCol+"::b](1/2 ready)[-::-]", texts(ci)[0])
 
 	prev, curr = fleetMeta(
-		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Ready},
+		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Live},
 	)
 	ci.render(prev, curr)
 	assert.Equal(t, "Fleet:|ad-hoc [RW] (2/2 ready)", texts(ci)[0])
@@ -140,7 +140,7 @@ func TestClusterInfoFleetHeightIsFixed(t *testing.T) {
 	ci := newInfoView(t)
 	members := make([]model.FleetMember, 0, 50)
 	for i := range 50 {
-		members = append(members, model.FleetMember{Name: fmt.Sprintf("c%d", i), Version: "v1", Health: fleet.Ready})
+		members = append(members, model.FleetMember{Name: fmt.Sprintf("c%d", i), Version: "v1", Health: fleet.Live})
 	}
 	prev, curr := fleetMeta(members...)
 
@@ -155,9 +155,9 @@ func TestClusterInfoFleetHeightIsFixed(t *testing.T) {
 func TestClusterInfoFleetLoad(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Health: fleet.Ready},
-		model.FleetMember{Name: "gamma", Health: fleet.Ready},
+		model.FleetMember{Name: "alpha", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Health: fleet.Live},
+		model.FleetMember{Name: "gamma", Health: fleet.Live},
 	)
 	prev.Cpu, prev.Mem = 18, 40
 	curr.Cpu, curr.Mem = 18, 40
@@ -177,8 +177,8 @@ func TestClusterInfoFleetLoad(t *testing.T) {
 func TestClusterInfoLeavesFleetMode(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Health: fleet.Ready},
+		model.FleetMember{Name: "alpha", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Health: fleet.Live},
 	)
 	ci.render(prev, curr)
 
@@ -251,12 +251,12 @@ func TestFleetHeaderFromSessions(t *testing.T) {
 	require.Len(t, meta.Fleet.Members, 3)
 	alpha, beta, gamma := meta.Fleet.Members[0], meta.Fleet.Members[1], meta.Fleet.Members[2]
 	assert.Equal(t, "alpha", alpha.Name, "the current context comes first")
-	assert.Equal(t, fleet.Ready, alpha.Health)
+	assert.Equal(t, fleet.Live, alpha.Health)
 	assert.NotEmpty(t, alpha.Version)
 	assert.Equal(t, "bee", beta.Alias)
 	assert.Equal(t, "red", beta.Color)
 	assert.Empty(t, beta.Version)
-	assert.Equal(t, fleet.Failed, gamma.Health, "the health is the session's")
+	assert.Equal(t, fleet.Offline, gamma.Health, "the health is the session's")
 	assert.Empty(t, gamma.Version)
 	assert.Equal(t, 2, meta.Fleet.Ready())
 }

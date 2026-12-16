@@ -114,7 +114,7 @@ func (c *Config) Refine(flags *genericclioptions.ConfigFlags, bosunFlags *Flags,
 	} else {
 		n, err := cfg.CurrentContextName()
 		if err != nil {
-			return fmt.Errorf("unable to retrieve kubeconfig current context %q: %w", n, err)
+			return fmt.Errorf("unable to retrieve kubeconfig current context: %w", err)
 		}
 
 		if n != "" {
@@ -213,7 +213,7 @@ func (c *Config) SetActiveNamespace(ns string) error {
 		return err
 	}
 
-	return ct.Namespace.SetActive(ns, c.settings)
+	return ct.Namespace.SetActive(ns)
 }
 
 // ActiveView returns the active view in the current context.
@@ -373,15 +373,4 @@ func (c *Config) Validate(contextName, clusterName string) {
 		c.Bosun = NewBosun(c.conn, c.settings)
 	}
 	c.Bosun.Validate(c.conn, contextName, clusterName)
-}
-
-// Dump for debug...
-func (c *Config) Dump(msg string) {
-	ct, err := c.Bosun.ActiveContext()
-	if err == nil {
-		bb, _ := yaml.Marshal(ct)
-		fmt.Printf("Dump: %q\n%s\n", msg, string(bb))
-	} else {
-		fmt.Println("BOOM!", err)
-	}
 }

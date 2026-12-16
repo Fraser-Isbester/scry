@@ -5,13 +5,11 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/client"
@@ -20,28 +18,38 @@ import (
 	"github.com/fraser-isbester/bosun/internal/gpu"
 )
 
-const (
-	scopeAll               = "all"
-	labelGPUSummary        = "gpu summary"
-	labelInferenceMetrics  = "inference metrics"
-	errClusterNotConnected = "cluster is not connected"
-)
+// gpuCounts are the counters a domain and a cluster both report.
+type gpuCounts struct {
+	Total      int      `json:"total"`
+	Allocated  int      `json:"allocated"`
+	Measured   int      `json:"measured,omitempty"`
+	AvgUtilPct *float64 `json:"avgUtilPct,omitempty"`
+	Idle       int      `json:"idle,omitempty"`
+	Zombies    int      `json:"zombies,omitempty"`
+	Faults     int      `json:"faults,omitempty"`
+	Stragglers int      `json:"stragglers,omitempty"`
+}
+
+// newGPUCounts takes the counters of a gpu summary, which names them in two
+// ways, and the average utilization if one was measured.
+func newGPUCounts(total, alloc, measured, idle, zombies, faults, stragglers int, avg float64) gpuCounts {
+	c := gpuCounts{Total: total, Allocated: alloc, Measured: measured, Idle: idle, Zombies: zombies, Faults: faults, Stragglers: stragglers}
+	if measured > 0 {
+		v := round1(avg)
+		c.AvgUtilPct = &v
+	}
+
+	return c
+}
 
 type gpuDomainResult struct {
-	Domain      string   `json:"domain"`
-	Kind        string   `json:"kind"`
-	ID          string   `json:"id,omitempty"`
-	Accelerator string   `json:"accelerator,omitempty"`
-	Vendor      string   `json:"vendor,omitempty"`
-	Nodes       int      `json:"nodes"`
-	Total       int      `json:"total"`
-	Allocated   int      `json:"allocated"`
-	Measured    int      `json:"measured,omitempty"`
-	AvgUtilPct  *float64 `json:"avgUtilPct,omitempty"`
-	Idle        int      `json:"idle,omitempty"`
-	Zombies     int      `json:"zombies,omitempty"`
-	Faults      int      `json:"faults,omitempty"`
-	Stragglers  int      `json:"stragglers,omitempty"`
+	Domain      string `json:"domain"`
+	Kind        string `json:"kind"`
+	ID          string `json:"id,omitempty"`
+	Accelerator string `json:"accelerator,omitempty"`
+	Vendor      string `json:"vendor,omitempty"`
+	Nodes       int    `json:"nodes"`
+	gpuCounts
 }
 
 type gpuDeviceIssue struct {
@@ -59,17 +67,10 @@ type gpuDeviceIssue struct {
 }
 
 type gpuClusterSummary struct {
-	Cluster      string            `json:"cluster"`
-	Health       string            `json:"health"`
-	HasMetrics   bool              `json:"hasMetrics"`
-	Total        int               `json:"total"`
-	Allocated    int               `json:"allocated"`
-	Measured     int               `json:"measured,omitempty"`
-	AvgUtilPct   *float64          `json:"avgUtilPct,omitempty"`
-	Idle         int               `json:"idle,omitempty"`
-	Zombies      int               `json:"zombies,omitempty"`
-	Faults       int               `json:"faults,omitempty"`
-	Stragglers   int               `json:"stragglers,omitempty"`
+	Cluster    string `json:"cluster"`
+	Health     string `json:"health"`
+	HasMetrics bool   `json:"hasMetrics"`
+	gpuCounts
 	Domains      []gpuDomainResult `json:"domains,omitempty"`
 	Issues       []gpuDeviceIssue  `json:"issues,omitempty"`
 	MetricsError string            `json:"metricsError,omitempty"`
@@ -82,30 +83,9 @@ func readGPUSummary(cc *callCtx) (*output, error) {
 		return nil, err
 	}
 
-	results := make([]gpuClusterSummary, len(sessions))
-	var wg sync.WaitGroup
-	for i, s := range sessions {
-		wg.Add(1)
-		go func(idx int, sess *fleet.Session) {
-			defer wg.Done()
-			results[idx] = cc.r.summarizeClusterGPUs(cc.ctx, sess, cc.a.OnlyIssues)
-		}(i, s)
-	}
-	wg.Wait()
-
-	slices.SortFunc(results, func(a, b gpuClusterSummary) int {
-		return strings.Compare(a.Cluster, b.Cluster)
+	return fanOut(sessions, func(r gpuClusterSummary) string { return r.Cluster }, func(sess *fleet.Session) gpuClusterSummary {
+		return cc.r.summarizeClusterGPUs(cc.ctx, sess, cc.a.OnlyIssues)
 	})
-
-	raw, err := json.MarshalIndent(results, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-
-	return &output{
-		text: string(raw),
-		note: fmt.Sprintf("%d cluster(s)", len(results)),
-	}, nil
 }
 
 func (r *Registry) summarizeClusterGPUs(ctx context.Context, sess *fleet.Session, onlyIssues bool) gpuClusterSummary {
@@ -113,8 +93,8 @@ func (r *Registry) summarizeClusterGPUs(ctx context.Context, sess *fleet.Session
 		Cluster: sess.Context(),
 		Health:  sess.Health().String(),
 	}
-	if sess.Health() == fleet.Failed || sess.Health() == fleet.Connecting {
-		res.Error = fmt.Sprintf("cluster is %s: %s", sess.Health(), reason(sess))
+	if msg := unavailable(sess); msg != "" {
+		res.Error = msg
 		return res
 	}
 	if sess.Factory() == nil {
@@ -130,7 +110,7 @@ func (r *Registry) summarizeClusterGPUs(ctx context.Context, sess *fleet.Session
 		Name:    sess.Context(),
 		Display: sess.Context(),
 		Factory: sess.Factory(),
-		Ready:   sess.Health() == fleet.Ready || sess.Health() == fleet.Degraded,
+		Ready:   sess.Health() == fleet.Live || sess.Health() == fleet.Stale,
 		Health:  sess.Health().String(),
 	})
 	if inv.Err != nil {
@@ -144,17 +124,8 @@ func (r *Registry) summarizeClusterGPUs(ctx context.Context, sess *fleet.Session
 	}
 
 	sum := gpu.Summarize(inv)
-	res.Total = sum.Total
-	res.Allocated = sum.Alloc
-	res.Measured = sum.Measured
-	if avg, ok := sum.AvgUtil(); ok {
-		v := round1(avg)
-		res.AvgUtilPct = &v
-	}
-	res.Idle = sum.Idle
-	res.Zombies = sum.Zombies
-	res.Faults = sum.Faults
-	res.Stragglers = sum.Stragglers
+	avg, _ := sum.AvgUtil()
+	res.gpuCounts = newGPUCounts(sum.Total, sum.Alloc, sum.Measured, sum.Idle, sum.Zombies, sum.Faults, sum.Stragglers, avg)
 
 	domains := gpu.SummarizeDomains(inv.Devices)
 	for i := range domains {
@@ -169,17 +140,7 @@ func (r *Registry) summarizeClusterGPUs(ctx context.Context, sess *fleet.Session
 			Accelerator: ds.Domain.Accelerator,
 			Vendor:      ds.Domain.Vendor,
 			Nodes:       ds.Nodes,
-			Total:       ds.Total,
-			Allocated:   ds.Alloc,
-			Measured:    ds.Measured,
-			Idle:        ds.Idle,
-			Zombies:     ds.Zombies,
-			Faults:      ds.Faults,
-			Stragglers:  ds.Stragglers,
-		}
-		if ds.Measured > 0 {
-			v := round1(ds.AvgUtil)
-			dr.AvgUtilPct = &v
+			gpuCounts:   newGPUCounts(ds.Total, ds.Alloc, ds.Measured, ds.Idle, ds.Zombies, ds.Faults, ds.Stragglers, ds.AvgUtil),
 		}
 		res.Domains = append(res.Domains, dr)
 	}
@@ -264,38 +225,11 @@ func readInferenceMetrics(cc *callCtx) (*output, error) {
 		return nil, err
 	}
 
-	limit := cc.a.Limit
-	if limit <= 0 {
-		limit = defaultPromLimit
-	}
-	if limit > maxLimit {
-		limit = maxLimit
-	}
+	limit := min(limitOr(cc.a.Limit, defaultPromLimit), maxLimit)
 
-	results := make([]inferenceClusterResult, len(sessions))
-	var wg sync.WaitGroup
-	for i, s := range sessions {
-		wg.Add(1)
-		go func(idx int, sess *fleet.Session) {
-			defer wg.Done()
-			results[idx] = cc.r.queryClusterInference(cc.ctx, sess, packs, auto, cc.a.Namespace, cc.a.Model, limit)
-		}(i, s)
-	}
-	wg.Wait()
-
-	slices.SortFunc(results, func(a, b inferenceClusterResult) int {
-		return strings.Compare(a.Cluster, b.Cluster)
+	return fanOut(sessions, func(r inferenceClusterResult) string { return r.Cluster }, func(sess *fleet.Session) inferenceClusterResult {
+		return cc.r.queryClusterInference(cc.ctx, sess, packs, auto, cc.a.Namespace, cc.a.Model, limit)
 	})
-
-	raw, err := json.MarshalIndent(results, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-
-	return &output{
-		text: string(raw),
-		note: fmt.Sprintf("%d cluster(s)", len(results)),
-	}, nil
 }
 
 func (r *Registry) queryClusterInference(
@@ -307,8 +241,8 @@ func (r *Registry) queryClusterInference(
 	limit int,
 ) inferenceClusterResult {
 	res := inferenceClusterResult{Cluster: sess.Context()}
-	if sess.Health() == fleet.Failed || sess.Health() == fleet.Connecting {
-		res.Error = fmt.Sprintf("cluster is %s: %s", sess.Health(), reason(sess))
+	if msg := unavailable(sess); msg != "" {
+		res.Error = msg
 		return res
 	}
 

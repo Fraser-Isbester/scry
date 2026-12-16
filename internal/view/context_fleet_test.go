@@ -95,7 +95,7 @@ func TestContextViewFleetColumns(t *testing.T) {
 	e.clusters["beta"].SetReachable(true)
 	a.checkFleet(t.Context())
 	eventually(t, "beta back", func() bool {
-		return contextRows(t, c)["beta"][5] == fleet.Ready.String()
+		return contextRows(t, c)["beta"][5] == fleet.Live.String()
 	})
 }
 

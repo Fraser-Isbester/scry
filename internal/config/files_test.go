@@ -61,7 +61,6 @@ func TestInitLogLoc(t *testing.T) {
 
 func TestSkinFileFromName(t *testing.T) {
 	config.AppSkinsDir = testDir + "/skins"
-	defer require.NoError(t, os.RemoveAll(testDir+"/skins"))
 
 	uu := map[string]struct {
 		n string

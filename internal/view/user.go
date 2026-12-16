@@ -42,7 +42,7 @@ func (u *User) policyCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if path == "" {
 		return evt
 	}
-	if err := u.App().inject(NewPolicy(u.App(), "User", path), false); err != nil {
+	if err := u.App().inject(NewPolicy("User", path), false); err != nil {
 		u.App().Flash().Err(err)
 	}
 

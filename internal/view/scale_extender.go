@@ -97,7 +97,7 @@ func (s *ScaleExtender) valueOf(col string) (string, error) {
 	return s.GetTable().GetSelectedCell(colIdx), nil
 }
 
-func (s *ScaleExtender) replicasFromReady(_ string) (string, error) {
+func (s *ScaleExtender) replicasFromReady() (string, error) {
 	replicas, err := s.valueOf("READY")
 	if err != nil {
 		return "", err
@@ -148,7 +148,7 @@ func (s *ScaleExtender) makeScaleForm(fqns []string) (*tview.Form, error) {
 		// For built-in resources or cases where we can't get the replicas from the CRD, we can
 		// only try to get the number of copies from the READY field.
 		if factor == "0" {
-			replicas, err := s.replicasFromReady(fqns[0])
+			replicas, err := s.replicasFromReady()
 			if err != nil {
 				return nil, err
 			}
@@ -203,13 +203,6 @@ func (s *ScaleExtender) makeScaleForm(fqns []string) (*tview.Form, error) {
 	f.AddButton("Cancel", func() {
 		s.dismissDialog()
 	})
-	for i := range 2 {
-		if b := f.GetButton(i); b != nil {
-			b.SetBackgroundColorActivated(styles.ButtonFocusBgColor.Color())
-			b.SetLabelColorActivated(styles.ButtonFocusFgColor.Color())
-		}
-	}
-
 	for i := range f.GetButtonCount() {
 		f.GetButton(i).
 			SetBackgroundColorActivated(styles.ButtonFocusBgColor.Color()).

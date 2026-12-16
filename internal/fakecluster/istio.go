@@ -4,6 +4,7 @@
 package fakecluster
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -144,13 +145,7 @@ func (e *IstioExporter) byPod() []PromSample {
 }
 
 func sortedKeys(m map[string]float64) []string {
-	kk := make([]string, 0, len(m))
-	for k := range m {
-		kk = append(kk, k)
-	}
-	slices.Sort(kk)
-
-	return kk
+	return slices.Sorted(maps.Keys(m))
 }
 
 // isTraffic tells the queries that are about the mesh's requests: a changed

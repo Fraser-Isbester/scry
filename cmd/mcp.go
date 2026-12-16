@@ -153,7 +153,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 	s, err := fl.Adopt(conn, nil)
 	if err != nil {
 		slog.Error("Unable to adopt the current context's connection", slogs.Error, err)
-	} else if s.Health() == fleet.Ready {
+	} else if s.Health() == fleet.Live {
 		s.Activate(cfg.ActiveNamespace())
 	}
 	others := slices.DeleteFunc(slices.Clone(sel.Contexts), func(c string) bool { return c == conn.ActiveContext() })
@@ -231,7 +231,7 @@ func watchFleet(ctx context.Context, fl *fleet.Fleet) {
 		case <-tick.C:
 		}
 		for _, s := range fl.Sessions() {
-			if s.Conn() != nil && s.Health() != fleet.Failed {
+			if s.Conn() != nil && s.Health() != fleet.Offline {
 				s.Check()
 				continue
 			}

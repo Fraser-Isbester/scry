@@ -5,11 +5,9 @@ package istio_test
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"log/slog"
 	"testing"
-	"time"
 
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/fraser-isbester/bosun/internal/istio"
@@ -17,15 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 )
-
-func ctx5(t *testing.T) context.Context {
-	t.Helper()
-
-	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	t.Cleanup(cancel)
-
-	return c
-}
 
 // captureLogs collects what is logged for the duration of the test.
 func captureLogs(t *testing.T) *bytes.Buffer {

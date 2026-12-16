@@ -44,7 +44,7 @@ func TestRefreshClusterFailuresDoNotExit(t *testing.T) {
 	for range limit + 3 {
 		require.Error(t, a.refreshCluster(t.Context()))
 	}
-	assert.Equal(t, fleet.Failed, a.currentSession().Health())
+	assert.Equal(t, fleet.Offline, a.currentSession().Health())
 	assert.False(t, a.ConOK())
 	assert.Empty(t, ExitStatus)
 }

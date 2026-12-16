@@ -105,6 +105,10 @@ func Rank(mm []Model) []string {
 			cmp.Compare(b.id, a.id), // the later snapshot
 		)
 	})
+	return idsOf(rr)
+}
+
+func idsOf(rr []ranked) []string {
 	ids := make([]string, 0, len(rr))
 	for i := range rr {
 		ids = append(ids, rr[i].id)

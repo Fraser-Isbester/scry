@@ -43,7 +43,6 @@ func (*winModel) Refresh(context.Context) error                       { return n
 func (*winModel) ClusterWide() bool                                   { return true }
 func (*winModel) GetNamespace() string                                { return client.NamespaceAll }
 func (*winModel) SetNamespace(string)                                 {}
-func (*winModel) ToggleToast()                                        {}
 func (*winModel) AddListener(model.TableListener)                     {}
 func (*winModel) RemoveListener(model.TableListener)                  {}
 func (*winModel) Watch(context.Context) error                         { return nil }

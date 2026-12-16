@@ -38,7 +38,6 @@ type mcpProc struct {
 	cmd    *exec.Cmd
 	in     *json.Encoder
 	out    *bufio.Scanner
-	stdin  interface{ Close() error }
 	stderr *syncBuffer
 	audit  string
 	id     int
@@ -64,12 +63,10 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-func startMCP(t *testing.T, kubeconfig string, extra ...string) *mcpProc {
+// mcpSubprocess re-runs the test binary as bosun with args, its state kept under dir.
+func mcpSubprocess(t *testing.T, dir string, args ...string) *exec.Cmd {
 	t.Helper()
 
-	dir := t.TempDir()
-	audit := filepath.Join(dir, "audit.log")
-	args := append([]string{"mcp", "--kubeconfig", kubeconfig, "--audit-log", audit}, extra...)
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$") //nolint:gosec // the test runs its own binary.
 	cmd.Env = append(os.Environ(),
 		envRunMain+"="+strings.Join(args, "\n"),
@@ -77,11 +74,22 @@ func startMCP(t *testing.T, kubeconfig string, extra ...string) *mcpProc {
 		"BOSUN_LOGS_DIR="+filepath.Join(dir, "logs"),
 		"KUBECACHEDIR="+filepath.Join(dir, "cache"),
 	)
+
+	return cmd
+}
+
+func startMCP(t *testing.T, kubeconfig string, extra ...string) *mcpProc {
+	t.Helper()
+
+	dir := t.TempDir()
+	audit := filepath.Join(dir, "audit.log")
+	args := append([]string{"mcp", "--kubeconfig", kubeconfig, "--audit-log", audit}, extra...)
+	cmd := mcpSubprocess(t, dir, args...)
 	stdin, err := cmd.StdinPipe()
 	require.NoError(t, err)
 	stdout, err := cmd.StdoutPipe()
 	require.NoError(t, err)
-	p := &mcpProc{t: t, cmd: cmd, in: json.NewEncoder(stdin), out: bufio.NewScanner(stdout), stdin: stdin, stderr: &syncBuffer{}, audit: audit}
+	p := &mcpProc{t: t, cmd: cmd, in: json.NewEncoder(stdin), out: bufio.NewScanner(stdout), stderr: &syncBuffer{}, audit: audit}
 	p.out.Buffer(nil, 4<<20)
 	cmd.Stderr = p.stderr
 	require.NoError(t, cmd.Start())
@@ -282,17 +290,15 @@ func TestMCPRefusesUnknownWriteContexts(t *testing.T) {
 		{"*", "patterns"},
 		{"north", "north"},
 	} {
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$") //nolint:gosec // the test runs its own binary.
-		dir := t.TempDir()
-		cmd.Env = append(os.Environ(),
-			envRunMain+"="+strings.Join([]string{"mcp", "--kubeconfig", kc, "--contexts", "east", "--allow-writes", tc.flag, "--audit-log", filepath.Join(dir, "a.log")}, "\n"),
-			"BOSUN_CONFIG_DIR="+filepath.Join(dir, "config"), "BOSUN_LOGS_DIR="+filepath.Join(dir, "logs"),
-		)
-		var stderr, stdout bytes.Buffer
-		cmd.Stderr, cmd.Stdout = &stderr, &stdout
-		err := cmd.Run()
-		require.Error(t, err, "%s must fail at startup", tc.flag)
-		assert.Contains(t, stderr.String(), tc.want)
-		assert.Empty(t, stdout.String(), "a failed start writes nothing to the protocol stream")
+		t.Run(tc.flag, func(t *testing.T) {
+			dir := t.TempDir()
+			cmd := mcpSubprocess(t, dir, "mcp", "--kubeconfig", kc, "--contexts", "east", "--allow-writes", tc.flag, "--audit-log", filepath.Join(dir, "a.log"))
+			var stderr, stdout bytes.Buffer
+			cmd.Stderr, cmd.Stdout = &stderr, &stdout
+			err := cmd.Run()
+			require.Error(t, err, "%s must fail at startup", tc.flag)
+			assert.Contains(t, stderr.String(), tc.want)
+			assert.Empty(t, stdout.String(), "a failed start writes nothing to the protocol stream")
+		})
 	}
 }

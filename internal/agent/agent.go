@@ -5,7 +5,7 @@
 // changes the clusters of a bosun session through tools.
 //
 // It holds the domain types and the interfaces that the panel, the loop, the
-// providers and the tools meet at. It has no behavior of its own.
+// providers and the tools meet at, and the few helpers they share.
 package agent
 
 import (
@@ -309,9 +309,7 @@ type Deps struct {
 	View       ViewSource               // nil: no current_view tool
 	Navigator  Navigator                // nil: no navigate_view tool
 	Approver   Approver
-	AuditPath  string
 	Source     string // "panel" or "mcp"
-	Version    string
 	ExtraTools []Named
 	// LightModel names a small model that the credentials of Config can call,
 	// blank if there is none. It may call the network. Nil: none is known.

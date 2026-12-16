@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -77,17 +76,12 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		}),
 	})
 
-	endpoint := cfg.BaseURL
-	if u, perr := url.Parse(cfg.BaseURL); perr == nil && u.Host != "" {
-		endpoint = u.Host
-	}
-
 	ext := newExternals(cfg.MCPServers, reg)
 	extra := slices.Clone(d.ExtraTools)
 	if d.Navigator != nil {
 		extra = append(extra, agent.Named{Set: tools.NewNavigateTools(d.Navigator)})
 	}
-	set, err := ext.join(reg, extra...)
+	set, err := ext.join(extra...)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +95,7 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		MaxTokens:     cfg.MaxTokens,
 		ContextBudget: cfg.ContextBudget,
 		Context:       func(ctx context.Context) string { return clusterContext(ctx, &d) },
-		Info:          agent.Info{Provider: prov.Name(), Model: prov.Model(), Endpoint: endpoint, WritesEnabled: writes},
+		Info:          agent.Info{Provider: prov.Name(), Model: prov.Model(), Endpoint: endpointOf(cfg.BaseURL), WritesEnabled: writes},
 		Servers:       ext.info,
 		OnAuto:        lm.warm,
 		OnSwitch:      lm.switchTo,
@@ -204,18 +198,16 @@ func writeView(b *strings.Builder, v *agent.ViewSnapshot) {
 	}
 	b.WriteString("\n")
 	if v.Selected != nil {
-		fmt.Fprintf(b, "selected row: %s\n", rowText(v.Selected))
+		fmt.Fprintf(b, "selected row: %s\n", v.Selected.Text())
 	}
 	if n := len(v.Marked); n > 0 {
 		marked := make([]string, 0, n)
 		for i := range v.Marked {
-			marked = append(marked, rowText(&v.Marked[i]))
+			marked = append(marked, v.Marked[i].Text())
 		}
 		fmt.Fprintf(b, "marked rows (%d): %s\n", n, strings.Join(marked, ", "))
 	}
 }
-
-func rowText(r *agent.RowRef) string { return r.Text() }
 
 // externals are the tool servers of the configuration, started in the
 // background: a server that is slow or broken must not hold up the panel.
@@ -250,11 +242,11 @@ func newExternals(servers []config.MCPServer, reg *tools.Registry) *externals {
 }
 
 // join returns the tools of the registry, any extra tool sets, and, once they are up, those of the servers.
-func (e *externals) join(reg *tools.Registry, extra ...agent.Named) (agent.ToolSet, error) {
+func (e *externals) join(extra ...agent.Named) (agent.ToolSet, error) {
 	if len(e.servers) == 0 && len(extra) == 0 {
-		return reg, nil
+		return e.reg, nil
 	}
-	base := []agent.ToolSet{reg}
+	base := []agent.ToolSet{e.reg}
 	var prefixed []agent.Named
 	for _, ts := range extra {
 		if ts.Set == nil {
@@ -269,7 +261,7 @@ func (e *externals) join(reg *tools.Registry, extra ...agent.Named) (agent.ToolS
 		}
 		prefixed = append(prefixed, ts)
 	}
-	var baseSet agent.ToolSet = reg
+	var baseSet agent.ToolSet = e.reg
 	if len(base) > 1 {
 		baseSet = &mergedToolSet{sets: base}
 	}

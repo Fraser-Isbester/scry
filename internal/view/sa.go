@@ -48,7 +48,7 @@ func (s *ServiceAccount) policyCmd(evt *tcell.EventKey) *tcell.EventKey {
 		s.App().Flash().Err(err)
 		return nil
 	}
-	pol := NewPolicy(s.App(), sa, r.Path)
+	pol := NewPolicy(sa, r.Path)
 	pol.SetContextFn(pinned(r.Cluster, pol.subjectCtx))
 	if err := s.App().inject(pol, false); err != nil {
 		s.App().Flash().Err(err)

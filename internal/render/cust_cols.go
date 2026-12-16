@@ -75,7 +75,7 @@ type RenderedCol struct {
 	Value  string
 }
 
-// Has checks if the header column match the given name.
+// has checks if the header column match the given name.
 func (r RenderedCol) has(n string) bool {
 	return r.Header.Name == n
 }

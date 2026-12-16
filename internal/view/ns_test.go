@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNSCleanser(t *testing.T) {
+func TestNamespaceNew(t *testing.T) {
 	ns := view.NewNamespace(client.NsGVR)
 
 	require.NoError(t, ns.Init(makeCtx(t)))

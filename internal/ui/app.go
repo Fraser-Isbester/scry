@@ -199,15 +199,12 @@ func (a *App) ResetCmd() {
 func (a *App) saveCmd(*tcell.EventKey) *tcell.EventKey {
 	if err := a.Config.Save(true); err != nil {
 		a.Flash().Err(err)
+
+		return nil
 	}
 	a.Flash().Info("current context config saved")
 
 	return nil
-}
-
-// ActivateCmd toggle command mode.
-func (a *App) ActivateCmd(b bool) {
-	a.cmdBuff.SetActive(b)
 }
 
 // GetCmd retrieves user command.
@@ -218,11 +215,6 @@ func (a *App) GetCmd() string {
 // CmdBuff returns the app cmd model.
 func (a *App) CmdBuff() *model.FishBuff {
 	return a.cmdBuff
-}
-
-// HasCmd check if cmd buffer is active and has a command.
-func (a *App) HasCmd() bool {
-	return a.cmdBuff.IsActive() && !a.cmdBuff.Empty()
 }
 
 // InCmdMode check if command mode is active.

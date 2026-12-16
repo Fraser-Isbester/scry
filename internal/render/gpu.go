@@ -182,7 +182,7 @@ func (g *GPU) Header(string) model1.Header {
 	h := make(model1.Header, 0, 16)
 	// A reading that is not known is blank in the cell and shown as n/a. It
 	// sorts after the readings that are known, whichever way they are sorted.
-	right := model1.Attrs{Align: tview.AlignRight, Decorator: naIfBlank, NALast: true}
+	right := model1.Attrs{Align: tview.AlignRight, Decorator: na, NALast: true}
 
 	h = append(h,
 		model1.HeaderColumn{Name: colNode},
@@ -340,32 +340,12 @@ func GPUDomain(path string) (string, bool) {
 	return strings.CutPrefix(p, "domain|")
 }
 
-// GPUPod returns the namespace and name of the pod a device row is of, or
-// blank if it is not allocated or the path is that of a node.
-func GPUPod(path string) (ns, pod string) {
-	p := client.PlainPath(path)
-	parts := strings.Split(p, "|")
-	if len(parts) != 3 || parts[2] == "" {
-		return "", ""
-	}
-
-	return client.Namespaced(parts[2])
-}
-
 // GPUNode returns the node a row path is of.
 func GPUNode(path string) string {
 	p := client.PlainPath(path)
 	n, _, _ := strings.Cut(p, "|")
 
 	return n
-}
-
-func naIfBlank(s string) string {
-	if s == "" {
-		return NAValue
-	}
-
-	return s
 }
 
 // count shows a number of things, or the thing itself where it is alone.

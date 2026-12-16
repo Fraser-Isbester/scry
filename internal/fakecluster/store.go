@@ -21,8 +21,6 @@ import (
 
 var allVerbs = metav1.Verbs{"create", "delete", "get", "list", "patch", "update", "watch"}
 
-func lower(s string) string { return strings.ToLower(s) }
-
 func (c *Cluster) addDefaults() {
 	core := schema.GroupVersion{Version: verV1}
 	apps := schema.GroupVersion{Group: "apps", Version: verV1}
@@ -73,7 +71,7 @@ func (c *Cluster) AddCRD(group, version, plural, kind string, namespaced bool) {
 			Group: group,
 			Scope: scope,
 			Names: apiext.CustomResourceDefinitionNames{
-				Plural: plural, Singular: lower(kind), Kind: kind, ListKind: kind + "List",
+				Plural: plural, Singular: strings.ToLower(kind), Kind: kind, ListKind: kind + "List",
 			},
 			Versions: []apiext.CustomResourceDefinitionVersion{{Name: version, Served: true, Storage: true}},
 		},

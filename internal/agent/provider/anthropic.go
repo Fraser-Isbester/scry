@@ -25,6 +25,7 @@ const (
 	emptyResult            = "(no output)"
 	kindText               = "text"
 	kindToolUse            = "tool_use"
+	kindToolResult         = "tool_result"
 	kindThinking           = "thinking"
 	kindRedacted           = "redacted_thinking"
 )
@@ -115,7 +116,7 @@ func (a *anthropic) body(r *agent.Request) ([]byte, error) {
 }
 
 func schemaOf(raw json.RawMessage) json.RawMessage {
-	if len(raw) == 0 || !json.Valid(raw) {
+	if !json.Valid(raw) {
 		return json.RawMessage(`{"type":"object"}`)
 	}
 
@@ -141,7 +142,7 @@ func anthMessageOf(m *agent.Message) (anthMessage, bool) {
 			}
 		case agent.BlockToolUse:
 			in := b.Call.Args
-			if !json.Valid(in) || len(in) == 0 {
+			if !json.Valid(in) {
 				in = emptyInput
 			}
 			rest = append(rest, anthBlock{Type: kindToolUse, ID: b.Call.ID, Name: b.Call.Name, Input: in})
@@ -151,8 +152,8 @@ func anthMessageOf(m *agent.Message) (anthMessage, bool) {
 				txt = emptyResult
 			}
 			results = append(results, anthBlock{
-				Type: "tool_result", ToolUseID: b.Result.CallID, IsError: b.Result.IsError,
-				Content: []anthBlock{{Type: "text", Text: txt}},
+				Type: kindToolResult, ToolUseID: b.Result.CallID, IsError: b.Result.IsError,
+				Content: []anthBlock{{Type: kindText, Text: txt}},
 			})
 		}
 	}
@@ -320,7 +321,7 @@ func (s *anthStream) start(idx int, kind, id, name, text string) []agent.StreamE
 		}
 	case kindToolUse:
 		p.call = agent.ToolCall{ID: id, Name: name}
-		return []agent.StreamEvent{{Kind: agent.StreamToolStart, Call: agent.ToolCall{ID: id, Name: name}}}
+		return []agent.StreamEvent{{Kind: agent.StreamToolStart, Call: p.call}}
 	}
 
 	return nil

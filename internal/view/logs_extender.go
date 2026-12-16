@@ -34,7 +34,7 @@ func NewLogsExtender(v ResourceViewer, f LogOptionsFunc) ResourceViewer {
 	return &l
 }
 
-// BindKeys injects new menu actions.
+// bindKeys injects new menu actions.
 func (l *LogsExtender) bindKeys(aa *ui.KeyActions) {
 	// What can be tailed on every cluster is tailed on all that have a row of.
 	// Do not gate Groups on isFleet() at bind time since ephemeral fleets can
@@ -62,11 +62,11 @@ func (l *LogsExtender) logsCmd(prev bool) func(evt *tcell.EventKey) *tcell.Event
 				return nil
 			}
 		}
-		if id := l.GetTable().GetSelectedItem(); client.IsGroupFQN(id) {
+		path := l.GetTable().GetSelectedItem()
+		if client.IsGroupFQN(path) {
 			// A row of every cluster is tailed on every cluster.
 			return l.tailFleet(prev)(evt)
 		}
-		path := l.GetTable().GetSelectedItem()
 		if path == "" {
 			return nil
 		}
@@ -119,7 +119,7 @@ func (l *LogsExtender) logSource(path string, prev bool) (model.LogSource, rowRe
 	if _, err = ref.Factory.CanForResource(ns, client.PodGVR, client.ListAccess); err != nil {
 		return model.LogSource{}, ref, err
 	}
-	opts := l.buildLogOpts(ref.Path, "", prev)
+	opts := l.buildLogOpts(ref.Path, prev)
 	if l.optionsFn != nil {
 		if opts, err = l.optionsFn(path, prev); err != nil {
 			return model.LogSource{}, ref, err
@@ -209,19 +209,17 @@ func (l *LogsExtender) newMultiLog(paths []string, prev bool) (*Log, error) {
 	return lv, nil
 }
 
-// buildLogOpts(path, co, prev, false, config.DefaultLoggerTailCount),.
-func (l *LogsExtender) buildLogOpts(path, co string, prevLogs bool) *dao.LogOptions {
+// buildLogOpts tails every container of path: no one container is picked, so
+// the log shows them all until the user narrows it down.
+func (l *LogsExtender) buildLogOpts(path string, prevLogs bool) *dao.LogOptions {
 	cfg := l.App().Config.Bosun.Logger
 	opts := dao.LogOptions{
 		Path:          path,
-		Container:     co,
+		AllContainers: true,
 		Lines:         cfg.TailCount,
 		Previous:      prevLogs,
 		ShowTimestamp: cfg.ShowTime,
 		LogBufferSize: cfg.LogBufferSize,
-	}
-	if opts.Container == "" {
-		opts.AllContainers = true
 	}
 
 	return &opts

@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"github.com/fraser-isbester/bosun/internal/model1"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
 const allVerbs = "*"
@@ -124,56 +122,4 @@ func hasVerb(verbs []string, verb string) bool {
 	}
 
 	return false
-}
-
-// RuleRes represents an rbac rule.
-type RuleRes struct {
-	Resource, Group string
-	ResourceName    string
-	NonResourceURL  string
-	Verbs           []string
-}
-
-// NewRuleRes returns a new rule.
-func NewRuleRes(res, grp string, vv []string) *RuleRes {
-	return &RuleRes{
-		Resource: res,
-		Group:    grp,
-		Verbs:    vv,
-	}
-}
-
-// GetObjectKind returns a schema object.
-func (*RuleRes) GetObjectKind() schema.ObjectKind {
-	return nil
-}
-
-// DeepCopyObject returns a container copy.
-func (r *RuleRes) DeepCopyObject() runtime.Object {
-	return r
-}
-
-// Rules represents a collection of rules.
-type Rules []*RuleRes
-
-// Upsert adds a new rule.
-func (rr Rules) Upsert(r *RuleRes) Rules {
-	idx, ok := rr.find(r.Resource)
-	if !ok {
-		return append(rr, r)
-	}
-	rr[idx] = r
-
-	return rr
-}
-
-// Find locates a row by id. Returns false is not found.
-func (rr Rules) find(res string) (int, bool) {
-	for i, r := range rr {
-		if r.Resource == res {
-			return i, true
-		}
-	}
-
-	return 0, false
 }

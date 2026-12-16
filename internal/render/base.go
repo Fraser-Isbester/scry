@@ -12,22 +12,13 @@ import (
 	"github.com/fraser-isbester/bosun/internal/slogs"
 )
 
-// DecoratorFunc decorates a string.
-type DecoratorFunc func(string) string
-
 // AgeDecorator represents a timestamped as human column.
 var AgeDecorator = toAgeHuman
 
 type Base struct {
-	vs         *config.ViewSetting
-	specs      ColumnSpecs
-	includeObj bool
+	specs ColumnSpecs
 	// gpuCols is true while the table renders columns for GPUs, see Prepare.
 	gpuCols bool
-}
-
-func (b *Base) SetIncludeObject(f bool) {
-	b.includeObj = f
 }
 
 // IsGeneric identifies a generic handler.
@@ -46,7 +37,6 @@ func (b *Base) doHeader(dh model1.Header) model1.Header {
 // SetViewSetting sets custom view settings if any.
 func (b *Base) SetViewSetting(vs *config.ViewSetting) {
 	var cols []string
-	b.vs = vs
 	if vs != nil {
 		cols = vs.Columns
 	}
@@ -61,11 +51,6 @@ func (b *Base) SetViewSetting(vs *config.ViewSetting) {
 // ColorerFunc colors a resource row.
 func (*Base) ColorerFunc() model1.ColorerFunc {
 	return model1.DefaultColorer
-}
-
-// Happy returns true if resource is happy, false otherwise.
-func (*Base) Happy(string, *model1.Row) bool {
-	return true
 }
 
 // Healthy checks if the resource is healthy.

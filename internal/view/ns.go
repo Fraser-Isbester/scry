@@ -70,7 +70,6 @@ func (n *Namespace) useNamespace(fqn string) {
 	}
 	if err := n.App().Config.SetActiveNamespace(ns); err != nil {
 		n.App().Flash().Err(err)
-		return
 	}
 }
 
@@ -113,20 +112,20 @@ func (n *Namespace) decorate(td *model1.TableData) {
 		activeNS = n.App().Config.ActiveNamespace()
 	)
 	td.RowsRange(func(i int, re model1.RowEvent) bool {
-		_, n := client.Namespaced(re.Row.ID)
+		_, rowNS := client.Namespaced(re.Row.ID)
 		if nameIdx >= len(re.Row.Fields) {
 			return true
 		}
-		name := re.Row.Fields[nameIdx]
-		if favs.Has(n) {
-			name += favNSIndicator
+		label := re.Row.Fields[nameIdx]
+		if favs.Has(rowNS) {
+			label += favNSIndicator
 		}
-		if n == activeNS {
-			name += defaultNSIndicator
+		if rowNS == activeNS {
+			label += defaultNSIndicator
 		}
-		if name != re.Row.Fields[nameIdx] {
+		if label != re.Row.Fields[nameIdx] {
 			re.Row.Fields = re.Row.Fields.Clone()
-			re.Row.Fields[nameIdx] = name
+			re.Row.Fields[nameIdx] = label
 		}
 		re.Kind = model1.EventUnchanged
 		td.SetRow(i, &re)

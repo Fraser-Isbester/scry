@@ -17,7 +17,6 @@ type SelectTable struct {
 	*tview.Table
 
 	model      Tabular
-	selectedFn func(string) string
 	marks      sets.Set[string]
 	selFgColor tcell.Color
 	selBgColor tcell.Color
@@ -86,9 +85,6 @@ func (s *SelectTable) GetSelectedItem() string {
 	if !ok {
 		return ""
 	}
-	if s.selectedFn != nil {
-		return s.selectedFn(sel)
-	}
 	return sel
 }
 
@@ -96,11 +92,6 @@ func (s *SelectTable) GetSelectedItem() string {
 func (s *SelectTable) GetSelectedCell(col int) string {
 	r, _ := s.GetSelection()
 	return TrimCell(s, r, col)
-}
-
-// SetSelectedFn defines a function that cleanse the current selection.
-func (s *SelectTable) SetSelectedFn(f func(string) string) {
-	s.selectedFn = f
 }
 
 // GetSelectedRowIndex fetch the currently selected row index.
@@ -135,9 +126,7 @@ func (s *SelectTable) selectionChanged(r, c int) {
 		s.ensureRow(r)
 	}
 	if cell := s.GetCell(r, c); cell != nil {
-		s.SetSelectedStyle(
-			tcell.StyleDefault.Foreground(readableOn(cell.Color, s.selFgColor, cell.BackgroundColor)).
-				Background(cell.Color).Attributes(tcell.AttrBold))
+		s.styleCursor(cell)
 	}
 }
 
@@ -168,17 +157,22 @@ func (s *SelectTable) ToggleMark() {
 		return
 	}
 	if s.marks.Has(sel) {
-		s.marks.Delete(s.GetSelectedItem())
+		s.marks.Delete(sel)
 	} else {
 		s.marks.Insert(sel)
 	}
 
 	if cell := s.GetCell(s.GetSelectedRowIndex(), 0); cell != nil {
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(readableOn(cell.Color, s.selFgColor, cell.BackgroundColor)).Background(cell.Color).Attributes(tcell.AttrBold))
+		s.styleCursor(cell)
 	}
 }
 
-// SpanMark toggles marked row.
+// styleCursor makes the cursor readable over the colors of cell.
+func (s *SelectTable) styleCursor(cell *tview.TableCell) {
+	s.SetSelectedStyle(tcell.StyleDefault.Foreground(readableOn(cell.Color, s.selFgColor, cell.BackgroundColor)).Background(cell.Color).Attributes(tcell.AttrBold))
+}
+
+// SpanMark marks the rows between the selection and the nearest mark.
 func (s *SelectTable) SpanMark() {
 	selIndex, prev := s.GetSelectedRowIndex(), -1
 	if selIndex <= 0 {
@@ -231,7 +225,7 @@ func (s *SelectTable) markRange(prev, curr int) {
 		if cell == nil {
 			break
 		}
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(readableOn(cell.Color, s.selFgColor, cell.BackgroundColor)).Background(cell.Color).Attributes(tcell.AttrBold))
+		s.styleCursor(cell)
 	}
 }
 

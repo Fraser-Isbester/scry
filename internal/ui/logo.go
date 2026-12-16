@@ -94,14 +94,6 @@ func (l *Logo) applyStyles() {
 	l.refreshLogo(l.styles.Body().LogoColor)
 }
 
-// IsBenchmarking checks if benchmarking is active or not.
-func (l *Logo) IsBenchmarking() bool {
-	l.mx.Lock()
-	defer l.mx.Unlock()
-	txt := l.Status().GetText(true)
-	return strings.Contains(txt, "Bench")
-}
-
 // Reset clears out the logo view and resets colors.
 func (l *Logo) Reset() {
 	l.mx.Lock()

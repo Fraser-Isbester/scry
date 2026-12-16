@@ -328,14 +328,10 @@ func (c *Conversation) SetModel(opts agent.ModelOptions) error {
 	if err != nil {
 		return err
 	}
-	endpoint := cfg.BaseURL
-	if u, perr := url.Parse(cfg.BaseURL); perr == nil && u.Host != "" {
-		endpoint = u.Host
-	}
 	sw := &modelSwitch{
 		cfg:           &cfg,
 		prov:          prov,
-		endpoint:      endpoint,
+		endpoint:      endpointOf(cfg.BaseURL),
 		maxTokens:     cfg.MaxTokens,
 		contextBudget: cfg.ContextBudget,
 		light:         opts.LightModel,
@@ -360,14 +356,28 @@ func (c *Conversation) SetModel(opts agent.ModelOptions) error {
 	c.applyModelSwitchLocked(sw)
 	c.mx.Unlock()
 
+	c.finishSwitch(sw)
+
+	return nil
+}
+
+// endpointOf is the host of baseURL, or baseURL itself when it has none.
+func endpointOf(baseURL string) string {
+	if u, err := url.Parse(baseURL); err == nil && u.Host != "" {
+		return u.Host
+	}
+
+	return baseURL
+}
+
+// finishSwitch runs what follows an applied switch. Caller has released c.mx.
+func (c *Conversation) finishSwitch(sw *modelSwitch) {
 	c.afterModelSwitch(sw)
 	c.NotifyInfo()
 	c.emit(-1, &agent.Event{
 		Kind:  agent.EventEntryAdded,
-		Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switched to " + prov.Model() + ".", At: time.Now()},
+		Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switched to " + sw.prov.Model() + ".", At: time.Now()},
 	})
-
-	return nil
 }
 
 // applyModelSwitchLocked swaps the active provider and strips provider-private
@@ -409,12 +419,7 @@ func (c *Conversation) promotePendingModel() {
 	c.applyModelSwitchLocked(sw)
 	c.mx.Unlock()
 
-	c.afterModelSwitch(sw)
-	c.NotifyInfo()
-	c.emit(-1, &agent.Event{
-		Kind:  agent.EventEntryAdded,
-		Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switched to " + sw.prov.Model() + ".", At: time.Now()},
-	})
+	c.finishSwitch(sw)
 }
 
 // Close implements agent.Conversation. It waits for a running turn to wind down.

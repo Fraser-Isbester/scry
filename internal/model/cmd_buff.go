@@ -13,6 +13,8 @@ const (
 	maxBuff = 10
 
 	keyEntryDelay = 100 * time.Millisecond
+	// deleteEntryDelay is longer so a run of backspaces completes once.
+	deleteEntryDelay = 800 * time.Millisecond
 
 	// CommandBuffer represents a command buffer.
 	CommandBuffer BufferKind = 1 << iota
@@ -149,31 +151,27 @@ func (c *CmdBuff) Add(r rune) {
 	c.buff = append(c.buff, r)
 	c.mx.Unlock()
 	c.fireBufferChanged(c.GetText(), c.GetSuggestion())
-	if c.hasCancel() {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), keyEntryDelay)
-	c.setCancel(cancel)
-
-	go func() {
-		<-ctx.Done()
-		c.fireBufferCompleted(c.GetText(), c.GetSuggestion())
-		c.resetCancel()
-	}()
+	c.completeAfter(keyEntryDelay)
 }
 
 // Delete removes the last character from the buffer.
 func (c *CmdBuff) Delete() {
-	if c.Empty() {
+	rr := []rune(c.GetText())
+	if len(rr) == 0 {
 		return
 	}
-	c.SetText(string(c.buff[:len(c.buff)-1]), "", true)
+	c.SetText(string(rr[:len(rr)-1]), "", true)
 	c.fireBufferChanged(c.GetText(), c.GetSuggestion())
+	c.completeAfter(deleteEntryDelay)
+}
+
+// completeAfter fires BufferCompleted once d has elapsed, unless a completion
+// is already pending.
+func (c *CmdBuff) completeAfter(d time.Duration) {
 	if c.hasCancel() {
 		return
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), d)
 	c.setCancel(cancel)
 
 	go func() {

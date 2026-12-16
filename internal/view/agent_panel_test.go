@@ -845,3 +845,16 @@ func TestPanelSpinnerTicksWhileBusy(t *testing.T) {
 	p.setBusy(false)
 	assert.Nil(t, p.tickStop)
 }
+
+// Rows returns the text of every row.
+func (t *agentTranscript) Rows() []string {
+	out := make([]string, len(t.flat))
+	for i, r := range t.flat {
+		out[i] = r.String()
+	}
+
+	return out
+}
+
+// Following tells whether the view sticks to the end.
+func (t *agentTranscript) Following() bool { return t.follow }

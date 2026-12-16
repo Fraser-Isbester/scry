@@ -54,9 +54,15 @@ func TestCollectorBoundedConcurrencyAndPartialFailures(t *testing.T) {
 
 	assert.LessOrEqual(t, int(maxInFlight.Load()), 4, "must respect concurrency bound")
 	assert.Len(t, sum.Results, 20)
-	assert.True(t, sum.HasFailures())
+	assert.NotEmpty(t, sum.Failures)
 	assert.Len(t, sum.Failures, 2)
-	assert.Len(t, sum.OK(), 18)
+	succeeded := 0
+	for _, r := range sum.Results {
+		if r.Err == nil {
+			succeeded++
+		}
+	}
+	assert.Equal(t, 18, succeeded)
 
 	assert.Equal(t, "c-03", string(sum.Results[3].Cluster))
 	require.Error(t, sum.Results[3].Err)

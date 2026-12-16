@@ -54,7 +54,7 @@ func (a *App) headerFleetView() *model.FleetView {
 			return nil
 		}
 
-		return &model.FleetView{Members: []model.FleetRef{{Name: mm[0].Name, Health: fleet.Ready, GPU: load(mm[0])}}}
+		return &model.FleetView{Members: []model.FleetRef{{Name: mm[0].Name, Health: fleet.Live, GPU: load(mm[0])}}}
 	}
 	for i := range v.Members {
 		ref := &v.Members[i]

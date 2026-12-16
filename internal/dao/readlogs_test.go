@@ -18,7 +18,7 @@ func TestReadLogs_Normal(t *testing.T) {
 	out := make(chan *LogItem, 100)
 	opts := &LogOptions{Path: "ns/pod", Container: "c1"}
 
-	result := readLogs(context.Background(), stream, out, opts)
+	result := readLogsFrom(context.Background(), stream, out, opts, new(streamState))
 	close(out)
 
 	assert.Equal(t, streamEOF, result)
@@ -44,7 +44,7 @@ func TestReadLogs_DropsOnFullChannel(t *testing.T) {
 	stream := io.NopCloser(strings.NewReader(sb.String()))
 
 	// Intentionally small buffer to force drops.
-	// readLogs sends an EOF error item via a blocking send,
+	// readLogsFrom sends an EOF error item via a blocking send,
 	// so we drain in a goroutine to prevent deadlock.
 	out := make(chan *LogItem, 2)
 	opts := &LogOptions{Path: "ns/pod", Container: "c1"}
@@ -58,7 +58,7 @@ func TestReadLogs_DropsOnFullChannel(t *testing.T) {
 		}
 	}()
 
-	result := readLogs(context.Background(), stream, out, opts)
+	result := readLogsFrom(context.Background(), stream, out, opts, new(streamState))
 	close(out)
 	<-done
 
@@ -92,7 +92,7 @@ func TestReadLogs_CancelStopsEarly(t *testing.T) {
 
 	done := make(chan streamResult, 1)
 	go func() {
-		done <- readLogs(ctx, stream, out, opts)
+		done <- readLogsFrom(ctx, stream, out, opts, new(streamState))
 	}()
 
 	cancel()
@@ -109,7 +109,7 @@ func TestReadLogs_PartialLineAtEOF(t *testing.T) {
 	out := make(chan *LogItem, 100)
 	opts := &LogOptions{Path: "ns/pod", Container: "c1"}
 
-	result := readLogs(context.Background(), stream, out, opts)
+	result := readLogsFrom(context.Background(), stream, out, opts, new(streamState))
 	close(out)
 
 	assert.Equal(t, streamEOF, result)

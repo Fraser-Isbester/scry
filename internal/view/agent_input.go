@@ -45,6 +45,9 @@ type agentInput struct {
 	placeholder string
 	disabled    bool
 	hint        string // shown instead of the placeholder while disabled
+
+	slash []slashSpec // the slash commands to hint; none hints nothing
+	sel   int         // the hinted command Tab completes to
 }
 
 func newAgentInput(th *agentTheme, noIcons bool) *agentInput {
@@ -72,12 +75,12 @@ func (in *agentInput) SetText(s string) {
 		in.buf = in.buf[:inputMaxRunes]
 	}
 	in.cur = len(in.buf)
-	in.top = 0
+	in.top, in.sel = 0, 0
 }
 
 // Clear empties the input.
 func (in *agentInput) Clear() {
-	in.buf, in.cur, in.top = nil, 0, 0
+	in.buf, in.cur, in.top, in.sel = nil, 0, 0, 0
 	in.pos, in.draft = len(in.hist), ""
 }
 
@@ -91,9 +94,6 @@ func (in *agentInput) Remember(s string) {
 	}
 	in.pos = len(in.hist)
 }
-
-// History returns what was sent, oldest first.
-func (in *agentInput) History() []string { return append([]string(nil), in.hist...) }
 
 // Rows returns how many rows the input needs for a box width columns wide.
 func (in *agentInput) Rows(width int) int {
@@ -148,7 +148,7 @@ func (in *agentInput) insert(rr ...rune) {
 	}
 	in.buf = append(in.buf[:in.cur], append(rr, in.buf[in.cur:]...)...)
 	in.cur += len(rr)
-	in.pos = len(in.hist)
+	in.pos, in.sel = len(in.hist), 0
 }
 
 func (in *agentInput) deleteRange(from, to int) {
@@ -157,7 +157,7 @@ func (in *agentInput) deleteRange(from, to int) {
 	}
 	in.buf = append(in.buf[:from], in.buf[to:]...)
 	in.cur = from
-	in.pos = len(in.hist)
+	in.pos, in.sel = len(in.hist), 0
 }
 
 func (in *agentInput) lineStart() int {
@@ -273,7 +273,11 @@ func (in *agentInput) handle(evt *tcell.EventKey) {
 	case tcell.KeyCtrlJ:
 		in.insert('\n')
 	case tcell.KeyTab:
-		in.insert([]rune("    ")...)
+		if !in.complete() {
+			in.insert([]rune("    ")...)
+		}
+	case tcell.KeyCtrlF:
+		in.complete()
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
 		in.deleteRange(in.cur-1, in.cur)
 	case tcell.KeyDelete:
@@ -281,7 +285,9 @@ func (in *agentInput) handle(evt *tcell.EventKey) {
 	case tcell.KeyLeft:
 		in.moveH(-1, evt.Modifiers())
 	case tcell.KeyRight:
-		in.moveH(1, evt.Modifiers())
+		if in.cur < len(in.buf) || !in.complete() {
+			in.moveH(1, evt.Modifiers())
+		}
 	case tcell.KeyHome, tcell.KeyCtrlA:
 		in.cur = in.lineStart()
 	case tcell.KeyEnd:
@@ -293,11 +299,11 @@ func (in *agentInput) handle(evt *tcell.EventKey) {
 	case tcell.KeyCtrlK:
 		in.deleteRange(in.cur, in.lineEnd())
 	case tcell.KeyUp:
-		if !in.moveRow(-1) {
+		if !in.cycle(-1) && !in.moveRow(-1) {
 			in.browse(-1)
 		}
 	case tcell.KeyDown:
-		if !in.moveRow(1) {
+		if !in.cycle(1) && !in.moveRow(1) {
 			in.browse(1)
 		}
 	}
@@ -364,6 +370,7 @@ func (in *agentInput) Draw(screen tcell.Screen) {
 	if len(in.buf) == 0 {
 		in.drawHint(screen, x+pw, y, w-pw)
 	}
+	in.drawGhost(screen, x+pw+cc, y+cr-in.top, tw-cc)
 	for i := range h {
 		ri := in.top + i
 		if ri >= len(rows) {

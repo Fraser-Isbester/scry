@@ -187,7 +187,7 @@ func (a *App) setActiveNS(ns string) error {
 // namespace and loads its resource metadata.
 func (a *App) activateSession(s *fleet.Session) {
 	if s.Activate(a.Config.ActiveNamespace()) {
-		a.noteSeen(s.Name(), fleet.Ready)
+		a.noteSeen(s.Name(), fleet.Live)
 	}
 }
 
@@ -380,7 +380,7 @@ func (a *App) plainFleetSummary(sel config.FleetSelection) (lvl model.FlashLevel
 
 	var bad []string
 	for _, s := range a.fleet.Sessions() {
-		if s.Health() == fleet.Ready {
+		if s.Health() == fleet.Live {
 			continue
 		}
 		reason := "unreachable"
@@ -520,14 +520,14 @@ func cmpDuration(d, def time.Duration) time.Duration {
 func (a *App) checkSession(ctx context.Context, s *fleet.Session) {
 	if s.Conn() == nil {
 		// Never reached, or lost: dial again, on the check cadence.
-		if s.Health() != fleet.Failed {
+		if s.Health() != fleet.Offline {
 			return
 		}
 		if err := a.fleet.Redial(ctx, s.Name()); err != nil {
 			slog.Debug("Redial failed", slogs.Context, s.Context(), slogs.Error, err)
 			return
 		}
-		a.noteSeen(s.Name(), fleet.Ready)
+		a.noteSeen(s.Name(), fleet.Live)
 		a.flash(model.FlashInfo, fmt.Sprintf("Cluster %s is back", a.clusterLabel(string(s.Name()))))
 		a.listAgain()
 		return
@@ -536,9 +536,9 @@ func (a *App) checkSession(ctx context.Context, s *fleet.Session) {
 	st := s.Check()
 	prev := a.noteSeen(s.Name(), st)
 	switch {
-	case prev == fleet.Ready && (st == fleet.Degraded || st == fleet.Failed):
+	case prev == fleet.Live && (st == fleet.Stale || st == fleet.Offline):
 		a.flash(model.FlashWarn, fmt.Sprintf("Cluster %s is unreachable", a.clusterLabel(string(s.Name()))))
-	case (prev == fleet.Degraded || prev == fleet.Failed) && st == fleet.Ready:
+	case (prev == fleet.Stale || prev == fleet.Offline) && st == fleet.Live:
 		a.flash(model.FlashInfo, fmt.Sprintf("Cluster %s is back", a.clusterLabel(string(s.Name()))))
 		a.listAgain()
 	}

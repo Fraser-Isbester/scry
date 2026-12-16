@@ -74,7 +74,7 @@ func TestDial(t *testing.T) {
 	assert.Equal(t, fleet.ClusterName("east"), f.DefaultSession().Name())
 
 	for i, s := range ss {
-		assert.Equal(t, fleet.Ready, s.Health())
+		assert.Equal(t, fleet.Live, s.Health())
 		assert.Equal(t, string(s.Name()), s.Context())
 		require.NoError(t, s.Err())
 		require.NotNil(t, s.Conn())
@@ -118,7 +118,7 @@ func TestDialUnreachableClusterIsKept(t *testing.T) {
 	assert.Equal(t, []fleet.ClusterName{"east", "west", "north"}, sessionNames(f.Sessions()))
 	assert.Equal(t, []fleet.ClusterName{"east", "north"}, sessionNames(f.Ready()))
 	w, _ := f.Get("west")
-	assert.Equal(t, fleet.Failed, w.Health())
+	assert.Equal(t, fleet.Offline, w.Health())
 	require.Error(t, w.Err())
 	assert.Nil(t, w.Conn())
 	assert.Nil(t, w.Factory())
@@ -126,11 +126,11 @@ func TestDialUnreachableClusterIsKept(t *testing.T) {
 
 	// Still down: redial reports it and the session stays failed.
 	require.Error(t, f.Redial(context.Background(), "west"))
-	assert.Equal(t, fleet.Failed, w.Health())
+	assert.Equal(t, fleet.Offline, w.Health())
 
 	cc["west"].SetReachable(true)
 	require.NoError(t, f.Redial(context.Background(), "west"))
-	assert.Equal(t, fleet.Ready, w.Health())
+	assert.Equal(t, fleet.Live, w.Health())
 	require.NoError(t, w.Err())
 	require.NotNil(t, w.Conn())
 	require.NotNil(t, w.Factory())
@@ -201,7 +201,7 @@ func TestDialAbandonsHangingDialer(t *testing.T) {
 
 	assert.Equal(t, []fleet.ClusterName{"east", "north"}, sessionNames(f.Ready()))
 	w, _ := f.Get("west")
-	assert.Equal(t, fleet.Failed, w.Health())
+	assert.Equal(t, fleet.Offline, w.Health())
 	require.Error(t, w.Err())
 	assert.Contains(t, w.Err().Error(), "timed out")
 }
@@ -350,7 +350,7 @@ func TestAdopt(t *testing.T) {
 	assert.Equal(t, fleet.ClusterName("east"), s.Name())
 	assert.Same(t, conn, s.Conn())
 	assert.Same(t, fac, s.Factory())
-	assert.Equal(t, fleet.Ready, s.Health())
+	assert.Equal(t, fleet.Live, s.Health())
 	assert.Same(t, s, f.DefaultSession())
 
 	_, err = f.Adopt(conn, fac)
@@ -406,16 +406,16 @@ func TestSessionCheck(t *testing.T) {
 	f, cc := setup(t, fleet.Options{FailAfter: 2}, "east")
 	require.NoError(t, f.Dial(context.Background(), "east"))
 	s := f.DefaultSession()
-	assert.Equal(t, fleet.Ready, s.Check())
+	assert.Equal(t, fleet.Live, s.Check())
 
 	cc["east"].SetReachable(false)
-	assert.Equal(t, fleet.Degraded, s.Check())
+	assert.Equal(t, fleet.Stale, s.Check())
 	require.Error(t, s.Err())
-	assert.Equal(t, fleet.Failed, s.Check())
+	assert.Equal(t, fleet.Offline, s.Check())
 	assert.Empty(t, f.Ready())
 
 	cc["east"].SetReachable(true)
-	assert.Equal(t, fleet.Ready, s.Check())
+	assert.Equal(t, fleet.Live, s.Check())
 	assert.NoError(t, s.Err())
 }
 

@@ -64,7 +64,7 @@ func (t *Table) Header(string) model1.Header {
 	return t.doHeader(t.defaultHeader())
 }
 
-// Header returns a header row.
+// defaultHeader builds the header from the server's table column definitions.
 func (t *Table) defaultHeader() model1.Header {
 	if t.table == nil {
 		return model1.Header{}

@@ -30,12 +30,7 @@ func RankLight(mm []Model) []string {
 			cmp.Compare(b.id, a.id),
 		)
 	})
-	ids := make([]string, 0, len(rr))
-	for i := range rr {
-		ids = append(ids, rr[i].id)
-	}
-
-	return slices.Compact(ids)
+	return idsOf(rr)
 }
 
 // Light chooses the cheapest light model of a candidate that answers, whatever
@@ -48,10 +43,7 @@ func (c *Catalog) Light(ctx context.Context, cand *Candidate) (string, error) {
 		if err != nil {
 			return Choice{}, err
 		}
-		for i, id := range ll.light {
-			if i == maxChecks {
-				break
-			}
+		for _, id := range ll.light[:min(len(ll.light), maxChecks)] {
 			cfg := cc.Config
 			cfg.Model = id
 			err := c.check(ctx, &cfg)

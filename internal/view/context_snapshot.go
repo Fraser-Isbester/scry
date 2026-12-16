@@ -95,35 +95,6 @@ func (s *ContextSnapshot) SeedPrompt() string {
 	return ""
 }
 
-// PromptContext formats the non-trivial view details (metadata, marked rows,
-// log/YAML excerpt) to attach to a seeded question.
-func (s *ContextSnapshot) PromptContext() string {
-	var b strings.Builder
-	if s.Cluster != "" {
-		fmt.Fprintf(&b, "Cluster: %s\n", s.Cluster)
-	}
-	if s.Namespace != "" {
-		fmt.Fprintf(&b, "Namespace: %s\n", s.Namespace)
-	}
-	if s.Subject != "" {
-		fmt.Fprintf(&b, "Subject: %s\n", s.Subject)
-	}
-	if s.Filter != "" {
-		fmt.Fprintf(&b, "Filter: %s\n", s.Filter)
-	}
-	if s.Labels != "" {
-		fmt.Fprintf(&b, "Labels: %s\n", s.Labels)
-	}
-	if len(s.Metadata) > 0 {
-		fmt.Fprintf(&b, "View state: %s\n", strings.Join(s.Metadata, ", "))
-	}
-	if s.Excerpt != "" {
-		fmt.Fprintf(&b, "\n```\n%s\n```", s.Excerpt)
-	}
-
-	return strings.TrimSpace(b.String())
-}
-
 // contextSnapshot builds a ContextSnapshot for the currently active view.
 func (a *App) contextSnapshot() ContextSnapshot {
 	top := a.Content.Top()
@@ -192,6 +163,16 @@ func (a *App) tableContextSnapshot(rv ResourceViewer, kind string) ContextSnapsh
 	return snap
 }
 
+// agentExcerpt is the one place that decides whether a view's text may reach
+// the agent: secret content is withheld unless the user opted into revealing it.
+func agentExcerpt(app *App, isSecret bool, text func() string) string {
+	if isSecret && (app == nil || app.Config == nil || !app.Config.Bosun.Agent.RevealSecrets) {
+		return "[redacted: secret content]"
+	}
+
+	return headLines(scrubContextExcerpt(text()), defaultDetailsContextLines, maxContextExcerptBytes)
+}
+
 // AgentContext implements ContextProvider for Log views.
 func (l *Log) AgentContext() ContextSnapshot {
 	snap := ContextSnapshot{
@@ -254,13 +235,8 @@ func (v *LiveView) AgentContext() ContextSnapshot {
 	if v.cmdBuff != nil && !v.cmdBuff.Empty() {
 		snap.Filter = v.cmdBuff.GetText()
 	}
-	revealSecrets := v.app != nil && v.app.Config != nil && v.app.Config.Bosun.Agent.RevealSecrets
 	if v.text != nil {
-		if isSecret && !revealSecrets {
-			snap.Excerpt = "[redacted: secret content]"
-		} else {
-			snap.Excerpt = headLines(scrubContextExcerpt(v.text.GetText(true)), defaultDetailsContextLines, maxContextExcerptBytes)
-		}
+		snap.Excerpt = agentExcerpt(v.app, isSecret, func() string { return v.text.GetText(true) })
 	}
 
 	return snap
@@ -285,13 +261,8 @@ func (d *Details) AgentContext() ContextSnapshot {
 		snap.Filter = d.cmdBuff.GetText()
 	}
 	isSecret := strings.Contains(cmdName, "secret") || strings.Contains(cmdName, "decoder")
-	revealSecrets := d.app != nil && d.app.Config != nil && d.app.Config.Bosun.Agent.RevealSecrets
 	if d.text != nil {
-		if isSecret && !revealSecrets {
-			snap.Excerpt = "[redacted: secret content]"
-		} else {
-			snap.Excerpt = headLines(scrubContextExcerpt(d.text.GetText(true)), defaultDetailsContextLines, maxContextExcerptBytes)
-		}
+		snap.Excerpt = agentExcerpt(d.app, isSecret, func() string { return d.text.GetText(true) })
 	}
 
 	return snap
