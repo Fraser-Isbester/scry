@@ -954,6 +954,8 @@ The panel takes 35% of the screen (at least 44 columns), 50% when wide. On a sma
 
 The agent sees the view you are on, and the row under the cursor, so "why is this one crashing?" works. Every cluster of a [fleet](#multi-cluster) is shown with the alias and color you gave it.
 
+The agent thinks in fleets, not clusters. An object is its kind, namespace and name, so `api` in `prod` on five clusters is one deployment in five places: "scale api to 4" scales it wherever it is, in one approval, and "why is api slow?" reads all five. It asks only when the name is ambiguous, such as `api` in two namespaces, or when you narrow it yourself ("on prod-use1", "this one"). A cluster it cannot reach is named in the answer and left out of a change, never taken for one without the object.
+
 ### Commands
 
 | Command                   | Action                                                                  |
@@ -1003,7 +1005,7 @@ No mode lifts the limits: read-only clusters, `writes: false`, clusters that are
 
 ### `bosun mcp`: the same tools for another client
 
-`bosun mcp` serves the clusters of a [fleet](#multi-cluster) as [MCP](https://modelcontextprotocol.io) tools over standard input and output, for any MCP client to start and use. It takes the cluster flags of bosun (`--kubeconfig`, `--context`, `--contexts`, `--fleet`, ...). Every tool needs the cluster it is about by name, starting with `list_clusters`; results are capped and secrets are masked.
+`bosun mcp` serves the clusters of a [fleet](#multi-cluster) as [MCP](https://modelcontextprotocol.io) tools over standard input and output, for any MCP client to start and use. It takes the cluster flags of bosun (`--kubeconfig`, `--context`, `--contexts`, `--fleet`, ...). A read that names no cluster reads every cluster of the fleet and says what each answered; a change names the cluster it is made to. Results are capped and secrets are masked.
 
 It only reads, unless you say which clusters it may change:
 

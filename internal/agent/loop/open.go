@@ -151,7 +151,7 @@ func clusterContext(ctx context.Context, d *agent.Deps) string {
 		current := d.Fleet.Current()
 		sessions := slices.Clone(d.Fleet.Sessions())
 		slices.SortFunc(sessions, func(x, y *fleet.Session) int { return strings.Compare(x.Context(), y.Context()) })
-		b.WriteString("clusters (pass the context name as \"cluster\"):\n")
+		b.WriteString("clusters of the fleet (by context name; a read with no \"cluster\" reads them all):\n")
 		for _, s := range sessions {
 			fmt.Fprintf(&b, "- %s", s.Context())
 			if a := aliases[s.Context()]; a != "" {
@@ -159,7 +159,7 @@ func clusterContext(ctx context.Context, d *agent.Deps) string {
 			}
 			fmt.Fprintf(&b, ": %s", s.Health())
 			if current != nil && current.Name() == s.Name() {
-				b.WriteString(", current context")
+				b.WriteString(", current context (where the views are; not a default)")
 			}
 			if d.ReadOnly != nil && d.ReadOnly(s.Context()) {
 				b.WriteString(", read-only")

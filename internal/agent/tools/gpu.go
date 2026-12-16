@@ -78,7 +78,7 @@ type gpuClusterSummary struct {
 }
 
 func readGPUSummary(cc *callCtx) (*output, error) {
-	sessions, err := cc.r.resolveTargetSessions(cc.a.Cluster, cc.a.Clusters, true)
+	sessions, err := cc.r.resolveTargetSessions(cc.a.Cluster, cc.a.Clusters)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +220,7 @@ func readInferenceMetrics(cc *callCtx) (*output, error) {
 		packs = []prom.InferencePack{p}
 	}
 
-	sessions, err := cc.r.resolveTargetSessions(cc.a.Cluster, cc.a.Clusters, true)
+	sessions, err := cc.r.resolveTargetSessions(cc.a.Cluster, cc.a.Clusters)
 	if err != nil {
 		return nil, err
 	}

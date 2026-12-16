@@ -176,7 +176,7 @@ func TestOpenRunsTheFleetTools(t *testing.T) {
 	first := model.request(t, 0)
 	assert.Contains(t, first, "<bosun>")
 	assert.Contains(t, first, "west (alias prod-w): live, read-only")
-	assert.Contains(t, first, "east: live, current context")
+	assert.Contains(t, first, "east: live, current context (where the views are; not a default)")
 	assert.Contains(t, first, "the user is looking at: pods in namespace default")
 	assert.Contains(t, first, "what runs in prod-w?")
 	assert.NotContains(t, first, "scale", "no write tools were offered")

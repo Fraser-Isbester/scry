@@ -226,8 +226,10 @@ func TestMCPServesReadToolsOverStdio(t *testing.T) {
 	assert.NotContains(t, text, "web-east")
 
 	text, failed = p.tool("list_resources", map[string]any{"resource": "pods", "namespace": "default"})
-	assert.True(t, failed, "a call without a cluster is refused")
-	assert.Contains(t, text, "cluster")
+	require.False(t, failed, text)
+	assert.Contains(t, text, "web-west", "a read without a cluster reads the fleet")
+	assert.Contains(t, text, "web-east")
+	assert.NotContains(t, text, "north", "of the clusters served, and only those")
 
 	text, failed = p.tool("list_resources", map[string]any{"cluster": "north", "resource": "pods", "namespace": "default"})
 	assert.True(t, failed, "a cluster that is not served is refused")

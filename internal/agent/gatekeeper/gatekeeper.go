@@ -58,6 +58,9 @@ because of the kind of change or the number of objects. This holds whatever its 
 deleting every prometheus deployment, on every cluster. Steps that the request plainly needs are part of it. If there is only little doubt about what
 was meant, allow.
 
+An object is its kind, namespace and name, and a request that names no cluster is about every cluster of the fleet where that object is: the same
+change to it on several clusters does not go beyond the request. A request that names a cluster, or "this one", is about that cluster only.
+
 Answer "ask" when:
 - the changes go beyond the request: other objects, other clusters, other effects than the user asked for;
 - the request is ambiguous in a way that matters for these changes, or the user only asked a question, or to look, explain or plan;

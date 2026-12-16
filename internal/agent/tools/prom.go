@@ -47,7 +47,7 @@ func readPromQuery(cc *callCtx) (*output, error) {
 		return nil, errors.New("query is required")
 	}
 
-	sessions, err := cc.r.resolveTargetSessions(cc.a.Cluster, cc.a.Clusters, false)
+	sessions, err := cc.r.resolveTargetSessions(cc.a.Cluster, cc.a.Clusters)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ type fleetMetricSummary struct {
 }
 
 func readFleetMetrics(cc *callCtx) (*output, error) {
-	sessions, err := cc.r.resolveTargetSessions("", cc.a.Clusters, true)
+	sessions, err := cc.r.resolveTargetSessions("", cc.a.Clusters)
 	if err != nil {
 		return nil, err
 	}

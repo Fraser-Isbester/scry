@@ -86,17 +86,11 @@ func TestStrictClusterResolution(t *testing.T) {
 		cluster any
 		want    []string
 	}{
-		{"blank", "", []string{"cluster is required", "east", "west"}},
-		{"missing", nil, []string{"cluster is required"}},
 		{"unknown", "mars", []string{`"mars"`, "not in this session", "east"}},
 		{"alias", "prod-e", []string{`"prod-e"`, "alias of", `"east"`}},
 		{"unhealthy", "dead", []string{`"dead"`, "unhealthy"}},
 	} {
-		args := map[string]any{"resource": "pods", "namespace": "default"}
-		if tc.cluster != nil {
-			args["cluster"] = tc.cluster
-		}
-		res := e.call("list_resources", args)
+		res := e.call("list_resources", map[string]any{"resource": "pods", "namespace": "default", "cluster": tc.cluster})
 		assert.True(t, res.IsError, tc.name)
 		for _, w := range tc.want {
 			assert.Contains(t, res.Text, w, tc.name)
