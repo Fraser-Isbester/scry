@@ -92,9 +92,6 @@ func (in *agentInput) Remember(s string) {
 	in.pos = len(in.hist)
 }
 
-// History returns what was sent, oldest first.
-func (in *agentInput) History() []string { return append([]string(nil), in.hist...) }
-
 // Rows returns how many rows the input needs for a box width columns wide.
 func (in *agentInput) Rows(width int) int {
 	return min(max(len(in.layout(in.textWidth(width))), 1), inputMaxRows)

@@ -422,3 +422,14 @@ func TestSplitWithoutAColorStillDoubles(t *testing.T) {
 	r, _ := e.cell(panelLeft, 0)
 	assert.Equal(t, '╔', r)
 }
+
+// Width returns the columns the panel has, 0 when it is hidden.
+func (s *agentSplit) Width() int {
+	if !s.shown {
+		return 0
+	}
+	_, _, w, _ := s.GetRect()
+	c, _ := panelCols(w, s.preset)
+
+	return c
+}

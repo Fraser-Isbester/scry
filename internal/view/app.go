@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"os/signal"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -267,12 +268,8 @@ func (a *App) contextNames() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	contextNames := make([]string, 0, len(contexts))
-	for ctxName := range contexts {
-		contextNames = append(contextNames, ctxName)
-	}
 
-	return contextNames, nil
+	return slices.AppendSeq(make([]string, 0, len(contexts)), maps.Keys(contexts)), nil
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
@@ -308,11 +305,6 @@ func (a *App) bindKeys() {
 		tcell.KeyCtrlC:     ui.NewKeyAction("Quit", a.quitCmd, false),
 	}))
 	a.bindAgentKeys()
-}
-
-// ActiveView returns the currently active view.
-func (a *App) ActiveView() model.Component {
-	return a.Content.GetPrimitive("main").(model.Component)
 }
 
 // mainFlex is the column the header, the body, the crumbs and the flash are in.
@@ -468,12 +460,17 @@ func (a *App) clusterUpdater(ctx context.Context) {
 	}
 
 	bf := model.NewExpBackOff(ctx, clusterRefresh, clusterRetryMax)
+	retryDelay := func() time.Duration {
+		if d := bf.NextBackOff(); d != backoff.Stop {
+			return d
+		}
+
+		return clusterRetryMax
+	}
 	delay := clusterRefresh
 	if err := a.refreshCluster(ctx); err != nil {
 		slog.Warn("Cluster check failed. Will keep retrying", slogs.Error, err)
-		if delay = bf.NextBackOff(); delay == backoff.Stop {
-			delay = clusterRetryMax
-		}
+		delay = retryDelay()
 	}
 	for {
 		select {
@@ -483,9 +480,7 @@ func (a *App) clusterUpdater(ctx context.Context) {
 		case <-time.After(delay):
 			if err := a.refreshCluster(ctx); err != nil {
 				slog.Warn("Cluster check failed. Will keep retrying", slogs.Error, err)
-				if delay = bf.NextBackOff(); delay == backoff.Stop {
-					delay = clusterRetryMax
-				}
+				delay = retryDelay()
 			} else {
 				bf.Reset()
 				delay = clusterRefresh
@@ -617,7 +612,7 @@ func (a *App) initFactory(ns string) {
 	}
 }
 
-// BailOut exists the application.
+// BailOut exits the application.
 func (a *App) BailOut(exitCode int) {
 	defer func() {
 		if err := recover(); err != nil {
@@ -666,11 +661,8 @@ func (a *App) Run() error {
 		return err
 	}
 	a.SetRunning(true)
-	if err := a.Application.Run(); err != nil {
-		return err
-	}
 
-	return nil
+	return a.Application.Run()
 }
 
 // Status reports a new app status for display.
@@ -684,11 +676,11 @@ func (a *App) Status(l model.FlashLevel, msg string) {
 func (a *App) showStatus(l model.FlashLevel, msg string) {
 	switch {
 	case a.showHeader:
-		a.setLogo(l, msg)
+		setStatus(a.Logo(), l, msg)
 	case a.Config.Bosun.IsOneLine():
-		a.setIndicator(l, msg)
+		setStatus(a.statusIndicator(), l, msg)
 	default:
-		a.setSlim(l, msg)
+		setStatus(a.slimHeader(), l, msg)
 	}
 }
 
@@ -703,43 +695,24 @@ func (a *App) ClearStatus(flash bool) {
 	})
 }
 
-func (a *App) setSlim(l model.FlashLevel, msg string) {
-	h := a.slimHeader()
-	switch l {
-	case model.FlashErr:
-		h.Err(msg)
-	case model.FlashWarn:
-		h.Warn(msg)
-	case model.FlashInfo:
-		h.Info(msg)
-	default:
-		h.Reset()
-	}
+// statusSink is what a header widget offers to show a message.
+type statusSink interface {
+	Err(string)
+	Warn(string)
+	Info(string)
+	Reset()
 }
 
-func (a *App) setLogo(l model.FlashLevel, msg string) {
+func setStatus(w statusSink, l model.FlashLevel, msg string) {
 	switch l {
 	case model.FlashErr:
-		a.Logo().Err(msg)
+		w.Err(msg)
 	case model.FlashWarn:
-		a.Logo().Warn(msg)
+		w.Warn(msg)
 	case model.FlashInfo:
-		a.Logo().Info(msg)
+		w.Info(msg)
 	default:
-		a.Logo().Reset()
-	}
-}
-
-func (a *App) setIndicator(l model.FlashLevel, msg string) {
-	switch l {
-	case model.FlashErr:
-		a.statusIndicator().Err(msg)
-	case model.FlashWarn:
-		a.statusIndicator().Warn(msg)
-	case model.FlashInfo:
-		a.statusIndicator().Info(msg)
-	default:
-		a.statusIndicator().Reset()
+		w.Reset()
 	}
 }
 

@@ -43,14 +43,11 @@ const (
 
 // agentSession represents one concurrent agent conversation and its panel.
 type agentSession struct {
-	ID        string
-	Title     string
-	Status    string
-	Config    *config.Agent
-	Conv      agent.Conversation
-	Panel     *agentPanel
-	Cancel    context.CancelFunc
-	CreatedAt time.Time
+	ID     string
+	Config *config.Agent
+	Conv   agent.Conversation
+	Panel  *agentPanel
+	Cancel context.CancelFunc
 }
 
 // agentState is what the app keeps of the agent panel. The panel and its
@@ -59,7 +56,6 @@ type agentState struct {
 	agentOpen       agent.Opener
 	agentPanel      *agentPanel
 	agentBody       *agentSplit
-	agentCancel     context.CancelFunc
 	agentWatch      *watch.Manager
 	agentSessions   []*agentSession
 	activeSessionID string
@@ -264,10 +260,16 @@ func (a *App) hideAgent() {
 		return
 	}
 	a.agentBody.shown = false
+	a.restoreMouse()
+	a.focusViews()
+}
+
+// restoreMouse puts mouse capture back to the configured setting once the
+// panel stops needing its own.
+func (a *App) restoreMouse() {
 	if a.Config != nil && a.Config.Bosun != nil {
 		a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
 	}
-	a.focusViews()
 }
 
 // agentRepin shows the hints of the panel again, if it has the keyboard.
@@ -397,27 +399,16 @@ func (a *App) createAgentSession() bool {
 
 	a.agentSeq++
 	id := fmt.Sprintf("agent-%d", a.agentSeq)
-	title := fmt.Sprintf("Session #%d", a.agentSeq)
-	status := agentStatusIdle
-	if conv == nil {
-		status = "unavailable"
-	} else if p.Busy() {
-		status = "running"
-	}
 	sess := &agentSession{
-		ID:        id,
-		Title:     title,
-		Status:    status,
-		Config:    sessCfg,
-		Conv:      conv,
-		Panel:     p,
-		Cancel:    cancel,
-		CreatedAt: time.Now(),
+		ID:     id,
+		Config: sessCfg,
+		Conv:   conv,
+		Panel:  p,
+		Cancel: cancel,
 	}
 	a.agentSessions = append(a.agentSessions, sess)
 	a.activeSessionID = id
 	a.agentPanel = p
-	a.agentCancel = cancel
 	if a.agentBody != nil {
 		a.agentBody.panel = p
 	}
@@ -466,7 +457,6 @@ func (a *App) listAgentSessions() []*render.AgentEntry {
 			}
 			toolsCnt = s.Panel.tools
 		}
-		s.Status = status
 		out = append(out, &render.AgentEntry{
 			Session:  s.ID,
 			Status:   status,
@@ -489,7 +479,6 @@ func (a *App) switchAgentSession(id string) bool {
 		}
 		a.activeSessionID = s.ID
 		a.agentPanel = s.Panel
-		a.agentCancel = s.Cancel
 		if a.agentBody != nil {
 			a.agentBody.panel = s.Panel
 			a.agentBody.shown = true
@@ -545,21 +534,17 @@ func (a *App) closeAgentSession(id string) error {
 			next := a.agentSessions[len(a.agentSessions)-1]
 			a.activeSessionID = next.ID
 			a.agentPanel = next.Panel
-			a.agentCancel = next.Cancel
 			if a.agentBody != nil {
 				a.agentBody.panel = next.Panel
 			}
 		} else {
 			a.activeSessionID = ""
 			a.agentPanel = nil
-			a.agentCancel = nil
 			if a.agentBody != nil {
 				a.agentBody.panel = nil
 				a.agentBody.shown = false
 			}
-			if a.Config != nil && a.Config.Bosun != nil {
-				a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
-			}
+			a.restoreMouse()
 		}
 	}
 
@@ -641,7 +626,6 @@ func (a *App) closeAgent() {
 		a.agentWatch.Close()
 		a.agentWatch = nil
 	}
-	a.agentCancel = nil
 	a.agentPanel = nil
 	if a.agentBody != nil {
 		a.agentBody.panel = nil
