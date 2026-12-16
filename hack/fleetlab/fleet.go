@@ -13,6 +13,12 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
+const (
+	keyName       = "name"
+	keyImage      = "image"
+	containerName = "main"
+)
+
 var defaultClusterNames = []string{
 	"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
 }
@@ -68,7 +74,7 @@ func runningPod(ns, name string) *unstructured.Unstructured {
 	p.Object["spec"] = map[string]any{
 		"nodeName": "node-1",
 		"containers": []any{
-			map[string]any{"name": "main", "image": "busybox:1.36"},
+			map[string]any{keyName: containerName, keyImage: "busybox:1.36"},
 		},
 	}
 	p.Object["status"] = map[string]any{
@@ -76,7 +82,7 @@ func runningPod(ns, name string) *unstructured.Unstructured {
 		"podIP": "10.0.0.1",
 		"containerStatuses": []any{
 			map[string]any{
-				"name": "main", "ready": true, "restartCount": int64(0), "image": "busybox:1.36",
+				keyName: containerName, "ready": true, "restartCount": int64(0), keyImage: "busybox:1.36",
 				"state": map[string]any{"running": map[string]any{}},
 			},
 		},
@@ -92,7 +98,7 @@ func deployment(ns, name, image string) *unstructured.Unstructured {
 		"template": map[string]any{
 			"metadata": map[string]any{"labels": map[string]any{"app": name}},
 			"spec": map[string]any{
-				"containers": []any{map[string]any{"name": "main", "image": image}},
+				"containers": []any{map[string]any{keyName: containerName, keyImage: image}},
 			},
 		},
 	}

@@ -164,7 +164,7 @@ func (*simPromExporter) gpuLabels(g *simGPU, holder simPodRef, metric string) ma
 	if holder.Pod != "" {
 		l["exported_namespace"] = holder.Namespace
 		l["exported_pod"] = holder.Pod
-		l["exported_container"] = "main"
+		l["exported_container"] = containerName
 	}
 	return l
 }
@@ -383,7 +383,7 @@ func makeGPUPod(ns, name, node, image string, gpus int, started time.Time) *unst
 	if spec, ok := p.Object["spec"].(map[string]any); ok {
 		if cc, ok := spec["containers"].([]any); ok && len(cc) > 0 {
 			if c0, ok := cc[0].(map[string]any); ok {
-				c0["image"] = image
+				c0[keyImage] = image
 			}
 		}
 	}
@@ -394,8 +394,8 @@ func makeGPUPod(ns, name, node, image string, gpus int, started time.Time) *unst
 		}
 		status["containerStatuses"] = []any{
 			map[string]any{
-				"name":         "main",
-				"image":        image,
+				keyName:        containerName,
+				keyImage:       image,
 				"ready":        true,
 				"restartCount": int64(0),
 				"state": map[string]any{
