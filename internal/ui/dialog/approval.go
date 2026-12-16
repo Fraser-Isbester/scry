@@ -305,7 +305,7 @@ func (d *approvalDialog) layout(w, headRows int) []approvalRow {
 	var head []approvalRow
 	var full []string
 	for _, h := range d.headerRows() {
-		rr := wrapWords(h.value, w-10)
+		rr := wrapWords(h.value, w-10, headRows)
 		if len(rr) > headRows {
 			full = append(full, h.label+": "+h.value)
 			rr = rr[:headRows]
@@ -358,11 +358,24 @@ func wrapCells(s string, w int, mark string) []string {
 	return append(out, b.String())
 }
 
-// wrapWords cuts a line into rows of at most w columns, between words where it can.
-func wrapWords(s string, w int) []string {
+// firstCells is how many bytes of a text fit in w columns.
+func firstCells(s string, w int) int {
+	col := 0
+	for i, r := range s {
+		if col += runewidth.RuneWidth(r); col > max(w, 2) {
+			return i
+		}
+	}
+
+	return len(s)
+}
+
+// wrapWords cuts a line into rows of at most w columns, between words where it
+// can. It stops after one row more than limit: there is no need to know how many.
+func wrapWords(s string, w, limit int) []string {
 	var out []string
-	for {
-		row := wrapCells(s, w, "")[0]
+	for len(out) <= limit {
+		row := s[:firstCells(s, w)]
 		if len(row) == len(s) {
 			return append(out, s)
 		}
@@ -372,6 +385,8 @@ func wrapWords(s string, w int) []string {
 		out = append(out, row)
 		s = strings.TrimLeft(s[len(row):], " ")
 	}
+
+	return out
 }
 
 type approvalRow struct {

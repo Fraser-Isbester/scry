@@ -4,6 +4,7 @@
 package dialog
 
 import (
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -313,4 +314,17 @@ func TestApprovalRepeatsTheHeaderWhenItGetsLower(t *testing.T) {
 	_ = e.screen(t, 80, 30)
 	assert.NotContains(t, e.d.raw, full)
 	assert.Contains(t, e.d.raw, "--- live", "the change itself stays")
+}
+
+// Every draw lays the header out: a long command must not cost its length for
+// each of its rows.
+func TestALongHeaderIsCheapToLayOut(t *testing.T) {
+	long := strings.Repeat("word ", 40_000)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	rows := wrapWords(long, 70, 3)
+	runtime.ReadMemStats(&after)
+	assert.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(len(long)))
+	assert.Len(t, rows, 4, "one more than asked for tells that there is more")
+	assert.Equal(t, strings.TrimSpace(strings.Repeat("word ", 14)), rows[0])
 }
