@@ -88,8 +88,8 @@ func (a *App) agentPickModel() {
 		}
 	}
 	var own *config.Agent
-	if a.Config.K9s.AgentError() == nil {
-		own = a.Config.K9s.AgentConfig()
+	if a.Config.Bosun.AgentError() == nil {
+		own = a.Config.Bosun.AgentConfig()
 	}
 	go func() {
 		cc := withConfigured(find(context.Background()), own)
@@ -198,7 +198,7 @@ func (a *App) questionOpen() bool {
 // section, if there is one: the rest of the section, such as writes: false,
 // holds whichever provider is picked.
 func (a *App) withOwnSettings(cfg *config.Agent) *config.Agent {
-	c := a.Config.K9s.AgentConfig()
+	c := a.Config.Bosun.AgentConfig()
 	if c == nil {
 		cp := *cfg
 		return &cp
@@ -215,7 +215,7 @@ func (a *App) withOwnSettings(cfg *config.Agent) *config.Agent {
 func (a *App) agentChoose(ee []modelEntry) {
 	if len(ee) == 0 {
 		msg := "agent: " + agentNoCredentials
-		if err := a.Config.K9s.AgentError(); err != nil {
+		if err := a.Config.Bosun.AgentError(); err != nil {
 			msg = err.Error()
 		}
 		a.agentFlash(model.FlashErr, msg)

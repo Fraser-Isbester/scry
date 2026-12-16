@@ -107,7 +107,7 @@ func TestModelPickerDoesNotWaitForASlowProvider(t *testing.T) {
 
 func TestModelPickerListsTheConfiguredEndpointOnce(t *testing.T) {
 	z := newZeroEnv(t, claude, gpt)
-	z.app.Config.K9s.Agent = &config.Agent{Provider: config.AgentProviderOpenAI, Model: "mine", APIKeyEnv: "OPENAI_API_KEY", SystemPrompt: "kept"} //nolint:gosec // G101: names a variable, holds no credential
+	z.app.Config.Bosun.Agent = &config.Agent{Provider: config.AgentProviderOpenAI, Model: "mine", APIKeyEnv: "OPENAI_API_KEY", SystemPrompt: "kept"} //nolint:gosec // G101: names a variable, holds no credential
 	z.listing(map[string][]string{"api.openai.com": {"gpt-a"}, discover.Anthropic: {"claude-a"}}, nil)
 	z.app.agentSlashCmd("/model")
 	z.pump.run(t)
@@ -118,7 +118,7 @@ func TestModelPickerListsTheConfiguredEndpointOnce(t *testing.T) {
 	require.Len(t, z.got, 1)
 	assert.Equal(t, "gpt-a", z.got[0].Model)
 	assert.Equal(t, "kept", z.got[0].SystemPrompt)
-	assert.Equal(t, "mine", z.app.Config.K9s.Agent.Model, "config.yaml's section is not touched")
+	assert.Equal(t, "mine", z.app.Config.Bosun.Agent.Model, "config.yaml's section is not touched")
 }
 
 func TestModelPickerEscKeepsTheConversation(t *testing.T) {
@@ -260,7 +260,7 @@ func TestAnotherProviderKeepsTheConfiguredLimits(t *testing.T) {
 		t.Run(how, func(t *testing.T) {
 			z := newZeroEnv(t, claude)
 			no := false
-			z.app.Config.K9s.Agent = &config.Agent{ //nolint:gosec // G101: names a variable, holds no credential
+			z.app.Config.Bosun.Agent = &config.Agent{ //nolint:gosec // G101: names a variable, holds no credential
 				Provider: config.AgentProviderOpenAI, Model: "mine", APIKeyEnv: "OPENAI_API_KEY", BaseURL: "https://llm.example.com/v1",
 				Headers: map[string]string{"X-Team": "ops"}, MaxTokensParam: "max_completion_tokens",
 				Writes: &no, SystemPrompt: "kept", AuditLog: "/tmp/audit.log", MaxSteps: 7,
