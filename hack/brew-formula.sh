@@ -57,10 +57,12 @@ class Bosun < Formula
 
   def install
     bin.install "bosun"
+    bin.install_symlink "bosun" => "bo"
   end
 
   test do
     assert_match version.to_s, shell_output("#{bin}/bosun version -s")
+    assert_match version.to_s, shell_output("#{bin}/bo version -s")
   end
 end
 FORMULA
