@@ -945,7 +945,7 @@ With `vertex`, `provider: anthropic` runs Claude and `provider: openai` runs Gem
 | `ctrl-t`   | Expand or collapse the details of the tool calls.                                    |
 | `ctrl-o`   | Change the width of the panel: narrow, wide, full.                                   |
 | `ctrl-l`   | Start a new conversation.                                                            |
-| `shift-tab`| Go to the next [approval mode](#approval-modes): safety, auto, skip permissions.      |
+| `shift-tab`| Go to the next [approval mode](#approval-modes): safety, auto, danger.                 |
 | `ctrl-c`   | Quits bosun, as everywhere.                                                            |
 
 While the panel has the keyboard, everything you type is text for the agent, `?`, `:`, `/`, `-` and `[` included. Press `esc` to go back to the views while the agent keeps working; a change that needs your approval takes the keyboard in a dialog wherever it is.
@@ -961,7 +961,7 @@ The agent sees the view you are on, and the row under the cursor, so "why is thi
 | `:agent new`              | Drop the conversation and start another.                                |
 | `:agent use [provider]`   | Switch credentials for the active conversation (`anthropic`, `vertex-claude`, `vertex-gemini`, `openai` or `gemini`; without one, a list of those found), keeping its history, transcript, trusted clusters, budget and approval mode. Other sessions and watches carry on untouched, and the choice becomes the default for new sessions. `/use` in the panel does the same. |
 | `:agent model [id]`       | Switch the model of the active conversation without losing its history, transcript, trusted clusters, budget or approval mode (during a reply, the switch applies from the next message). Without an id, a list of the models of every provider found. Other sessions and watches carry on untouched, and the chosen model becomes the default for new sessions. `/model` in the panel does the same. |
-| `:agent mode [name]`      | Set the [approval mode](#approval-modes): `safety`, `auto` or `skip`. Without a name, say which is on. `/mode` in the panel does the same. |
+| `:agent mode [name]`      | Set the [approval mode](#approval-modes): `safety`, `auto` or `danger` (`skip` still works). Without a name, say which is on. `/mode` in the panel does the same. |
 | `:agent auto [on\|off]`   | Shorthand for the modes `auto` and `safety`.                            |
 | `:agent trust <cluster>`  | Stop asking before writes to one cluster, until the conversation ends. It does not cover deletes, exec, or changes to RBAC, Secrets, ServiceAccounts or objects outside a namespace. It is your standing approval, whoever asks: it also covers the turns that a watch starts. |
 | `:agent untrust <cluster>`| Ask again. `untrust all` does it for every cluster.                     |
@@ -980,13 +980,13 @@ hotKeys:
 
 ### Approval modes
 
-`shift-tab` goes from one to the next, and the title of the panel names the one that is on. bosun always starts in safety mode; a change of mode holds for every conversation until it exits.
+`shift-tab` goes from one to the next, and the panel names the one that is on, on the line above the input. bosun always starts in safety mode; a change of mode holds for every conversation until it exits.
 
 | Mode               | What asks                                                                                     |
 |--------------------|-----------------------------------------------------------------------------------------------|
 | `safety`           | Every change.                                                                                 |
 | `auto`             | What you did not clearly ask for. A small model, the gatekeeper, compares the changes with your messages: what you asked for runs, whatever its size and deletes included; if the changes go further, or the request was ambiguous, you are asked, with the reason. If it fails or does not answer in 20 seconds, you are asked too. |
-| `skip` permissions | Nothing, deletes, exec, RBAC and the tools of other MCP servers included.                     |
+| `danger`           | Nothing, deletes, exec, RBAC and the tools of other MCP servers included. It was called `skip`. |
 
 A job is asked about once, however many changes and clusters it takes: the agent finds everything first, every change is checked with a dry run, and one dialog lists them all by cluster. Your answer covers exactly that list. If a change fails, or a command exits with an error, the later ones on the same cluster are not made; other clusters go on.
 
@@ -997,7 +997,7 @@ No mode lifts the limits: read-only clusters, `writes: false`, clusters that are
 * What the agent reads, from your clusters or your questions, is sent to the endpoint of your configuration. The panel says which one the first time you open it. Secret values are masked before they leave your machine unless you set `revealSecrets: true`.
 * In auto mode, the gatekeeper is sent the messages you typed in the conversation and the changes about to run, Secret values masked, and nothing else. Of a new value that is masked it is told only whether you typed it. It is at the same endpoint, with the same credentials: the cheapest light model they can call (Haiku, Flash, Luna...), or the model of the conversation if there is none.
 * The dialog shows what will change, on which cluster, and defaults to Deny. `Esc` denies.
-* Every tool call, allowed or refused, is written to an audit log, with the mode, who decided (you, your trust in the cluster, the gatekeeper or skip mode) and why (by default `agent-audit.log` next to the bosun log, `auditLog` changes it). Neither results nor the arguments of a command are stored in it.
+* Every tool call, allowed or refused, is written to an audit log, with the mode, who decided (you, your trust in the cluster, the gatekeeper or danger mode) and why (by default `agent-audit.log` next to the bosun log, `auditLog` changes it). Neither results nor the arguments of a command are stored in it.
 * In a read-only cluster, or with `writes: false`, the agent cannot write at all.
 
 ### `bosun mcp`: the same tools for another client

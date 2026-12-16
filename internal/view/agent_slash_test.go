@@ -16,7 +16,7 @@ import (
 var testSlash = []slashSpec{
 	{"new", "", "start a new conversation"},
 	{"model", "[id]", "pick a model"},
-	{"mode", "[safety|auto|skip]", "set the mode"},
+	{"mode", "[safety|auto|danger]", "set the mode"},
 	{"use", "[provider]", "pick a provider"},
 }
 
@@ -196,7 +196,7 @@ func TestPanelShowsSlashHints(t *testing.T) {
 	s := joined(e.screen(80, 20))
 	assert.Contains(t, s, "/model [id]")
 	assert.Contains(t, s, "pick a model")
-	assert.Contains(t, s, "/mode [safety|auto|skip]")
+	assert.Contains(t, s, "/mode [safety|auto|danger]")
 	assert.Contains(t, s, "set the mode")
 	assert.NotContains(t, s, "/new")
 	assert.Contains(t, s, "/model", "the rest of the selected command trails the cursor")

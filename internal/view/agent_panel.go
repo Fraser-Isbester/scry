@@ -651,11 +651,7 @@ func (p *agentPanel) title() string {
 
 		return b.String()
 	}
-	// The mode comes first: a narrow panel cuts the end of its title.
-	b.WriteString(" [::d]·[-::-] " + p.modeTitle())
-	if !p.info.WritesEnabled {
-		b.WriteString(" [::d]· read-only[-::-]")
-	}
+	// The mode is not here but by the input: see modeTag.
 	if m := p.info.Model; m != "" {
 		fmt.Fprintf(&b, " [::d]·[-::-] %s", tview.Escape(ui.PlainText(m)))
 	}
@@ -767,11 +763,22 @@ func (p *agentPanel) drawStatus(screen tcell.Screen, x, y, w int) {
 	default:
 		left = "Ctrl-X to focus"
 	}
-	right := p.usageText(w - 8)
-	if p.busy {
-		right = p.usageText(w - 8 - runewidth.StringWidth(left))
+	// The mode is drawn last and at the end, so that nothing covers it and a
+	// narrow panel loses the rest first.
+	tag, tagSt := p.modeTag()
+	tagW := 0
+	if tag != "" {
+		tagW = runewidth.StringWidth(tag) + 2
 	}
-	room := w - 6 - runewidth.StringWidth(right)
+	right := p.usageText(w - 8 - tagW)
+	if p.busy {
+		right = p.usageText(w - 8 - tagW - runewidth.StringWidth(left))
+	}
+	rw := 0
+	if right != "" {
+		rw = runewidth.StringWidth(right) + 2
+	}
+	room := w - 6 - rw - tagW
 	if !p.busy && runewidth.StringWidth(left) > room {
 		left = "Enter send"
 		if runewidth.StringWidth(left) > room {
@@ -779,11 +786,13 @@ func (p *agentPanel) drawStatus(screen tcell.Screen, x, y, w int) {
 		}
 	}
 	if left != "" {
-		printAt(screen, x+1, y, w-2, " "+left+" ", lst)
+		printAt(screen, x+1, y, max(w-2-rw-tagW, 0), " "+left+" ", lst)
 	}
 	if right != "" {
-		rw := runewidth.StringWidth(right) + 2
-		printAt(screen, x+w-rw-2, y, rw, " "+right+" ", th.dim)
+		printAt(screen, x+w-tagW-rw-2, y, rw, " "+right+" ", th.dim)
+	}
+	if tag != "" {
+		printAt(screen, max(x+w-tagW-2, x), y, tagW, " "+tag+" ", tagSt)
 	}
 }
 
@@ -793,7 +802,11 @@ func (p *agentPanel) usageText(room int) string {
 	}
 	total := p.usage.InputTokens + p.usage.OutputTokens
 	if total == 0 {
-		return plural(p.tools, "tool")
+		if s := plural(p.tools, "tool"); runewidth.StringWidth(s) <= room {
+			return s
+		}
+
+		return ""
 	}
 	full := fmt.Sprintf("in %s · out %s · %s", tokens(p.usage.InputTokens), tokens(p.usage.OutputTokens), plural(p.tools, "tool"))
 	short := fmt.Sprintf("%s · %s", tokens(total), plural(p.tools, "tool"))
@@ -875,8 +888,8 @@ func (p *agentPanel) introRows(width int) []row {
 	case info.WritesEnabled && info.Mode == agent.ModeAuto:
 		line(row{bullet}, row{hang}, th.warn, "Auto mode: "+modeText(info.Mode)+
 			". It is sent your messages and the changes, at the same endpoint. Shift-Tab for the next mode.")
-	case info.WritesEnabled && info.Mode == agent.ModeSkip:
-		line(row{bullet}, row{hang}, th.errorStyle, "Skip permissions: "+modeText(info.Mode)+". Shift-Tab for safety mode.")
+	case info.WritesEnabled && info.Mode == agent.ModeDanger:
+		line(row{bullet}, row{hang}, th.errorStyle, "Danger mode: "+modeText(info.Mode)+". Shift-Tab for safety mode.")
 	case info.WritesEnabled:
 		line(row{bullet}, row{hang}, th.base, "Safety mode: every change asks first, once per job. Shift-Tab for auto mode.")
 	default:

@@ -17,13 +17,16 @@ const (
 	// ModeAuto lets a gatekeeper model approve what the user asked for. It
 	// asks the user about the rest.
 	ModeAuto
-	// ModeSkip approves everything.
-	ModeSkip
+	// ModeDanger approves everything. It was called skip.
+	ModeDanger
 
 	numModes
 )
 
-var modeNames = [numModes]string{"safety", "auto", "skip"}
+var modeNames = [numModes]string{"safety", "auto", "danger"}
+
+// modeAliases are the names a mode was known by before.
+var modeAliases = map[string]Mode{"skip": ModeDanger}
 
 // String is the name of the mode, as ParseMode takes it.
 func (m Mode) String() string {
@@ -45,6 +48,9 @@ func ParseMode(s string) (Mode, bool) {
 		if n == s {
 			return Mode(i), true
 		}
+	}
+	if m, ok := modeAliases[s]; ok {
+		return m, true
 	}
 
 	return ModeSafety, false

@@ -115,8 +115,8 @@ func (r *Registry) decide(ctx context.Context, live []*change, report func(agent
 	}
 	out := ruling{mode: mode.String(), gate: v.Model}
 	switch {
-	case mode == agent.ModeSkip:
-		out.ok, out.decision, out.by = true, DecisionAuto, BySkip
+	case mode == agent.ModeDanger:
+		out.ok, out.decision, out.by = true, DecisionAuto, ByDanger
 		return out
 	case mode == agent.ModeAuto && v.Allow:
 		out.ok, out.decision, out.by, out.reason = true, DecisionAuto, ByGatekeeper, "allowed by the gatekeeper"

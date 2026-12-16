@@ -27,7 +27,7 @@ import (
 
 const (
 	errAgentMissing = "the agent is not available in this build"
-	agentUsage      = "usage: agent [new | use [provider] | model [id] | mode [safety|auto|skip] | auto [on|off] | trust <context> | untrust <context|all>]"
+	agentUsage      = "usage: agent [new | use [provider] | model [id] | mode [safety|auto|danger] | auto [on|off] | trust <context> | untrust <context|all>]"
 
 	// dialogPage is the page of the dialogs of package dialog.
 	dialogPage          = "dialog"
@@ -776,9 +776,9 @@ func agentSlashCmds() []agentSlash {
 			a.showAgent(true)
 			a.findAgent(want)
 		}},
-		{slashSpec{cmdMode, "[safety|auto|skip]", "show or set when changes ask first"}, func(a *App, rest string) {
+		{slashSpec{cmdMode, "[safety|auto|danger]", "show or set when changes ask first"}, func(a *App, rest string) {
 			if !a.agentModeCmd(rest) {
-				a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|skip]")
+				a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|danger]")
 			}
 		}},
 		{slashSpec{clipboardModeAuto, "[on|off]", "switch between auto and safety mode"}, func(a *App, rest string) {

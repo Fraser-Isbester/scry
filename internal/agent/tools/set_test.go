@@ -113,7 +113,7 @@ func TestASetThatCannotBePlannedIsRefusedWhole(t *testing.T) {
 	}
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			e := modeEnv(t, agent.ModeSkip, nil, ro)
+			e := modeEnv(t, agent.ModeDanger, nil, ro)
 			res := e.call("apply_changes", changes(good, u.bad))
 			assert.True(t, res.IsError)
 			assert.Contains(t, res.Text, u.want)
@@ -122,7 +122,7 @@ func TestASetThatCannotBePlannedIsRefusedWhole(t *testing.T) {
 			assert.True(t, e.intact("west"))
 		})
 	}
-	e := modeEnv(t, agent.ModeSkip, nil)
+	e := modeEnv(t, agent.ModeDanger, nil)
 	assert.True(t, e.call("apply_changes", changes()).IsError, "an empty set")
 }
 
@@ -152,7 +152,7 @@ func TestAFailureStopsItsClusterOnly(t *testing.T) {
 }
 
 func TestTheBudgetCountsEveryChange(t *testing.T) {
-	e := modeEnv(t, agent.ModeSkip, nil, func(o *tools.Options) { o.MaxWrites = 1 })
+	e := modeEnv(t, agent.ModeDanger, nil, func(o *tools.Options) { o.MaxWrites = 1 })
 	res := e.call("apply_changes", changes(step("delete_resource", on("east", nil)), step("delete_resource", on("west", nil))))
 	assert.True(t, res.IsError)
 	assert.Contains(t, res.Text, "budget")
@@ -263,7 +263,7 @@ func TestTwoChangesToOneObjectInAStepAreShownAsTheyWillBe(t *testing.T) {
 
 func TestACanceledSetSaysWhatWasMade(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	e := modeEnv(t, agent.ModeSkip, nil, func(o *tools.Options) {
+	e := modeEnv(t, agent.ModeDanger, nil, func(o *tools.Options) {
 		o.AllowExec, o.Exec = true, execFn(func() { cancel() })
 	})
 	raw, err := json.Marshal(changes(

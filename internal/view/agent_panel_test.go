@@ -609,8 +609,8 @@ func TestPanelShowsWhyThereIsNoConversation(t *testing.T) {
 func TestPanelTitle(t *testing.T) {
 	e := newPanelEnv(t)
 	out := e.screen(60, 10)
-	assert.Contains(t, out[0], "Agent · safety · test-model")
-	assert.NotContains(t, out[0], "read-only")
+	assert.Contains(t, out[0], "Agent · test-model", "the mode is named by the input, not here")
+	assert.Contains(t, out[len(out)-3], " safety ─")
 
 	info := testInfo()
 	info.Model = "[red]evil[-]"
@@ -621,7 +621,7 @@ func TestPanelTitle(t *testing.T) {
 	out = e.screen(80, 10)
 	assert.Contains(t, out[0], "[red]evil[-]", "a model name is not markup")
 	assert.Contains(t, out[0], "trusted: prod-use1")
-	assert.Contains(t, out[0], "read-only")
+	assert.Contains(t, out[len(out)-3], " read-only ─", "no mode can write")
 }
 
 func TestPanelTitleShowsBusy(t *testing.T) {
@@ -675,6 +675,7 @@ func TestPanelUsageFitsTheRoom(t *testing.T) {
 	assert.Empty(t, e.p.usageText(3))
 	e.p.usage = agent.Usage{}
 	assert.Equal(t, "3 tools", e.p.usageText(60))
+	assert.Empty(t, e.p.usageText(5), "the count too gives way")
 	e.p.tools = 1
 	assert.Equal(t, "1 tool", e.p.usageText(60))
 	e.p.tools = 0

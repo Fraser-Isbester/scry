@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/derailed/tcell/v2"
@@ -62,32 +61,47 @@ func (m *modeEnv) lastFlash() string {
 	return ff[len(ff)-1]
 }
 
-func (m *modeEnv) title() string {
-	m.app.agentPanel.info = m.app.agentPanel.conv.Info()
+// status is the line above the input, as drawn w columns wide.
+func (m *modeEnv) status(w int) string {
+	p := m.app.agentPanel
+	p.info = p.conv.Info()
+	ll := drawLines(m.t, p, w, 12)
+	require.GreaterOrEqual(m.t, len(ll), 4)
 
-	return m.app.agentPanel.title()
+	return ll[len(ll)-3]
 }
 
 func TestShiftTabCyclesTheModes(t *testing.T) {
 	m := newModeEnv(t)
 	m.ctrlX()
 	assert.Equal(t, []string{"safety"}, m.modes(), "the mode at startup")
-	assert.Contains(t, m.title(), "safety")
+	assert.Contains(t, m.status(80), " safety ──")
 
 	m.panelKey(tcell.KeyBacktab)
 	assert.Equal(t, []string{"auto"}, m.modes())
-	assert.Contains(t, m.title(), "auto")
+	assert.Contains(t, m.status(80), " auto ──")
 	assert.Contains(t, m.lastFlash(), "gatekeeper")
 
 	m.panelKey(tcell.KeyBacktab)
-	assert.Equal(t, []string{"skip"}, m.modes())
-	assert.Contains(t, m.title(), "skip permissions")
-	assert.Contains(t, m.title(), m.app.Styles.Frame().Status.ErrorColor.String(), "it looks like a warning")
+	assert.Equal(t, []string{"danger"}, m.modes())
+	assert.Contains(t, m.status(80), " danger ──")
+	_, st := m.app.agentPanel.modeTag()
+	fg, _, attr := st.Decompose()
+	assert.Equal(t, m.app.Styles.Frame().Status.ErrorColor.Color(), fg, "it looks like a warning")
+	assert.NotZero(t, attr&tcell.AttrBold)
 	assert.Contains(t, m.lastFlash(), "deletes included")
-	assert.Less(t, strings.Index(m.title(), "skip permissions"), strings.Index(m.title(), "test-model"), "a narrow panel cuts the model first")
+	assert.Contains(t, m.status(16), "danger", "a narrow panel keeps the mode")
+	assert.NotContains(t, m.app.agentPanel.title(), "danger", "named once, by the input")
 
 	m.panelKey(tcell.KeyBacktab)
 	assert.Equal(t, []string{"safety"}, m.modes())
+}
+
+func TestTheOldNameOfDangerModeStillWorks(t *testing.T) {
+	m := newModeEnv(t)
+	m.ctrlX()
+	assert.True(t, m.app.agentSlashCmd("/mode skip"))
+	assert.Equal(t, []string{"danger"}, m.modes())
 }
 
 func TestModeCommands(t *testing.T) {
@@ -102,10 +116,10 @@ func TestModeCommands(t *testing.T) {
 	}{
 		{slash("/mode auto"), "auto", "auto"},
 		{slash("/mode"), "auto", "mode is auto"},
-		{colon("agent mode skip"), "skip", "skip"},
-		{colon("agent mode"), "skip", "mode is skip"},
-		{slash("/mode yolo"), "skip", "usage: /mode"},
-		{colon("agent mode yolo"), "skip", "usage: "},
+		{colon("agent mode danger"), "danger", "danger"},
+		{colon("agent mode"), "danger", "mode is danger"},
+		{slash("/mode yolo"), "danger", "usage: /mode"},
+		{colon("agent mode yolo"), "danger", "usage: "},
 		{slash("/auto"), "auto", ""},
 		{slash("/auto"), "safety", ""},
 		{colon("agent auto on"), "auto", ""},
@@ -125,10 +139,10 @@ func TestAModeHoldsForEverySession(t *testing.T) {
 	m.panelKey(tcell.KeyBacktab)
 	m.panelKey(tcell.KeyBacktab)
 	m.app.agentSlashCmd("/new")
-	assert.Equal(t, []string{"skip", "skip"}, m.modes(), "kept for the next conversation")
+	assert.Equal(t, []string{"danger", "danger"}, m.modes(), "kept for the next conversation")
 
 	m.panelKey(tcell.KeyBacktab)
-	assert.Equal(t, []string{"safety", "safety"}, m.modes(), "no hidden session is left in skip")
+	assert.Equal(t, []string{"safety", "safety"}, m.modes(), "no hidden session is left in danger")
 }
 
 func TestModesNeedWrites(t *testing.T) {
