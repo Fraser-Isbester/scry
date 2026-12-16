@@ -96,7 +96,7 @@ func memberName(name string, known []string, cur config.FleetSelection) (string,
 	return "", fmt.Errorf("unknown context %q", name)
 }
 
-func (a *App) planAdjust(cur config.FleetSelection, known []string, s *cmd.ContextSelector) (*fleetChange, error) {
+func (*App) planAdjust(cur config.FleetSelection, known []string, s *cmd.ContextSelector) (*fleetChange, error) {
 	resolve := func(names []string) ([]string, error) {
 		out := make([]string, 0, len(names))
 		for _, n := range names {

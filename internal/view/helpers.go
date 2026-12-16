@@ -155,7 +155,7 @@ func showReplicasets(app *App, path string, labelSel labels.Selector, fieldSel s
 
 // podsViewFor returns the pods that hang off a resource. The view is pinned to
 // the cluster of the resource and carries its plain path.
-func podsViewFor(app *App, path string, labelSel labels.Selector, fieldSel string) ResourceViewer {
+func podsViewFor(path string, labelSel labels.Selector, fieldSel string) ResourceViewer {
 	cluster, plain := clusterOf(path)
 	v := NewPod(client.PodGVR)
 	v.SetContextFn(pinned(cluster, podCtx(plain, fieldSel)))
@@ -165,7 +165,7 @@ func podsViewFor(app *App, path string, labelSel labels.Selector, fieldSel strin
 }
 
 func showPods(app *App, path string, labelSel labels.Selector, fieldSel string) {
-	v := podsViewFor(app, path, labelSel, fieldSel)
+	v := podsViewFor(path, labelSel, fieldSel)
 
 	ownNamespaceOf(v, path)
 	if err := app.inject(v, false); err != nil {

@@ -520,7 +520,7 @@ func TestDrillDownIsPinned(t *testing.T) {
 	e := newRouteEnv(t)
 	sel := labels.SelectorFromSet(map[string]string{"app": "api"})
 
-	v := podsViewFor(e.app, pathOf(cB, "default/api"), sel, "")
+	v := podsViewFor(pathOf(cB, "default/api"), sel, "")
 	require.NoError(t, v.Init(e.ctx()))
 	v.Start()
 	defer v.Stop()
