@@ -82,10 +82,8 @@ func (g *guarded) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
 
 func (g *guarded) newChange(ctx context.Context, c agent.ToolCall) *change {
 	r := g.r
-	rec := &Record{
-		At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: g.server + "_" + c.Name, Verb: c.Name, Object: g.server,
-		Mutating: g.mutating(c.Name), Decision: DecisionNA, ArgsDigest: digest(c.Args),
-	}
+	rec := r.baseRecord(r.o.Now(), g.server+"_"+c.Name, c.Args)
+	rec.Verb, rec.Object, rec.Mutating = c.Name, g.server, g.mutating(c.Name)
 
 	mode, since := r.asked()
 
@@ -157,6 +155,16 @@ func argsText(raw json.RawMessage) (string, bool) {
 	return scrubbed, redacted
 }
 
+// redactArgString replaces a string that holds a Secret manifest, a kubeconfig
+// or a private key, and says whether it did.
+func redactArgString(s string) (string, bool) {
+	if holdsSecretManifest(s) {
+		return "<redacted: Secret manifest>", true
+	}
+
+	return redactCredentialString(s)
+}
+
 func redactExternalArgs(v any) bool {
 	switch t := v.(type) {
 	case map[string]any:
@@ -168,15 +176,8 @@ func redactExternalArgs(v any) bool {
 		}
 		for k, e := range t {
 			if s, ok := e.(string); ok {
-				switch {
-				case holdsSecretManifest(s):
-					t[k] = "<redacted: Secret manifest>"
-					redacted = true
-				case looksLikeKubeconfig(s):
-					t[k] = fmt.Sprintf(redactedKubecfg, len(s))
-					redacted = true
-				case privateKey.MatchString(s):
-					t[k] = privateKey.ReplaceAllString(s, "<redacted: private key>")
+				if r, ok := redactArgString(s); ok {
+					t[k] = r
 					redacted = true
 				}
 				continue
@@ -191,15 +192,8 @@ func redactExternalArgs(v any) bool {
 		redacted := false
 		for i, e := range t {
 			if s, ok := e.(string); ok {
-				switch {
-				case holdsSecretManifest(s):
-					t[i] = "<redacted: Secret manifest>"
-					redacted = true
-				case looksLikeKubeconfig(s):
-					t[i] = fmt.Sprintf(redactedKubecfg, len(s))
-					redacted = true
-				case privateKey.MatchString(s):
-					t[i] = privateKey.ReplaceAllString(s, "<redacted: private key>")
+				if r, ok := redactArgString(s); ok {
+					t[i] = r
 					redacted = true
 				}
 				continue

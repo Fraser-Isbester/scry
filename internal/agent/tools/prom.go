@@ -5,12 +5,9 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/client"
@@ -80,35 +77,11 @@ func readPromQuery(cc *callCtx) (*output, error) {
 		}
 	}
 
-	limit := cc.a.Limit
-	if limit <= 0 {
-		limit = defaultPromLimit
-	}
-	if limit > maxLimit {
-		limit = maxLimit
-	}
+	limit := min(limitOr(cc.a.Limit, defaultPromLimit), maxLimit)
 
-	results := make([]promClusterResult, len(sessions))
-	var wg sync.WaitGroup
-	for i, s := range sessions {
-		wg.Add(1)
-		go func(idx int, sess *fleet.Session) {
-			defer wg.Done()
-			results[idx] = cc.r.queryClusterProm(cc.ctx, sess, q, isRange, start, end, step, limit)
-		}(i, s)
-	}
-	wg.Wait()
-
-	slices.SortFunc(results, func(a, b promClusterResult) int { return strings.Compare(a.Cluster, b.Cluster) })
-
-	raw, err := json.MarshalIndent(results, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return &output{
-		text: string(raw),
-		note: fmt.Sprintf("%d cluster(s)", len(results)),
-	}, nil
+	return fanOut(sessions, func(r promClusterResult) string { return r.Cluster }, func(sess *fleet.Session) promClusterResult {
+		return cc.r.queryClusterProm(cc.ctx, sess, q, isRange, start, end, step, limit)
+	})
 }
 
 func (r *Registry) queryClusterProm(
@@ -121,8 +94,8 @@ func (r *Registry) queryClusterProm(
 	limit int,
 ) promClusterResult {
 	res := promClusterResult{Cluster: sess.Context()}
-	if sess.Health() == fleet.Offline || sess.Health() == fleet.Connecting {
-		res.Error = fmt.Sprintf("cluster is %s: %s", sess.Health(), reason(sess))
+	if msg := unavailable(sess); msg != "" {
+		res.Error = msg
 		return res
 	}
 
@@ -245,48 +218,6 @@ func parsePromTime(raw string, ref, now time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("expected RFC3339 timestamp or duration, got %q", raw)
 }
 
-func (r *Registry) resolveTargetSessions(single string, list []string, defaultAll bool) ([]*fleet.Session, error) {
-	if r.o.Fleet == nil {
-		return nil, errors.New("no clusters in this session")
-	}
-	if single != "" && len(list) > 0 {
-		return nil, errors.New("pass either cluster or clusters, not both")
-	}
-	if single != "" {
-		sess, err := r.sessionOf(single)
-		if err != nil {
-			return nil, err
-		}
-		return []*fleet.Session{sess}, nil
-	}
-	if len(list) == 0 {
-		if !defaultAll {
-			return nil, fmt.Errorf("cluster or clusters is required; known: %s", r.known())
-		}
-		return r.o.Fleet.Sessions(), nil
-	}
-	if len(list) == 1 && list[0] == "*" {
-		return r.o.Fleet.Sessions(), nil
-	}
-	out := make([]*fleet.Session, 0, len(list))
-	seen := make(map[string]bool, len(list))
-	for _, name := range list {
-		if name == "*" {
-			return r.o.Fleet.Sessions(), nil
-		}
-		if seen[name] {
-			continue
-		}
-		sess, err := r.sessionOf(name)
-		if err != nil {
-			return nil, err
-		}
-		seen[name] = true
-		out = append(out, sess)
-	}
-	return out, nil
-}
-
 type fleetMetricSummary struct {
 	Cluster       string `json:"cluster"`
 	Health        string `json:"health"`
@@ -303,27 +234,9 @@ func readFleetMetrics(cc *callCtx) (*output, error) {
 		return nil, err
 	}
 
-	summaries := make([]fleetMetricSummary, len(sessions))
-	var wg sync.WaitGroup
-	for i, s := range sessions {
-		wg.Add(1)
-		go func(idx int, sess *fleet.Session) {
-			defer wg.Done()
-			summaries[idx] = cc.r.summarizeClusterMetrics(cc.ctx, sess)
-		}(i, s)
-	}
-	wg.Wait()
-
-	slices.SortFunc(summaries, func(a, b fleetMetricSummary) int { return strings.Compare(a.Cluster, b.Cluster) })
-
-	raw, err := json.MarshalIndent(summaries, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return &output{
-		text: string(raw),
-		note: fmt.Sprintf("%d cluster(s)", len(summaries)),
-	}, nil
+	return fanOut(sessions, func(s fleetMetricSummary) string { return s.Cluster }, func(sess *fleet.Session) fleetMetricSummary {
+		return cc.r.summarizeClusterMetrics(cc.ctx, sess)
+	})
 }
 
 func (r *Registry) summarizeClusterMetrics(ctx context.Context, sess *fleet.Session) fleetMetricSummary {
@@ -349,12 +262,7 @@ func (r *Registry) summarizeClusterMetrics(ctx context.Context, sess *fleet.Sess
 		}
 		sum.MetricsSource = "prom"
 		if vec, _, err := pc.Instant(qctx, "up", time.Time{}); err == nil {
-			up, total := 0, len(vec)
-			for _, s := range vec {
-				if s.Value > 0 {
-					up++
-				}
-			}
+			up, total := countUp(vec)
 			sum.TargetsUp = &up
 			sum.TargetsTotal = &total
 		} else {
@@ -382,12 +290,7 @@ func (r *Registry) summarizeClusterMetrics(ctx context.Context, sess *fleet.Sess
 	}
 	switch {
 	case err == nil:
-		up, total := 0, len(vec)
-		for _, s := range vec {
-			if s.Value > 0 {
-				up++
-			}
-		}
+		up, total := countUp(vec)
 		sum.TargetsUp = &up
 		sum.TargetsTotal = &total
 	case errors.Is(err, client.ErrNoQuerySource):
@@ -397,6 +300,17 @@ func (r *Registry) summarizeClusterMetrics(ctx context.Context, sess *fleet.Sess
 	}
 
 	return sum
+}
+
+// countUp tells how many targets of an "up" vector are up, and how many there are.
+func countUp(vec prom.Vector) (up, total int) {
+	for _, s := range vec {
+		if s.Value > 0 {
+			up++
+		}
+	}
+
+	return up, len(vec)
 }
 
 // promScope is the label matchers that tell the series of a cluster from those
