@@ -186,6 +186,8 @@
             "logoless": {"type": "boolean"},
             "crumbsless": {"type": "boolean"},
             "splashless": {"type": "boolean"},
+            "oneLine": {"type": "boolean"},
+            "animations": {"type": "boolean"},
             "noIcons": {"type": "boolean"},
             "reactive": {"type": "boolean"},
             "skin": {"type": "string"},

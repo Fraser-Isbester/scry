@@ -1,11 +1,11 @@
- BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
+ ad-hoc [RW] · ns shop                                                                                                                                                                            BOSUN
+ 3/3 reachable                                                                                                                                                  nodes ──────────── 0/6 ready  ⇣ ~in
+ <enter> services  <d> diff  <t> toggle flagged only  <w> warp to namespace  <ctrl-y> ask agent  <ctrl-e> more                                                                              agent: idle
 ┌───────────────────────────────────────────────────────────────────────────────────────── traffic(shop)[2/3] ─────────────────────────────────────────────────────────────────────────────────────────┐
 │ NAME          CLUSTERS                    ENDPOINTS           FAILOVER                       FLAGS↓                                    VS         LOCALITIES                                         │
 │ db            alpha|-    |-               1/1|  -|  -         none                           single-cluster                            0          us-east-1/a|-          |-                          │
 │ web           alpha|bravo|charlie         3/3|2/3|0/1         locality|locality|none         no-endpoints,no-outlier,dr-drift          0          us-east-1/a|eu-west-1/b|-                          │
 │ cache         alpha|bravo|charlie         2/2|2/2|2/2         none                                                                     0          us-east-1/a|eu-west-1/b|ap-southeast-2/c           │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │

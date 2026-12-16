@@ -11,6 +11,8 @@ bosun:
     logoless: false
     crumbsless: false
     splashless: false
+    oneLine: false
+    animations: true
     noIcons: false
     invert: false
   skipLatestRevCheck: yes

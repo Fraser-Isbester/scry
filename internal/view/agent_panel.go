@@ -46,6 +46,7 @@ type agentHost struct {
 	queue      func(f func()) // runs f on the UI goroutine, then redraws
 	leave      func()         // Esc: give the keyboard back to the views
 	hints      func()         // the hints of the panel changed
+	finished   func()         // a turn ended on its own: the answer is in
 	preset     func()         // Ctrl-O
 	auditPath  string
 	problem    string            // why there is no conversation
@@ -219,6 +220,8 @@ func (p *agentPanel) apply(ev *agent.Event) {
 		p.setBusy(false)
 		if ev.Stop == agent.StopCanceled {
 			p.host.flash(model.FlashInfo, "agent: stopped")
+		} else if p.host.finished != nil && len(p.queuedPrompts) == 0 {
+			p.host.finished()
 		} else if len(p.queuedPrompts) > 0 {
 			next := p.queuedPrompts[0]
 			p.queuedPrompts = p.queuedPrompts[1:]

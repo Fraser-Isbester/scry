@@ -1,4 +1,6 @@
- BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
+ ad-hoc [RW] · ns default                                                                                                                                                                         BOSUN
+ 3/3 reachable                                                                                                                                                  nodes ──────────── 0/6 ready  ⇣ ~in
+ <enter> workloads  <d> diff  <t> toggle drifted only  <w> warp to namespace  <ctrl-y> ask agent  <ctrl-e> more                                                                             agent: idle
 ┌──────────────────────────────────────────────────────────────────────────────────────── drift(default)[5/6] ─────────────────────────────────────────────────────────────────────────────────────────┐
 │ KIND                      NAME                         CLUSTERS               IMAGES                     REPLICAS                READY                 REV                  DRIFT↓                   │
 │ Deployment                web-charlie-1                1/3                    same                       -|-|1                   -|-|1                 same                 missing                  │
@@ -7,8 +9,6 @@
 │ Deployment                only-alpha                   1/3                    same                       1|-|-                   1|-|-                 same                 missing                  │
 │ Deployment                api                          3/3                    2 variants                 1|1|1                   1|1|1                 same                 image                    │
 │ Deployment                same                         3/3                    same                       1|1|1                   1|1|1                 same                                          │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │

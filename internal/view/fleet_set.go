@@ -517,12 +517,20 @@ func (a *App) fleetView() *model.FleetView {
 			if conn := s.Conn(); conn != nil {
 				ref.Metrics = func() client.MetricsStatus { return client.DialMetrics(conn).Status() }
 			}
-			if f := s.Factory(); f != nil && s.Conn() != nil && s.Conn().HasMetrics() {
-				ref.Load = func(ctx context.Context) (client.ClusterMetrics, error) {
-					var mx client.ClusterMetrics
-					err := model.NewCluster(f).Metrics(ctx, &mx)
+			if f := s.Factory(); f != nil && s.Conn() != nil {
+				// One model for both: the nodes it counts are the ones the
+				// usage is measured over, listed once.
+				cl := model.NewCluster(f)
+				// Nodes are counted whether or not there is a source of usage.
+				ref.Nodes = cl.Nodes
+				ref.Changes = f.Changes
+				if s.Conn().HasMetrics() {
+					ref.Load = func(ctx context.Context) (client.ClusterMetrics, error) {
+						var mx client.ClusterMetrics
+						err := cl.Metrics(ctx, &mx)
 
-					return mx, err
+						return mx, err
+					}
 				}
 			}
 		} else if _, ok := a.fleet.Skipped()[n]; ok {

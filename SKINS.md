@@ -1,6 +1,6 @@
 # Bosun Skins
 
-Bosun ships with a built-in dark-navy default skin ([`skins/bosun.yaml`](skins/bosun.yaml)), grounded in the design tokens defined in [`assets/design/DESIGN.md`](assets/design/DESIGN.md).
+Bosun ships with a built-in charcoal default skin ([`skins/bosun.yaml`](skins/bosun.yaml)), grounded in the design tokens defined in [`assets/design/DESIGN.md`](assets/design/DESIGN.md).
 
 ## Using a skin
 
@@ -21,14 +21,22 @@ Every skin file uses `bosun:` as its root key. See [`skins/bosun.yaml`](skins/bo
 
 | Role | Name | Hex | Usage |
 | :--- | :--- | :--- | :--- |
-| Background | Deep Navy | `#0B2034` | Primary canvas background |
-| Surface | Navy Surface | `#102A43` | Table headers, Bridge Bar, dialogs, crumbs |
-| Accent | Ocean Teal | `#176078` | Inactive borders, secondary accents |
-| Highlight / Info | Electric Cyan | `#34C8DA` | Active borders, healthy states, YAML keys, telemetry |
-| Text Primary | Ice White | `#F0F4F8` | Primary readable text |
-| Text Muted | Slate Steel | `#829AB1` | Metadata, timestamps, completed states, hints |
-| Attention | Golden Yellow | `#FFC21A` | Active focus, active sort, warnings, pending states |
-| Alert | Burnt Orange | `#E25817` | Errors, marks, destructive actions |
+| Background | Ink | `#141414` | Canvas, table and header background |
+| Surface | Surface | `#262626` | Active crumb, dialogs |
+| Selection | Selection | `#2e2e2e` | Cursor row, chart and xray cursor |
+| Border | Border | `#444444` | Pane borders |
+| Graphic | Graphic | `#585858` | Chart and xray lines |
+| Text Primary | Text | `#e6e6e6` | Primary readable text |
+| Text Muted | Muted | `#a8a8a8` | Headers, metadata, hints; `#717171` for the faintest |
+| Info / Mark | Steel | `#7aa2cc` | Titles, the current context, YAML keys, marked rows |
+| Good | Sage | `#72b58e` | Healthy, added and new |
+| Attention | Golden Yellow | `#FFC21A` | Active sort, filters, warnings, pending states |
+| Alert | Burnt Orange | `#E25817` | Broken and destructive only: errors and kills |
+
+A marked row keeps its status colour. It gets a `▌` in the mark colour at its
+left edge and a background tinted from the mark colour and the table
+background, so any skin gets a tint that suits it. Set `markColor` under
+`views.table` to change it.
 
 ## Gallery
 
@@ -80,7 +88,7 @@ Every skin file uses `bosun:` as its root key. See [`skins/bosun.yaml`](skins/bo
 
 ## bosun
 
-[`bosun.yaml`](skins/bosun.yaml) — Built-in default dark-navy skin. See [`assets/design/DESIGN.md`](assets/design/DESIGN.md) for the full design system.
+[`bosun.yaml`](skins/bosun.yaml) — Built-in default charcoal skin. See [`assets/design/DESIGN.md`](assets/design/DESIGN.md) for the full design system.
 
 ## 911
 

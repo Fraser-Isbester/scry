@@ -65,6 +65,8 @@ type agentSplit struct {
 	panelFocus bool
 	// moved is called when a click hands the focus from one side to the other.
 	moved func(toPanel bool)
+	// focusColor is read on every draw, so a skin change shows at once.
+	focusColor func() tcell.Color
 }
 
 func newAgentSplit(content, panel tview.Primitive) *agentSplit {
@@ -109,6 +111,57 @@ func (s *agentSplit) Draw(screen tcell.Screen) {
 		s.content.Draw(screen)
 		s.panel.SetRect(x+w-pw, y, pw, h)
 		s.panel.Draw(screen)
+		switch {
+		case s.panel.HasFocus():
+			s.markFocused(screen, x+w-pw, y, pw, h)
+		case s.content.HasFocus():
+			s.markFocused(screen, x, y, w-pw, h)
+		}
+	}
+}
+
+// doubled maps the light box runes the TUI library draws to double-line ones.
+// The library defines focused borders but never draws them.
+var doubled = map[rune]rune{
+	'─': '═', '│': '║', '┌': '╔', '┐': '╗', '└': '╚', '┘': '╝',
+	'├': '╠', '┤': '╣', '┬': '╦', '┴': '╩', '┼': '╬',
+}
+
+// markFocused restyles the outer edge of the side that has the keyboard.
+// Only the light line runes of a bordered box change, so titles and a view
+// without a border are left alone, whatever line runes its content draws.
+func (s *agentSplit) markFocused(screen tcell.Screen, x, y, w, h int) {
+	if w < 2 || h < 2 {
+		return
+	}
+	// A border is a box with its four corners. Content that merely draws a
+	// line rune at an edge, a table or a code block, is not one.
+	for _, c := range [...]struct {
+		x, y int
+		r    rune
+	}{{x, y, '┌'}, {x + w - 1, y, '┐'}, {x, y + h - 1, '└'}, {x + w - 1, y + h - 1, '┘'}} {
+		if r, _, _, _ := screen.GetContent(c.x, c.y); r != c.r {
+			return
+		}
+	}
+	restyle := func(cx, cy int) {
+		r, comb, st, _ := screen.GetContent(cx, cy)
+		d, ok := doubled[r]
+		if !ok {
+			return
+		}
+		if s.focusColor != nil {
+			st = st.Foreground(s.focusColor())
+		}
+		screen.SetContent(cx, cy, d, comb, st)
+	}
+	for i := range w {
+		restyle(x+i, y)
+		restyle(x+i, y+h-1)
+	}
+	for j := 1; j < h-1; j++ {
+		restyle(x, y+j)
+		restyle(x+w-1, y+j)
 	}
 }
 

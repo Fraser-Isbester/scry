@@ -1,16 +1,16 @@
- BOSUN · ad-hoc (3/3) · cpu 0%  mem 0% (2/3) · ~ver   · ? help  ^e deck
+ ad-hoc [RW] · ns default                cpu     0%   mem   0% (2/3)
+ 3/3 reachable                           nodes 0/3 ready  ⇣ ~in
+ <shift-g> group by node  <ctrl-y> ask agent  <ctrl-e> more         agent: idle
 ┌─── gpu(all)[8 · alloc 6/8 · util 60% · idle 1 · 1 zombie · no metrics: 1] ───┐
 │ NODE    GPU SM%↓ DRAM%       HBM WORKLOADS           FAULTS  CLUSTER    AGE  │
-│ gpu-a1    0 ~96%   n/a  37.1/40G ml/train-alpha              alpha      ~age │
-│ gpu-a1    1 ~88%   n/a  35.2/40G ml/train-alpha              alpha      ~age │
-│ gpu-b1    1 ~55%   n/a 8.8/22.5G free                        bravo      ~age │
-│ gpu-b1    0  ~2%   n/a 0.1/22.6G vision/infer-bravo  ZOMBIE  bravo      ~age │
+│ gpu-a1    0 ~96%   n/a  37.1/40G ml/train-alpha              alpha       ~age │
+│ gpu-a1    1 ~88%   n/a  35.2/40G ml/train-alpha              alpha       ~age │
+│ gpu-b1    1 ~55%   n/a 8.8/22.5G free                        bravo       ~age │
+│ gpu-b1    0  ~2%   n/a 0.1/22.6G vision/infer-bravo  ZOMBIE  bravo       ~age │
 │ gpu-c1    -  n/a   n/a       n/a free                        charlie    n/a  │
 │ gpu-c1    -  n/a   n/a       n/a batch/job-charlie           charlie    n/a  │
 │ gpu-c1    -  n/a   n/a       n/a batch/job-charlie           charlie    n/a  │
 │ gpu-c1    -  n/a   n/a       n/a batch/job-charlie           charlie    n/a  │
-│                                                                              │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

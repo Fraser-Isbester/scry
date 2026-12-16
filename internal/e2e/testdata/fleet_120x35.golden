@@ -1,4 +1,6 @@
- BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
+ ad-hoc [RW] · ns default                                                                                         BOSUN
+ 3/3 reachable  ⇣ ~in
+ <l> logs  <s> shell  <d> describe  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                   agent: idle
 ┌──────────────────────────────────────────── pods(default)[9] live · 3/3 ─────────────────────────────────────────────┐
 │ NAME↑              PF     READY     STATUS             RESTARTS IP             NODE         CLUSTER       AGE        │
 │ web-alpha-1        ●      1/1       Running                   0 10.0.0.1       node-1       alpha         ~age       │
@@ -10,8 +12,6 @@
 │ web-charlie-1      ●      1/1       Running                   0 10.0.0.1       node-1       charlie       ~age       │
 │ web-charlie-2      ●      1/1       Running                   0 10.0.0.1       node-1       charlie       ~age       │
 │ web-charlie-3      ●      1/1       Running                   0 10.0.0.1       node-1       charlie       ~age       │
-│                                                                                                                      │
-│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

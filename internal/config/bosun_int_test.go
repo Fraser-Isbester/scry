@@ -4,6 +4,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -178,7 +180,47 @@ func Test_bosunExplicitFlagOverrides(t *testing.T) {
 	// Explicitly setting --headless=true and --splashless=true overrides config.
 	f.HeadlessSet = true
 	f.SplashlessSet = true
+	*f.Splashless = true
 	b.Override(f)
 	assert.True(t, b.IsHeadless())
+	assert.True(t, b.IsSplashless())
+}
+
+func Test_bosunUIDefaultsAndOmittedKeys(t *testing.T) {
+	// Splash on and animations on for a new config.
+	nb := NewBosun(nil, nil)
+	assert.False(t, nb.IsSplashless())
+	assert.False(t, nb.IsOneLine())
+	assert.True(t, nb.HasAnimations())
+
+	uu := map[string]struct {
+		yaml                   string
+		splashless, one, anims bool
+	}{
+		"omitted":      {yaml: "bosun:\n  ui:\n    headless: true\n", anims: true},
+		"no-ui":        {yaml: "bosun:\n  refreshRate: 2\n", anims: true},
+		"saved":        {yaml: "bosun:\n  ui:\n    splashless: true\n    oneLine: true\n    animations: false\n", splashless: true, one: true},
+		"anims-on":     {yaml: "bosun:\n  ui:\n    animations: true\n", anims: true},
+		"explicit-off": {yaml: "bosun:\n  ui:\n    splashless: false\n" + "    animations: false\n"},
+	}
+	for name, u := range uu {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "bosun.yaml")
+			require.NoError(t, os.WriteFile(path, []byte(u.yaml), 0o600))
+			cfg := NewConfig(nil)
+			require.NoError(t, cfg.Load(path, true))
+			assert.Equal(t, u.splashless, cfg.Bosun.IsSplashless())
+			assert.Equal(t, u.one, cfg.Bosun.IsOneLine())
+			assert.Equal(t, u.anims, cfg.Bosun.HasAnimations())
+		})
+	}
+}
+
+func Test_bosunSplashlessFlagWins(t *testing.T) {
+	b := NewBosun(nil, nil)
+	f := NewFlags()
+	*f.Splashless = true
+	f.SplashlessSet = true
+	b.Override(f)
 	assert.True(t, b.IsSplashless())
 }

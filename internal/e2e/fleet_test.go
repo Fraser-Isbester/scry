@@ -51,7 +51,7 @@ func startFleet(t *testing.T, opts e2e.Options) *e2e.Harness { //nolint:gocritic
 
 // allReady waits for the header to count all the clusters ready.
 func allReady(h *e2e.Harness, timeout ...time.Duration) {
-	re := regexp.MustCompile(fmt.Sprintf(`\(%d/%d(?: ready)?\)`, fleetSize, fleetSize))
+	re := regexp.MustCompile(fmt.Sprintf(`\(%d/%d ready\)|\b%[1]d/%[2]d reachable`, fleetSize, fleetSize))
 	h.WaitFor(re, append(timeout, time.Minute)[0])
 }
 
@@ -127,14 +127,14 @@ func TestClusterOutage(t *testing.T) {
 	bravo := h.Cluster("bravo")
 
 	bravo.SetReachable(false)
-	h.WaitFor("(2/3)", time.Minute)
+	h.WaitFor("2/3 reachable", time.Minute)
 	// The title names how many are down and how.
 	s := h.WaitFor(regexp.MustCompile(`2/3 · 1 (?:stale|offline)`), time.Minute)
 	assert.Contains(t, s, "web-alpha-1", "the healthy clusters keep their rows")
 	assert.Contains(t, s, "web-charlie-3")
 
 	bravo.SetReachable(true)
-	h.WaitFor("(3/3)", time.Minute)
+	h.WaitFor("3/3 reachable", time.Minute)
 	h.WaitFor("live · 3/3")
 	h.WaitFor("web-bravo-1")
 }
@@ -197,7 +197,7 @@ func TestPluginOnRows(t *testing.T) {
 	h.WaitFor("web-charlie-3")
 	filterTo(h, "web-charlie-1", 1)
 	h.Cluster("charlie").SetReachable(false)
-	h.WaitFor("(2/3)", time.Minute)
+	h.WaitFor("2/3 reachable", time.Minute)
 	h.WaitFor("web-charlie-1")
 	h.Press("Shift-T")
 	h.WaitFlash("plugin refused", "charlie", "is unreachable")

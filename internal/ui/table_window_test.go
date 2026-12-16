@@ -70,7 +70,9 @@ func winHeader() model1.Header {
 func winRow(i int, rnd *rand.Rand) model1.Row {
 	ns := fmt.Sprintf("ns-%d", i%3)
 	name := fmt.Sprintf("app-%04d", i)
-	age := time.Now().Add(-time.Duration(rnd.Intn(100000)+1) * time.Second)
+	// Whole minutes and a few seconds, over ten minutes: an age is told in
+	// minutes then, and does not tick over between two tables being compared.
+	age := time.Now().Add(-time.Duration(rnd.Intn(1600)+11)*time.Minute - 5*time.Second)
 	if rnd.Intn(40) == 0 {
 		age = time.Time{}
 	}

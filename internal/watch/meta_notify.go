@@ -124,6 +124,7 @@ func (f *Factory) acquireMeta(ns string, gvr *client.GVR) (w *metaWatch, release
 			f.metas = make(map[string]*metaWatch)
 		}
 		f.metas[key] = w
+		f.countChanges("meta:"+key, w.inf)
 		go w.inf.Run(w.stop)
 	}
 	w.refs++
@@ -138,6 +139,9 @@ func (f *Factory) acquireMeta(ns string, gvr *client.GVR) (w *metaWatch, release
 		if w.refs == 0 {
 			close(w.stop)
 			delete(f.metas, key)
+			f.cmx.Lock()
+			delete(f.counted, "meta:"+key)
+			f.cmx.Unlock()
 		}
 	}, nil
 }

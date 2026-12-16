@@ -27,7 +27,7 @@ func TestSingleClusterLook(t *testing.T) {
 	h.Golden("single_200x50")
 }
 
-// A fleet adds the CLUSTER column, the fleet Bridge Bar indicator and the title tally.
+// A fleet adds the CLUSTER column, the count of reachable clusters and the title tally.
 func TestFleetLook(t *testing.T) {
 	t.Parallel()
 
@@ -41,13 +41,13 @@ func TestFleetLook(t *testing.T) {
 				Cols: sz.cols, Rows: sz.rows, Seed: seedWorkloads,
 			})
 
-			h.WaitFor("(3/3)", 10*time.Second)
+			h.WaitFor("3/3 reachable", 10*time.Second)
 			h.WaitFor("web-charlie-3")
 			// The clusters fill the table in as they answer.
 			s := h.WaitFor("live · 3/3")
 			assert.Contains(t, s, "BOSUN")
 			assert.Contains(t, s, "CLUSTER")
-			assert.Contains(t, s, "ad-hoc (3/3)")
+			assert.Contains(t, s, "ad-hoc [RW]")
 			h.Golden(sz.name)
 		})
 	}

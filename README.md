@@ -10,7 +10,26 @@
 
 Bosun is a terminal UI for operating Kubernetes clusters and fleets from a single keyboard-first deck. Connect to one cluster or merge an entire fleet into one table—every action routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that reads what is on screen and modifies clusters only with your explicit approval.
 
-By default, Bosun starts directly into the resource table with no splash screen, a compact 1-row **Bridge Bar** (`Ctrl-E` toggles the expanded deck), and a restrained dark-navy palette ([`skins/bosun.yaml`](skins/bosun.yaml)) where Golden Yellow and Burnt Orange appear only for active focus, warnings, and destructive actions.
+By default, Bosun shows a one-second splash screen (any key skips it; `--splashless` turns it off), then opens the resource table under a three-line header (`Ctrl-E` toggles the full header), in a restrained charcoal palette ([`skins/bosun.yaml`](skins/bosun.yaml)) where Golden Yellow and Burnt Orange appear only for active focus, warnings, and destructive actions.
+
+## The header
+
+Three lines, the same room for 1 cluster or 500:
+
+```
+ prod-east [RW] · ns default                             cpu   ━━━━────────  41%   mem ━━━━━━━─────  63%          BOSUN
+ 118/124 reachable · 4 syncing · 2 offline               nodes ━━━━━━━━━━━─ 2391/2410 ready                 ⇣ 42/s live
+ <l> logs  <s> shell  <d> describe  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                   agent: idle
+```
+
+- **Line 1:** the context or fleet, `[RW]`, `[RO]` or `[MIXED]` (read-only is per context, so a fleet of both kinds is mixed), the namespace, CPU and memory in use, and the name at the right edge.
+- **Line 2:** the clusters by state of connection (`reachable` is live ones only; stale ones are counted on their own and zeros are left out), the nodes that are ready, and the rate of changes coming in from the clusters Bosun already watches. A single cluster shows its state and Kubernetes version instead of counts. The feed reads `quiet` when nothing changes and every cluster is reachable, and `stale` when some are not: silence is never taken for calm. It opens no watches of its own.
+- **Line 3:** about five keys of the view you are in (never a write key in a read-only context), then `ask agent` if there is an agent, and `<ctrl-e> more`; on the right, what the agent does: `idle`, `working` or `needs approval`. While the agent has the keyboard, the line shows its keys. A message such as a connection warning takes the place of the keys for a few seconds.
+- A figure that leaves clusters out says so (`110/124 reporting`). A figure that is not known is not shown, never shown as 0. Unreachable clusters are not in the node count.
+- When there is not enough width, meters become plain numbers first, then the name at the right edge goes, then keys go from the right. `more` stays. The version is only in the full header.
+- `Ctrl-E` switches between these three lines and the full header. `Ctrl-V` opens the Contexts view with the clusters that can't be reached first.
+- **The name flutters** for about 650 ms when something notable happens: a cluster that was up goes offline (orange) or comes back (green), the agent needs approval (yellow) or finishes (green), a change you made works (green) or fails (orange). Random characters run through `BOSUN` and settle back, letter by letter. A burst is one run, the worst event wins, and there is at least four seconds between runs. Nothing runs, and nothing is redrawn, when idle or when the name is not on screen. `ui.animations: false` turns it off.
+- `ui.headless: true` starts with the three lines. `ui.oneLine: true` keeps the old one-line bar as the compact form instead.
 
 ## What it does
 
@@ -132,7 +151,7 @@ bosun --contexts prod-use1,prod-euw1,prod-apse2   # or --fleet <name>, or @a,b /
 - The cluster is a detail of a row, not its first column. A `CLUSTER` column sits just before `AGE` (last if there is no `AGE`), so `NAME` starts the row; a custom `CLUSTER` column in `views.yaml` goes where you put it. Rows sort by name, then cluster.
 - In the grouped view (`shift-g`), one row stands for an object on every cluster that has it. `CLUSTERS` is a narrow, right-aligned count of those clusters, just before `AGE`; it ends in `?` when a cluster could not be read and may have the object. `ctrl-w` adds `CLUSTER-NAMES` and `BY-CLUSTER` (what a column such as `READY` says on each cluster), each capped at 5 entries then `+N`, as in `alpha|bravo|charlie|delta|echo|+95`.
 - A set of clusters is a [fleet](#fleets): named in the config, given on the command line, or picked from the Contexts view.
-- The header shows the fleet, how many of its clusters are ready, and its CPU and MEM as total usage over total capacity.
+- The [header](#the-header) shows the fleet, how many of its clusters can be reached and in which state the others are, its CPU and MEM as total usage over total capacity, and how many nodes are ready.
 - A cluster that is unreachable is reported, not fatal: its rows go stale, then away, and come back with it.
 - A row whose cluster can't be resolved is never acted on through another cluster: the action is refused.
 - Read-only is per context. Port-forwards, node shell, sanitize, ServiceAccount policies and Helm work on the cluster of the row they are run on. `:pf` and `:helm` list every cluster of the fleet; a forward holds its local port for the whole host, so the same port can't be forwarded from two clusters (the message names the holder). A node shell needs the `nodeShell` feature gate of the row's own context.
@@ -217,7 +236,8 @@ bosun uses aliases to navigate most Kubernetes resources. `?` shows the keys of 
 | Save the view to a file                                      | `ctrl-s`                 | In the screen dump directory (`bosun info`)                              |
 | Toggle faults/error display                                  | `ctrl-z`                 |                                                                        |
 | Toggle wide columns                                          | `ctrl-w`                 |                                                                        |
-| Toggle expanded deck (1-row Bridge Bar vs. full header)      | `ctrl-e`                 | Compact Bridge Bar is on by default                                    |
+| Toggle the full header (vs. the three lines, or the one-line bar with `ui.oneLine`) | `ctrl-e` | The three lines are on by default                                      |
+| Contexts, unreachable clusters first                         | `ctrl-v`                 | From any view                                                          |
 | Toggle breadcrumbs                                           | `ctrl-g`                 |                                                                        |
 | Move the selected column left / right                        | `shift-left` / `shift-right` |                                                                    |
 | Sort by the selected column                                  | `shift-o`                |                                                                        |
@@ -337,14 +357,18 @@ bosun:
   ui:
     # Enable mouse support. Default false
     enableMouse: false
-    # Use the compact 1-row Bridge Bar by default (Ctrl-E toggles the expanded deck). Default true
+    # Start with the compact header: three lines, or one with oneLine (Ctrl-E toggles the full header). Default true
     headless: true
     # Set to true to hide the logo in the expanded deck. Default false
     logoless: false
     # Set to true to hide the crumbs. Default false
     crumbsless: false
-    # Start directly into the resource view without a splash screen. Default true. Set to false (or --splashless=false) to show the splash screen on start.
-    splashless: true
+    # Skip the startup splash screen (one second, any key skips it). Default false, so the splash shows. --splashless also turns it off.
+    splashless: false
+    # Keep the single-line header bar as the compact header instead of the three lines. Default false
+    oneLine: false
+    # Short UI animations. A config that omits this has them on. Default true
+    animations: true
     # Toggles icons display as not all terminals support these chars. Default: true
     noIcons: false
     # Toggles reactive UI. This option provides for watching on disk artifacts changes and updating the UI live. Default false.

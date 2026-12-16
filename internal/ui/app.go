@@ -148,12 +148,10 @@ func (a *App) StylesChanged(s *config.Styles) {
 	a.Main.SetBackgroundColor(s.BgColor())
 	if f, ok := a.Main.GetPrimitive("main").(*tview.Flex); ok {
 		f.SetBackgroundColor(s.BgColor())
-		if !a.Config.Bosun.IsHeadless() {
-			if h, ok := f.ItemAt(0).(*tview.Flex); ok {
-				h.SetBackgroundColor(s.BgColor())
-			} else {
-				slog.Warn("Header not found", slogs.Subsys, "styles", slogs.Component, "app")
-			}
+		// The header is whichever of the full one, the three lines or the bar is
+		// up, not what the configuration started with. The last two set their own.
+		if h, ok := f.ItemAt(0).(*tview.Flex); ok {
+			h.SetBackgroundColor(s.BgColor())
 		}
 	} else {
 		slog.Error("Main panel not found", slogs.Subsys, "styles", slogs.Component, "app")

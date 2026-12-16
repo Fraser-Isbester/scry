@@ -1,4 +1,6 @@
- BOSUN · ad-hoc (3/3) · cpu 0%  mem 0% (2/3) · ~ver   · ? help  ^e deck
+ ad-hoc [RW] · ns default                                                        cpu     0%   mem   0% (2/3)
+ 3/3 reachable                                                                   nodes 0/6 ready  ⇣ ~in
+ <enter> pods  <shift-d> drift  <b> bars only  <d> traffic  <ctrl-y> ask agent  <ctrl-e> more               agent: idle
 ┌────────────────────────────── flow(shop/web)[3 clusters · rps · ~age window · every ~age ] ───────────────────────────────┐
 │   CLUSTER   SHARE                                   %       RPS    ERR    P50   P99  TREND                           │
 │ ▶ alpha     ██████████████████████░░░░░░░░░░░░░░  62%     150.0   1.0%   12ms  85ms                       ███        │
@@ -13,8 +15,6 @@
 │        bravo → bravo     87%      80.0                                                                               │
 │        bravo → alpha     20%      30.0  east-west                                                                    │
 │        alpha → bravo     13%      12.0  east-west                                                                    │
-│                                                                                                                      │
-│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

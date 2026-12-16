@@ -17,8 +17,8 @@ const (
 	// the compact 1-row bridge bar.
 	DefaultHeadless = true
 
-	// DefaultSplashless skips the startup splash screen by default.
-	DefaultSplashless = true
+	// DefaultSplashless keeps the startup splash screen on by default.
+	DefaultSplashless = false
 )
 
 // Flags represents Bosun configuration flags.

@@ -276,6 +276,10 @@ func (*Help) showGeneral() model.MenuHints {
 			Description: "Toggle Header",
 		},
 		{
+			Mnemonic:    "Ctrl-v",
+			Description: "Contexts, Unreachable First",
+		},
+		{
 			Mnemonic:    "Ctrl-g",
 			Description: "Toggle Crumbs",
 		},

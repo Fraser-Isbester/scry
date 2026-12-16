@@ -237,15 +237,36 @@ func (a *App) refreshWhenDialed(ctx context.Context) {
 	a.fleetMx.Lock()
 	done := a.dialDone
 	a.fleetMx.Unlock()
-	if done == nil || a.clusterModel == nil {
+	if a.clusterModel == nil {
 		return
 	}
-	select {
-	case <-done:
-		a.clusterModel.Refresh()
-	case <-ctx.Done():
+	if done != nil {
+		select {
+		case <-done:
+			a.clusterModel.Refresh()
+		case <-ctx.Done():
+			return
+		}
+	}
+	// Nodes are listed in the background: what is missing of them comes within
+	// moments, not a refresh period later. A cluster that takes longer is left
+	// to the period.
+	for range nodesFillTries {
+		select {
+		case <-time.After(nodesFillEvery):
+		case <-ctx.Done():
+			return
+		}
+		if a.clusterModel.NodesFilling() {
+			a.clusterModel.Refresh()
+		}
 	}
 }
+
+const (
+	nodesFillEvery = time.Second
+	nodesFillTries = 10
+)
 
 // dialFleet connects all members in the selection (already-registered contexts
 // are skipped by Fleet.Dial) and flashes a summary. It returns an error only if

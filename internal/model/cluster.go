@@ -90,6 +90,48 @@ func (c *Cluster) UserName() string {
 	return n
 }
 
+// ErrNodesPending says the nodes of the cluster are yet to be read whole. It is
+// not a cluster of no nodes.
+var ErrNodesPending = errors.New("nodes not read yet")
+
+// Nodes counts the nodes of the cluster, and those that are ready. It reads
+// the cache of the informer, as Metrics does, and calls nothing, whether the
+// cluster has a source of usage or not. What it reads is kept for Metrics, so
+// that asking for both lists the nodes once.
+func (c *Cluster) Nodes(ctx context.Context) (NodeCount, error) {
+	if c.nodesPending() {
+		return NodeCount{}, ErrNodesPending
+	}
+	nn, err := dao.FetchNodes(ctx, c.factory, "")
+	if err != nil {
+		return NodeCount{}, err
+	}
+	if nn == nil {
+		return NodeCount{}, errors.New("unable to fetch nodes list")
+	}
+	if len(nn.Items) > 0 {
+		c.cache.Add(clusterNodesKey, nn, clusterCacheExpiry)
+	}
+
+	return countNodes(nn), nil
+}
+
+func countNodes(nn *v1.NodeList) NodeCount {
+	n := NodeCount{Total: len(nn.Items)}
+	for i := range nn.Items {
+		for _, cond := range nn.Items[i].Status.Conditions {
+			if cond.Type == v1.NodeReady {
+				if cond.Status == v1.ConditionTrue {
+					n.Ready++
+				}
+				break
+			}
+		}
+	}
+
+	return n
+}
+
 // Metrics gathers node level metrics and compute utilization percentages.
 func (c *Cluster) Metrics(ctx context.Context, mx *client.ClusterMetrics) error {
 	var (

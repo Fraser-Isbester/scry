@@ -94,3 +94,31 @@ func TestIsReadOnlyForFailsClosedOnInvalidContextConfig(t *testing.T) {
 	_, err = cfg.Bosun.ActivateContext("ct-1-2")
 	require.Error(t, err, "activating an invalid context config must return an error")
 }
+
+// A context selected at startup whose own configuration does not load may be
+// read-only for all that is known: it must not follow the writable default.
+func TestIsReadOnlyFailsClosedWhenTheActiveContextDoesNotLoad(t *testing.T) {
+	cfg := mock.NewMockConfig(t)
+	cfg.Bosun.ReadOnly = false
+	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+	require.NoError(t, os.WriteFile(path, []byte("legacy:\n  readOnly: true\n"), 0o600))
+
+	_, err := cfg.Bosun.ActivateContext("ct-1-2")
+	require.Error(t, err)
+	assert.True(t, cfg.IsReadOnly())
+	assert.True(t, cfg.IsReadOnlyFor("ct-1-2"))
+	assert.True(t, cfg.IsReadOnlyFor(""))
+
+	// Back on a context that loads, its own setting counts again.
+	_, err = cfg.Bosun.ActivateContext("ct-1-1")
+	require.NoError(t, err)
+	assert.False(t, cfg.IsReadOnly())
+
+	// An explicit --write still wins, as it does over any setting.
+	_, err = cfg.Bosun.ActivateContext("ct-1-2")
+	require.Error(t, err)
+	yes := true
+	cfg.Bosun.Override(&config.Flags{Write: &yes})
+	assert.False(t, cfg.IsReadOnly())
+}

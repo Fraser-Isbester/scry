@@ -37,6 +37,12 @@ var masks = []mask{
 	{regexp.MustCompile(`/(?:var/folders|tmp|private)/[^\s│┌┐└┘─]+`), "/tmp/~"},
 }
 
+// inboundRe is the feed of changes at the right edge of the second line: its
+// rate, or the word for a rate of nothing, which is the same screen a moment
+// later. A stale feed keeps its word. The blanks before it go too, as it is
+// set against the edge and its width moves them.
+var inboundRe = regexp.MustCompile(` +⇣ (?:quiet\b|\d+(?:\.\d)?/s live\b)`)
+
 // Normalize makes a screen comparable across runs: ages, versions, random
 // suffixes and temporary paths are replaced by fixed tokens that keep the
 // columns aligned, the flash line and the signs of changed values are dropped, and so are
@@ -53,6 +59,7 @@ func Normalize(screen string) string {
 		for _, m := range masks {
 			l = padMask(m, l)
 		}
+		l = inboundRe.ReplaceAllString(l, "  ⇣ ~in")
 		lines[i] = strings.TrimRight(l, " ")
 	}
 

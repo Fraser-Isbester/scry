@@ -54,6 +54,11 @@ func (c *Context) bindKeys(aa *ui.KeyActions) {
 	// A mark is what makes a fleet of contexts.
 	aa.Add(ui.KeySpace, ui.NewKeyAction("Mark", c.GetTable().markCmd, true))
 	aa.Add(ui.KeyU, ui.NewKeyAction("Use as Fleet", c.useFleetCmd, true))
+	aa.Add(contextsKey, ui.NewKeyAction("Unreachable First", func(*tcell.EventKey) *tcell.EventKey {
+		c.sortByReach()
+
+		return nil
+	}, true))
 	if !c.App().Config.IsReadOnly() {
 		c.bindDangerousKeys(aa)
 	}

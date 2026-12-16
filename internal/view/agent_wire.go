@@ -110,6 +110,7 @@ func (a *App) bodyView() tview.Primitive {
 	}
 	a.agentBody = newAgentSplit(a.Content, nil)
 	a.agentBody.moved = a.agentMoved
+	a.agentBody.focusColor = func() tcell.Color { return a.Styles.Frame().Status.HighlightColor.Color() }
 
 	return a.agentBody
 }
@@ -642,6 +643,7 @@ func (a *App) newAgentHost() *agentHost {
 		queue:     a.agentQ,
 		leave:     a.agentEscape,
 		hints:     a.agentRepin,
+		finished:  func() { a.slimHeader().Pulse(ui.PulseGood) },
 		preset:    a.agentCycle,
 		tickEvery: agentSpinEvery,
 	}
@@ -1088,6 +1090,7 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 		return
 	}
 	before := a.GetFocus()
+	a.slimHeader().Pulse(ui.PulseAttention)
 	if a.agentBody != nil && !a.agentBody.shown {
 		a.agentBody.shown = true
 		a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+a.clusterLabel(ap.Action.Cluster))

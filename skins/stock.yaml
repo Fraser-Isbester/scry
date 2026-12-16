@@ -23,20 +23,21 @@ bosun:
     fgColor: "#e6e6e6"
     bgColor: "#141414"
     sectionColor: "#7aa2cc"
-    keyColor: "#8c8c8c"
+    keyColor: "#a8a8a8"
     numKeyColor: "#72b58e"
   frame:
     title:
       fgColor: "#ffffff"
       bgColor: "#141414"
       highlightColor: "#7aa2cc"
-      counterColor: "#8c8c8c"
+      counterColor: "#a8a8a8"
       filterColor: "#ffc21a"
     border:
       fgColor: "#444444"
       focusColor: "#717171"
     menu:
-      fgColor: "#8c8c8c"
+      fgColor: "#a8a8a8"
+      fgStyle: normal
       keyColor: "#e6e6e6"
       numKeyColor: "#72b58e"
     crumbs:
@@ -54,7 +55,7 @@ bosun:
       completedColor: "#717171"
   info:
     sectionColor: "#e6e6e6"
-    fgColor: "#8c8c8c"
+    fgColor: "#a8a8a8"
     cpuColor: "#e6e6e6"
     memColor: "#e6e6e6"
     bosunRevColor: "#717171"
@@ -64,9 +65,9 @@ bosun:
       bgColor: "#141414"
       cursorFgColor: "#ffffff"
       cursorBgColor: "#2e2e2e"
-      markColor: "#e25817"
+      markColor: "#7aa2cc"
       header:
-        fgColor: "#8c8c8c"
+        fgColor: "#a8a8a8"
         bgColor: "#141414"
         sorterColor: "#ffc21a"
         selectedSortColumnColor: "#ffffff"
@@ -118,5 +119,5 @@ bosun:
     buttonBgColor: "#3a3a3a"
     buttonFocusFgColor: "#141414"
     buttonFocusBgColor: "#ffc21a"
-    labelFgColor: "#8c8c8c"
+    labelFgColor: "#a8a8a8"
     fieldFgColor: "#ffffff"

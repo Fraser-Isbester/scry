@@ -41,7 +41,7 @@ const (
 	colorBorder       = "#444444"
 	colorGraphic      = "#585858"
 	colorFaint        = "#717171"
-	colorMuted        = "#8c8c8c"
+	colorMuted        = "#a8a8a8"
 	colorText         = "#e6e6e6"
 	colorWhite        = "#ffffff"
 	colorSage         = "#72b58e"
@@ -448,7 +448,7 @@ func newTable() Table {
 		BgColor:       colorInk,
 		CursorFgColor: colorWhite,
 		CursorBgColor: colorSelection,
-		MarkColor:     colorBurntOrange,
+		MarkColor:     colorSteel,
 		Header:        newTableHeader(),
 	}
 }
@@ -479,6 +479,7 @@ func newBorder() Border {
 
 func newMenu() Menu {
 	return Menu{
+		FgStyle:     TextStyleNormal,
 		FgColor:     colorMuted,
 		KeyColor:    colorText,
 		NumKeyColor: colorSage,

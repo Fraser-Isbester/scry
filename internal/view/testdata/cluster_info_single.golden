@@ -1,7 +1,7 @@
-"Context:" color=12894112908 bg=12886217748 attrs=0 exp=0 | "alpha [RW]" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
-"Cluster:" color=12894112908 bg=12886217748 attrs=0 exp=0 | "alpha-cluster" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
-"User:" color=12894112908 bg=12886217748 attrs=0 exp=0 | "fred" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
-"Bosun Rev:" color=12894112908 bg=12886217748 attrs=0 exp=0 | "v0.50.0 ⚡️[cadetblue::b]v0.51.0" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
-"K8s Rev:" color=12894112908 bg=12886217748 attrs=0 exp=0 | "v1.30.1" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
-"CPU:" color=12894112908 bg=12886217748 attrs=0 exp=0 | "[#8c8c8c::-]—" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
-"MEM:" color=12894112908 bg=12886217748 attrs=0 exp=0 | "[#8c8c8c::-]—" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
+"Context:" color=12895955112 bg=12886217748 attrs=0 exp=0 | "alpha [RW]" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
+"Cluster:" color=12895955112 bg=12886217748 attrs=0 exp=0 | "alpha-cluster" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
+"User:" color=12895955112 bg=12886217748 attrs=0 exp=0 | "fred" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
+"Bosun Rev:" color=12895955112 bg=12886217748 attrs=0 exp=0 | "v0.50.0 ⚡️[cadetblue::b]v0.51.0" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
+"K8s Rev:" color=12895955112 bg=12886217748 attrs=0 exp=0 | "v1.30.1" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
+"CPU:" color=12895955112 bg=12886217748 attrs=0 exp=0 | "[#a8a8a8::-]—" color=12900034278 bg=12886217748 attrs=1 exp=2 | 
+"MEM:" color=12895955112 bg=12886217748 attrs=0 exp=0 | "[#a8a8a8::-]—" color=12900034278 bg=12886217748 attrs=1 exp=2 | 

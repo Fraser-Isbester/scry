@@ -28,6 +28,7 @@ func TestMeshView(t *testing.T) {
 	}
 	assert.Contains(t, s, "EW")
 	assert.Contains(t, s, "1.22.3 (default)")
+	h.WaitFor("/6 ready") // the nodes of every cluster are counted
 	h.Golden("mesh_200x50")
 }
 
@@ -40,11 +41,13 @@ func TestTrafficView(t *testing.T) {
 	allReady(h)
 
 	h.Type(":traffic shop\n")
-	s := h.WaitFor("traffic(shop)[2/3]")
+	h.WaitFor("traffic(shop)[2/3]")
+	s := h.WaitFor("ENDPOINTS") // the title comes a frame before the rows
 	assert.Contains(t, s, "single-cluster")
 	assert.Contains(t, s, "no-endpoints")
 	assert.Contains(t, s, "dr-drift")
 	assert.Contains(t, s, "3/3|2/3|0/1")
+	h.WaitFor("/6 ready") // the nodes of every cluster are counted
 	h.Golden("traffic_200x50")
 
 	// Flagged only hides the service nothing is wrong with, and brings it back.
@@ -72,7 +75,7 @@ func TestFleetLook80x24(t *testing.T) {
 		Cols: 80, Rows: 24, Seed: seedWorkloads,
 	})
 
-	h.WaitFor("(3/3)", time.Minute)
+	h.WaitFor("3/3 reachable", time.Minute)
 	s := h.WaitFor("web-charlie-3")
 	require.Contains(t, s, "CLUSTER")
 	h.Golden("fleet_80x24")

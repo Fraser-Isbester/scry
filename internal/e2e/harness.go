@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -261,6 +262,8 @@ func (h *Harness) writeFiles(opts Options) string { //nolint:gocritic // options
 	for k, v := range opts.Files {
 		files[k] = v
 	}
+	// The wordmark flutters on events, at times no test can fix.
+	files["config.yaml"] = withoutAnimations(files["config.yaml"])
 	for name, content := range files {
 		h.write(filepath.Join(dir, "config", name), content)
 	}
@@ -271,6 +274,35 @@ func (h *Harness) writeFiles(opts Options) string { //nolint:gocritic // options
 	}
 
 	return dir
+}
+
+// withoutAnimations turns ui.animations off in a configuration, unless it
+// sets it. A configuration that is not readable is returned as it is: the
+// application will say what is wrong with it.
+func withoutAnimations(cfg string) string {
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(cfg), &doc); err != nil {
+		return cfg
+	}
+	root, ok := doc["bosun"].(map[string]any)
+	if !ok {
+		return cfg
+	}
+	ui, ok := root["ui"].(map[string]any)
+	if !ok {
+		ui = map[string]any{}
+		root["ui"] = ui
+	}
+	if _, set := ui["animations"]; set {
+		return cfg
+	}
+	ui["animations"] = false
+	out, err := yaml.Marshal(doc)
+	if err != nil {
+		return cfg
+	}
+
+	return string(out)
 }
 
 func (h *Harness) write(path, content string) {

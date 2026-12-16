@@ -31,6 +31,12 @@ type UI struct {
 	// Splashless disables the splash screen on startup.
 	Splashless bool `json:"splashless" yaml:"splashless"`
 
+	// OneLine keeps the single-line header bar instead of the three-line one.
+	OneLine bool `json:"oneLine" yaml:"oneLine"`
+
+	// Animations toggles short UI animations. A config omitting it reads true.
+	Animations bool `json:"animations" yaml:"animations"`
+
 	// Reactive toggles reactive ui changes.
 	Reactive bool `json:"reactive" yaml:"reactive"`
 
@@ -61,11 +67,12 @@ type UI struct {
 	manualInvert     *bool
 }
 
-// NewUI returns UI settings with Bosun's calm defaults (1-row bridge bar,
-// instant startup without splash screen).
+// NewUI returns UI settings with Bosun's defaults (headless header, splash
+// screen on, animations on).
 func NewUI() UI {
 	return UI{
 		Headless:   true,
-		Splashless: true,
+		Splashless: DefaultSplashless,
+		Animations: true,
 	}
 }

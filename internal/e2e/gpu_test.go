@@ -17,6 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// usageOfTwo is the header telling that two of three clusters report usage, in
+// words or, on a narrow screen, in figures.
+var usageOfTwo = regexp.MustCompile(`\b2/3 reporting|\(2/3\)`)
+
 const (
 	promNS  = "monitoring"
 	promSvc = "http:prometheus-operated:9090"
@@ -73,7 +77,7 @@ func startGPUFleet(t *testing.T, cols, rows int, extraArgs ...string) *e2e.Harne
 		Clusters: fleetSize, Args: args,
 		Cols: cols, Rows: rows, Seed: seedGPUs, Config: gpuConfig,
 	})
-	h.WaitFor(regexp.MustCompile(`\(3/3(?: ready)?\)`), time.Minute)
+	h.WaitFor(regexp.MustCompile(`\(3/3 ready\)|\b3/3 reachable`), time.Minute)
 	// The pods it opens on: keys sent before they show go to a view about to
 	// be replaced.
 	h.WaitFor("web-charlie-3")
@@ -98,7 +102,8 @@ func TestGPUView(t *testing.T) {
 			h.WaitFor("job-charlie")
 			s := h.WaitFor(regexp.MustCompile(`no (GPU )?metrics:`))
 			assert.Contains(t, s, "alloc 6/8", "the GPUs the pods ask for, out of those the nodes have")
-			h.WaitFor("(2/3)")
+			h.WaitFor(usageOfTwo)
+			h.WaitFor("/3 ready") // the nodes of every cluster are counted
 			h.Golden(sz.name)
 		})
 	}
@@ -164,7 +169,8 @@ func TestGPUColumns(t *testing.T) {
 	h.WaitFor("gpu-a1")
 	s = h.WaitFor("GMEM%")
 	assert.Contains(t, s, "2/2", "gpu-a1: both GPUs asked for")
-	h.WaitFor("(2/3)")
+	h.WaitFor(usageOfTwo)
+	h.WaitFor("/3 ready") // the nodes of every cluster are counted
 	h.Golden("gpu_nodes_200x50")
 }
 

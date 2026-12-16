@@ -230,6 +230,7 @@ func (a *KeyActions) Hints() model.MenuHints {
 					Mnemonic:    name,
 					Description: a.actions[k].Description,
 					Visible:     a.actions[k].Opts.Visible,
+					Dangerous:   a.actions[k].Opts.Dangerous,
 				},
 			)
 		} else {

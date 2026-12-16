@@ -68,10 +68,13 @@ type Bosun struct {
 	// activeConfigOf names the context activeConfig was loaded for. It trails
 	// activeContextName while a switch is loading the next configuration.
 	activeConfigOf string
-	conn           client.Connection
-	ks             data.KubeSettings
-	mx             sync.RWMutex
-	contextSwitch  bool
+	// activeUnread is set while the configuration of the active context could
+	// not be loaded: what it says of writes is not known.
+	activeUnread  bool
+	conn          client.Connection
+	ks            data.KubeSettings
+	mx            sync.RWMutex
+	contextSwitch bool
 }
 
 // NewBosun create a new Bosun configuration.
@@ -286,6 +289,20 @@ func (k *Bosun) setActiveConfig(contextName string, c *data.Config) {
 	k.activeConfig, k.activeConfigOf = c, contextName
 }
 
+func (k *Bosun) setActiveUnread(b bool) {
+	k.mx.Lock()
+	defer k.mx.Unlock()
+
+	k.activeUnread = b
+}
+
+func (k *Bosun) isActiveUnread() bool {
+	k.mx.RLock()
+	defer k.mx.RUnlock()
+
+	return k.activeUnread
+}
+
 func (k *Bosun) getActiveConfig() *data.Config {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
@@ -392,6 +409,7 @@ func (k *Bosun) ActivateContext(contextName string) (*data.Context, error) {
 	}
 
 	cfg, err := k.dir.Load(contextName, ct)
+	k.setActiveUnread(err != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -515,6 +533,16 @@ func (k *Bosun) IsSplashless() bool {
 	return k.UI.Splashless
 }
 
+// IsOneLine returns true when the single-line header bar is wanted.
+func (k *Bosun) IsOneLine() bool {
+	return k.UI.OneLine
+}
+
+// HasAnimations returns true unless animations are turned off.
+func (k *Bosun) HasAnimations() bool {
+	return k.UI.Animations
+}
+
 // IsInvert returns invert setting.
 func (k *Bosun) IsInvert() bool {
 	if IsBoolSet(k.UI.manualInvert) {
@@ -571,6 +599,9 @@ func (k *Bosun) IsReadOnly() bool {
 	ro := k.ReadOnly
 	if cfg := k.getActiveConfig(); cfg != nil && cfg.Context.ReadOnly != nil {
 		ro = *cfg.Context.ReadOnly
+	}
+	if k.isActiveUnread() {
+		ro = true
 	}
 	if k.manualReadOnly != nil {
 		ro = *k.manualReadOnly

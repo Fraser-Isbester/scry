@@ -30,17 +30,19 @@ var (
 func TestHeaderFitsTheScreen(t *testing.T) {
 	t.Parallel()
 
-	t.Run("default bridge bar", func(t *testing.T) {
+	t.Run("default three lines", func(t *testing.T) {
 		h := e2e.Start(t, e2e.Options{
 			Clusters: 3, Args: []string{"--contexts", e2e.ContextList(3)},
 			Cols: 120, Rows: 35, Seed: seedWorkloads,
 		})
 		h.WaitFor("web-alpha-2")
-		s := h.WaitFor("BOSUN")
+		s := h.WaitFor("3/3 reachable")
 		hdr := headerOf(s)
 		assert.Contains(t, hdr, "BOSUN")
-		assert.LessOrEqual(t, strings.Count(hdr, "\n"), 1, "default launch shows the 1-row Bridge Bar:\n%s", hdr)
-		assert.False(t, logoArt.MatchString(hdr), "default Bridge Bar does not show the ASCII logo:\n%s", hdr)
+		assert.LessOrEqual(t, strings.Count(hdr, "\n"), 3, "default launch shows three lines:\n%s", hdr)
+		assert.Contains(t, hdr, "3/3 reachable")
+		assert.Contains(t, hdr, "<ctrl-e> more")
+		assert.False(t, logoArt.MatchString(hdr), "the three lines do not show the ASCII logo:\n%s", hdr)
 	})
 
 	for _, sz := range []struct {
@@ -86,6 +88,7 @@ func TestMeshColumnsFitSmallScreens(t *testing.T) {
 			assert.Contains(t, s, "1.22.3 (default)", "the version is not cut")
 			assert.Regexp(t, `charlie +live +ok +0 +net-charlie`, s)
 			assert.NotContains(t, s, "MESH-ID", "the mesh ID is for wide screens")
+			h.WaitFor("/6 ready") // the nodes of every cluster are counted
 			h.Golden(sz.name)
 		})
 	}
@@ -104,10 +107,12 @@ func TestTrafficColumnsFitSmallScreens(t *testing.T) {
 			h := startFleet(t, e2e.Options{Seed: seedMesh, Cols: sz.cols, Rows: sz.rows})
 			allReady(h)
 			h.Type(":traffic shop\n")
-			s := h.WaitFor("traffic(shop)[2/3]")
+			h.WaitFor("traffic(shop)[2/3]")
+			s := h.WaitFor("ENDPOINTS") // the title comes a frame before the rows
 
 			assert.Regexp(t, `NAME +CLUSTERS +ENDPOINTS +FAILOVER +FLAGS`, s)
 			assert.Regexp(t, `web +alpha\|bravo\|charlie +3/3\|2/3\|0/1 +locality\|locality\|none`, s)
+			h.WaitFor("/6 ready") // the nodes of every cluster are counted
 			h.Golden(sz.name)
 		})
 	}
@@ -150,7 +155,7 @@ func TestClusterColorsInTrafficAndContexts(t *testing.T) {
 		Clusters: 3, Args: []string{"--fleet", "prod"}, Config: coloredFleet, Seed: seedMesh,
 	})
 	h.WaitFor("web-charlie-3")
-	h.WaitFor("(3/3)", time.Minute)
+	h.WaitFor("3/3 reachable", time.Minute)
 
 	// It opens on the pods, filled in as the clusters answer.
 	var podsANSI string
@@ -197,7 +202,8 @@ func TestClusterColorsInTrafficAndContexts(t *testing.T) {
 	}
 
 	h.Type(":traffic shop\n")
-	s := h.WaitFor("traffic(shop)[2/3]")
+	h.WaitFor("traffic(shop)[2/3]")
+	s := h.WaitFor("ENDPOINTS") // the title comes a frame before the rows
 	noMarkup(s, "traffic")
 	line := row(h.ScreenANSI(), "locality|locality")
 	assert.Regexp(t, `alpha\|bee\|charlie`, stripANSI(line))
@@ -215,10 +221,18 @@ func TestClusterColorsInTrafficAndContexts(t *testing.T) {
 	}
 	assert.Contains(t, s, "alpha(*)", "the current context is still told")
 
-	// Marking shows on the row, in the color of a mark and not that of the cluster.
+	// Marking shows on the row, as a glyph at its edge and a tint behind it. The
+	// row keeps its colors, so that a marked row still tells its state.
+	unmarked := row(ansi, "bravo", "fake-user")
+	assert.NotContains(t, unmarked, "▌")
 	h.Press("Down", "Space", "Down")
-	ansi = h.ScreenANSI()
-	assert.NotEqual(t, want["bee"], colored(row(ansi, "bravo", "fake-user"), "bravo"), "a marked context shows it is marked")
+	h.WaitFor(regexp.MustCompile(`▌\s*bravo`))
+	marked := row(h.ScreenANSI(), "bravo", "fake-user")
+	backgrounds := regexp.MustCompile(`48;2;\d+;\d+;\d+`)
+	tint := backgrounds.FindString(marked)
+	require.NotEmpty(t, tint, "a marked context has a tint behind it: %q", marked)
+	assert.NotContains(t, unmarked, tint)
+	assert.Equal(t, want["bee"], colored(marked, "bravo"), "and keeps its color")
 
 	h.Type(":drift default\n")
 	s = h.WaitFor("drift(default)")

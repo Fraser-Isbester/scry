@@ -135,7 +135,7 @@ const (
 	firstProblem    = 2
 )
 
-var groupLabels = [metricsGroups]string{"prom", "ms", "stale", "fallback", "failed", "pending"}
+var groupLabels = [metricsGroups]string{"prom", "ms", labelStale, "fallback", "failed", "pending"}
 
 type metricsGroup struct {
 	n     int

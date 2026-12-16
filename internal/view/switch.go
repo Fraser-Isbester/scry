@@ -83,6 +83,7 @@ func (a *App) swapConnectionTo(name string, sel *config.FleetSelection) (*data.C
 		a.clusterModel.SetFleetSource(a.headerFleetView)
 		a.clusterModel.AddListener(a.clusterInfo())
 		a.clusterModel.AddListener(a.statusIndicator())
+		a.clusterModel.AddListener(a.slimHeader())
 	} else {
 		a.clusterModel.Rebind(a.factory)
 	}

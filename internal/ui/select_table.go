@@ -136,7 +136,7 @@ func (s *SelectTable) selectionChanged(r, c int) {
 	}
 	if cell := s.GetCell(r, c); cell != nil {
 		s.SetSelectedStyle(
-			tcell.StyleDefault.Foreground(s.selFgColor).
+			tcell.StyleDefault.Foreground(readableOn(cell.Color, s.selFgColor, cell.BackgroundColor)).
 				Background(cell.Color).Attributes(tcell.AttrBold))
 	}
 }
@@ -174,7 +174,7 @@ func (s *SelectTable) ToggleMark() {
 	}
 
 	if cell := s.GetCell(s.GetSelectedRowIndex(), 0); cell != nil {
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(cell.BackgroundColor).Background(cell.Color).Attributes(tcell.AttrBold))
+		s.SetSelectedStyle(tcell.StyleDefault.Foreground(readableOn(cell.Color, s.selFgColor, cell.BackgroundColor)).Background(cell.Color).Attributes(tcell.AttrBold))
 	}
 }
 
@@ -231,7 +231,7 @@ func (s *SelectTable) markRange(prev, curr int) {
 		if cell == nil {
 			break
 		}
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(cell.BackgroundColor).Background(cell.Color).Attributes(tcell.AttrBold))
+		s.SetSelectedStyle(tcell.StyleDefault.Foreground(readableOn(cell.Color, s.selFgColor, cell.BackgroundColor)).Background(cell.Color).Attributes(tcell.AttrBold))
 	}
 }
 

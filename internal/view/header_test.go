@@ -135,16 +135,22 @@ func TestHeaderStylesPreserveLayoutAndVisibility(t *testing.T) {
 	assert.False(t, a.showLogo)
 	assert.Nil(t, header.(*tview.Flex).ItemAt(2))
 	a.toggleHeader(false, false)
-	assert.Same(t, a.statusIndicator(), main.ItemAt(0))
+	assert.Same(t, a.slimHeader(), main.ItemAt(0), "the compact form is the three lines")
+	a.Config.Bosun.UI.OneLine = true
+	a.toggleHeader(false, false)
+	assert.Same(t, a.statusIndicator(), main.ItemAt(0), "unless the one-line bar is asked for")
 }
 
-func TestHeaderDefaultsToBridgeBar(t *testing.T) {
+// Headless used to mean the one-line bar; it now means the three lines, and
+// oneLine keeps the bar.
+func TestHeaderDefaultsToTheThreeLines(t *testing.T) {
 	a := NewApp(mock.NewMockConfig(t))
 	assert.True(t, a.Config.Bosun.IsHeadless())
+	assert.False(t, a.Config.Bosun.IsOneLine())
 	assert.True(t, a.Config.Bosun.IsSplashless())
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)
 	main := a.Main.GetPrimitive("main").(*tview.Flex)
-	assert.Same(t, a.statusIndicator(), main.ItemAt(0))
+	assert.Same(t, a.slimHeader(), main.ItemAt(0))
 }

@@ -1,4 +1,6 @@
- BOSUN · ad-hoc (3/3) · cpu —  mem — · ~ver   · ? help  ^e deck
+ ad-hoc [RW] · ns default                                                                                                                                                                         BOSUN
+ 3/3 reachable  ⇣ ~in
+ <d> describe  <l> logs  <r> restart  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                                                                                                 agent: idle
 ┌───────────────────────────────────────────────────────────────────────────────── deployments(default)[5] live · 3/3 ─────────────────────────────────────────────────────────────────────────────────┐
 │ NAME↑                                                        READY                        UP-TO-DATE                        AVAILABLE                         CLUSTERS AGE                           │
 │ api                                                            7/8                                 7                                7                                3 ~age                          │
@@ -6,8 +8,6 @@
 │ web-alpha-1                                                    1/1                                 0                                1                                1 ~age                          │
 │ web-bravo-1                                                    1/1                                 0                                1                                1 ~age                          │
 │ web-charlie-1                                                  1/1                                 0                                1                                1 ~age                          │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │

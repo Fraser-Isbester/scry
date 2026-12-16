@@ -1,4 +1,6 @@
- BOSUN · ad-hoc (3/3) · cpu 0%  mem 0% (2/3) · ~ver   · ? help  ^e deck
+ ad-hoc [RW] · ns default                                                                                                      cpu   ────────────   0%   mem ────────────   0% 2/3 reporting      BOSUN
+ 3/3 reachable                                                                                                                 nodes ──────────── 0/6 ready  ⇣ ~in
+ <enter> pods  <shift-d> drift  <b> bars only  <d> traffic  <r> poll now  <ctrl-y> ask agent  <ctrl-e> more                                                                                 agent: idle
 ┌────────────────────────────────────────────────────────────────────── flow(shop/web)[3 clusters · rps · ~age window · every ~age ] ───────────────────────────────────────────────────────────────────────┐
 │   CLUSTER   SHARE                                               %       RPS    ERR    P50   P99  SRC               AGE  TREND                                                                        │
 │ ▶ alpha     ██████████████████████████████░░░░░░░░░░░░░░░░░░  62%     150.0   1.0%   12ms  85ms  prom               ~age                                     ███                                     │
@@ -11,8 +13,6 @@
 │ FLOWS  from     → alpha  → bravo  → charlie                                                                                                                                                          │
 │        alpha        80%      13%        n/a                                                                                                                                                          │
 │        bravo        20%      87%        n/a                                                                                                                                                          │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
 │                                                                                                                                                                                                      │
