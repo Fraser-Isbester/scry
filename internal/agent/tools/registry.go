@@ -406,8 +406,11 @@ func (r *Registry) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolRe
 		if err != nil {
 			return r.refuse(ctx, rec, err.Error())
 		}
-
-		return r.readFleet(t, cc, rec, names)
+		if len(names) > 1 {
+			return r.readFleet(t, cc, rec, names)
+		}
+		// A fleet of one is that cluster, read as if it were named.
+		cc.a.Cluster, cc.a.Clusters = names[0], nil
 	}
 	if res, ok := r.resolveFor(t, cc, rec); !ok {
 		return res

@@ -199,14 +199,14 @@ func readTools() []*tool {
 		{
 			name: toolListClusters,
 			desc: "List the clusters of this session: context name, alias, whether it is the current context, health, last error, whether it is read-only or writable, " +
-				"whether its changes are auto-approved, and the server version. Start here: every other tool needs a context name from this list.",
+				"whether its changes are auto-approved, and the server version. A change names one of these context names; a read needs one only to narrow to it.",
 			props:    props{},
 			describe: func(*args) (string, string) { return verbClusters, "" },
 			read:     readClusters,
 		},
 		{
 			name: toolListAPI,
-			desc: "List the resource types a cluster serves (name, short names, API version, namespaced, kind), optionally keeping those matching a text. " +
+			desc: "List the resource types the clusters serve (name, short names, API version, namespaced, kind), optionally keeping those matching a text. " +
 				"Use it to find custom resources and the exact resource name.",
 			props:      withScope(props{argFilter: sStr("Keep the resources whose name, short name, kind or group contains this text, case-insensitive.")}),
 			describe:   func(a *args) (string, string) { return "api-resources", a.Filter },
@@ -215,7 +215,8 @@ func readTools() []*tool {
 		},
 		{
 			name: toolList,
-			desc: "List the objects of a resource type in one cluster as a table, like kubectl get. Blank namespace lists all namespaces. " +
+			desc: "List the objects of a resource type as a table, like kubectl get, on every cluster of the fleet or the one named. Blank namespace lists all namespaces. " +
+				"To find where an object is, list its resource with fieldSelector metadata.name=<name> and no namespace. " +
 				"Results are capped: narrow with namespace, labelSelector or fieldSelector, or page with limit and continue.",
 			required: []string{argResource},
 			props: withScope(props{
@@ -237,8 +238,9 @@ func readTools() []*tool {
 			read:       readList,
 		},
 		{
-			name:     toolGet,
-			desc:     "Get one object of a cluster as YAML or JSON, like kubectl get -o yaml. Secret values are redacted. managedFields are left out unless asked for.",
+			name: toolGet,
+			desc: "Get one object as YAML or JSON, like kubectl get -o yaml, from every cluster where it is or the one named. " +
+				"Secret values are redacted. managedFields are left out unless asked for.",
 			required: []string{argResource, argName},
 			props: withScope(props{
 				argResource:   sStr(resourceHint),
@@ -253,7 +255,7 @@ func readTools() []*tool {
 		},
 		{
 			name:     toolDescribe,
-			desc:     "Describe one object of a cluster, like kubectl describe: its state, conditions and recent events in a readable form.",
+			desc:     "Describe one object, like kubectl describe: its state, conditions and recent events in a readable form, on every cluster where it is or the one named.",
 			required: []string{argResource, argName},
 			props: withScope(props{
 				argResource:  sStr(resourceHint),
@@ -266,7 +268,7 @@ func readTools() []*tool {
 		},
 		{
 			name: toolLogs,
-			desc: "Read the logs of a pod of a cluster, like kubectl logs. Returns the last lines, capped in size. " +
+			desc: "Read the logs of a pod, like kubectl logs, on the cluster where it is. Returns the last lines, capped in size. " +
 				"Use grep to keep the matching lines, previous for a container that restarted.",
 			required: []string{argNamespace, argPod},
 			props: withScope(props{
@@ -291,7 +293,7 @@ func readTools() []*tool {
 		},
 		{
 			name: toolEvents,
-			desc: "List the events of a cluster, oldest first, optionally for one namespace or one object. Warnings are what usually explains a failure.",
+			desc: "List the events of the clusters, or of the one named, oldest first, optionally for one namespace or one object. Warnings are what usually explains a failure.",
 			props: withScope(props{
 				argNamespace:   sStr("Namespace. Blank lists all namespaces."),
 				argKind:        sStr("Only events about objects of this kind, such as Pod."),
@@ -342,7 +344,7 @@ func readTools() []*tool {
 		},
 		{
 			name: toolMesh,
-			desc: "Show how a cluster takes part in the Istio mesh: cluster ID, network, regions, revisions, version, " +
+			desc: "Show how each cluster, or the one named, takes part in the Istio mesh: cluster ID, network, regions, revisions, version, " +
 				"and the remote clusters it knows (IDs, API servers and secret names only).",
 			props:      withScope(props{}),
 			describe:   func(*args) (string, string) { return "mesh", "" },

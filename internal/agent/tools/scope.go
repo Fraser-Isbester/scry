@@ -95,26 +95,39 @@ func (r *Registry) readFleet(t *tool, cc *callCtx, rec *Record, names []string) 
 		return errResult("canceled")
 	}
 
+	// Each answer is redacted before it is cut: a cut through a secret
+	// could leave a piece the redaction no longer knows.
+	withText := 0
+	for _, cr := range reads {
+		if cr.text != "" {
+			withText++
+		}
+	}
+	share := max(r.o.MaxResultBytes/max(withText, 1)-256, 512)
 	var head, body strings.Builder
-	share := max(r.o.MaxResultBytes/len(reads)-256, 1024)
-	found := 0
+	found, truncated := 0, false
 	fmt.Fprintf(&head, "%s on %d clusters:\n", t.name, len(reads))
 	for _, cr := range reads {
-		fmt.Fprintf(&head, "- %s: %s\n", cr.cluster, cr.status)
+		status := cr.status
 		if cr.status == statusOK {
 			found++
 		}
-		if cr.text == "" {
-			continue
+		if cr.text != "" {
+			text, cut := capText(scrubText(withNotes(cr.text, "\nnote: ", cr.notes)), share)
+			if cut {
+				status, truncated = status+" (answer cut: narrow, or read this cluster alone)", true
+			}
+			fmt.Fprintf(&body, "\n== %s ==\n%s\n", cr.cluster, text)
 		}
-		text, _ := capText(withNotes(cr.text, "\nnote: ", cr.notes), share)
-		fmt.Fprintf(&body, "\n== %s ==\n%s\n", cr.cluster, text)
+		fmt.Fprintf(&head, "- %s: %s\n", cr.cluster, status)
 	}
 	rec.Cluster = strings.Join(names, ", ")
 	rec.Outcome = OutcomeOK
 	agent.Report(cc.ctx, agent.ToolDone, fmt.Sprintf("%d of %s", found, plural(len(reads), "cluster")))
+	res := r.result(head.String() + body.String())
+	res.Truncated = res.Truncated || truncated
 
-	return r.result(head.String() + body.String())
+	return res
 }
 
 // readOne reads one cluster of a fleet-wide call, and says how it went.

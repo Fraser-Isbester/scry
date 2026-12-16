@@ -25,7 +25,8 @@ var rules = strings.Join([]string{
 	"- To change an object across the fleet, first find where it is (for instance list_resources with no cluster and fieldSelector metadata.name=<name>), " +
 		"then pass one change per cluster where it is to apply_changes in a single call. Every change names its cluster, " +
 		"the context name exactly as list_clusters returns it. A cluster where it was not found is not changed. " +
-		"A cluster that is unknown cannot be changed: leave it out and name it in your answer.",
+		"A set with a change that cannot be made is refused whole, so leave out the clusters that are unknown, read-only or not writable " +
+		"(list_clusters says which), and name them in your answer. A watch that fired is about its own cluster only.",
 	"- Prefer reading to changing. Look before you change: get the object, check events and logs, then act. " +
 		"Make the smallest change that solves the problem.",
 	"- A job is one approval. When it takes more than one change, on one or many clusters, first find everything it is about, " +

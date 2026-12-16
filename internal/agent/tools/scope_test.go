@@ -9,8 +9,10 @@ import (
 	"testing"
 
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 // The fleet is the scope of a read that names no cluster. Every cluster is
@@ -93,4 +95,32 @@ func TestDriftComparesTheFleetByDefault(t *testing.T) {
 
 	res = e.call("fleet_drift", map[string]any{"namespace": "default", "clusters": []string{"east", "dead"}})
 	assert.True(t, res.IsError, "a cluster that was named must be there")
+}
+
+// A long answer is cut to its share, and the cut is said, with the cluster.
+func TestAFleetReadSaysWhatItCut(t *testing.T) {
+	e := setup(t, func(o *tools.Options) { o.MaxResultBytes = 4096 }, []string{"east", "west"})
+	for _, c := range []string{"east", "west"} {
+		cm := fakecluster.NewObject("v1", "ConfigMap", "default", "big")
+		_ = unstructured.SetNestedStringMap(cm.Object, map[string]string{"a": strings.Repeat("f\n", 2000)}, "data")
+		e.cl[c].Add(cm)
+	}
+	res := e.call("describe_resource", map[string]any{"resource": "configmaps", "namespace": "default", "name": "big"})
+	require.False(t, res.IsError, res.Text)
+	assert.Contains(t, res.Text, "- east: ok (answer cut")
+	assert.Contains(t, res.Text, "- west: ok (answer cut")
+	assert.Contains(t, res.Text, "== west ==", "east's answer leaves room for west's")
+	assert.True(t, res.Truncated)
+}
+
+func TestAFleetOfOneIsReadAsThatCluster(t *testing.T) {
+	e := setup(t, nil, []string{"east"})
+	res := e.call("list_resources", map[string]any{"resource": "pods", "namespace": "default"})
+	require.False(t, res.IsError, res.Text)
+	assert.NotContains(t, res.Text, "on 1 clusters")
+	assert.Contains(t, res.Text, "web-east")
+
+	res = e.call("get_resource", map[string]any{"resource": "pods", "namespace": "default", "name": "nope"})
+	assert.True(t, res.IsError, "a failure is a failure, as when the cluster is named")
+	assert.Equal(t, "east", e.audit.last().Cluster)
 }
