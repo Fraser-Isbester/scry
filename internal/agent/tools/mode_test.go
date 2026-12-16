@@ -5,7 +5,9 @@ package tools_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -265,5 +267,55 @@ func TestListClustersSaysWhereNothingAsks(t *testing.T) {
 		res := e.call("list_clusters", map[string]any{})
 		require.False(t, res.IsError, res.Text)
 		assert.Equal(t, want, strings.Contains(res.Text, `"autoApproved": true`), "%s: %s", mode, res.Text)
+	}
+}
+
+func stepCall(id, tool string, args map[string]any) agent.ToolCall {
+	raw, _ := json.Marshal(args)
+
+	return agent.ToolCall{ID: id, Name: tool, Args: raw}
+}
+
+// A change of mode on the way never makes a decision looser than either mode.
+func TestTheStricterOfTwoModesDecides(t *testing.T) {
+	const safety, auto, skip = agent.ModeSafety, agent.ModeAuto, agent.ModeSkip
+	for _, u := range []struct {
+		start, now    agent.Mode
+		judged, asked bool // with a gatekeeper that allows
+	}{
+		{safety, safety, false, true},
+		{safety, auto, false, true},
+		{safety, skip, false, true},
+		{auto, safety, false, true},
+		{auto, auto, true, false},
+		{auto, skip, true, false},
+		{skip, safety, false, true},
+		{skip, auto, false, true},
+		{skip, skip, false, false},
+	} {
+		for _, allow := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s-%s-%t", u.start, u.now, allow), func(t *testing.T) {
+				g := saying(tools.Verdict{Allow: allow}, nil)
+				e := modeEnv(t, u.start, g)
+				s := e.reg.Stage(context.Background(), stepCall("1", "scale", scaleEast))
+				require.NoError(t, e.reg.SetMode(u.now))
+				res := e.reg.Settle([]agent.Staged{s})[0]
+				require.False(t, res.IsError, res.Text)
+				assert.Equal(t, u.judged, len(g.seen) == 1, "judged")
+				assert.Equal(t, u.asked || u.judged && !allow, len(e.asked) == 1, "asked")
+				assert.Equal(t, min(u.start, u.now).String(), e.audit.last().Mode)
+			})
+		}
+	}
+	for _, now := range []agent.Mode{safety, auto, skip} {
+		for _, allow := range []bool{true, false} {
+			t.Run(fmt.Sprintf("while-judging-%s-%t", now, allow), func(t *testing.T) {
+				g := &gate{}
+				e := modeEnv(t, auto, g)
+				g.say = func([]tools.Proposal) (tools.Verdict, error) { return tools.Verdict{Allow: allow}, e.reg.SetMode(now) }
+				require.False(t, e.call("scale", scaleEast).IsError)
+				assert.Equal(t, !allow || now == safety, len(e.asked) == 1, "asked")
+			})
+		}
 	}
 }

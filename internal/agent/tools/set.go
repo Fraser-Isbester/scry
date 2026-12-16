@@ -26,6 +26,8 @@ type change struct {
 	start    time.Time
 	cluster  string // blank for a tool of an external server
 	external bool
+	// mode is the one that was on when the change was asked for.
+	mode agent.Mode
 	// prepare plans the change, checking first that it may be made at all.
 	prepare func(ctx context.Context) (*plan, error)
 	// check tells, right before it runs, whether it still may be made. The user
@@ -199,7 +201,7 @@ func (r *Registry) newRecord(c agent.ToolCall) *Record {
 
 // newChange is the change of a call to a write tool.
 func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) *change {
-	c := &change{ctx: ctx, r: r, start: r.o.Now(), rec: r.newRecord(call), cluster: r.Describe(call).Cluster}
+	c := &change{ctx: ctx, r: r, start: r.o.Now(), rec: r.newRecord(call), cluster: r.Describe(call).Cluster, mode: r.Mode()}
 	cc := &callCtx{ctx: ctx, r: r}
 	c.prepare = func(ctx context.Context) (*plan, error) {
 		if err := validate(t.compiled, call.Args); err != nil {

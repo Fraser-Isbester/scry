@@ -85,7 +85,7 @@ func (g *guarded) newChange(ctx context.Context, c agent.ToolCall) *change {
 	}
 
 	return &change{
-		ctx: ctx, r: r, rec: rec, start: rec.At, external: true,
+		ctx: ctx, r: r, rec: rec, start: rec.At, external: true, mode: r.Mode(),
 		check: func() error { return nil },
 		run:   func(ctx context.Context, _ *plan) agent.ToolResult { return g.run(ctx, c, rec) },
 	}
