@@ -4,6 +4,7 @@
 package dialog
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -318,11 +319,12 @@ func (d *approvalDialog) layout(w, headRows int) []approvalRow {
 			head = append(head, row)
 		}
 	}
-	if d.wrapped == w {
+	// The height counts too: a lower terminal cuts more of the header.
+	if d.wrapped == w && slices.Equal(full, d.raw[:d.added]) {
 		return head
 	}
 	d.wrapped = w
-	d.raw = append(full, d.raw[d.added:]...)
+	d.raw = slices.Concat(full, d.raw[d.added:])
 	d.added = len(full)
 	d.lines, d.from = nil, nil
 	for i, ln := range d.raw {

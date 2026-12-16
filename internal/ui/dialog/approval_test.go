@@ -297,3 +297,20 @@ func TestApprovalSaysWhyItAsks(t *testing.T) {
 	assert.Contains(t, out, "gatekeeper: word")
 	assert.Contains(t, out, "end", "on as many rows as it takes")
 }
+
+// A lower terminal leaves fewer rows for the header: what that cuts is
+// repeated in full with the change, at the same width too.
+func TestApprovalRepeatsTheHeaderWhenItGetsLower(t *testing.T) {
+	spec := approvalSpec()
+	spec.Object = "deployment default/" + strings.Repeat("long-", 20) + "end"
+	full := "Object: " + spec.Verb + " " + spec.Object
+	e := newApprovalEnv(t, spec)
+	_ = e.screen(t, 80, 30)
+	assert.NotContains(t, e.d.raw, full, "it fits")
+	_ = e.screen(t, 80, 20)
+	assert.Contains(t, e.d.raw, full)
+	assert.Contains(t, strings.ReplaceAll(strings.Join(e.d.lines, ""), approvalWrapMark, ""), full, "and can be scrolled to")
+	_ = e.screen(t, 80, 30)
+	assert.NotContains(t, e.d.raw, full)
+	assert.Contains(t, e.d.raw, "--- live", "the change itself stays")
+}
