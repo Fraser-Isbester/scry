@@ -171,7 +171,7 @@ func (pp Policies) Upsert(p *PolicyRes) Policies {
 	return pp
 }
 
-// Find locates a row by id. Returns false is not found.
+// find locates a row by id. Returns false is not found.
 func (pp Policies) find(gr string) (int, bool) {
 	for i, p := range pp {
 		if p.GR() == gr {

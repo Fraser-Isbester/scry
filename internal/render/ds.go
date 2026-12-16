@@ -84,7 +84,6 @@ func (d DaemonSet) defaultRow(raw *unstructured.Unstructured, r *model1.Row) err
 	return nil
 }
 
-// Happy returns true if resource is happy, false otherwise.
 func (DaemonSet) diagnose(d, r int32) error {
 	if d != r {
 		return fmt.Errorf("desiring %d replicas but %d ready", d, r)
