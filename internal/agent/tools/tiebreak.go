@@ -14,6 +14,9 @@ import (
 // more the API server prefers it.
 type versionRanker interface {
 	VersionRank(gv string) (int, bool)
+	// CRDsKnown is false when the CRDs could not be listed: a CRD then
+	// cannot be told from a built-in resource.
+	CRDsKnown() bool
 }
 
 // preferred picks among resources that match a name equally well, the way
@@ -35,6 +38,9 @@ func preferred(cands []kubeResource, rank versionRanker) (kubeResource, bool) {
 	}
 	if len(order) == 1 {
 		return preferredVersion(groups[order[0]], rank)
+	}
+	if !rank.CRDsKnown() {
+		return kubeResource{}, false
 	}
 
 	type ranked struct {

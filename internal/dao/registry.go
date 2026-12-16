@@ -87,7 +87,10 @@ type Meta struct {
 	// gvRank is the place of each group version in discovery, which the API
 	// server orders by group priority, then by version priority.
 	gvRank map[string]int
-	mx     sync.RWMutex
+	// crdsKnown is true once the cluster's CRDs were listed. Until then a
+	// CRD in a group named like a built-in one carries no crd category.
+	crdsKnown bool
+	mx        sync.RWMutex
 	loadMx sync.Mutex // serializes loads, which are not safe on a shared discovery cache.
 }
 
@@ -151,6 +154,15 @@ func (m *Meta) VersionRank(gv string) (int, bool) {
 	r, ok := m.gvRank[gv]
 
 	return r, ok
+}
+
+// CRDsKnown tells if the cluster's CRDs were ever listed, so that the crd
+// category can be trusted.
+func (m *Meta) CRDsKnown() bool {
+	m.mx.RLock()
+	defer m.mx.RUnlock()
+
+	return m.crdsKnown
 }
 
 // IsNamespaced checks if a given resource is namespaced.
@@ -241,12 +253,16 @@ func (m *Meta) LoadResources(f Factory) error {
 
 	// We've actually loaded all the CRDs in loadPreferred, and we're now adding
 	// some additional CRD properties on top of that.
-	if !loadCRDs(f, rm) {
+	known := loadCRDs(f, rm)
+	if !known {
 		keepCRDProperties(prev, rm)
+		m.mx.RLock()
+		known = m.crdsKnown
+		m.mx.RUnlock()
 	}
 
 	m.mx.Lock()
-	m.resMetas, m.gvRank = rm, rank
+	m.resMetas, m.gvRank, m.crdsKnown = rm, rank, known
 	m.mx.Unlock()
 
 	return nil

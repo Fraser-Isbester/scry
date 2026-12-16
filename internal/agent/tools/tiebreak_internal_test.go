@@ -21,6 +21,13 @@ func (r ranks) VersionRank(gv string) (int, bool) {
 	return n, ok
 }
 
+func (ranks) CRDsKnown() bool { return true }
+
+// unlistedCRDs is discovery's order on a cluster whose CRDs could not be listed.
+type unlistedCRDs struct{ ranks }
+
+func (unlistedCRDs) CRDsKnown() bool { return false }
+
 // res is a served resource. CRDs carry the category discovery gives them.
 func res(gvr, kind string, crd bool, short ...string) kubeResource {
 	g := client.NewGVR(gvr)
@@ -59,7 +66,7 @@ func TestMatchResourceTieBreak(t *testing.T) {
 
 	uu := map[string]struct {
 		rr      []kubeResource
-		rank    ranks
+		rank    versionRanker
 		input   string
 		verbs   []string
 		want    string
@@ -122,6 +129,22 @@ func TestMatchResourceTieBreak(t *testing.T) {
 		"a closer tier wins before any tie-break": {
 			rr: []kubeResource{podMetrics, res("example.com/v1/podmetrics", "Pods", true)}, rank: all, input: "pods",
 			want: "metrics.k8s.io/v1beta1/pods",
+		},
+		"without the CRD list, a CRD named like a built-in group is not picked": {
+			// Gateway API's gateways is a CRD in a *.k8s.io group, so it carries
+			// no crd category until the CRDs are listed.
+			rr: []kubeResource{
+				res("networking.istio.io/v1/gateways", "Gateway", true, "gw"),
+				res("gateway.networking.k8s.io/v1/gateways", "Gateway", false),
+			},
+			rank:  unlistedCRDs{ranks{"gateway.networking.k8s.io/v1": 0, "networking.istio.io/v1": 1}},
+			input: "gateways", wantErr: "is ambiguous",
+		},
+		"without the CRD list, core still wins": {
+			rr: []kubeResource{podMetrics, pods}, rank: unlistedCRDs{all}, input: "pods", want: "v1/pods",
+		},
+		"without the CRD list, versions of one group are still told apart": {
+			rr: []kubeResource{hpaV1, hpaV2}, rank: unlistedCRDs{all}, input: "hpa", want: "autoscaling/v2/horizontalpodautoscalers",
 		},
 		"verbs leave out what cannot be done": {
 			rr: []kubeResource{pods, podMetrics}, rank: all, input: "pods", verbs: []string{"patch"},
