@@ -29,6 +29,13 @@ func withADC(t *testing.T, tp auth.TokenProvider, err error) {
 	t.Cleanup(func() { detectADC = old })
 }
 
+func withRunCommand(t *testing.T, fn func(context.Context, []string) ([]byte, error)) {
+	t.Helper()
+	old := runCommand
+	runCommand = fn
+	t.Cleanup(func() { runCommand = old })
+}
+
 // vertexCfg points a Vertex configuration at the test server.
 func vertexCfg(t *testing.T, kind, model, url string) *config.Agent {
 	t.Helper()
@@ -117,12 +124,10 @@ func TestAuthScheme(t *testing.T) {
 // The output of a key command is used for a while, then fetched again.
 func TestKeyCommandRefreshes(t *testing.T) {
 	var calls int
-	old := runCommand
-	runCommand = func(context.Context, []string) ([]byte, error) {
+	withRunCommand(t, func(context.Context, []string) ([]byte, error) {
 		calls++
 		return []byte("k"), nil
-	}
-	t.Cleanup(func() { runCommand = old })
+	})
 
 	ks := &keySource{cfg: &config.Agent{APIKeyCommand: "ant auth print-credentials --access-token"}} //nolint:gosec // G101: names a variable or a command, holds no credential
 	_, err := ks.get(t.Context())

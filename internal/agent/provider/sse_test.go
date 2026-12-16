@@ -4,6 +4,7 @@
 package provider
 
 import (
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -56,7 +57,7 @@ func TestSSEReader(t *testing.T) {
 			var got []sseEvent
 			for {
 				ev, err := r.Next()
-				if err == io.EOF { //nolint:errorlint // the reader returns the sentinel itself.
+				if errors.Is(err, io.EOF) {
 					break
 				}
 				require.NoError(t, err)

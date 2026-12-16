@@ -53,15 +53,6 @@ func (s *Script) add(b beat) *Script {
 	return s
 }
 
-// Pause waits for d.
-func (s *Script) Pause(d time.Duration) *Script {
-	return s.add(func(ctx context.Context, _ *Conversation, _ int) (bool, agent.Event) {
-		e := sleep(ctx, d)
-
-		return e.Kind == agent.EventTurnEnded, e
-	})
-}
-
 // Say streams an assistant message of text, chunk runes at a time, one chunk per pace.
 // A chunk below 1 sends the text at once.
 func (s *Script) Say(text string, chunk int, pace time.Duration) *Script {
@@ -139,19 +130,21 @@ func runTool(ctx context.Context, c *Conversation, gen int, t *ToolStep) (bool, 
 		Action: t.Action,
 		Status: agent.ToolPending,
 	}
-	entry := agent.Entry{ID: c.newID(), Kind: agent.EntryTool, Tool: ta, At: time.Now()}
+	entry := agent.Entry{ID: c.newID(), Kind: agent.EntryTool, At: time.Now()}
+	snapshot := func() agent.Entry {
+		e := entry
+		cp := *ta
+		e.Tool = &cp
+
+		return e
+	}
 	update := func(st agent.ToolStatus) {
 		ta.Status = st
-		cp := *ta
-		entry.Tool = &cp
-		c.emit(gen, &agent.Event{Kind: agent.EventEntryUpdated, Entry: entry})
+		c.emit(gen, &agent.Event{Kind: agent.EventEntryUpdated, Entry: snapshot()})
 	}
 	canceled := agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopCanceled}
 
-	cp := *ta
-	added := entry
-	added.Tool = &cp
-	c.emit(gen, &agent.Event{Kind: agent.EventEntryAdded, Entry: added})
+	c.emit(gen, &agent.Event{Kind: agent.EventEntryAdded, Entry: snapshot()})
 	start := time.Now()
 	if t.Ask != nil {
 		update(agent.ToolAwaitingApproval)
@@ -183,27 +176,6 @@ func runTool(ctx context.Context, c *Conversation, gen int, t *ToolStep) (bool, 
 	update(outcome)
 
 	return false, agent.Event{}
-}
-
-func (c *Conversation) ask(ctx context.Context, a *agent.Approval) (agent.Decision, error) {
-	c.mx.Lock()
-	ap := c.approver
-	c.mx.Unlock()
-	if ap == nil {
-		return agent.ApproveOnce, nil
-	}
-
-	return ap.Approve(ctx, a)
-}
-
-func (c *Conversation) newID() int {
-	c.mx.Lock()
-	defer c.mx.Unlock()
-
-	id := c.nextID
-	c.nextID++
-
-	return id
 }
 
 // sleep waits for d. It returns a TurnEnded event if ctx ended first.

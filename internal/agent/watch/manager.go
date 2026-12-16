@@ -445,7 +445,7 @@ func (m *Manager) runWatch(ctx context.Context, e *entry) {
 
 	if e.spec.Timeout > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, time.Now().Add(e.spec.Timeout))
+		ctx, cancel = context.WithTimeout(ctx, e.spec.Timeout)
 		defer cancel()
 	}
 
@@ -521,9 +521,6 @@ func matchesK8sEvent(s *Spec, ev *K8sEvent) bool {
 }
 
 func (m *Manager) runK8sCondition(ctx context.Context, e *entry) {
-	ticker := time.NewTicker(e.spec.Interval)
-	defer ticker.Stop()
-
 	fireTimeout := func() {
 		m.fire(e, &FireEvent{
 			ID:       e.info.ID,
@@ -565,29 +562,10 @@ func (m *Manager) runK8sCondition(ctx context.Context, e *entry) {
 		return true
 	}
 
-	if check() {
-		return
-	}
-
-	for {
-		select {
-		case <-ctx.Done():
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				fireTimeout()
-			}
-			return
-		case <-ticker.C:
-			if check() {
-				return
-			}
-		}
-	}
+	pollUntil(ctx, e.spec.Interval, check, fireTimeout)
 }
 
 func (m *Manager) runPromQL(ctx context.Context, e *entry) {
-	ticker := time.NewTicker(e.spec.Interval)
-	defer ticker.Stop()
-
 	fireTimeout := func() {
 		m.fire(e, &FireEvent{
 			ID:       e.info.ID,
@@ -639,6 +617,15 @@ func (m *Manager) runPromQL(ctx context.Context, e *entry) {
 		return true
 	}
 
+	pollUntil(ctx, e.spec.Interval, check, fireTimeout)
+}
+
+// pollUntil runs check now and then every interval until it returns true or
+// ctx ends; a deadline expiry calls onTimeout.
+func pollUntil(ctx context.Context, interval time.Duration, check func() bool, onTimeout func()) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
 	if check() {
 		return
 	}
@@ -647,7 +634,7 @@ func (m *Manager) runPromQL(ctx context.Context, e *entry) {
 		select {
 		case <-ctx.Done():
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				fireTimeout()
+				onTimeout()
 			}
 			return
 		case <-ticker.C:

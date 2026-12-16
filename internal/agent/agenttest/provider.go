@@ -100,9 +100,7 @@ type stream struct {
 func (s *stream) Recv() (agent.StreamEvent, error) {
 	if s.next < len(s.step.Events) {
 		if s.step.Delay > 0 {
-			if e := sleep(s.ctx, s.step.Delay); e.Kind == agent.EventTurnEnded {
-				return agent.StreamEvent{}, s.ctx.Err()
-			}
+			sleep(s.ctx, s.step.Delay)
 		}
 		if err := s.ctx.Err(); err != nil {
 			return agent.StreamEvent{}, err
@@ -146,7 +144,7 @@ func TextStep(text string, chunk int, stop agent.StopReason) Step {
 }
 
 // ToolUseStep answers with the calls, each announced by a StreamToolStart,
-// and ends with StopToolUse. args is the raw JSON of the arguments.
+// and ends with StopToolUse. A call without Args gets {}; build calls with Call.
 func ToolUseStep(calls ...agent.ToolCall) Step {
 	var (
 		ee []agent.StreamEvent
