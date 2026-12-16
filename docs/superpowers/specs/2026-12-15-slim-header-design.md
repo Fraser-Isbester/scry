@@ -72,9 +72,10 @@ BOSUN → B#S%N → ▓O/U& → BO$UN → BOSUN
 
 **Scale.** Usage is read every 15 seconds, four clusters at a time, and a
 refresh waits at most two seconds. Measure this with 100+ simulated clusters,
-then set the concurrency from the result. Node readiness needs no new reads: the
-usage refresh already lists each cluster's nodes, whichever metrics source is
-used. Clusters with no usage source must still have their nodes counted.
+then set the concurrency from the result. Node readiness needs no new reads
+where there is a usage source: that refresh already lists the cluster's nodes.
+Clusters without one have their nodes counted too, which takes one watch of
+nodes on each and the permission for it; without it the count is left out.
 Nothing new may block drawing.
 
 ## 2. Splash

@@ -80,3 +80,34 @@ func TestClusterNodesIsFresh(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, model.NodeCount{Ready: 1, Total: 2}, n, "readiness is not a minute old")
 }
+
+// swappedFactory has its cache of nodes made anew under the first reads, as a
+// change of namespace does: what those read is not whole.
+type swappedFactory struct {
+	fillingFactory
+	asked, settleAt int
+}
+
+func (f *swappedFactory) ReadState(*client.GVR, string) (any, bool) {
+	f.asked++
+
+	return min(f.asked, f.settleAt), true
+}
+
+func TestClusterNodesReadUnderAReplacedCacheIsNotTheCount(t *testing.T) {
+	f := &swappedFactory{
+		fillingFactory: fillingFactory{
+			allowedFactory: allowedFactory{nodedFactory{nodes: []runtime.Object{readiness("a", "True")}}}, synced: true,
+		},
+		settleAt: 100,
+	}
+	n, err := model.NewCluster(f).Nodes(context.Background())
+	require.ErrorIs(t, err, model.ErrNodesPending)
+	assert.Equal(t, model.NodeCount{}, n)
+
+	// Once the cache is the same before and after, it was read whole.
+	f.settleAt = f.asked
+	n, err = model.NewCluster(f).Nodes(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, model.NodeCount{Ready: 1, Total: 1}, n)
+}
