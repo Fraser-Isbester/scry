@@ -37,7 +37,6 @@ import (
 var ExitStatus = ""
 
 const (
-	splashDelay      = 1 * time.Second
 	clusterRefresh   = 15 * time.Second
 	clusterRetryMax  = 2 * time.Minute
 	clusterInfoWidth = 50
@@ -70,6 +69,7 @@ type App struct {
 	// splashUp is true while the splash page is showing. Only the UI
 	// goroutine reads or writes it.
 	splashUp  bool
+	splash    *ui.Splash
 	infoWidth int
 	logoWidth int
 	fleetState
@@ -206,7 +206,11 @@ func (a *App) layout(ctx context.Context) {
 	// Headless picks the form the app starts in, oneLine the compact one.
 	a.toggleHeader(!a.Config.Bosun.IsHeadless(), !a.Config.Bosun.IsLogoless())
 	if !a.Config.Bosun.IsSplashless() {
-		a.Main.AddPage("splash", ui.NewSplash(a.Styles, a.version), true, true)
+		a.splash = ui.NewSplash(a.Styles, a.version)
+		if a.Config.Bosun.HasAnimations() {
+			a.splash.Animate()
+		}
+		a.Main.AddPage("splash", a.splash, true, true)
 		a.splashUp = true
 	}
 }
@@ -648,14 +652,9 @@ func (a *App) dismissSplash() {
 func (a *App) Run() error {
 	a.Resume()
 
-	go func() {
-		if !a.Config.Bosun.IsSplashless() {
-			<-time.After(splashDelay)
-		}
-		// dismissSplash is a no-op when a key already skipped the splash, so a
-		// late timer never switches pages or takes focus.
-		a.QueueUpdateDraw(a.dismissSplash)
-	}()
+	stop := make(chan struct{})
+	defer close(stop)
+	go a.playSplash(stop)
 
 	if err := a.command.defaultCmd(true); err != nil {
 		return err
