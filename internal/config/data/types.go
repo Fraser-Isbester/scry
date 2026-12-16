@@ -28,21 +28,6 @@ const (
 
 // KubeSettings exposes kubeconfig context information.
 type KubeSettings interface {
-	// CurrentContextName returns the name of the current context.
-	CurrentContextName() (string, error)
-
-	// CurrentClusterName returns the name of the current cluster.
-	CurrentClusterName() (string, error)
-
-	// CurrentNamespaceName returns the name of the current namespace.
-	CurrentNamespaceName() (string, error)
-
-	// ContextNames returns all available context names.
-	ContextNames() (map[string]struct{}, error)
-
-	// CurrentContext returns the current context configuration.
-	CurrentContext() (*api.Context, error)
-
 	// GetContext returns a given context configuration or err if not found.
 	GetContext(string) (*api.Context, error)
 

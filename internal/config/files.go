@@ -34,10 +34,6 @@ var (
 	// aliasesTpl tracks aliases default config template
 	aliasesTpl []byte
 
-	//go:embed templates/hotkeys.yaml
-	// hotkeysTpl tracks hotkeys default config template
-	hotkeysTpl []byte
-
 	//go:embed templates/stock-skin.yaml
 	// stockSkinTpl tracks stock skin template
 	stockSkinTpl []byte
@@ -140,13 +136,18 @@ func initEnvLocs() error {
 	}
 
 	AppConfigFile = filepath.Join(AppConfigDir, data.MainConfigFile)
+	setConfigFiles()
+
+	return nil
+}
+
+// setConfigFiles derives the per-file config paths from AppConfigDir.
+func setConfigFiles() {
 	AppHotKeysFile = filepath.Join(AppConfigDir, "hotkeys.yaml")
 	AppAliasesFile = filepath.Join(AppConfigDir, "aliases.yaml")
 	AppPluginsFile = filepath.Join(AppConfigDir, "plugins.yaml")
 	AppViewsFile = filepath.Join(AppConfigDir, "views.yaml")
 	AppJumpsFile = filepath.Join(AppConfigDir, "jumps.yaml")
-
-	return nil
 }
 
 func initXDGLocs() error {
@@ -162,11 +163,7 @@ func initXDGLocs() error {
 		return err
 	}
 
-	AppHotKeysFile = filepath.Join(AppConfigDir, "hotkeys.yaml")
-	AppAliasesFile = filepath.Join(AppConfigDir, "aliases.yaml")
-	AppPluginsFile = filepath.Join(AppConfigDir, "plugins.yaml")
-	AppViewsFile = filepath.Join(AppConfigDir, "views.yaml")
-	AppJumpsFile = filepath.Join(AppConfigDir, "jumps.yaml")
+	setConfigFiles()
 
 	AppSkinsDir = filepath.Join(AppConfigDir, "skins")
 	if e := data.EnsureFullPath(AppSkinsDir, data.DefaultDirMod); e != nil {
@@ -218,13 +215,6 @@ func AppContextConfig(cluster, context string) string {
 	return filepath.Join(AppContextDir(cluster, context), data.MainConfigFile)
 }
 
-// DumpsDir generates a valid context dump directory.
-func DumpsDir(cluster, context string) (string, error) {
-	dir := filepath.Join(AppDumpsDir, data.SanitizeContextSubpath(cluster, context))
-
-	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
-}
-
 // EnsureAliasesCfgFile generates a valid aliases file.
 func EnsureAliasesCfgFile() (string, error) {
 	f := filepath.Join(AppConfigDir, "aliases.yaml")
@@ -233,19 +223,6 @@ func EnsureAliasesCfgFile() (string, error) {
 	}
 	if _, err := os.Stat(f); errors.Is(err, fs.ErrNotExist) {
 		return f, os.WriteFile(f, aliasesTpl, data.DefaultFileMod)
-	}
-
-	return f, nil
-}
-
-// EnsureHotkeysCfgFile generates a valid hotkeys file.
-func EnsureHotkeysCfgFile() (string, error) {
-	f := filepath.Join(AppConfigDir, "hotkeys.yaml")
-	if err := data.EnsureDirPath(f, data.DefaultDirMod); err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(f); errors.Is(err, fs.ErrNotExist) {
-		return f, os.WriteFile(f, hotkeysTpl, data.DefaultFileMod)
 	}
 
 	return f, nil

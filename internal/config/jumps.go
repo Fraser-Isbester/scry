@@ -5,7 +5,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -50,9 +49,7 @@ func NewCustomJumps() *CustomJumps {
 
 // Reset clears out configurations.
 func (n *CustomJumps) Reset() {
-	for k := range n.Jumps {
-		delete(n.Jumps, k)
-	}
+	clear(n.Jumps)
 }
 
 // Load loads jump configurations.
@@ -90,17 +87,4 @@ func (n *CustomJumps) GetRule(gvr *client.GVR) (*JumpRule, bool) {
 	}
 
 	return nil, false
-}
-
-// ValidateRule validates a jump rule.
-func (r *JumpRule) ValidateRule() error {
-	if r.TargetGVR == "" {
-		return fmt.Errorf("targetGVR is required")
-	}
-
-	if r.LabelSelector == "" && r.FieldSelector == "" {
-		return fmt.Errorf("at least one of labelSelector or fieldSelector must be specified")
-	}
-
-	return nil
 }

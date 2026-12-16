@@ -55,9 +55,6 @@ func NewGMPQuerier(cluster GKECluster) *GMPQuerier {
 	}
 }
 
-// Matchers returns the GMP label matchers scoping queries to this cluster.
-func (g *GMPQuerier) Matchers() string { return g.cluster.Matchers() }
-
 // Status reports the metrics status for GMP.
 func (*GMPQuerier) Status() MetricsStatus {
 	return MetricsStatus{Source: "gmp", Kind: PrometheusKind}

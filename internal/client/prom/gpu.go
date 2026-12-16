@@ -104,36 +104,11 @@ func (m GPUMetrics) fields() []struct{ field, name string } { //nolint:gocritic 
 	}
 }
 
-func (m GPUMetrics) faultFields() []struct{ field, name string } { //nolint:gocritic // a value keeps call sites simple.
-	return []struct{ field, name string }{
-		{FieldXID, m.XID}, {FieldECCDBE, m.ECCDBE},
-		{FieldNVLinkReplay, m.NVLinkReplay}, {FieldNVLinkCRC, m.NVLinkCRC},
-		{FieldPowerViolation, m.PowerViolation}, {FieldThermalViolation, m.ThermalViolation},
-	}
-}
-
 // GPUCurrent selects the latest value of every configured series. matchers are
 // extra label matchers, without braces.
 func GPUCurrent(m GPUMetrics, matchers string) string { //nolint:gocritic // a value keeps call sites simple.
 	var names []string
 	for _, f := range m.fields() {
-		if f.name != "" {
-			names = append(names, regexp.QuoteMeta(f.name))
-		}
-	}
-	if len(names) == 0 {
-		return ""
-	}
-
-	return `{__name__=~` + Quote(strings.Join(names, "|")) + moreMatchers(matchers) + `}`
-}
-
-// GPUFaults selects the latest value of every configured hardware fault series
-// (XID errors, uncorrectable ECC, NVLink replay/CRC errors, power/thermal
-// throttling violations). matchers are extra label matchers, without braces.
-func GPUFaults(m GPUMetrics, matchers string) string { //nolint:gocritic // a value keeps call sites simple.
-	var names []string
-	for _, f := range m.faultFields() {
 		if f.name != "" {
 			names = append(names, regexp.QuoteMeta(f.name))
 		}

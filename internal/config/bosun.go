@@ -24,9 +24,7 @@ import (
 type gpuVendors map[string]string
 
 // KnownGPUVendors tracks a set of known GPU vendors.
-var KnownGPUVendors = defaultGPUVendors
-
-var defaultGPUVendors = gpuVendors{
+var KnownGPUVendors = gpuVendors{
 	"nvidia":        "nvidia.com/gpu",
 	"nvidia-shared": "nvidia.com/gpu.shared",
 	"amd":           "amd.com/gpu",
@@ -280,9 +278,7 @@ func (k *Bosun) ActiveContext() (*data.Context, error) {
 	if ctxName == "" {
 		return nil, errors.New("no active context available")
 	}
-	ct, err := k.ActivateContext(ctxName)
-
-	return ct, err
+	return k.ActivateContext(ctxName)
 }
 
 func (k *Bosun) setActiveConfig(contextName string, c *data.Config) {
@@ -454,10 +450,6 @@ func (k *Bosun) ActivateContext(contextName string) (*data.Context, error) {
 	} else if k.getActiveConfig().Context.Namespace.Active == "" {
 		k.getActiveConfig().Context.Namespace.Active = client.DefaultNamespace
 	}
-	if k.getActiveConfig().Context == nil {
-		return nil, fmt.Errorf("context activation failed for: %s", contextName)
-	}
-
 	return k.getActiveConfig().Context, nil
 }
 
