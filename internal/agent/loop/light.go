@@ -58,7 +58,7 @@ func (l *lightModel) provider(ctx context.Context) (agent.Provider, error) {
 		return nil, ctx.Err()
 	}
 	if err != nil {
-		slog.Warn("No light model for the agent's gatekeeper: using the conversation's", slogs.Error, err)
+		slog.Warn("No light model for the agent's gatekeeper: using the conversation's", slogs.Error, agent.ErrorKind(err))
 
 		return l.own, nil
 	}

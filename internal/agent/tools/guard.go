@@ -140,7 +140,7 @@ func (r *Registry) judge(ctx context.Context, live []*change) Verdict {
 	}
 	v, err := r.o.Gatekeeper.Judge(ctx, pp)
 	if err != nil {
-		slog.Warn("The agent's gatekeeper failed", slogs.Error, err)
+		slog.Warn("The agent's gatekeeper failed", slogs.Error, agent.ErrorKind(err))
 
 		return Verdict{Model: v.Model, Reason: "the gatekeeper did not answer"}
 	}
