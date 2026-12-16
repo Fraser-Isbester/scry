@@ -1,37 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-// Command gpu-sim spins up a self-contained local multi-cluster GPU + vLLM
-// simulator backed by internal/fakecluster so bosun's :gpu views, topology domain
-// rollups (Shift-T), hardware fault badges, straggler/zombie detection, and
-// agent gpu_summary / inference_metrics tools can be exercised live in seconds.
 package main
 
 import (
-	"context"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/client-go/tools/clientcmd"
-	"k8s.io/client-go/tools/clientcmd/api"
 )
 
 const (
-	simDir      = "/tmp/bosun-gpu-sim"
 	promNS      = "monitoring"
 	promSvc     = "http:prometheus-operated:9090"
 	gpusPerNode = 4
@@ -65,55 +55,6 @@ const (
 
 	imgVLLM = "vllm/vllm-openai:v0.7.3"
 )
-
-// simTB adapts testing.TB so internal/fakecluster can be driven from a
-// standalone CLI binary without a test runner.
-type simTB struct {
-	testing.TB
-	dir      string
-	mx       sync.Mutex
-	cleanups []func()
-}
-
-func (*simTB) Helper() {}
-
-func (s *simTB) Cleanup(fn func()) {
-	s.mx.Lock()
-	defer s.mx.Unlock()
-	s.cleanups = append(s.cleanups, fn)
-}
-
-func (s *simTB) runCleanups() {
-	s.mx.Lock()
-	fns := append([]func(){}, s.cleanups...)
-	s.cleanups = nil
-	s.mx.Unlock()
-
-	for i := len(fns) - 1; i >= 0; i-- {
-		fns[i]()
-	}
-}
-
-func (s *simTB) TempDir() string {
-	if err := os.MkdirAll(s.dir, 0o750); err != nil {
-		s.Fatalf("unable to create temp dir %s: %v", s.dir, err)
-	}
-	return s.dir
-}
-
-func (s *simTB) Fatalf(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "gpu-sim fatal: "+format+"\n", args...)
-	s.runCleanups()
-	os.Exit(1)
-}
-
-func (*simTB) Errorf(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "gpu-sim error: "+format+"\n", args...)
-}
-
-func (*simTB) Logf(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "gpu-sim: "+format+"\n", args...)
-}
 
 // simPodRef identifies a Kubernetes pod sharing a simulated physical GPU.
 type simPodRef struct {
@@ -223,7 +164,7 @@ func (*simPromExporter) gpuLabels(g *simGPU, holder simPodRef, metric string) ma
 	if holder.Pod != "" {
 		l["exported_namespace"] = holder.Namespace
 		l["exported_pod"] = holder.Pod
-		l["exported_container"] = "main"
+		l["exported_container"] = containerName
 	}
 	return l
 }
@@ -442,7 +383,7 @@ func makeGPUPod(ns, name, node, image string, gpus int, started time.Time) *unst
 	if spec, ok := p.Object["spec"].(map[string]any); ok {
 		if cc, ok := spec["containers"].([]any); ok && len(cc) > 0 {
 			if c0, ok := cc[0].(map[string]any); ok {
-				c0["image"] = image
+				c0[keyImage] = image
 			}
 		}
 	}
@@ -453,8 +394,8 @@ func makeGPUPod(ns, name, node, image string, gpus int, started time.Time) *unst
 		}
 		status["containerStatuses"] = []any{
 			map[string]any{
-				"name":         "main",
-				"image":        image,
+				keyName:        containerName,
+				keyImage:       image,
 				"ready":        true,
 				"restartCount": int64(0),
 				"state": map[string]any{
@@ -493,7 +434,7 @@ func seedNVL72East(c *fakecluster.Cluster, started time.Time) {
 	exp := &simPromExporter{
 		started: started,
 		gpus: []simGPU{
-			// gb200-east-01: 4 compute-bound healthy GB200 GPUs (SM~89%, Tensor~76%, DRAM~68%, NVLink~310 GB/s)
+			// gb200-east-01: 4 compute-bound healthy GB200 GPUs
 			{
 				Node: nodeGB200East01, UUID: "GPU-nvl72-e1-0", Index: "0", Model: modelGB200,
 				Util: 91, MemUsedMiB: 172000, MemFreeMiB: 24608, Temp: 68, Power: 620,
@@ -600,8 +541,7 @@ func seedGKEInferWest(c *fakecluster.Cluster, started time.Time) {
 	exp := &simPromExporter{
 		started: started,
 		gpus: []simGPU{
-			// h100-west-01: GPU 0 is a 3-pod time-sliced H100 (vllm-llama-70b-west-0 + embed-worker-2 + eval-runner-9);
-			// GPUs 0-3 are memory-BW-bound LLM decode GPUs (SM~38%, Tensor~28%, DRAM~86%).
+			// h100-west-01: GPU 0 is a 3-pod time-sliced H100; GPUs 0-3 are memory-BW-bound decode GPUs.
 			{
 				Node: nodeH100West01, UUID: "GPU-gke-w1-0", Index: "0", Model: modelH100,
 				Util: 84, MemUsedMiB: 75400, MemFreeMiB: 6520, Temp: 67, Power: 548,
@@ -635,8 +575,7 @@ func seedGKEInferWest(c *fakecluster.Cluster, started time.Time) {
 				HasProf: true, SMActive: 0.38, TensorActive: 0.28, DRAMActive: 0.86,
 				NVLinkRxGBs: 91, NVLinkTxGBs: 87, PCIeRxGBs: 6.2, PCIeTxGBs: 5.6, Jitter: true,
 			},
-			// h100-west-02: GPU 0 memory-BW-bound decode, GPU 1 kernel-launch/small-batch-bound (GPU_UTIL=82%, SM=16%, DRAM=14%),
-			// GPU 2 Zombie (dev-notebook-0, 0% for 3h), GPU 3 unallocated free.
+			// h100-west-02: GPU 0 memory-BW decode, GPU 1 kernel-launch-bound, GPU 2 Zombie, GPU 3 free.
 			{
 				Node: nodeH100West02, UUID: "GPU-gke-w2-0", Index: "0", Model: modelH100,
 				Util: 78, MemUsedMiB: 64000, MemFreeMiB: 17920, Temp: 63, Power: 495,
@@ -714,7 +653,7 @@ func seedEKSTrainEU(c *fakecluster.Cluster, started time.Time) {
 	exp := &simPromExporter{
 		started: started,
 		gpus: []simGPU{
-			// h200-eu-01: 3 compute-bound FSDP training GPUs, 1 thermal-throttled GPU (87°C, DCGM_FI_DEV_THERMAL_VIOLATION)
+			// h200-eu-01: 3 compute-bound FSDP training GPUs, 1 thermal-throttled GPU (87°C)
 			{
 				Node: nodeH200EU01, UUID: "GPU-eks-eu1-0", Index: "0", Model: modelH200,
 				Util: 95, MemUsedMiB: 132000, MemFreeMiB: 12384, Temp: 72, Power: 660,
@@ -752,24 +691,7 @@ func promProxyURL(c *fakecluster.Cluster) string {
 	return c.URL() + "/api/v1/namespaces/" + promNS + "/services/" + promSvc + "/proxy"
 }
 
-func writeKubeconfig(path string, clusters []*fakecluster.Cluster) error {
-	cfg := api.NewConfig()
-	cfg.AuthInfos["sim-user"] = &api.AuthInfo{Token: "sim-token"}
-	for _, c := range clusters {
-		cfg.Clusters[c.Name()] = &api.Cluster{Server: c.URL()}
-		cfg.Contexts[c.Name()] = &api.Context{
-			Cluster:   c.Name(),
-			AuthInfo:  "sim-user",
-			Namespace: nsDefault,
-		}
-		if cfg.CurrentContext == "" {
-			cfg.CurrentContext = c.Name()
-		}
-	}
-	return clientcmd.WriteToFile(*cfg, path)
-}
-
-func writeBosunConfig(path string, clusters []*fakecluster.Cluster) error {
+func writeGPUBosunConfig(path string, clusters []*fakecluster.Cluster) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
@@ -805,85 +727,58 @@ func writeBosunConfig(path string, clusters []*fakecluster.Cluster) error {
 	return os.WriteFile(path, []byte(b.String()), 0o600)
 }
 
-func printBanner(kubeconfigPath, bosunConfigDir string, clusters []*fakecluster.Cluster) {
-	fmt.Println("================================================================================")
-	fmt.Println("  Bosun Multi-Cluster GPU + vLLM Simulator (live)")
-	fmt.Println("================================================================================")
-	fmt.Println()
-	fmt.Println("Clusters (DCGM profiling metrics enabled):")
-	fmt.Printf("  1. %-16s  clique:nvl72-rack-01   8x GB200  [Compute-bound + XID:79 + 12%% straggler]\n", "nvl72-east")
-	fmt.Printf("  2. %-16s  block:blk-14           8x H100   [Mem-BW decode + 3-pod TS + Kernel-bound + Zombie]\n", "gke-infer-west")
-	fmt.Printf("  3. %-16s  ultraserver:us-eu-02   4x H200   [FSDP compute-bound + 87°C THERMAL throttle]\n", "eks-train-eu")
-	fmt.Println()
-	fmt.Println("Prometheus URLs:")
-	for _, c := range clusters {
-		fmt.Printf("  %-16s  %s\n", c.Name(), promProxyURL(c))
-	}
-	fmt.Println()
-	fmt.Println("Launch bosun in another terminal:")
-	fmt.Printf("  KUBECONFIG=%s BOSUN_CONFIG_DIR=%s ./execs/bosun --fleet gpu-sim -c gpu\n", kubeconfigPath, bosunConfigDir)
-	fmt.Println()
-	fmt.Println("Try inside bosun:")
-	fmt.Println("  Enter     Open GPU Detail View (try it on the 3-pod time-sliced H100 on h100-west-01!)")
-	fmt.Println("  Shift-T   Cycle Devices -> Nodes -> Topology Domains")
-	fmt.Println("  Shift-I   Filter idle / zombie GPUs")
-	fmt.Println("  Ctrl-X    Ask AI agent (gpu_summary / inference_metrics)")
-	fmt.Println()
-	fmt.Println("Press Ctrl-C to stop the simulator and clean up /tmp/bosun-gpu-sim.")
-	fmt.Println("================================================================================")
-}
+func startGPU(t testing.TB, started time.Time, out io.Writer) (*simSession, error) {
+	t.Helper()
 
-func main() {
-	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "gpu-sim: %v\n", err)
-		os.Exit(1)
-	}
-}
-
-func run() error {
-	if err := os.RemoveAll(simDir); err != nil {
-		return fmt.Errorf("unable to reset %s: %w", simDir, err)
-	}
-	if err := os.MkdirAll(simDir, 0o750); err != nil {
-		return fmt.Errorf("unable to create %s: %w", simDir, err)
-	}
-
-	tb := &simTB{dir: simDir}
-	defer func() {
-		tb.runCleanups()
-		_ = os.RemoveAll(simDir)
-	}()
-
-	started := time.Now()
-
-	nvl72 := fakecluster.New(tb, fakecluster.Options{Name: "nvl72-east"})
+	nvl72 := fakecluster.New(t, fakecluster.Options{Name: "nvl72-east"})
 	seedNVL72East(nvl72, started)
 
-	gke := fakecluster.New(tb, fakecluster.Options{Name: "gke-infer-west"})
+	gke := fakecluster.New(t, fakecluster.Options{Name: "gke-infer-west"})
 	seedGKEInferWest(gke, started)
 
-	eks := fakecluster.New(tb, fakecluster.Options{Name: "eks-train-eu"})
+	eks := fakecluster.New(t, fakecluster.Options{Name: "eks-train-eu"})
 	seedEKSTrainEU(eks, started)
 
 	clusters := []*fakecluster.Cluster{nvl72, gke, eks}
 
-	kubeconfigPath := filepath.Join(simDir, "kubeconfig")
-	if err := writeKubeconfig(kubeconfigPath, clusters); err != nil {
-		return fmt.Errorf("unable to write kubeconfig: %w", err)
+	kc := fakecluster.Kubeconfig(t, clusters...)
+	cfgDir, err := makeConfigDir(kc)
+	if err != nil {
+		return nil, err
+	}
+	if err := writeGPUBosunConfig(filepath.Join(cfgDir, "config.yaml"), clusters); err != nil {
+		return nil, fmt.Errorf("unable to write bosun config: %w", err)
 	}
 
-	bosunConfigDir := filepath.Join(simDir, "bosun")
-	bosunConfigPath := filepath.Join(bosunConfigDir, "config.yaml")
-	if err := writeBosunConfig(bosunConfigPath, clusters); err != nil {
-		return fmt.Errorf("unable to write bosun config: %w", err)
+	printGPUBanner(out, kc, cfgDir, clusters)
+	return &simSession{kubeconfig: kc, configDir: cfgDir}, nil
+}
+
+func printGPUBanner(out io.Writer, kubeconfigPath, bosunConfigDir string, clusters []*fakecluster.Cluster) {
+	fmt.Fprintln(out, "================================================================================")
+	fmt.Fprintln(out, "  Bosun Multi-Cluster GPU + vLLM Simulator (live)")
+	fmt.Fprintln(out, "================================================================================")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Clusters (DCGM profiling metrics enabled):")
+	fmt.Fprintf(out, "  1. %-16s  clique:nvl72-rack-01   8x GB200  [Compute-bound + XID:79 + 12%% straggler]\n", "nvl72-east")
+	fmt.Fprintf(out, "  2. %-16s  block:blk-14           8x H100   [Mem-BW decode + 3-pod TS + Kernel-bound + Zombie]\n", "gke-infer-west")
+	fmt.Fprintf(out, "  3. %-16s  ultraserver:us-eu-02   4x H200   [FSDP compute-bound + 87°C THERMAL throttle]\n", "eks-train-eu")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Prometheus URLs:")
+	for _, c := range clusters {
+		fmt.Fprintf(out, "  %-16s  %s\n", c.Name(), promProxyURL(c))
 	}
-
-	printBanner(kubeconfigPath, bosunConfigDir, clusters)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	<-ctx.Done()
-
-	fmt.Println("\nShutting down gpu-sim and cleaning up", simDir, "...")
-	return nil
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Launch bosun in another terminal:")
+	fmt.Fprintf(out, "  BOSUN_CONFIG_DIR=%s BOSUN_LOGS_DIR=%s \\\n", bosunConfigDir, bosunConfigDir)
+	fmt.Fprintf(out, "  bosun --kubeconfig %s --fleet gpu-sim -c gpu\n", kubeconfigPath)
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Try inside bosun:")
+	fmt.Fprintln(out, "  Enter     Open GPU Detail View (try it on the 3-pod time-sliced H100 on h100-west-01!)")
+	fmt.Fprintln(out, "  Shift-T   Cycle Devices -> Nodes -> Topology Domains")
+	fmt.Fprintln(out, "  Shift-I   Filter idle / zombie GPUs")
+	fmt.Fprintln(out, "  Ctrl-X    Ask AI agent (gpu_summary / inference_metrics)")
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, "Ctrl-C to stop the simulator and clean up.")
+	fmt.Fprintln(out, "================================================================================")
 }

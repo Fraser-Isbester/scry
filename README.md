@@ -1526,7 +1526,7 @@ make build       # execs/bosun
 go test -tags e2e ./internal/e2e/... -timeout 15m   # needs tmux; -update rewrites the golden screens
 ```
 
-A test is a few lines: `h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--contexts", e2e.ContextList(3)}})`, then `h.Type(":pods\n")`, `h.Press("Ctrl-D")`, `h.WaitFor("web-bravo-1")`, `h.Golden("name")`, `h.Cluster("bravo").Requests()`. To look at a feature by hand, `go run -tags e2e ./internal/e2e/cmd/fleetlab -clusters 3 -pods 200` starts seeded fake clusters and prints the kubeconfig and the `bosun` command to run against them, with an isolated configuration. Set `E2E_SCREENS_DIR` to keep the last screen of a failed test as plain text and ANSI.
+A test is a few lines: `h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--contexts", e2e.ContextList(3)}})`, then `h.Type(":pods\n")`, `h.Press("Ctrl-D")`, `h.WaitFor("web-bravo-1")`, `h.Golden("name")`, `h.Cluster("bravo").Requests()`. To look at a feature by hand, `go run ./hack/fleetlab -clusters 3 -pods 200` starts seeded fake clusters (or `-profile gpu` for a 3-cluster GPU + vLLM simulator with DCGM telemetry) and prints the kubeconfig and `bosun` command to run against them, with an isolated configuration. Set `E2E_SCREENS_DIR` to keep the last screen of a failed test as plain text and ANSI.
 
 ## License
 
