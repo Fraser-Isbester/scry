@@ -233,6 +233,7 @@ func TestEnterOnAGroupedServiceShowsThePodsOfEveryCluster(t *testing.T) {
 
 	h := groupedDeploys(t, 200, 50)
 	h.Type(":svc\n")
+	h.WaitFor("services(default)")
 	h.WaitFor("CLUSTERS")
 	filterTo(h, "api", 1)
 

@@ -13,18 +13,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
-	"cloud.google.com/go/auth/credentials"
 	"github.com/fraser-isbester/bosun/internal/config"
 )
 
@@ -37,16 +32,10 @@ const (
 	VertexGemini = "vertex-gemini"
 )
 
-// DefaultClaudeModel is the model Claude credentials start with.
-const DefaultClaudeModel = "claude-opus-5-5"
-
 const (
 	geminiBaseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
 	antCommand    = "ant auth print-credentials --access-token"
 	probeTimeout  = 5 * time.Second
-
-	cloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform"
-	vertexModels       = "https://aiplatform.googleapis.com/v1beta1/publishers/google/models"
 )
 
 // Candidate is a model the environment has credentials for.
@@ -55,7 +44,7 @@ type Candidate struct {
 	Label string // Anthropic, OpenAI...
 	Via   string // where the credentials come from, never the key itself
 	// Config is the agent configuration to use. A blank model is looked up
-	// with Resolve.
+	// with Catalog.Pick.
 	Config config.Agent
 }
 
@@ -63,7 +52,7 @@ type Candidate struct {
 func (c *Candidate) Title() string {
 	model := c.Config.Model
 	if model == "" {
-		model = "newest model"
+		model = "best available"
 	}
 
 	return fmt.Sprintf("%s · %s (%s)", c.Label, model, c.Via)
@@ -78,13 +67,15 @@ type Env struct {
 	// GcloudDir is the gcloud configuration directory.
 	GcloudDir string
 	HTTP      *http.Client
-	// Token signs Vertex requests made during discovery.
-	Token func(ctx context.Context) (string, error)
-	// VertexModels is where the models Vertex publishes are listed. Tests set it.
-	VertexModels string
+	// Key reads the credential of a configuration: provider.Key.
+	Key func(ctx context.Context, cfg *config.Agent) (string, error)
+	// Check tells whether a configuration's model can be used: provider.Check.
+	Check func(ctx context.Context, cfg *config.Agent) error
+	// VertexPublishers is where Vertex lists its models. Tests set it.
+	VertexPublishers string
 }
 
-// System is the environment of the process.
+// System is the environment of the process. The caller sets Key and Check.
 func System() *Env {
 	home, _ := os.UserHomeDir()
 	gdir := os.Getenv("CLOUDSDK_CONFIG")
@@ -106,17 +97,6 @@ func System() *Env {
 		Home:      home,
 		GcloudDir: gdir,
 		HTTP:      &http.Client{Timeout: probeTimeout},
-		Token: func(ctx context.Context) (string, error) {
-			creds, err := credentials.DetectDefault(&credentials.DetectOptions{Scopes: []string{cloudPlatformScope}})
-			if err != nil {
-				return "", err
-			}
-			tok, err := creds.Token(ctx)
-			if err != nil {
-				return "", err
-			}
-			return tok.Value, nil
-		},
 	}
 }
 
@@ -150,11 +130,9 @@ func Find(ctx context.Context, e *Env) []Candidate {
 }
 
 func (e *Env) claudeModel() string {
-	if _, m := e.env("ANTHROPIC_MODEL"); m != "" {
-		return m
-	}
+	_, m := e.env("ANTHROPIC_MODEL")
 
-	return DefaultClaudeModel
+	return m
 }
 
 func (e *Env) anthropic(ctx context.Context) (Candidate, bool) {
@@ -168,10 +146,10 @@ func (e *Env) anthropic(ctx context.Context) (Candidate, bool) {
 		c.Via, c.Config.APIKeyEnv = "ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"
 	case e.Getenv("ANTHROPIC_AUTH_TOKEN") != "":
 		c.Via, c.Config.APIKeyEnv = "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"
-		c.Config.AuthHeader, c.Config.AuthScheme = "Authorization", "Bearer"
+		c.Config.AuthHeader, c.Config.AuthScheme = authorization, "Bearer"
 	case e.antSignedIn(ctx):
 		c.Via, c.Config.APIKeyCommand = "ant auth login", antCommand
-		c.Config.AuthHeader, c.Config.AuthScheme = "Authorization", "Bearer"
+		c.Config.AuthHeader, c.Config.AuthScheme = authorization, "Bearer"
 	default:
 		return c, false
 	}
@@ -333,200 +311,3 @@ func (e *Env) gcloudProject() string {
 
 // ErrNoModel is returned when no model can be picked for a candidate.
 var ErrNoModel = errors.New("no model found")
-
-// Resolve picks a model for a candidate that has none: the newest flagship
-// model its endpoint lists. It calls the network, so it must not run on the
-// UI goroutine.
-func Resolve(ctx context.Context, e *Env, c *Candidate) error {
-	if c.Config.Model != "" {
-		return nil
-	}
-	var (
-		ids []string
-		err error
-	)
-	switch c.ID {
-	case OpenAI:
-		ids, err = e.listOpenAI(ctx, c, "https://api.openai.com/v1")
-		if err == nil {
-			c.Config.Model = pickModel(ids, "gpt-", openAIExcluded)
-		}
-	case Gemini:
-		ids, err = e.listOpenAI(ctx, c, geminiBaseURL)
-		if err == nil {
-			c.Config.Model = pickGemini(ids)
-		}
-	case VertexGemini:
-		ids, err = e.listVertexGemini(ctx, c)
-		if err == nil {
-			c.Config.Model = pickGemini(ids)
-		}
-	}
-	if err != nil {
-		return fmt.Errorf("listing the models of %s: %w", c.Label, err)
-	}
-	if c.Config.Model == "" {
-		return fmt.Errorf("%w for %s", ErrNoModel, c.Label)
-	}
-
-	return nil
-}
-
-// listOpenAI lists the models of an OpenAI compatible endpoint.
-func (e *Env) listOpenAI(ctx context.Context, c *Candidate, def string) ([]string, error) {
-	base := c.Config.BaseURL
-	if base == "" {
-		base = def
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/models", http.NoBody)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+e.Getenv(c.Config.APIKeyEnv))
-	var body struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	if err := e.getJSON(req, &body); err != nil {
-		return nil, err
-	}
-	ids := make([]string, 0, len(body.Data))
-	for _, m := range body.Data {
-		ids = append(ids, strings.TrimPrefix(m.ID, "models/"))
-	}
-
-	return ids, nil
-}
-
-// listVertexGemini lists the Gemini models Vertex publishes.
-func (e *Env) listVertexGemini(ctx context.Context, c *Candidate) ([]string, error) {
-	if e.Token == nil {
-		return nil, errors.New("no Google credentials")
-	}
-	tok, err := e.Token(ctx)
-	if err != nil {
-		return nil, err
-	}
-	u := e.VertexModels
-	if u == "" {
-		u = vertexModels
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u+"?pageSize=200", http.NoBody)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+tok)
-	if v := c.Config.Vertex; v != nil && v.Project != "" {
-		// User credentials need a project to bill the call to.
-		req.Header.Set("X-Goog-User-Project", v.Project)
-	}
-	var body struct {
-		Models []struct {
-			Name string `json:"name"`
-		} `json:"publisherModels"`
-	}
-	if err := e.getJSON(req, &body); err != nil {
-		return nil, err
-	}
-	ids := make([]string, 0, len(body.Models))
-	for _, m := range body.Models {
-		ids = append(ids, m.Name[strings.LastIndexByte(m.Name, '/')+1:])
-	}
-
-	return ids, nil
-}
-
-func (e *Env) getJSON(req *http.Request, v any) error {
-	resp, err := e.HTTP.Do(req)
-	if err != nil {
-		return errors.New("the endpoint did not answer")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		// OpenAI, Gemini and Google APIs explain a refusal in error.message.
-		var e struct {
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
-		}
-		if json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e) == nil && e.Error.Message != "" {
-			return fmt.Errorf("the endpoint answered %s: %s", resp.Status, e.Error.Message)
-		}
-		return fmt.Errorf("the endpoint answered %s", resp.Status)
-	}
-
-	return json.NewDecoder(resp.Body).Decode(v)
-}
-
-var (
-	versionRX      = regexp.MustCompile(`\d+(?:\.\d+)*`)
-	openAIExcluded = []string{"mini", "nano", "audio", "realtime", "search", "transcribe", "tts", "image", "embedding", "instruct", "oss", "codex", "chat-latest"}
-	geminiExcluded = []string{"vision", "tts", "image", "embedding", "live", "audio", "lite", "aqa", "learnlm", "robotics", "computer-use"}
-)
-
-// pickGemini prefers the newest pro model, then the newest flash model.
-func pickGemini(ids []string) string {
-	var pro, flash []string
-	for _, id := range ids {
-		switch {
-		case strings.Contains(id, "-pro"):
-			pro = append(pro, id)
-		case strings.Contains(id, "-flash"):
-			flash = append(flash, id)
-		}
-	}
-	if m := pickModel(pro, "gemini-", geminiExcluded); m != "" {
-		return m
-	}
-
-	return pickModel(flash, "gemini-", geminiExcluded)
-}
-
-// pickModel picks, among the ids that start with prefix and contain none of
-// excluded, the one with the highest version. A stable id wins over a preview
-// of the same version.
-func pickModel(ids []string, prefix string, excluded []string) string {
-	var best string
-	var bestV []int
-	for _, id := range ids {
-		if !strings.HasPrefix(id, prefix) || slices.ContainsFunc(excluded, func(x string) bool { return strings.Contains(id, x) }) {
-			continue
-		}
-		v := version(strings.TrimPrefix(id, prefix))
-		if v == nil {
-			continue
-		}
-		switch c := slices.Compare(v, bestV); {
-		case best == "", c > 0:
-			best, bestV = id, v
-		case c == 0 && unstable(best) && !unstable(id):
-			best = id
-		case c == 0 && unstable(best) == unstable(id) && len(id) < len(best):
-			best = id
-		}
-	}
-
-	return best
-}
-
-func unstable(id string) bool {
-	return strings.Contains(id, "preview") || strings.Contains(id, "exp")
-}
-
-func version(s string) []int {
-	m := versionRX.FindString(s)
-	if m == "" {
-		return nil
-	}
-	var v []int
-	for _, p := range strings.Split(m, ".") {
-		n, err := strconv.Atoi(p)
-		if err != nil {
-			return nil
-		}
-		v = append(v, n)
-	}
-
-	return v
-}

@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,12 +64,12 @@ func TestFindKeys(t *testing.T) {
 	cc := Find(context.Background(), e)
 	require.Equal(t, []string{Anthropic, OpenAI, Gemini}, ids(cc))
 
-	assert.Equal(t, config.Agent{Provider: config.AgentProviderAnthropic, Model: DefaultClaudeModel, APIKeyEnv: "ANTHROPIC_API_KEY"}, cc[0].Config) //nolint:gosec // G101: names a variable or a command, holds no credential
+	assert.Equal(t, config.Agent{Provider: config.AgentProviderAnthropic, APIKeyEnv: "ANTHROPIC_API_KEY"}, cc[0].Config) //nolint:gosec // G101: names a variable or a command, holds no credential
 	assert.Equal(t, "gpt-x", cc[1].Config.Model)
 	assert.Equal(t, "GOOGLE_API_KEY", cc[2].Config.APIKeyEnv)
 	assert.Equal(t, geminiBaseURL, cc[2].Config.BaseURL)
 	assert.Empty(t, cc[2].Config.Model)
-	assert.Contains(t, cc[2].Title(), "newest model")
+	assert.Contains(t, cc[2].Title(), "best available")
 	for _, c := range cc {
 		assert.NotContains(t, c.Title(), "\"a\"", "a title never shows a key")
 	}
@@ -154,7 +153,7 @@ func TestFindVertex(t *testing.T) {
 				assert.Equal(t, u.region, c.Config.Vertex.Region)
 				assert.Empty(t, c.Config.APIKeyEnv)
 			}
-			assert.Equal(t, DefaultClaudeModel, cc[0].Config.Model)
+			assert.Empty(t, cc[0].Config.Model)
 			assert.Equal(t, config.AgentProviderOpenAI, cc[1].Config.Provider)
 		})
 	}
@@ -187,26 +186,6 @@ func TestFoundConfigsValidate(t *testing.T) {
 	}
 }
 
-func TestPickModel(t *testing.T) {
-	uu := map[string]struct {
-		ids  []string
-		want string
-	}{
-		"openai": {
-			ids:  []string{"gpt-4o", "gpt-5", "gpt-5-2025-08-07", "gpt-5.5-mini", "gpt-5.5", "gpt-5.5-2026-03-01", "gpt-image-2", "o3", "text-embedding-3-large"},
-			want: "gpt-5.5",
-		},
-		"none": {
-			ids: []string{"o3", "dall-e-3"},
-		},
-	}
-	for k, u := range uu {
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.want, pickModel(u.ids, "gpt-", openAIExcluded))
-		})
-	}
-}
-
 func TestPickGemini(t *testing.T) {
 	uu := map[string]struct {
 		ids  []string
@@ -227,75 +206,9 @@ func TestPickGemini(t *testing.T) {
 	}
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.want, pickGemini(u.ids))
+			assert.Equal(t, u.want, first(Rank(modelsOf(u.ids))))
 		})
 	}
-}
-
-func TestResolve(t *testing.T) {
-	var auth string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auth = r.Header.Get("Authorization")
-		if r.URL.Path != "/v1/models" {
-			http.NotFound(w, r)
-			return
-		}
-		_, _ = w.Write([]byte(`{"data":[{"id":"models/gemini-2.5-pro"},{"id":"models/gemini-3-pro"},{"id":"models/gemini-3-flash"}]}`))
-	}))
-	defer srv.Close()
-
-	e := fakeEnv(t, map[string]string{"GEMINI_API_KEY": "secret"}, "")
-	c := Candidate{ID: Gemini, Label: "Gemini", Config: config.Agent{Provider: config.AgentProviderOpenAI, APIKeyEnv: "GEMINI_API_KEY", BaseURL: srv.URL + "/v1/"}} //nolint:gosec // G101: names a variable or a command, holds no credential
-	require.NoError(t, Resolve(context.Background(), e, &c))
-	assert.Equal(t, "gemini-3-pro", c.Config.Model)
-	assert.Equal(t, "Bearer secret", auth)
-
-	set := Candidate{ID: Gemini, Config: config.Agent{Model: "kept"}}
-	require.NoError(t, Resolve(context.Background(), e, &set))
-	assert.Equal(t, "kept", set.Config.Model)
-
-	bad := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/nope"}} //nolint:gosec // G101: names a variable or a command, holds no credential
-	err := Resolve(context.Background(), e, &bad)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "404")
-	assert.NotContains(t, err.Error(), "secret")
-
-	empty := Candidate{ID: OpenAI, Label: "OpenAI", Config: config.Agent{APIKeyEnv: "OPENAI_API_KEY", BaseURL: srv.URL + "/v1"}} //nolint:gosec // G101: names a variable or a command, holds no credential
-	require.ErrorIs(t, Resolve(context.Background(), e, &empty), ErrNoModel)
-}
-
-func TestResolveVertexWithoutToken(t *testing.T) {
-	e := fakeEnv(t, nil, "")
-	c := Candidate{ID: VertexGemini, Label: "Gemini on Vertex AI"}
-	require.Error(t, Resolve(context.Background(), e, &c))
-}
-
-func TestResolveVertexGemini(t *testing.T) {
-	var auth, project string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auth, project = r.Header.Get("Authorization"), r.Header.Get("X-Goog-User-Project")
-		if project == "off" {
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"error":{"code":403,"message":"the API is disabled in project off"}}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"publisherModels":[{"name":"publishers/google/models/gemini-2.5-pro"},{"name":"publishers/google/models/gemini-3-pro"},{"name":"publishers/google/models/imagen-4"}]}`))
-	}))
-	defer srv.Close()
-
-	e := fakeEnv(t, nil, "")
-	e.VertexModels = srv.URL
-	e.Token = func(context.Context) (string, error) { return "tok", nil }
-	c := Candidate{ID: VertexGemini, Label: "Gemini on Vertex AI", Config: config.Agent{Vertex: &config.AgentVertex{Project: "p"}}}
-	require.NoError(t, Resolve(context.Background(), e, &c))
-	assert.Equal(t, "gemini-3-pro", c.Config.Model)
-	assert.Equal(t, "Bearer tok", auth)
-	assert.Equal(t, "p", project)
-
-	off := Candidate{ID: VertexGemini, Label: "Gemini on Vertex AI", Config: config.Agent{Vertex: &config.AgentVertex{Project: "off"}}}
-	err := Resolve(context.Background(), e, &off)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "the API is disabled in project off")
 }
 
 func TestFindOpenAIUsesMaxCompletionTokens(t *testing.T) {

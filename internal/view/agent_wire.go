@@ -28,7 +28,7 @@ import (
 
 const (
 	errAgentMissing = "the agent is not available in this build"
-	agentUsage      = "usage: agent [new | use [provider] | model <id> | auto [on|off] | trust <context> | untrust <context|all>]"
+	agentUsage      = "usage: agent [new | use [provider] | model [id] | auto [on|off] | trust <context> | untrust <context|all>]"
 
 	// dialogPage is the page of the dialogs of package dialog.
 	dialogPage          = "dialog"
@@ -75,6 +75,8 @@ type agentState struct {
 	agentAuto bool
 	// agentFinding is set while credentials are looked for.
 	agentFinding bool
+	// agentFindPick is agentPick when that search was last asked for.
+	agentFindPick int
 	// agentWant is the candidate the running search is for: see findAgent.
 	agentWant string
 	// agentFailed is a candidate whose model could not be picked, for :agent model.
@@ -82,7 +84,16 @@ type agentState struct {
 	// agentFind and agentResolve look for credentials and pick a model: they
 	// may be slow, and never run on the UI goroutine. Tests set them.
 	agentFind    func(ctx context.Context) []discover.Candidate
-	agentResolve func(ctx context.Context, c *discover.Candidate) error
+	agentResolve func(ctx context.Context, c *discover.Candidate, retry bool) (discover.Choice, error)
+	// agentModels lists the models of a candidate, off the UI goroutine too.
+	agentModels func(ctx context.Context, c *discover.Candidate) (discover.Listing, error)
+	// agentCatalog is made on first use: see catalog.
+	agentCatalog *discover.Catalog
+	// agentPick counts the models chosen: a lookup that ends after another
+	// choice was made is dropped.
+	agentPick int
+	// agentListing is set while the model picker waits for the providers.
+	agentListing bool
 }
 
 // SetAgentOpener sets how conversations are made. Without one the app has no
@@ -715,7 +726,7 @@ func (a *App) agentDeps() agent.Deps {
 
 // ------------------------------------------------------------------- :agent
 
-// agentCmd runs `:agent [new | use [provider] | model id | auto [on|off] | trust ctx | untrust ctx|all]`.
+// agentCmd runs `:agent [new | use [provider] | model [id] | auto [on|off] | trust ctx | untrust ctx|all]`.
 func (a *App) agentCmd(p *cmd.Interpreter) {
 	if a.agentBody == nil {
 		a.agentFlash(model.FlashErr, errAgentMissing)
@@ -736,7 +747,9 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 		}
 		a.showAgent(true)
 		a.findAgent(want)
-	case args[0] == "model" && len(args) == 2:
+	case args[0] == cmdModel && len(args) == 1:
+		a.agentPickModel()
+	case args[0] == cmdModel && len(args) == 2:
 		a.agentModel(args[1])
 	case args[0] == clipboardModeAuto && len(args) == 1:
 		a.agentSetAuto(!a.agentAuto)
@@ -755,7 +768,8 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 
 const (
 	cmdPerms        = "perms"
-	agentSlashUsage = "slash commands: /new, /model <id>, /use [provider], /auto [on|off], /trust <ctx>, /untrust <ctx|all>, /perms, /prom <query>, /watches"
+	cmdModel        = "model"
+	agentSlashUsage = "slash commands: /new, /model [id], /use [provider], /auto [on|off], /trust <ctx>, /untrust <ctx|all>, /perms, /prom <query>, /watches"
 )
 
 // agentSlashCmd handles slash commands typed directly into the agent panel input.
@@ -770,9 +784,9 @@ func (a *App) agentSlashCmd(line string) bool {
 	switch cmdName {
 	case "new":
 		a.newAgentSession()
-	case "model":
+	case cmdModel:
 		if rest == "" {
-			a.agentFlash(model.FlashErr, "usage: /model <id>")
+			a.agentPickModel()
 			return true
 		}
 		a.agentModel(rest)
@@ -1165,7 +1179,8 @@ func (a *App) restoreFocus(p tview.Primitive) {
 // empty want takes the only one without asking; "?" always asks.
 func (a *App) findAgent(want string) {
 	if want != "" || !a.agentFinding {
-		a.agentWant = want
+		a.agentPick++ // a switch still under way is not wanted any more
+		a.agentWant, a.agentFindPick = want, a.agentPick
 	}
 	if a.agentFinding {
 		return
@@ -1180,6 +1195,9 @@ func (a *App) findAgent(want string) {
 		cc := find(context.Background())
 		a.agentOnUI(func() {
 			a.agentFinding = false
+			if a.agentFindPick != a.agentPick {
+				return
+			}
 			a.agentFound(cc, a.agentWant)
 		})
 	}()
@@ -1188,14 +1206,14 @@ func (a *App) findAgent(want string) {
 // agentFound acts on what findAgent found. It runs on the UI goroutine.
 func (a *App) agentFound(cc []discover.Candidate, want string) {
 	if len(cc) == 0 {
-		a.agentNotice(agentNoCredentials, agentHowToSetUp, "")
+		a.agentProblem(agentNoCredentials, agentHowToSetUp)
 
 		return
 	}
 	if want != "" && want != "?" {
 		for i := range cc {
 			if cc[i].ID == want {
-				a.agentUse(&cc[i])
+				a.agentUse(&cc[i], true)
 
 				return
 			}
@@ -1211,7 +1229,12 @@ func (a *App) agentFound(cc []discover.Candidate, want string) {
 		return
 	}
 	if len(cc) == 1 && want == "" {
-		a.agentUse(&cc[0])
+		a.agentUse(&cc[0], false)
+
+		return
+	}
+	if a.questionOpen() {
+		a.agentFlash(model.FlashInfo, "agent: answer the open question first, then type :agent use again")
 
 		return
 	}
@@ -1229,7 +1252,7 @@ func (a *App) agentFound(cc []discover.Candidate, want string) {
 
 			return
 		}
-		a.agentUse(&cc[i])
+		a.agentUse(&cc[i], true)
 	})
 	if dlg := a.Main.GetPrimitive(dialogPage); dlg != nil {
 		a.SetFocus(dlg)
@@ -1237,28 +1260,33 @@ func (a *App) agentFound(cc []discover.Candidate, want string) {
 }
 
 // agentUse makes a candidate the model of the session: it picks the model if
-// need be, off the UI goroutine, then starts a new conversation with it.
-func (a *App) agentUse(c *discover.Candidate) {
+// need be, off the UI goroutine, then starts a new conversation with it. With
+// retry, a lookup that failed a moment ago is tried again.
+func (a *App) agentUse(c *discover.Candidate, retry bool) {
 	a.agentNotice("", "", "Starting "+c.Label+"…")
 	resolve := a.agentResolve
 	if resolve == nil {
-		resolve = func(ctx context.Context, c *discover.Candidate) error {
-			return discover.Resolve(ctx, discover.System(), c)
-		}
+		resolve = a.catalog().Pick
 	}
 	cand := *c
+	a.agentPick++
+	pick := a.agentPick
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), agentResolveTimeout)
 		defer cancel()
-		err := resolve(ctx, &cand)
+		ch, err := resolve(ctx, &cand, retry)
 		a.agentOnUI(func() {
+			if pick != a.agentPick {
+				return
+			}
 			if err != nil {
-				a.agentNotice(err.Error(), "Set the model with :agent model <id>, or pick another with :agent use.", "")
+				a.agentProblem(err.Error(), "Choose one with :agent model, or pick another with :agent use.")
 				cfg := cand.Config
 				a.agentFailed = &cfg
 				return
 			}
-			a.agentStart(&cand.Config, cand.Label)
+			cand.Config.Model = ch.Model
+			a.agentStart(&cand.Config, cand.Label, ch.Refused...)
 		})
 	}()
 }
@@ -1280,17 +1308,32 @@ func (a *App) agentModel(id string) {
 }
 
 // agentStart validates a configuration and starts a new conversation with it.
-func (a *App) agentStart(cfg *config.Agent, label string) {
-	c := *cfg
+// refused are the models that would have been used if there was access to them.
+func (a *App) agentStart(cfg *config.Agent, label string, refused ...string) {
+	a.agentPick++
+	c := a.withOwnSettings(cfg)
 	if err := c.Validate(); err != nil {
-		a.agentNotice(err.Error(), "Pick another model with :agent use.", "")
+		a.agentProblem(err.Error(), "Pick another model with :agent use.")
 
 		return
 	}
-	a.agentCfg, a.agentFailed = &c, nil
+	a.agentCfg, a.agentFailed = c, nil
 	a.closeAgent()
 	a.showAgent(true)
-	a.agentFlash(model.FlashInfo, "agent: "+label+" · "+c.Model)
+	msg := "agent: " + label + " · " + c.Model
+	if len(refused) > 0 {
+		msg += " (no access to " + strings.Join(refused, ", ") + ")"
+	}
+	a.agentFlash(model.FlashInfo, msg)
+}
+
+// agentProblem says why a model cannot be used: in the panel, or in a flash
+// when a conversation goes on there, or no panel is open.
+func (a *App) agentProblem(problem, fix string) {
+	a.agentNotice(problem, fix, "")
+	if p := a.agentPanel; p == nil || p.Conversation() != nil {
+		a.agentFlash(model.FlashErr, "agent: "+problem)
+	}
 }
 
 // agentNotice changes what a panel without a conversation says.
