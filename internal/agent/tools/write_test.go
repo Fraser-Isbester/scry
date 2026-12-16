@@ -195,10 +195,10 @@ func (f approverFn) Approve(ctx context.Context, a *agent.Approval) (agent.Decis
 func TestDryRunFailureStopsBeforeApproval(t *testing.T) {
 	e := setup(t, writable, []string{"east"})
 
-	// The fake cluster refuses json patches: the server says no in the dry run.
+	// There is no such path: the server says no in the dry run.
 	res := e.call("patch_resource", map[string]any{
 		"cluster": "east", "resource": "deploy", "name": "api", "namespace": "default",
-		"type": "json", "patch": `[{"op":"replace","path":"/spec/replicas","value":9}]`,
+		"type": "json", "patch": `[{"op":"replace","path":"/nope/replicas","value":9}]`,
 	})
 	assert.True(t, res.IsError)
 	assert.Contains(t, res.Text, "dry run")
