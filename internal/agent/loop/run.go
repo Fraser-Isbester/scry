@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -59,9 +60,28 @@ func (c *Conversation) run(ctx context.Context, gen int, text string) {
 	t.end(stop, err)
 }
 
+var secretTokenRe = regexp.MustCompile(`(?i)\b(?:sk-[A-Za-z0-9_-]{4,}|AIza[A-Za-z0-9_-]{8,}|ya29\.[A-Za-z0-9._-]+|Bearer\s+\S+)`)
+
+func sanitizeError(err error) error {
+	var pe *agent.ProviderError
+	if errors.As(err, &pe) {
+		clean := *pe
+		clean.Type = secretTokenRe.ReplaceAllString(clean.Type, "<redacted>")
+		clean.Message = secretTokenRe.ReplaceAllString(clean.Message, "<redacted>")
+
+		return &clean
+	}
+	if secretTokenRe.MatchString(err.Error()) {
+		return errors.New(secretTokenRe.ReplaceAllString(err.Error(), "<redacted>"))
+	}
+
+	return err
+}
+
 func (t *turn) end(stop agent.StopReason, err error) {
 	if err != nil {
-		slog.Warn("Agent turn failed", slogs.Provider, t.c.o.Provider.Name(), slogs.Error, err)
+		slog.Warn("Agent turn failed", slogs.Provider, t.c.o.Provider.Name(), slogs.Error, agent.ErrorKind(err))
+		err = sanitizeError(err)
 		t.notice(agent.NoticeError, err.Error())
 		stop = agent.StopError
 	}
@@ -218,12 +238,14 @@ func (t *turn) keep(msg *agent.Message, stop agent.StopReason) []agent.ToolCall 
 	return calls
 }
 
-// runCalls runs consecutive read-only calls concurrently (bounded) and mutating
-// calls strictly sequentially, preserving result order. It returns false if the
-// user canceled meanwhile.
+// runCalls runs the calls of a step and keeps their results in order. The
+// changes are settled together, so that the user is asked once. The reads that
+// come before the first change run before it, the others after the last one:
+// reads run concurrently (bounded), changes strictly one after the other. It
+// returns false if the user canceled meanwhile.
 func (t *turn) runCalls(calls []agent.ToolCall) bool {
 	ids := make([]int, len(calls))
-	mutating := make([]bool, len(calls))
+	var before, after, staged, alone []int
 	for i := range calls {
 		id := t.tools[calls[i].ID]
 		if id == 0 {
@@ -232,45 +254,88 @@ func (t *turn) runCalls(calls []agent.ToolCall) bool {
 		}
 		delete(t.tools, calls[i].ID)
 		ids[i] = id
-		mutating[i] = t.c.o.Tools.Describe(calls[i]).Mutating
+		switch {
+		case t.c.o.Auto != nil && agent.Stages(t.c.o.Tools, calls[i]):
+			staged = append(staged, i)
+		case t.c.o.Tools.Describe(calls[i]).Mutating:
+			alone = append(alone, i)
+		case len(staged)+len(alone) == 0:
+			before = append(before, i)
+		default:
+			after = append(after, i)
+		}
 	}
 
 	results := make([]agent.Block, len(calls))
-	for i := 0; i < len(calls); {
-		if mutating[i] {
-			res := t.runCallWithID(&calls[i], ids[i])
-			results[i] = agent.Block{Kind: agent.BlockToolResult, Result: res}
-			i++
-			continue
-		}
-		j := i + 1
-		for j < len(calls) && !mutating[j] {
-			j++
-		}
-		if j-i == 1 {
-			res := t.runCallWithID(&calls[i], ids[i])
-			results[i] = agent.Block{Kind: agent.BlockToolResult, Result: res}
-		} else {
-			sem := make(chan struct{}, maxParallelReadCalls)
-			var wg sync.WaitGroup
-			for k := i; k < j; k++ {
-				wg.Add(1)
-				go func(idx int) {
-					defer wg.Done()
-					sem <- struct{}{}
-					defer func() { <-sem }()
-					res := t.runCallWithID(&calls[idx], ids[idx])
-					results[idx] = agent.Block{Kind: agent.BlockToolResult, Result: res}
-				}(k)
-			}
-			wg.Wait()
-		}
-		i = j
+	run := func(i int) {
+		results[i] = agent.Block{Kind: agent.BlockToolResult, Result: t.runCallWithID(&calls[i], ids[i])}
 	}
+	together := func(idx []int) {
+		sem := make(chan struct{}, maxParallelReadCalls)
+		var wg sync.WaitGroup
+		for _, i := range idx {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				run(i)
+			}()
+		}
+		wg.Wait()
+	}
+	together(before)
+	t.settle(calls, ids, staged, results)
+	for _, i := range alone {
+		run(i)
+	}
+	together(after)
 	t.c.remember(t.gen, agent.Message{Role: agent.RoleUser, Blocks: results})
 	t.text = 0
 
 	return t.ctx.Err() == nil
+}
+
+// settle plans the changes of a step, then has them decided on together.
+func (t *turn) settle(calls []agent.ToolCall, ids, idx []int, results []agent.Block) {
+	if len(idx) == 0 {
+		return
+	}
+	var (
+		ends []func(agent.ToolResult) agent.ToolResult
+		ss   []agent.Staged
+	)
+	for _, i := range idx {
+		ctx, end := t.begin(&calls[i], ids[i])
+		ends = append(ends, end)
+		ss = append(ss, agent.Stage(ctx, t.c.o.Tools, calls[i]))
+	}
+	for n, res := range t.c.o.Auto.Settle(ss) {
+		var out agent.ToolResult
+		if t.ctx.Err() != nil && !res.IsError {
+			// It was made before the user canceled: say so.
+			out = t.made(&calls[idx[n]], ids[idx[n]], res)
+		} else {
+			out = ends[n](res)
+			if t.ctx.Err() != nil && res.Text != "canceled" {
+				out.Text = canceledText + ": " + res.Text
+				t.c.mutate(t.gen, ids[idx[n]], func(e *agent.Entry) {
+					e.Tool.Note, e.Tool.Detail = firstLine(res.Text), capText(res.Text, maxDetail)
+				})
+			}
+		}
+		results[idx[n]] = agent.Block{Kind: agent.BlockToolResult, Result: out}
+	}
+}
+
+// made records a change that was complete when the turn was canceled.
+func (t *turn) made(call *agent.ToolCall, id int, res agent.ToolResult) agent.ToolResult {
+	res.CallID = call.ID
+	t.c.mutate(t.gen, id, func(e *agent.Entry) {
+		e.Tool.Status, e.Tool.Note, e.Tool.Detail = agent.ToolDone, firstLine(res.Text), capText(res.Text, maxDetail)
+	})
+
+	return res
 }
 
 // progress is what the tool layer reported while a call ran.
@@ -285,6 +350,14 @@ func (t *turn) runCallWithID(call *agent.ToolCall, id int) agent.ToolResult {
 		t.setStatus(id, agent.ToolCanceled, "")
 		return agent.ToolResult{CallID: call.ID, Text: canceledText, IsError: true}
 	}
+	ctx, end := t.begin(call, id)
+
+	return end(t.c.o.Tools.Call(ctx, *call))
+}
+
+// begin shows a call as running. It returns the context to run it with, and
+// what to do with its result.
+func (t *turn) begin(call *agent.ToolCall, id int) (callCtx context.Context, end func(agent.ToolResult) agent.ToolResult) {
 	action := t.c.o.Tools.Describe(*call)
 	t.c.mutate(t.gen, id, func(e *agent.Entry) {
 		e.Tool.Action, e.Tool.Status = action, agent.ToolRunning
@@ -300,26 +373,28 @@ func (t *turn) runCallWithID(call *agent.ToolCall, id int) agent.ToolResult {
 		}
 	}
 	start := time.Now()
-	res := t.c.o.Tools.Call(agent.WithReporter(t.ctx, report), *call)
-	res.CallID = call.ID
-	elapsed := time.Since(start)
 
-	if t.ctx.Err() != nil {
+	return agent.WithReporter(t.ctx, report), func(res agent.ToolResult) agent.ToolResult {
+		res.CallID = call.ID
+		elapsed := time.Since(start)
+
+		if t.ctx.Err() != nil {
+			t.c.mutate(t.gen, id, func(e *agent.Entry) {
+				e.Tool.Status, e.Tool.Note, e.Tool.Elapsed = agent.ToolCanceled, "", elapsed
+			})
+			return agent.ToolResult{CallID: call.ID, Text: canceledText, IsError: true}
+		}
+		p.mx.Lock()
+		status, note := p.status, p.note
+		p.mx.Unlock()
+
 		t.c.mutate(t.gen, id, func(e *agent.Entry) {
-			e.Tool.Status, e.Tool.Note, e.Tool.Elapsed = agent.ToolCanceled, "", elapsed
+			e.Tool.Status, e.Tool.Note = outcome(&res, status, note)
+			e.Tool.Detail, e.Tool.Elapsed = capText(res.Text, maxDetail), elapsed
 		})
-		return agent.ToolResult{CallID: call.ID, Text: canceledText, IsError: true}
+
+		return res
 	}
-	p.mx.Lock()
-	status, note := p.status, p.note
-	p.mx.Unlock()
-
-	t.c.mutate(t.gen, id, func(e *agent.Entry) {
-		e.Tool.Status, e.Tool.Note = outcome(&res, status, note)
-		e.Tool.Detail, e.Tool.Elapsed = capText(res.Text, maxDetail), elapsed
-	})
-
-	return res
 }
 
 func (t *turn) setStatus(id int, st agent.ToolStatus, note string) {

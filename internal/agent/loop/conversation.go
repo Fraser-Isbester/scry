@@ -18,19 +18,22 @@ import (
 
 var _ agent.Conversation = (*Conversation)(nil)
 
-// AutoApprover is a tool set that lets the user trust a context.
+// AutoApprover decides on changes, as the user told it to.
 type AutoApprover interface {
 	SetAutoApprove(contextName string, on bool) error
 	AutoApproved() []string
-	SetAutoMode(on bool) error
-	AutoMode() bool
+	SetMode(m agent.Mode) error
+	Mode() agent.Mode
+	// Settle decides on the staged calls of a step together, runs those that
+	// are approved and returns a result for each.
+	Settle(calls []agent.Staged) []agent.ToolResult
 }
 
 // Options configures a conversation.
 type Options struct {
 	Provider agent.Provider
 	Tools    agent.ToolSet
-	// Auto is who SetAutoApprove goes to. Nil refuses it.
+	// Auto is who SetAutoApprove and SetMode go to. Nil refuses them.
 	Auto AutoApprover
 	// System is the system prompt, as sent.
 	System string
@@ -48,6 +51,8 @@ type Options struct {
 	Info agent.Info
 	// Servers reports the external tool servers, if any.
 	Servers func() []agent.ServerInfo
+	// OnAuto is called when auto mode is turned on. It must not block.
+	OnAuto func()
 	// OnClose runs once when the conversation is closed.
 	OnClose func() error
 }
@@ -71,6 +76,11 @@ type Conversation struct {
 	mx      sync.Mutex
 	entries []agent.Entry
 	history []agent.Message
+	// said is what the user typed, which the history does not tell apart from
+	// the results of tools and the prompts of watches. typed tells whether the
+	// user started the last turn.
+	said    []string
+	typed   bool
 	nextID  int
 	subs    map[int]func(agent.Event)
 	nextSub int
@@ -101,7 +111,21 @@ func New(o *Options) *Conversation {
 }
 
 // Submit implements agent.Conversation.
-func (c *Conversation) Submit(text string) error {
+func (c *Conversation) Submit(text string) error { return c.submit(text, true) }
+
+// SubmitEvent implements agent.Conversation.
+func (c *Conversation) SubmitEvent(text string) error { return c.submit(text, false) }
+
+// Said returns what the user typed since the last reset, oldest first, and
+// whether the last turn was started by the user.
+func (c *Conversation) Said() (messages []string, typed bool) {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	return slices.Clone(c.said), c.typed
+}
+
+func (c *Conversation) submit(text string, typed bool) error {
 	c.mx.Lock()
 	switch {
 	case c.closed:
@@ -114,6 +138,10 @@ func (c *Conversation) Submit(text string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
 	c.busy = true
+	c.typed = typed
+	if typed {
+		c.said = append(c.said, text)
+	}
 	gen := c.gen
 	done := make(chan struct{})
 	c.done = done
@@ -150,7 +178,7 @@ func (c *Conversation) Reset() {
 	}
 	c.gen++
 	c.busy = false
-	c.history = nil
+	c.history, c.said, c.typed = nil, nil, false
 	c.mx.Unlock()
 
 	if c.o.Auto != nil {
@@ -210,7 +238,7 @@ func (c *Conversation) Info() agent.Info {
 	}
 	if c.o.Auto != nil {
 		info.AutoApproved = slices.Sorted(slices.Values(c.o.Auto.AutoApproved()))
-		info.AutoMode = c.o.Auto.AutoMode()
+		info.Mode = c.o.Auto.Mode()
 	}
 
 	return info
@@ -235,16 +263,19 @@ func (c *Conversation) SetAutoApprove(contextName string, on bool) error {
 	return nil
 }
 
-// SetAutoMode implements agent.Conversation.
-func (c *Conversation) SetAutoMode(on bool) error {
+// SetMode implements agent.Conversation.
+func (c *Conversation) SetMode(m agent.Mode) error {
 	if c.o.Auto == nil {
-		if !on {
+		if m == agent.ModeSafety {
 			return nil
 		}
 		return errors.New("this conversation has no tools that can change a cluster")
 	}
-	if err := c.o.Auto.SetAutoMode(on); err != nil {
+	if err := c.o.Auto.SetMode(m); err != nil {
 		return err
+	}
+	if m == agent.ModeAuto && c.o.OnAuto != nil {
+		c.o.OnAuto()
 	}
 	c.NotifyInfo()
 

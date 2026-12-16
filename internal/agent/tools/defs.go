@@ -63,6 +63,8 @@ type args struct {
 	Engine     string `json:"engine"`
 	Model      string `json:"model"`
 	OnlyIssues bool   `json:"onlyIssues"`
+
+	Changes []changeArg `json:"changes"`
 }
 
 // tool is a tool of the registry.
@@ -78,11 +80,14 @@ type tool struct {
 	cross      bool
 	needsExec  bool
 	needsView  bool
+	batch      bool // takes a set of changes: see batchTool
 
 	// describe summarizes a call, from arguments that may be incomplete.
 	describe func(a *args) (verb, object string)
-	read     func(cc *callCtx) (*output, error)
-	plan     func(cc *callCtx) (*plan, error)
+	// audited is the object for the audit log, if it is not the same.
+	audited func(a *args) string
+	read    func(cc *callCtx) (*output, error)
+	plan    func(cc *callCtx) (*plan, error)
 
 	schema   json.RawMessage
 	compiled *gojsonschema.Schema

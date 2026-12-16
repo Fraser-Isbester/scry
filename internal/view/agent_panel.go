@@ -52,7 +52,7 @@ type agentHost struct {
 	problem    string            // why there is no conversation
 	fix        string            // what to do about the problem
 	status     string            // what is being done to get a conversation
-	autoMode   func()            // Shift-Tab: auto mode on or off
+	cycleMode  func()            // Shift-Tab: the next approval mode
 	newSession func()            // Ctrl-L: spawn a new concurrent session
 	slash      func(string) bool // /cmd in the input box; returns true if handled
 	watchCount func() int        // active background watches
@@ -405,7 +405,7 @@ func (p *agentPanel) submitSystem(prompt string) {
 	if p.conv == nil {
 		return
 	}
-	switch err := p.conv.Submit(prompt); {
+	switch err := p.conv.SubmitEvent(prompt); {
 	case err == nil:
 		p.tr.ScrollEnd()
 		p.setBusy(true)
@@ -457,7 +457,7 @@ func (p *agentPanel) Hints() model.MenuHints {
 		{Mnemonic: "Ctrl-T", Description: "Tool Details", Visible: true},
 		{Mnemonic: "Ctrl-O", Description: "Resize", Visible: true},
 		{Mnemonic: "Ctrl-L", Description: "New Chat", Visible: true},
-		{Mnemonic: "Shift-Tab", Description: "Auto Mode", Visible: true},
+		{Mnemonic: "Shift-Tab", Description: "Approval Mode", Visible: true},
 		{Mnemonic: "Ctrl-X", Description: "Hide", Visible: true},
 	}...)
 }
@@ -532,8 +532,8 @@ func (p *agentPanel) InputHandler() func(*tcell.EventKey, func(tview.Primitive))
 				p.conv.Reset()
 			}
 		case tcell.KeyBacktab:
-			if p.host.autoMode != nil {
-				p.host.autoMode()
+			if p.host.cycleMode != nil {
+				p.host.cycleMode()
 			}
 		default:
 			p.in.InputHandler()(evt, setFocus)
@@ -610,6 +610,9 @@ func (p *agentPanel) drawApprovalBanner(screen tcell.Screen, x, y, w int) {
 	if pa.ap.Summary != "" {
 		header += " — " + oneLine(ui.PlainText(pa.ap.Summary))
 	}
+	if r := approvalReason(pa.ap); r != "" {
+		header += " (" + oneLine(ui.PlainText(r)) + ")"
+	}
 	choices := "[y] Approve  [n] Deny"
 	if pa.ap.CanTrust {
 		choices = "[y] Approve  [a] Trust cluster  [n] Deny"
@@ -637,17 +640,15 @@ func (p *agentPanel) title() string {
 
 		return b.String()
 	}
-	if m := p.info.Model; m != "" {
-		fmt.Fprintf(&b, " [::d]·[-::-] %s", tview.Escape(ui.PlainText(m)))
-	}
-	if p.info.AutoMode {
-		fmt.Fprintf(&b, " [::d]·[-::-] [%s::b]auto mode[-::-]", p.host.styles.Frame().Status.ModifyColor.String())
-	} else if len(p.info.AutoApproved) > 0 {
-		fmt.Fprintf(&b, " [::d]·[-::-] [%s::]auto: %s[-::-]", p.host.styles.Frame().Status.ModifyColor.String(), tview.Escape(strings.Join(p.info.AutoApproved, ",")))
-	}
+	// The mode comes first: a narrow panel cuts the end of its title.
+	b.WriteString(" [::d]·[-::-] " + p.modeTitle())
 	if !p.info.WritesEnabled {
 		b.WriteString(" [::d]· read-only[-::-]")
 	}
+	if m := p.info.Model; m != "" {
+		fmt.Fprintf(&b, " [::d]·[-::-] %s", tview.Escape(ui.PlainText(m)))
+	}
+	b.WriteString(p.trustTitle())
 	if p.host.watchCount != nil {
 		if n := p.host.watchCount(); n > 0 {
 			unit := "watches"
@@ -860,10 +861,13 @@ func (p *agentPanel) introRows(width int) []row {
 		line(row{bullet}, row{hang}, th.base, "What the tools return is sent to "+ui.PlainText(info.Endpoint)+".")
 	}
 	switch {
-	case info.WritesEnabled && info.AutoMode:
-		line(row{bullet}, row{hang}, th.warn, "Auto mode: changes run without asking. Deletes, exec, RBAC, Secrets and cluster-wide objects still ask. Shift-Tab turns it off.")
+	case info.WritesEnabled && info.Mode == agent.ModeAuto:
+		line(row{bullet}, row{hang}, th.warn, "Auto mode: "+modeText(info.Mode)+
+			". It is sent your messages and the changes, at the same endpoint. Shift-Tab for the next mode.")
+	case info.WritesEnabled && info.Mode == agent.ModeSkip:
+		line(row{bullet}, row{hang}, th.errorStyle, "Skip permissions: "+modeText(info.Mode)+". Shift-Tab for safety mode.")
 	case info.WritesEnabled:
-		line(row{bullet}, row{hang}, th.base, "Writes ask first, naming the cluster. Deletes and exec always do. Shift-Tab for auto mode.")
+		line(row{bullet}, row{hang}, th.base, "Safety mode: every change asks first, once per job. Shift-Tab for auto mode.")
 	default:
 		line(row{bullet}, row{hang}, th.base, "Writes are off: the agent can only read.")
 	}

@@ -4,12 +4,13 @@
 package tools
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 // Confirmation policies of an external server.
@@ -19,7 +20,7 @@ const (
 )
 
 // Guard wraps the tool set of an external server, whose tools are listed as
-// server_tool. A call asks the user first: always, or only for the tools that
+// server_tool. A call needs an approval first: always, or only for the tools that
 // do not say they only read. Its result is scrubbed of credentials, capped and
 // audited like those of the fleet tools. Nobody can trust an external tool
 // for the session: each call asks again.
@@ -56,38 +57,72 @@ func (g *guarded) mutating(name string) bool {
 	return true
 }
 
-// Call implements agent.ToolSet.
-func (g *guarded) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolResult) {
+// asks tells whether a call needs an approval.
+func (g *guarded) asks(name string) bool { return g.confirm == ConfirmAlways || g.mutating(name) }
+
+// Stages implements agent.Stager.
+func (g *guarded) Stages(c agent.ToolCall) bool { return g.asks(c.Name) }
+
+// Stage implements agent.Stager. There is no dry run of an external tool: its
+// arguments are what is approved.
+func (g *guarded) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
+	ch := g.newChange(ctx, c)
+	ch.prepare = func(context.Context) (*plan, error) {
+		detail, ask := argsText(c.Args)
+		return &plan{
+			summary: fmt.Sprintf("run %s of the server %s", c.Name, g.server),
+			detail:  detail,
+			noTrust: true,
+			askUser: ask,
+		}, nil
+	}
+
+	return single(ctx, c.ID, ch)
+}
+
+func (g *guarded) newChange(ctx context.Context, c agent.ToolCall) *change {
 	r := g.r
-	start := r.o.Now()
-	mutating := g.mutating(c.Name)
 	rec := &Record{
-		At: start, Source: r.sourceName(), Session: r.session, Tool: g.server + "_" + c.Name, Verb: c.Name, Object: g.server,
-		Mutating: mutating, Decision: DecisionNA, ArgsDigest: digest(c.Args),
-	}
-	defer func() {
-		if p := recover(); p != nil {
-			res = agent.ToolResult{Text: fmt.Sprintf("internal error in %s: %v", c.Name, p), IsError: true}
-		}
-		res.CallID = c.ID
-		r.finish(rec, &res, start)
-	}()
-
-	if g.confirm == ConfirmAlways || mutating {
-		if out, ok := g.approve(ctx, c, rec, mutating); !ok {
-			return out
-		}
+		At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: g.server + "_" + c.Name, Verb: c.Name, Object: g.server,
+		Mutating: g.mutating(c.Name), Decision: DecisionNA, ArgsDigest: digest(c.Args),
 	}
 
-	agent.Report(ctx, agent.ToolRunning, "")
-	res = g.set.Call(ctx, c)
+	mode, since := r.asked()
+
+	return &change{
+		ctx: ctx, r: r, rec: rec, start: rec.At, external: true, object: g.server, mode: mode, since: since,
+		check: func() error {
+			if rec.Mutating && !r.spend() {
+				return r.overBudget()
+			}
+
+			return nil
+		},
+		run: func(ctx context.Context, _ *plan) agent.ToolResult { return g.run(ctx, c, rec) },
+	}
+}
+
+// Call implements agent.ToolSet.
+func (g *guarded) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {
+	if g.Stages(c) {
+		return g.r.Settle([]agent.Staged{g.Stage(ctx, c)})[0]
+	}
+	ch := g.newChange(ctx, c)
+	ch.do()
+	res := *ch.res
+	res.CallID = c.ID
+	g.r.finish(ch.rec, &res, ch.start)
+
+	return res
+}
+
+func (g *guarded) run(ctx context.Context, c agent.ToolCall, rec *Record) agent.ToolResult {
+	res := g.set.Call(ctx, c)
 	if ctx.Err() != nil {
-		rec.Outcome = OutcomeCanceled
-
-		return errResult("canceled")
+		return g.r.canceled(rec)
 	}
 	failed := res.IsError
-	res = r.result(res.Text)
+	res = g.r.result(res.Text)
 	res.IsError = failed
 	if failed {
 		rec.Outcome = OutcomeError
@@ -99,42 +134,83 @@ func (g *guarded) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolRes
 	return res
 }
 
-// approve asks the user to let the call run.
-func (g *guarded) approve(ctx context.Context, c agent.ToolCall, rec *Record, mutating bool) (agent.ToolResult, bool) {
-	r := g.r
-	if r.o.Approver == nil {
-		return r.refuse(ctx, rec, fmt.Sprintf("nobody is available to approve the use of %s: it was not run", rec.Tool)), false
+// argsText shows the arguments of a call as the user should check them, redacting
+// recognizable Secrets and credentials. It returns askUser=true when Secret
+// content was redacted or the arguments could not be parsed as JSON so the user
+// is asked directly rather than sending uncertain arguments to the gatekeeper.
+func argsText(raw json.RawMessage) (string, bool) {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return scrubText(string(raw)), true
 	}
-	d, err := r.ask1(ctx, &agent.Approval{
-		Tool:    rec.Tool,
-		Action:  agent.Action{Verb: c.Name, Object: g.server, Mutating: mutating},
-		Summary: fmt.Sprintf("run %s of the server %s", c.Name, g.server),
-		Detail:  cutDetail(argsText(c.Args)),
-	})
-	switch {
-	case err != nil:
-		if ctx.Err() != nil {
-			return r.canceled(rec), false
-		}
-
-		return r.refuse(ctx, rec, "the approval failed: "+err.Error()), false
-	case d == agent.Deny:
-		rec.Decision, rec.Outcome, rec.Reason = DecisionDenied, OutcomeDenied, "denied by the user"
-		agent.Report(ctx, agent.ToolDenied, "denied by the user")
-
-		return errResult("the user denied this call. Nothing was run."), false
+	redacted := redactExternalArgs(v)
+	out, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return scrubText(string(raw)), true
 	}
-	rec.Decision = DecisionApproved
+	text := string(out)
+	scrubbed := scrubText(text)
+	if scrubbed != text {
+		redacted = true
+	}
 
-	return agent.ToolResult{}, true
+	return scrubbed, redacted
 }
 
-// argsText shows the arguments of a call as the user should check them.
-func argsText(raw json.RawMessage) string {
-	var out bytes.Buffer
-	if json.Indent(&out, raw, "", "  ") != nil {
-		return scrubText(string(raw))
+func redactExternalArgs(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		redacted := false
+		if k, ok := t["kind"].(string); ok && strings.EqualFold(strings.TrimSpace(k), kindSecret) {
+			u := &unstructured.Unstructured{Object: t}
+			redactSecret(u, false)
+			redacted = true
+		}
+		for k, e := range t {
+			if s, ok := e.(string); ok {
+				switch {
+				case holdsSecretManifest(s):
+					t[k] = "<redacted: Secret manifest>"
+					redacted = true
+				case looksLikeKubeconfig(s):
+					t[k] = fmt.Sprintf(redactedKubecfg, len(s))
+					redacted = true
+				case privateKey.MatchString(s):
+					t[k] = privateKey.ReplaceAllString(s, "<redacted: private key>")
+					redacted = true
+				}
+				continue
+			}
+			if redactExternalArgs(e) {
+				redacted = true
+			}
+		}
+
+		return redacted
+	case []any:
+		redacted := false
+		for i, e := range t {
+			if s, ok := e.(string); ok {
+				switch {
+				case holdsSecretManifest(s):
+					t[i] = "<redacted: Secret manifest>"
+					redacted = true
+				case looksLikeKubeconfig(s):
+					t[i] = fmt.Sprintf(redactedKubecfg, len(s))
+					redacted = true
+				case privateKey.MatchString(s):
+					t[i] = privateKey.ReplaceAllString(s, "<redacted: private key>")
+					redacted = true
+				}
+				continue
+			}
+			if redactExternalArgs(e) {
+				redacted = true
+			}
+		}
+
+		return redacted
 	}
 
-	return scrubText(out.String())
+	return false
 }

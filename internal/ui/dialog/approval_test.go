@@ -4,6 +4,8 @@
 package dialog
 
 import (
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -245,4 +247,84 @@ func dialogStyles() *config.Dialog {
 	d := config.NewStyles().Dialog()
 
 	return &d
+}
+
+func TestApprovalHidesNothing(t *testing.T) {
+	spec := approvalSpec()
+	var b strings.Builder
+	for i := range 1000 {
+		b.WriteString("line " + strconv.Itoa(i) + "\n")
+	}
+	b.WriteString("command: " + strings.Repeat("a", 300) + " && rm -rf /")
+	spec.Detail = b.String()
+	e := newApprovalEnv(t, spec)
+	_ = e.screen(t, 80, 24)
+	seen := map[string]bool{}
+	for {
+		for _, l := range strings.Split(e.screen(t, 80, 24), "\n") {
+			seen[strings.Trim(l, " │┃║|")] = true
+		}
+		at := e.d.scroll
+		e.key(tcell.KeyPgDn)
+		if e.d.scroll == at {
+			break
+		}
+	}
+	for i := range 1000 {
+		assert.True(t, seen["line "+strconv.Itoa(i)], "line %d", i)
+	}
+	assert.Contains(t, e.screen(t, 80, 24), "&& rm -rf /", "the end of a long line is wrapped, not cut")
+	assert.NotContains(t, e.screen(t, 80, 24), "not shown")
+}
+
+// Wrapped text is marked, so that it cannot pass for a line of its own.
+func TestApprovalMarksWrappedLines(t *testing.T) {
+	spec := approvalSpec()
+	spec.Detail = strings.Repeat("x", 76) + "== 2. west: nothing =="
+	e := newApprovalEnv(t, spec)
+	for _, l := range strings.Split(e.screen(t, 80, 24), "\n") {
+		if strings.Contains(l, "== 2. west") {
+			assert.Contains(t, l, "… ")
+		}
+	}
+}
+
+func TestApprovalSaysWhyItAsks(t *testing.T) {
+	spec := approvalSpec()
+	spec.Reason = "gatekeeper: " + strings.Repeat("word ", 30) + "end"
+	e := newApprovalEnv(t, spec)
+	out := e.screen(t, 100, 30)
+	assert.Contains(t, out, "Why asked")
+	assert.Contains(t, out, "gatekeeper: word")
+	assert.Contains(t, out, "end", "on as many rows as it takes")
+}
+
+// A lower terminal leaves fewer rows for the header: what that cuts is
+// repeated in full with the change, at the same width too.
+func TestApprovalRepeatsTheHeaderWhenItGetsLower(t *testing.T) {
+	spec := approvalSpec()
+	spec.Object = "deployment default/" + strings.Repeat("long-", 20) + "end"
+	full := "Object: " + spec.Verb + " " + spec.Object
+	e := newApprovalEnv(t, spec)
+	_ = e.screen(t, 80, 30)
+	assert.NotContains(t, e.d.raw, full, "it fits")
+	_ = e.screen(t, 80, 20)
+	assert.Contains(t, e.d.raw, full)
+	assert.Contains(t, strings.ReplaceAll(strings.Join(e.d.lines, ""), approvalWrapMark, ""), full, "and can be scrolled to")
+	_ = e.screen(t, 80, 30)
+	assert.NotContains(t, e.d.raw, full)
+	assert.Contains(t, e.d.raw, "--- live", "the change itself stays")
+}
+
+// Every draw lays the header out: a long command must not cost its length for
+// each of its rows.
+func TestALongHeaderIsCheapToLayOut(t *testing.T) {
+	long := strings.Repeat("word ", 40_000)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	rows := wrapWords(long, 70, 3)
+	runtime.ReadMemStats(&after)
+	assert.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(len(long)))
+	assert.Len(t, rows, 4, "one more than asked for tells that there is more")
+	assert.Equal(t, strings.TrimSpace(strings.Repeat("word ", 14)), rows[0])
 }

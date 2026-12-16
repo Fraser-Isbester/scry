@@ -225,9 +225,16 @@ func TestClusterColorsInTrafficAndContexts(t *testing.T) {
 	// row keeps its colors, so that a marked row still tells its state.
 	unmarked := row(ansi, "bravo", "fake-user")
 	assert.NotContains(t, unmarked, "▌")
-	h.Press("Down", "Space", "Down")
+	h.Press("Down", "Space")
 	h.WaitFor(regexp.MustCompile(`▌\s*bravo`))
-	marked := row(h.ScreenANSI(), "bravo", "fake-user")
+	h.Press("Down")
+	// Wait for the second Down to move the selection off bravo before reading
+	// bravo's unselected colors.
+	var marked string
+	require.Eventually(t, func() bool {
+		marked = row(h.ScreenANSI(), "bravo", "fake-user")
+		return colored(marked, "bravo") == want["bee"]
+	}, 5*time.Second, 20*time.Millisecond, "marked bravo keeps its color once unselected: %q", marked)
 	backgrounds := regexp.MustCompile(`48;2;\d+;\d+;\d+`)
 	tint := backgrounds.FindString(marked)
 	require.NotEmpty(t, tint, "a marked context has a tint behind it: %q", marked)

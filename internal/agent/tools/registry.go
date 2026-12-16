@@ -43,9 +43,8 @@ const (
 	// DefaultMaxWrites is the default write budget of a session without a user at the keyboard.
 	DefaultMaxWrites = 25
 
-	maxApprovalDetail = 16 * 1024
-	maxManifests      = 20
-	maxAuditError     = 300
+	maxManifests  = 20
+	maxAuditError = 300
 )
 
 // Executor runs a command in a container, without a shell.
@@ -67,6 +66,13 @@ type Options struct {
 	AllowedWrites map[string]bool
 	// AllowExec lists the exec tool.
 	AllowExec bool
+	// Batch lists the tool that takes a set of changes.
+	Batch bool
+	// Gatekeeper decides in auto mode. Nil asks the user about every change.
+	Gatekeeper Gatekeeper
+	// Said returns what the user typed, to tell whether a value that is hidden
+	// from the gatekeeper is one of theirs.
+	Said func() []string
 	// RevealSecrets shows the values of ordinary Secrets to the model.
 	// Credentials such as kubeconfigs and service account tokens stay redacted.
 	// It sends secrets to the model provider: use it knowingly.
@@ -99,11 +105,14 @@ type Registry struct {
 	mx     sync.Mutex
 	source string
 	auto   map[string]bool
-	// autoAll is auto mode: every context is auto-approved.
-	autoAll bool
-	writes  int
-	ask     chan struct{}
-	vers    map[string]versionEntry
+	mode   agent.Mode
+	// clock counts the changes of mode, and lastOn holds when each mode was last
+	// left: together they tell the modes seen since a change was asked for.
+	clock  int
+	lastOn map[agent.Mode]int
+	writes int
+	ask    chan struct{}
+	vers   map[string]versionEntry
 }
 
 // New returns the registry of the tools the options allow.
@@ -138,11 +147,23 @@ func New(o *Options) *Registry {
 		auto:    make(map[string]bool),
 		ask:     make(chan struct{}, 1),
 		vers:    make(map[string]versionEntry),
+		lastOn:  make(map[agent.Mode]int),
 	}
+	var tt []*tool
+	var writes []string
 	for _, t := range allTools() {
 		if !r.listed(t) {
 			continue
 		}
+		tt = append(tt, t)
+		if t.mutating {
+			writes = append(writes, t.name)
+		}
+	}
+	if opts.Batch && len(writes) > 0 {
+		tt = append(tt, batchTool(writes))
+	}
+	for _, t := range tt {
 		t.schema = objectSchema(t.required, t.props)
 		sc, err := gojsonschema.NewSchema(gojsonschema.NewBytesLoader(t.schema))
 		if err != nil {
@@ -194,6 +215,34 @@ func (r *Registry) Specs() []agent.ToolSpec {
 	return out
 }
 
+// said is what the user typed, if that is known.
+func (r *Registry) said() []string {
+	if r.o.Said == nil {
+		return nil
+	}
+
+	return r.o.Said()
+}
+
+// audited is how the audit log names what a call is about: without the
+// arguments of a command, which may hold a password.
+func (r *Registry) audited(c agent.ToolCall, act *agent.Action) string {
+	t, ok := r.byName[c.Name]
+	if !ok || (t.audited == nil && !t.batch) {
+		return act.Object
+	}
+	var a args
+	_ = json.Unmarshal(c.Args, &a)
+	if t.audited != nil {
+		return t.audited(&a)
+	}
+	if len(a.Changes) != 1 {
+		return act.Object
+	}
+
+	return r.audited(agent.ToolCall{Name: a.Changes[0].Tool, Args: a.Changes[0].Args}, act)
+}
+
 // Describe implements agent.ToolSet.
 func (r *Registry) Describe(c agent.ToolCall) agent.Action {
 	t, ok := r.byName[c.Name]
@@ -202,6 +251,9 @@ func (r *Registry) Describe(c agent.ToolCall) agent.Action {
 	}
 	var a args
 	_ = json.Unmarshal(c.Args, &a)
+	if t.batch {
+		return r.describeSet(&a)
+	}
 	verb, object := t.describe(&a)
 
 	return agent.Action{Verb: verb, Object: object, Cluster: a.Cluster, Clusters: slices.Clone(a.Clusters), Mutating: t.mutating}
@@ -249,28 +301,54 @@ func (r *Registry) isAuto(contextName string) bool {
 	r.mx.Lock()
 	defer r.mx.Unlock()
 
-	return r.autoAll || r.auto[contextName]
+	return r.auto[contextName]
 }
 
-// SetAutoMode lets the writes of every context skip the confirmation, but for
-// the changes that always ask.
-func (r *Registry) SetAutoMode(on bool) error {
-	if on && !r.o.Writes {
+// SetMode says who approves changes from now on, those being asked about apart.
+func (r *Registry) SetMode(m agent.Mode) error {
+	if m != agent.ModeSafety && !r.o.Writes {
 		return errors.New("writes are disabled")
 	}
 	r.mx.Lock()
-	r.autoAll = on
+	if m != r.mode {
+		r.lastOn[r.mode] = r.clock
+		r.clock++
+		r.mode = m
+	}
 	r.mx.Unlock()
 
 	return nil
 }
 
-// AutoMode tells whether auto mode is on.
-func (r *Registry) AutoMode() bool {
+// asked returns the mode, and when that is for strictestSince.
+func (r *Registry) asked() (mode agent.Mode, since int) {
 	r.mx.Lock()
 	defer r.mx.Unlock()
 
-	return r.autoAll
+	return r.mode, r.clock
+}
+
+// strictestSince returns the strictest mode that was on at any time since. The
+// modes are ordered from the strictest.
+func (r *Registry) strictestSince(since int) agent.Mode {
+	r.mx.Lock()
+	defer r.mx.Unlock()
+	m := r.mode
+	for was, at := range r.lastOn {
+		if at >= since {
+			m = min(m, was)
+		}
+	}
+
+	return m
+}
+
+// Mode tells who approves changes.
+func (r *Registry) Mode() agent.Mode {
+	r.mx.Lock()
+	defer r.mx.Unlock()
+
+	return r.mode
 }
 
 // callCtx is what a handler works with.
@@ -290,6 +368,9 @@ type output struct {
 
 // Call implements agent.ToolSet. It never panics: failures are results.
 func (r *Registry) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolResult) {
+	if r.Stages(c) {
+		return r.Settle([]agent.Staged{r.Stage(ctx, c)})[0]
+	}
 	start := r.o.Now()
 	rec := &Record{At: start, Source: r.sourceName(), Session: r.session, Tool: c.Name, Decision: DecisionNA, ArgsDigest: digest(c.Args)}
 	defer func() {
@@ -316,9 +397,6 @@ func (r *Registry) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolRe
 	}
 	if res, ok := r.resolveFor(t, cc, rec); !ok {
 		return res
-	}
-	if t.mutating {
-		return r.write(t, cc, rec)
 	}
 
 	return r.read(t, cc, rec)

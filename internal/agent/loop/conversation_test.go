@@ -531,7 +531,7 @@ func TestParallelReadCallsAndSequentialMutatingCalls(t *testing.T) {
 type fakeAuto struct {
 	mx   sync.Mutex
 	on   map[string]bool
-	mode bool
+	mode agent.Mode
 	err  error
 }
 
@@ -554,20 +554,22 @@ func (f *fakeAuto) SetAutoApprove(name string, on bool) error {
 	return nil
 }
 
-func (f *fakeAuto) SetAutoMode(on bool) error {
+func (f *fakeAuto) SetMode(m agent.Mode) error {
 	f.mx.Lock()
 	defer f.mx.Unlock()
-	f.mode = on
+	f.mode = m
 
 	return nil
 }
 
-func (f *fakeAuto) AutoMode() bool {
+func (f *fakeAuto) Mode() agent.Mode {
 	f.mx.Lock()
 	defer f.mx.Unlock()
 
 	return f.mode
 }
+
+func (*fakeAuto) Settle([]agent.Staged) []agent.ToolResult { return nil }
 
 func (f *fakeAuto) AutoApproved() []string {
 	f.mx.Lock()

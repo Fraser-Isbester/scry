@@ -15,14 +15,18 @@ import (
 const (
 	keyType        = "type"
 	keyDescription = "description"
+	keyAdditional  = "additionalProperties"
+	keyItems       = "items"
 	typeString     = "string"
+	typeObject     = "object"
+	typeArray      = "array"
 )
 
 // props maps argument names to their schemas.
 type props map[string]map[string]any
 
 func objectSchema(required []string, p props) json.RawMessage {
-	s := map[string]any{keyType: "object", "additionalProperties": false, "properties": p}
+	s := map[string]any{keyType: typeObject, keyAdditional: false, "properties": p}
 	if len(required) > 0 {
 		s["required"] = required
 	}
@@ -56,7 +60,7 @@ func sEnum(desc string, vals ...string) map[string]any {
 }
 
 func sStrs(desc string, minItems int) map[string]any {
-	m := map[string]any{keyType: "array", keyDescription: desc, "items": map[string]any{keyType: typeString}}
+	m := map[string]any{keyType: typeArray, keyDescription: desc, keyItems: map[string]any{keyType: typeString}}
 	if minItems > 0 {
 		m["minItems"] = minItems
 	}
@@ -65,11 +69,11 @@ func sStrs(desc string, minItems int) map[string]any {
 }
 
 func sEnums(desc string, vals ...string) map[string]any {
-	return map[string]any{keyType: "array", keyDescription: desc, "items": map[string]any{keyType: typeString, "enum": vals}}
+	return map[string]any{keyType: typeArray, keyDescription: desc, keyItems: map[string]any{keyType: typeString, "enum": vals}}
 }
 
 func sStrMap(desc string) map[string]any {
-	return map[string]any{keyType: "object", keyDescription: desc, "additionalProperties": map[string]any{keyType: typeString}}
+	return map[string]any{keyType: typeObject, keyDescription: desc, keyAdditional: map[string]any{keyType: typeString}}
 }
 
 var clusterProp = sStr("Kube context name, exactly as list_clusters returns it. Required: there is no default cluster.")
