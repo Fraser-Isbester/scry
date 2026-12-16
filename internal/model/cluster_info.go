@@ -929,6 +929,34 @@ func stateWithNodes(err error) fleet.Health {
 	return fleet.Live
 }
 
+// singleNodes counts the nodes of the one cluster, which are read whole or not
+// at all, and never as zero, and tells the state that makes of it.
+func (c *ClusterInfo) singleNodes(ctx context.Context, cluster *Cluster) (NodeMeta, fleet.Health) {
+	n, err := cluster.Nodes(ctx)
+	c.mx.Lock()
+	c.setFilling("", err)
+	c.mx.Unlock()
+	if err != nil {
+		return NodeMeta{Clusters: 1}, stateWithNodes(err)
+	}
+
+	return NodeMeta{Ready: n.Ready, Total: n.Total, Reporting: 1, Clusters: 1}, fleet.Live
+}
+
+// settleSingle has the state of the one cluster and its rate of changes agree:
+// one that was not connected to is offline, and its silence is not calm, nor
+// is that of a cache still filling.
+func settleSingle(data *ClusterMeta) {
+	switch data.State {
+	case fleet.Live:
+	case fleet.Syncing:
+		data.Inbound = newInbound(data.Inbound.Changes, false)
+	default:
+		data.State = fleet.Offline
+		data.Inbound = newInbound(0, false)
+	}
+}
+
 func (c *ClusterInfo) refresh() {
 	c.mx.RLock()
 	factory, cluster := c.factory, c.cluster
@@ -942,19 +970,8 @@ func (c *ClusterInfo) refresh() {
 		data.K8sVer = cluster.Version()
 		ctx, cancel := context.WithTimeout(context.Background(), factory.Client().Config().CallTimeout())
 		defer cancel()
-		data.State = fleet.Live
-		// Counted before the usage, which may fail or not exist: the nodes are
-		// read whole or not at all, and never as zero.
-		n, nerr := cluster.Nodes(ctx)
-		c.mx.Lock()
-		c.setFilling("", nerr)
-		c.mx.Unlock()
-		if nerr == nil {
-			data.Nodes = NodeMeta{Ready: n.Ready, Total: n.Total, Reporting: 1, Clusters: 1}
-		} else {
-			data.Nodes = NodeMeta{Clusters: 1}
-			data.State = stateWithNodes(nerr)
-		}
+		// Counted before the usage, which may fail or not exist.
+		data.Nodes, data.State = c.singleNodes(ctx, cluster)
 		data.Inbound = clusterInbound(factory)
 		var mx client.ClusterMetrics
 		err := cluster.Metrics(ctx, &mx)
@@ -990,15 +1007,7 @@ func (c *ClusterInfo) refresh() {
 		}
 	}
 	if data.Fleet == nil {
-		switch data.State {
-		case fleet.Live:
-		case fleet.Syncing:
-			// It answers, but silence from a cache still filling is not calm.
-			data.Inbound = newInbound(data.Inbound.Changes, false)
-		default:
-			data.State = fleet.Offline
-			data.Inbound = newInbound(0, false)
-		}
+		settleSingle(data)
 	}
 	if data.Fleet != nil {
 		data.Nodes, data.Inbound = data.Fleet.Nodes, data.Fleet.Inbound
