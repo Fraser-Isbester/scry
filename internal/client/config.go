@@ -53,7 +53,7 @@ type Config struct {
 	metrics *MetricsSpec
 }
 
-// NewConfig returns a new k8s config or an error if the flags are invalid.
+// NewConfig returns a Config over the given flags.
 func NewConfig(f *genericclioptions.ConfigFlags) *Config {
 	return &Config{
 		flags: f,
@@ -135,8 +135,6 @@ func (c *Config) clientConfig() clientcmd.ClientConfig {
 	return c.Flags().ToRawKubeConfigLoader()
 }
 
-func (*Config) reset() {}
-
 // pin re-pins this config to an existing context, e.g. after the context
 // it points to was renamed.
 func (c *Config) pin(name string) error {
@@ -200,24 +198,6 @@ func cloneStr(s *string) *string {
 	return &c
 }
 
-func (c *Config) Clone(ns string) (*genericclioptions.ConfigFlags, error) {
-	flags := genericclioptions.NewConfigFlags(false)
-	ct, err := c.CurrentContextName()
-	if err != nil {
-		return nil, err
-	}
-	cl, err := c.CurrentClusterName()
-	if err != nil {
-		return nil, err
-	}
-	flags.Context, flags.ClusterName = &ct, &cl
-	flags.Namespace = &ns
-	flags.Timeout = c.Flags().Timeout
-	flags.KubeConfig = c.Flags().KubeConfig
-
-	return flags, nil
-}
-
 // CurrentClusterName returns the currently active cluster name.
 func (c *Config) CurrentClusterName() (string, error) {
 	flags := c.Flags()
@@ -267,15 +247,6 @@ func (c *Config) CurrentContextNamespace() (string, error) {
 	}
 
 	return context.Namespace, nil
-}
-
-// CurrentContext returns the current context configuration.
-func (c *Config) CurrentContext() (*api.Context, error) {
-	n, err := c.CurrentContextName()
-	if err != nil {
-		return nil, err
-	}
-	return c.GetContext(n)
 }
 
 // GetContext fetch a given context or error if it does not exist.

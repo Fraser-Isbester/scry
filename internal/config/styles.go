@@ -4,7 +4,6 @@
 package config
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/derailed/tcell/v2"
@@ -60,8 +59,6 @@ func (ts TextStyle) ToShortString() string {
 		return "-"
 	case TextStyleBold:
 		return "b"
-	case TextStyleDim:
-		return "d"
 	default:
 		return "d"
 	}
@@ -559,16 +556,6 @@ func (s *Styles) Frame() Frame {
 	return s.Bosun.Frame
 }
 
-// Crumb returns crumb styles.
-func (s *Styles) Crumb() Crumb {
-	return s.Frame().Crumb
-}
-
-// Title returns title styles.
-func (s *Styles) Title() Title {
-	return s.Frame().Title
-}
-
 // Charts returns charts styles.
 func (s *Styles) Charts() Charts {
 	return s.Bosun.Views.Charts
@@ -582,11 +569,6 @@ func (s *Styles) Dialog() Dialog {
 // Table returns table styles.
 func (s *Styles) Table() Table {
 	return s.Bosun.Views.Table
-}
-
-// Xray returns xray styles.
-func (s *Styles) Xray() Xray {
-	return s.Bosun.Views.Xray
 }
 
 // Views returns views styles.
@@ -826,10 +808,4 @@ func (s *Styles) Update() {
 	tview.Styles.ContrastSecondaryTextColor = s.FgColor()
 
 	s.fireStylesChanged()
-}
-
-// Dump for debug.
-func (s *Styles) Dump() {
-	bb, _ := yaml.Marshal(s)
-	fmt.Println(string(bb))
 }

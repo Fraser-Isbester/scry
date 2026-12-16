@@ -44,9 +44,7 @@ func (l Logger) Validate() Logger {
 	if l.TailCount <= 0 {
 		l.TailCount = DefaultLoggerTailCount
 	}
-	if l.TailCount > MaxLogThreshold {
-		l.TailCount = MaxLogThreshold
-	}
+	l.TailCount = min(l.TailCount, MaxLogThreshold)
 	if l.BufferSize <= 0 || l.BufferSize > MaxLogThreshold {
 		l.BufferSize = MaxLogThreshold
 	}

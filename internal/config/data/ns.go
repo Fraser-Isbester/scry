@@ -80,9 +80,9 @@ func (n *Namespace) Validate(conn client.Connection) {
 }
 
 // SetActive set the active namespace.
-func (n *Namespace) SetActive(ns string, _ KubeSettings) error {
+func (n *Namespace) SetActive(ns string) error {
 	if n == nil {
-		n = NewActiveNamespace(ns)
+		return nil
 	}
 
 	n.mx.Lock()
