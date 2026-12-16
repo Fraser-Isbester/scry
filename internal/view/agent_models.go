@@ -163,13 +163,6 @@ func listModels(cc []discover.Candidate, list func(context.Context, *discover.Ca
 
 func entriesOf(c *discover.Candidate, l discover.Listing, err error) []modelEntry {
 	def := l.Default
-	var out []modelEntry
-	if set := c.Config.Model; set != "" {
-		def = set
-		if !slices.Contains(l.Models, set) {
-			out = append(out, modelEntry{cand: c, model: set, isDef: true})
-		}
-	}
 	if err != nil {
 		reason := err.Error()
 		if errors.Is(err, context.DeadlineExceeded) {
@@ -179,6 +172,13 @@ func entriesOf(c *discover.Candidate, l discover.Listing, err error) []modelEntr
 		reason = strings.TrimPrefix(reason, "listing the models of "+c.Label+": ")
 
 		return []modelEntry{{cand: c, err: reason}}
+	}
+	var out []modelEntry
+	if set := c.Config.Model; set != "" {
+		def = set
+		if !slices.Contains(l.Models, set) {
+			out = append(out, modelEntry{cand: c, model: set, isDef: true})
+		}
 	}
 	for _, id := range l.Models {
 		out = append(out, modelEntry{cand: c, model: id, isDef: id == def})

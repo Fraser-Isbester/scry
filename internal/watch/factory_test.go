@@ -29,6 +29,15 @@ type dynConn struct {
 func (c dynConn) DynDial() (dynamic.Interface, error)                    { return c.dial, nil }
 func (dynConn) CanI(string, *client.GVR, string, []string) (bool, error) { return true, nil }
 
+// newRsDial returns a fake API server that lists ReplicaSets only.
+func newRsDial(objs ...runtime.Object) *fake.FakeDynamicClient {
+	return fake.NewSimpleDynamicClientWithCustomListKinds(
+		runtime.NewScheme(),
+		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
+		objs...,
+	)
+}
+
 func TestFactoryGetColdCache(t *testing.T) {
 	rs := &unstructured.Unstructured{}
 	rs.SetAPIVersion("apps/v1")
@@ -36,11 +45,7 @@ func TestFactoryGetColdCache(t *testing.T) {
 	rs.SetNamespace("ns1")
 	rs.SetName("rs1")
 
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-		rs,
-	)
+	dial := newRsDial(rs)
 	// Informer LIST never succeeds, so the cache stays cold.
 	dial.PrependReactor("list", "replicasets", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, errors.New("slow list")
@@ -83,10 +88,7 @@ func TestTerminateDuringDialLeavesNoInformers(t *testing.T) {
 }
 
 func TestReadSyncedIsOfWhatWasListed(t *testing.T) {
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-	)
+	dial := newRsDial()
 	f := NewFactory(dynConn{dial: dial})
 	t.Cleanup(f.Terminate)
 
@@ -104,10 +106,7 @@ func TestReadSyncedIsOfWhatWasListed(t *testing.T) {
 }
 
 func TestReadSyncedAsksOnlyTheListedNamespace(t *testing.T) {
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-	)
+	dial := newRsDial()
 	f := NewFactory(dynConn{dial: dial})
 	t.Cleanup(f.Terminate)
 
@@ -121,10 +120,7 @@ func TestReadSyncedAsksOnlyTheListedNamespace(t *testing.T) {
 }
 
 func TestStoppedInformerIsNotNotedAsRead(t *testing.T) {
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-	)
+	dial := newRsDial()
 	f := NewFactory(dynConn{dial: dial})
 	t.Cleanup(f.Terminate)
 

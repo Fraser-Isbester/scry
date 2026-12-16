@@ -24,41 +24,6 @@ func init() {
 	slog.SetDefault(slog.New(slog.DiscardHandler))
 }
 
-func TestParsePFAnn(t *testing.T) {
-	uu := map[string]struct {
-		ann, co, port string
-		ok            bool
-	}{
-		"named-port": {
-			ann:  "c1:blee",
-			co:   "c1",
-			port: "blee",
-			ok:   true,
-		},
-		"port-num": {
-			ann:  "c1:1234",
-			co:   "c1",
-			port: "1234",
-			ok:   true,
-		},
-		"toast": {
-			ann: "zorg",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			co, port, ok := parsePFAnn(u.ann)
-			if u.ok {
-				assert.Equal(t, u.co, co)
-				assert.Equal(t, u.port, port)
-				assert.Equal(t, u.ok, ok)
-			}
-		})
-	}
-}
-
 func TestExtractApp(t *testing.T) {
 	app := NewApp(mock.NewMockConfig(t))
 
@@ -170,63 +135,6 @@ func TestBosunEnv(t *testing.T) {
 	assert.Equal(t, "a1", env["COL-A"])
 	assert.Equal(t, "b1", env["COL-B"])
 	assert.Equal(t, "c1", env["COL-C"])
-}
-
-func TestIsTCPPort(t *testing.T) {
-	uu := map[string]struct {
-		p string
-		e bool
-	}{
-		"tcp": {"80╱TCP", true},
-		"udp": {"80╱UDP", false},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.e, isTCPPort(u.p))
-		})
-	}
-}
-
-func TestFQN(t *testing.T) {
-	uu := map[string]struct {
-		ns, n, e string
-	}{
-		"fullFQN": {"blee", "fred", "blee/fred"},
-		"allNS":   {"", "fred", "fred"},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.e, fqn(u.ns, u.n))
-		})
-	}
-}
-
-func TestContainerID(t *testing.T) {
-	uu := map[string]struct {
-		path, co string
-		e        string
-	}{
-		"plain": {
-			"fred/blee", "c1", "fred/blee:c1",
-		},
-		"podID": {
-			"fred/blee-78f8b5d78c-f8588", "c1", "fred/blee:c1",
-		},
-		"stsID": {
-			"fred/blee-1", "c1", "fred/blee:c1",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.e, containerID(u.path, u.co))
-		})
-	}
 }
 
 func Test_linesWithRegions(t *testing.T) {

@@ -14,14 +14,17 @@ import (
 
 const confirmKey = "confirm"
 
+// TransferFn runs a transfer with the arguments given in the dialog.
 type TransferFn func(TransferArgs) bool
 
+// TransferArgs are the values a transfer dialog collects.
 type TransferArgs struct {
 	From, To, CO         string
 	Download, NoPreserve bool
 	Retries              int
 }
 
+// TransferDialogOpts configures the transfer dialog.
 type TransferDialogOpts struct {
 	Containers     []string
 	Pod            string
@@ -31,6 +34,7 @@ type TransferDialogOpts struct {
 	Cancel         cancelFunc
 }
 
+// ShowUploads pops the transfer dialog.
 func ShowUploads(styles *config.Dialog, pages *ui.Pages, opts *TransferDialogOpts) {
 	f := tview.NewForm()
 	f.SetItemPadding(0)

@@ -15,7 +15,6 @@ import (
 
 // registry tracks resources metadata as constructors. Entries must only be
 // read via lookupMeta so every caller gets fresh DAO/renderer instances.
-// BOZO!! Break up deps and merge into single registrar.
 var registry = map[*client.GVR]resourceCtors{
 	// Custom...
 	client.WkGVR: {

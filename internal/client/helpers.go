@@ -222,11 +222,6 @@ func Namespaced(p string) (ns, name string) {
 	return strings.Trim(ns, "/"), name
 }
 
-// CoFQN returns a fully qualified container name.
-func CoFQN(m *metav1.ObjectMeta, co string) string {
-	return MetaFQN(m) + ":" + co
-}
-
 // FQN returns a fully qualified resource name.
 func FQN(ns, n string) string {
 	if ns == "" {

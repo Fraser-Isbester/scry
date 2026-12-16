@@ -74,7 +74,6 @@ type ServiceRef struct{ Namespace, Name string }
 type ClusterRef struct {
 	Name    string
 	Display string
-	Color   string
 	MeshID  string // the mesh's own cluster ID, may be ""
 }
 

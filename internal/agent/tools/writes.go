@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -152,7 +153,7 @@ func writeTools() []*tool {
 			}),
 			mutating:   true,
 			clusterArg: true,
-			describe:   func(a *args) (string, string) { return argPatch, objectOf(a) },
+			describe:   func(a *args) (string, string) { return verbPatch, objectOf(a) },
 			plan:       planPatch,
 		},
 		{
@@ -233,28 +234,6 @@ func kindName(kind, ns, name string) string {
 	return fmt.Sprintf("%s %s/%s", strings.ToLower(kind), ns, name)
 }
 
-// target finds the resource a call names and its client.
-func (cc *callCtx) target(verbs ...string) (kubeResource, dynamic.ResourceInterface, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, verbs...)
-	if err != nil {
-		return k, nil, err
-	}
-	if nerr := needNamespace(k, cc.a.Namespace); nerr != nil {
-		return k, nil, nerr
-	}
-	ri, err := cc.resourceClient(k, cc.a.Namespace)
-
-	return k, ri, err
-}
-
-func (cc *callCtx) nsOf(k kubeResource) string {
-	if !k.meta.Namespaced {
-		return ""
-	}
-
-	return cc.a.Namespace
-}
-
 // patchPlan checks a patch with a dry run and prepares it.
 func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt types.PatchType, body []byte, summary string) (*plan, error) {
 	name := cc.a.Name
@@ -302,7 +281,7 @@ func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt ty
 }
 
 func planPatch(cc *callCtx) (*plan, error) {
-	k, ri, err := cc.target("get", argPatch)
+	k, ri, err := cc.target("get", verbPatch)
 	if err != nil {
 		return nil, err
 	}
@@ -322,12 +301,12 @@ func planPatch(cc *callCtx) (*plan, error) {
 
 // planMeta changes the labels or the annotations of an object.
 func planMeta(cc *callCtx, field string) (*plan, error) {
-	k, ri, err := cc.target("get", argPatch)
+	k, ri, err := cc.target("get", verbPatch)
 	if err != nil {
 		return nil, err
 	}
 	if len(cc.a.Set) == 0 && len(cc.a.Remove) == 0 {
-		return nil, fmt.Errorf("nothing to do: pass set or remove")
+		return nil, errors.New("nothing to do: pass set or remove")
 	}
 	entries := make(map[string]any, len(cc.a.Set)+len(cc.a.Remove))
 	for key, v := range cc.a.Set {
@@ -344,7 +323,7 @@ func planMeta(cc *callCtx, field string) (*plan, error) {
 		return nil, err
 	}
 	// The names only: a summary is not redacted, and the detail has the values.
-	parts := sortedKeys(cc.a.Set)
+	parts := slices.Sorted(maps.Keys(cc.a.Set))
 	for _, key := range cc.a.Remove {
 		parts = append(parts, key+"-")
 	}
@@ -353,18 +332,8 @@ func planMeta(cc *callCtx, field string) (*plan, error) {
 	return cc.patchPlan(k, ri, types.MergePatchType, body, fmt.Sprintf("%s %s: %s", verb, kindName(k.meta.Kind, cc.nsOf(k), cc.a.Name), strings.Join(parts, " ")))
 }
 
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-
-	return keys
-}
-
 func planRestart(cc *callCtx) (*plan, error) {
-	k, ri, err := cc.target("get", argPatch)
+	k, ri, err := cc.target("get", verbPatch)
 	if err != nil {
 		return nil, err
 	}
@@ -448,17 +417,14 @@ func planDelete(cc *callCtx) (*plan, error) {
 	}
 	uid := live.GetUID()
 	opts := metav1.DeleteOptions{GracePeriodSeconds: cc.a.GracePeriodSeconds, Preconditions: &metav1.Preconditions{UID: &uid}}
+	policy := metav1.DeletePropagationBackground
 	switch cc.a.Propagation {
 	case "foreground":
-		pp := metav1.DeletePropagationForeground
-		opts.PropagationPolicy = &pp
+		policy = metav1.DeletePropagationForeground
 	case "orphan":
-		pp := metav1.DeletePropagationOrphan
-		opts.PropagationPolicy = &pp
-	default:
-		pp := metav1.DeletePropagationBackground
-		opts.PropagationPolicy = &pp
+		policy = metav1.DeletePropagationOrphan
 	}
+	opts.PropagationPolicy = &policy
 	dry := opts
 	dry.DryRun = dryRunAll
 	if err := ri.Delete(cc.ctx, name, dry); err != nil {

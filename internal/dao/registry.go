@@ -84,8 +84,14 @@ func ReleaseMeta(f Factory) {
 // Meta represents available resource metas.
 type Meta struct {
 	resMetas ResourceMetas
-	mx       sync.RWMutex
-	loadMx   sync.Mutex // serializes loads, which are not safe on a shared discovery cache.
+	// gvRank is the place of each group version in discovery, which the API
+	// server orders by group priority, then by version priority.
+	gvRank map[string]int
+	// crdsKnown is true once the cluster's CRDs were listed. Until then a
+	// CRD in a group named like a built-in one carries no crd category.
+	crdsKnown bool
+	mx        sync.RWMutex
+	loadMx    sync.Mutex // serializes loads, which are not safe on a shared discovery cache.
 }
 
 // NewMeta returns a resource meta.
@@ -137,6 +143,26 @@ func (m *Meta) GVK2GVR(gv schema.GroupVersion, kind string) (*client.GVR, bool, 
 	}
 
 	return client.NoGVR, false, false
+}
+
+// VersionRank tells where discovery placed a group version ("v1",
+// "apps/v1"): the lower, the more the API server prefers it. It is false for
+// a group version the last discovery did not list.
+func (m *Meta) VersionRank(gv string) (int, bool) {
+	m.mx.RLock()
+	defer m.mx.RUnlock()
+	r, ok := m.gvRank[gv]
+
+	return r, ok
+}
+
+// CRDsKnown tells if the cluster's CRDs were ever listed, so that the crd
+// category can be trusted.
+func (m *Meta) CRDsKnown() bool {
+	m.mx.RLock()
+	defer m.mx.RUnlock()
+
+	return m.crdsKnown
 }
 
 // IsNamespaced checks if a given resource is namespaced.
@@ -204,7 +230,8 @@ func (m *Meta) LoadResources(f Factory) error {
 	m.mx.RUnlock()
 
 	rm := make(ResourceMetas)
-	partial, err := loadPreferred(f, rm)
+	rank := make(map[string]int)
+	partial, err := loadPreferred(f, rm, rank)
 	if err != nil {
 		if len(prev) > 0 {
 			// Keep what was last known rather than forget the cluster's resources.
@@ -226,12 +253,16 @@ func (m *Meta) LoadResources(f Factory) error {
 
 	// We've actually loaded all the CRDs in loadPreferred, and we're now adding
 	// some additional CRD properties on top of that.
-	if !loadCRDs(f, rm) {
+	known := loadCRDs(f, rm)
+	if !known {
 		keepCRDProperties(prev, rm)
+		m.mx.RLock()
+		known = m.crdsKnown
+		m.mx.RUnlock()
 	}
 
 	m.mx.Lock()
-	m.resMetas = rm
+	m.resMetas, m.gvRank, m.crdsKnown = rm, rank, known
 	m.mx.Unlock()
 
 	return nil
@@ -420,9 +451,10 @@ func keepCRDProperties(prev, m ResourceMetas) {
 	}
 }
 
-// loadPreferred loads what the API server serves. It tells if only part of it
-// could be discovered.
-func loadPreferred(f Factory, m ResourceMetas) (partial bool, err error) {
+// loadPreferred loads what the API server serves, and ranks its group versions
+// in the order discovery lists them. It tells if only part of it could be
+// discovered.
+func loadPreferred(f Factory, m ResourceMetas, rank map[string]int) (partial bool, err error) {
 	if f == nil || f.Client() == nil || !f.Client().ConnectionOK() {
 		// Only log as error if we have a context configured
 		if f != nil && f.Client() != nil && f.Client().ActiveContext() != "" {
@@ -444,6 +476,9 @@ func loadPreferred(f Factory, m ResourceMetas) (partial bool, err error) {
 		partial = true
 	}
 	for _, r := range rr {
+		if _, ok := rank[r.GroupVersion]; !ok {
+			rank[r.GroupVersion] = len(rank)
+		}
 		for i := range r.APIResources {
 			res := r.APIResources[i]
 			gvr := client.FromGVAndR(r.GroupVersion, res.Name)

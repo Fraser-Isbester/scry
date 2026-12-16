@@ -58,10 +58,9 @@ func TestNSSetActive(t *testing.T) {
 		{"ns4", allNS},
 	}
 
-	mk := mock.NewMockKubeSettings(makeFlags("cl-1", "ct-1"))
 	ns := data.NewNamespace()
 	for _, u := range uu {
-		err := ns.SetActive(u.ns, mk)
+		err := ns.SetActive(u.ns)
 		require.NoError(t, err)
 		assert.Equal(t, u.ns, ns.Active)
 		assert.Equal(t, u.fav, ns.Favorites)

@@ -183,7 +183,7 @@ func TestContainerPortForwardIndicatorIsPerCluster(t *testing.T) {
 
 	flagged := func(cluster string) string {
 		v := NewContainer(client.CoGVR)
-		v.SetContextFn(pinned(cluster, podCtx(e.app, "default/web", "")))
+		v.SetContextFn(pinned(cluster, podCtx("default/web", "")))
 		require.NoError(t, v.Init(e.ctx()))
 		b := browserOf(t, v)
 		loadRows(t, b, 1)

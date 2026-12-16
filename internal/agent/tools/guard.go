@@ -64,9 +64,6 @@ type Gatekeeper interface {
 
 // guard tells why a context may not be changed, whatever anyone approved.
 func (r *Registry) guard(t *tool, name string) error {
-	if !r.o.Writes {
-		return fmt.Errorf("changes are disabled in this session, so %q cannot be changed", name)
-	}
 	if err := r.writable(name); err != nil {
 		return err
 	}

@@ -9,8 +9,8 @@
 package fleetgroup
 
 import (
+	"maps"
 	"slices"
-	"sort"
 	"sync"
 
 	"github.com/derailed/tview"
@@ -91,16 +91,7 @@ type Spec struct {
 // Same tells if two specs fold the same way. The reducers are not looked at: they
 // follow from the resource, and a change in the columns is a change of header.
 func (s Spec) Same(o Spec) bool {
-	if s.Breakdown != o.Breakdown || s.ClusterPos != o.ClusterPos || len(s.Aliases) != len(o.Aliases) {
-		return false
-	}
-	for k, v := range s.Aliases {
-		if w, ok := o.Aliases[k]; !ok || w != v {
-			return false
-		}
-	}
-
-	return true
+	return s.Breakdown == o.Breakdown && s.ClusterPos == o.ClusterPos && maps.Equal(s.Aliases, o.Aliases)
 }
 
 // Output is what an update changes in the table of groups.
@@ -451,10 +442,8 @@ func (g *Grouper) incremental(parts []Part) Output {
 		p := &parts[ci]
 		c := g.cs[ci]
 		if c.state != p.State {
-			// Full Update() maintains strict equivalence with rebuild(), including
-			// updating uncertain '?' markers across groups. For O(C) single-row
-			// incremental updates without sweeping all groups, use SetClusterState,
-			// ApplyRowDelta, and DeleteRowDelta.
+			// Update maintains strict equivalence with rebuild(), including
+			// updating uncertain '?' markers across groups.
 			for id := range g.groups {
 				dirty[id] = struct{}{}
 			}
@@ -473,108 +462,6 @@ func (g *Grouper) incremental(parts []Part) Output {
 			g.diffPart(ci, p, dirty)
 		}
 		c.ver, c.hver, c.seen = p.Ver, p.HVer, true
-	}
-
-	return g.flush(dirty)
-}
-
-// markClusterStateChange marks the groups affected by cluster ci changing
-// state: its own, and those whose doubt about what it holds changes with it.
-func (g *Grouper) markClusterStateChange(ci int, prev, next PartState, dirty map[string]struct{}) {
-	c := g.cs[ci]
-	for id := range c.rows {
-		dirty[GroupID(KeyOf(id))] = struct{}{}
-	}
-	uncertain := func(s PartState) bool { return s == PartStale || s == PartUnknown }
-	switch {
-	case uncertain(next) && !uncertain(prev):
-		// A cluster that may hold more than it shows puts every group in
-		// doubt, those it has no row of first: their absence is no longer
-		// certain. There is no smaller set to mark.
-		for gid := range g.groups {
-			dirty[gid] = struct{}{}
-		}
-	case uncertain(prev) && !uncertain(next):
-		// Back to certain: only the groups that were in doubt change.
-		for gid := range g.maybeGroups {
-			dirty[gid] = struct{}{}
-		}
-	}
-}
-
-// ApplyRowDelta performs an O(C) single-row upsert for one cluster without
-// scanning other clusters or rebuilding unrelated groups.
-func (g *Grouper) ApplyRowDelta(cluster string, row *model1.Row) Output {
-	g.mx.Lock()
-	defer g.mx.Unlock()
-
-	if g.lay == nil {
-		return Output{}
-	}
-	ci, ok := g.clusterIdx[cluster]
-	if !ok {
-		return Output{}
-	}
-	c := g.cs[ci]
-	if c.rows == nil {
-		c.rows = make(map[string]model1.Row)
-	}
-	c.seen = true
-	if old, exists := c.rows[row.ID]; exists && sameRow(&old, row) {
-		return Output{Header: g.lay.out}
-	}
-	dirty := make(map[string]struct{}, 1)
-	g.setRow(ci, row, dirty)
-	c.ver++
-
-	return g.flush(dirty)
-}
-
-// DeleteRowDelta performs an O(C) single-row deletion for one cluster without
-// scanning other clusters or rebuilding unrelated groups.
-func (g *Grouper) DeleteRowDelta(cluster, rowID string) Output {
-	g.mx.Lock()
-	defer g.mx.Unlock()
-
-	if g.lay == nil {
-		return Output{}
-	}
-	ci, ok := g.clusterIdx[cluster]
-	if !ok {
-		return Output{}
-	}
-	dirty := make(map[string]struct{}, 1)
-	g.dropRow(ci, rowID, dirty)
-	if len(dirty) == 0 {
-		return Output{Header: g.lay.out}
-	}
-	g.cs[ci].ver++
-
-	return g.flush(dirty)
-}
-
-// SetClusterState updates one cluster's state incrementally, marking only the
-// groups that cluster owns (and uncertain groups on recovery) dirty.
-func (g *Grouper) SetClusterState(cluster string, state PartState) Output {
-	g.mx.Lock()
-	defer g.mx.Unlock()
-
-	if g.lay == nil {
-		return Output{}
-	}
-	ci, ok := g.clusterIdx[cluster]
-	if !ok {
-		return Output{}
-	}
-	c := g.cs[ci]
-	if c.state == state {
-		return Output{Header: g.lay.out}
-	}
-	dirty := make(map[string]struct{}, len(c.rows))
-	g.markClusterStateChange(ci, c.state, state, dirty)
-	c.state = state
-	if state == PartUnknown {
-		g.clear(ci, dirty)
 	}
 
 	return g.flush(dirty)
@@ -663,12 +550,7 @@ func (g *Grouper) dropRow(ci int, id string, dirty map[string]struct{}) {
 // flush reduces the dirty groups again, and returns what of them changed.
 func (g *Grouper) flush(dirty map[string]struct{}) Output {
 	out := Output{Header: g.lay.out}
-	ids := make([]string, 0, len(dirty))
-	for id := range dirty {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
+	for _, id := range slices.Sorted(maps.Keys(dirty)) {
 		gr := g.groups[id]
 		if gr == nil {
 			continue

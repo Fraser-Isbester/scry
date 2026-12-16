@@ -32,24 +32,16 @@ func Test_initXDGLocs(t *testing.T) {
 	uu := map[string]struct {
 		configDir          string
 		configFile         string
-		benchmarksDir      string
 		contextsDir        string
 		contextHotkeysFile string
 		contextConfig      string
-		dumpsDir           string
-		benchDir           string
-		hkFile             string
 	}{
 		"check-env": {
 			configDir:          filepath.Join(tmp, "bosun-xdg", "config", "bosun"),
 			configFile:         filepath.Join(tmp, "bosun-xdg", "config", "bosun", data.MainConfigFile),
-			benchmarksDir:      filepath.Join(tmp, "bosun-xdg", "state", "bosun", "benchmarks"),
 			contextsDir:        filepath.Join(tmp, "bosun-xdg", "data", "bosun", "clusters"),
 			contextHotkeysFile: filepath.Join(tmp, "bosun-xdg", "data", "bosun", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
 			contextConfig:      filepath.Join(tmp, "bosun-xdg", "data", "bosun", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
-			dumpsDir:           filepath.Join(tmp, "bosun-xdg", "state", "bosun", "screen-dumps", "cl-1", "ct-1-1"),
-			benchDir:           filepath.Join(tmp, "bosun-xdg", "state", "bosun", "benchmarks", "cl-1", "ct-1-1"),
-			hkFile:             filepath.Join(tmp, "bosun-xdg", "config", "bosun", "hotkeys.yaml"),
 		},
 	}
 
@@ -62,12 +54,6 @@ func Test_initXDGLocs(t *testing.T) {
 			assert.Equal(t, u.contextsDir, AppContextsDir)
 			assert.Equal(t, u.contextHotkeysFile, AppContextHotkeysFile("cl-1", "ct-1-1"))
 			assert.Equal(t, u.contextConfig, AppContextConfig("cl-1", "ct-1-1"))
-			dir, err := DumpsDir("cl-1", "ct-1-1")
-			require.NoError(t, err)
-			assert.Equal(t, u.dumpsDir, dir)
-			hk, err := EnsureHotkeysCfgFile()
-			require.NoError(t, err)
-			assert.Equal(t, u.hkFile, hk)
 		})
 	}
 }

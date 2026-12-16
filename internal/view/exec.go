@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -183,7 +184,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 		}
 	}()
 
-	var interrupted bool
+	var interrupted atomic.Bool
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	go func(cancel context.CancelFunc) {
@@ -195,7 +196,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 		case <-ctx.Done():
 			slog.Debug("Signal context canceled!")
 		}
-		interrupted = true
+		interrupted.Store(true)
 	}(cancel)
 
 	cmds := make([]*exec.Cmd, 0, 1)
@@ -231,8 +232,8 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 	}
 
 	var o, e bytes.Buffer
-	err := pipe(ctx, opts, statusChan, &o, &e, cmds...)
-	if err != nil && !interrupted {
+	err := pipe(opts, statusChan, &o, &e, cmds...)
+	if err != nil && !interrupted.Load() {
 		slog.Error("Pipe Exec failed",
 			slogs.Error, err,
 			slogs.Command, cmds,
@@ -275,7 +276,6 @@ func launchNodeShell(v model.Igniter, a *App, r *rowRef, node string) {
 	}, func() {
 		if err := nukeShellPod(a, r); err != nil {
 			a.Flash().Errf("Cleaning node shell failed: %s", err)
-			return
 		}
 	})
 }
@@ -288,8 +288,7 @@ func launchPodShell(v model.Igniter, a *App, r *rowRef) {
 
 	defer func() {
 		if err := nukeShellPod(a, r); err != nil {
-			a.Flash().Errf("Launching node shell failed: %s", err)
-			return
+			a.Flash().Errf("Cleaning node shell failed: %s", err)
 		}
 	}()
 
@@ -471,28 +470,22 @@ func bosunShellPod(node string, cfg *config.ShellPod) *v1.Pod {
 			},
 		},
 	}
-	if len(cfg.Command) != 0 {
-		c.Command = cfg.Command
-	}
-	if len(cfg.Args) > 0 {
-		c.Args = cfg.Args
-	}
-	if len(cfg.HostPathVolume) > 0 {
-		for _, h := range cfg.HostPathVolume {
-			c.VolumeMounts = append(c.VolumeMounts, v1.VolumeMount{
-				Name:      h.Name,
-				MountPath: h.MountPath,
-				ReadOnly:  h.ReadOnly,
-			})
-			v = append(v, v1.Volume{
-				Name: h.Name,
-				VolumeSource: v1.VolumeSource{
-					HostPath: &v1.HostPathVolumeSource{
-						Path: h.HostPath,
-					},
+	c.Command = cfg.Command
+	c.Args = cfg.Args
+	for _, h := range cfg.HostPathVolume {
+		c.VolumeMounts = append(c.VolumeMounts, v1.VolumeMount{
+			Name:      h.Name,
+			MountPath: h.MountPath,
+			ReadOnly:  h.ReadOnly,
+		})
+		v = append(v, v1.Volume{
+			Name: h.Name,
+			VolumeSource: v1.VolumeSource{
+				HostPath: &v1.HostPathVolumeSource{
+					Path: h.HostPath,
 				},
-			})
-		}
+			},
+		})
 	}
 	return &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -511,7 +504,7 @@ func bosunShellPod(node string, cfg *config.ShellPod) *v1.Pod {
 			Containers:                    []v1.Container{c},
 			Tolerations: []v1.Toleration{
 				{
-					Operator: v1.TolerationOperator("Exists"),
+					Operator: v1.TolerationOpExists,
 				},
 			},
 		},
@@ -527,7 +520,7 @@ func asResource(r config.Limits) v1.ResourceRequirements {
 	}
 }
 
-func pipe(_ context.Context, opts *shellOpts, statusChan chan<- string, w, e *bytes.Buffer, cmds ...*exec.Cmd) error {
+func pipe(opts *shellOpts, statusChan chan<- string, w, e *bytes.Buffer, cmds ...*exec.Cmd) error {
 	if len(cmds) == 0 {
 		return nil
 	}

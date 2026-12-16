@@ -359,7 +359,7 @@ func TestDegradedClusterIsSaidSo(t *testing.T) {
 	require.True(t, ok)
 	e.cl["west"].SetReachable(false)
 	s.Check()
-	require.Equal(t, fleet.Degraded, s.Health())
+	require.Equal(t, fleet.Stale, s.Health())
 
 	res := e.call("get_resource", map[string]any{"cluster": "west", "resource": "deploy", "name": "api", "namespace": "default"})
 	assert.True(t, res.IsError)
@@ -377,13 +377,13 @@ func TestDriftWithAnUnhealthyCluster(t *testing.T) {
 	clusters := []string{"east", "west", "north"}
 
 	e.cl["west"].SetReachable(false)
-	require.Equal(t, fleet.Degraded, west.Check())
+	require.Equal(t, fleet.Stale, west.Check())
 	res := e.call("fleet_drift", map[string]any{"clusters": clusters})
 	require.False(t, res.IsError, res.Text)
 	assert.Contains(t, res.Text, "Not read: west")
 	assert.Contains(t, res.Text, `cluster "west" is degraded`)
 
-	require.Eventually(t, func() bool { return west.Check() == fleet.Failed }, 30*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return west.Check() == fleet.Offline }, 30*time.Second, 10*time.Millisecond)
 	for tool, a := range map[string]map[string]any{
 		"fleet_drift": {"clusters": clusters},
 		"drift_diff":  {"clusters": clusters, "kind": "Deployment", "namespace": "default", "name": "api"},

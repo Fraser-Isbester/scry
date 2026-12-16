@@ -263,8 +263,9 @@ func canIWithContext(ctx context.Context, sess *Session, conn client.Connection,
 }
 
 // CheckPermissions runs a parallel permission preflight across the target
-// sessions using NewCollector, checking RBAC via each session's CanI cache
-// and optional PromQL/GMP reachability when telemetry is included.
+// sessions using NewCollector. RBAC is checked with SelfSubjectAccessReviews,
+// cached for 30s, unless PermOptions.CanI overrides it. PromQL/GMP
+// reachability is checked too when telemetry is included.
 func CheckPermissions(ctx context.Context, f *Fleet, opts *PermOptions) PermReport {
 	if opts == nil {
 		opts = &PermOptions{}
@@ -386,36 +387,27 @@ func checkSessionPerms(
 		}
 	}
 
-	if profile == PermProfileAll || profile == PermProfileRead {
-		tier, err := runRBACTier(ctx, sess, ns, readProbes, canI)
-		if err != nil {
-			cp.Error = err.Error()
-			cp.TimedOut = errors.Is(err, context.DeadlineExceeded)
-			return cp
-		}
-		cp.Read = tier
-		cp.Missing = append(cp.Missing, tier.Missing...)
+	// Read, debug, remediate: the order is that of cp.Missing.
+	tiers := []struct {
+		profile PermProfile
+		probes  []rbacProbe
+		dest    **PermTier
+	}{
+		{PermProfileRead, readProbes, &cp.Read},
+		{PermProfileDebug, debugProbes, &cp.Debug},
+		{PermProfileRemediate, remediateProbes, &cp.Remediate},
 	}
-
-	if profile == PermProfileAll || profile == PermProfileDebug {
-		tier, err := runRBACTier(ctx, sess, ns, debugProbes, canI)
+	for _, t := range tiers {
+		if profile != PermProfileAll && profile != t.profile {
+			continue
+		}
+		tier, err := runRBACTier(ctx, sess, ns, t.probes, canI)
 		if err != nil {
 			cp.Error = err.Error()
 			cp.TimedOut = errors.Is(err, context.DeadlineExceeded)
 			return cp
 		}
-		cp.Debug = tier
-		cp.Missing = append(cp.Missing, tier.Missing...)
-	}
-
-	if profile == PermProfileAll || profile == PermProfileRemediate {
-		tier, err := runRBACTier(ctx, sess, ns, remediateProbes, canI)
-		if err != nil {
-			cp.Error = err.Error()
-			cp.TimedOut = errors.Is(err, context.DeadlineExceeded)
-			return cp
-		}
-		cp.Remediate = tier
+		*t.dest = tier
 		cp.Missing = append(cp.Missing, tier.Missing...)
 	}
 
@@ -428,6 +420,14 @@ func checkSessionPerms(
 	return cp
 }
 
+// telemetryMissing is the refused telemetry tier, with why.
+func telemetryMissing(detail string) *PermTier {
+	return &PermTier{
+		Missing: []string{permTelemetryPromQL},
+		Detail:  detail,
+	}
+}
+
 func checkTelemetryTier(
 	ctx context.Context,
 	sess *Session,
@@ -436,18 +436,10 @@ func checkTelemetryTier(
 	if override != nil {
 		ok, detail, err := override(ctx, sess)
 		if err != nil {
-			return &PermTier{
-				Allowed: false,
-				Missing: []string{permTelemetryPromQL},
-				Detail:  err.Error(),
-			}
+			return telemetryMissing(err.Error())
 		}
 		if !ok {
-			return &PermTier{
-				Allowed: false,
-				Missing: []string{permTelemetryPromQL},
-				Detail:  detail,
-			}
+			return telemetryMissing(detail)
 		}
 		return &PermTier{
 			Allowed: true,
@@ -457,11 +449,7 @@ func checkTelemetryTier(
 
 	conn := sess.Conn()
 	if conn == nil {
-		return &PermTier{
-			Allowed: false,
-			Missing: []string{permTelemetryPromQL},
-			Detail:  "not connected",
-		}
+		return telemetryMissing("not connected")
 	}
 
 	ms := client.DialMetrics(conn)
@@ -478,11 +466,7 @@ func checkTelemetryTier(
 		if errors.Is(err, client.ErrNoQuerySource) {
 			detail = "no PromQL/GMP source configured"
 		}
-		return &PermTier{
-			Allowed: false,
-			Missing: []string{permTelemetryPromQL},
-			Detail:  detail,
-		}
+		return telemetryMissing(detail)
 	}
 	if ans.Stale != nil || st.State == client.MetricsStale {
 		detail := "telemetry stale"
@@ -491,11 +475,7 @@ func checkTelemetryTier(
 		} else if st.Err != nil {
 			detail = "telemetry stale: " + st.Err.Error()
 		}
-		return &PermTier{
-			Allowed: false,
-			Missing: []string{permTelemetryPromQL},
-			Detail:  detail,
-		}
+		return telemetryMissing(detail)
 	}
 
 	return &PermTier{

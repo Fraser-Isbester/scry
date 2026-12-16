@@ -259,11 +259,6 @@ func (t *Table) Peek() *model1.TableData {
 	return t.data.Fork()
 }
 
-// LoadSnapshot returns the latest immutable TableSnapshot with zero locks.
-func (t *Table) LoadSnapshot() *TableSnapshot {
-	return t.snap.Load()
-}
-
 // SyncStatus returns the latest SyncStatus with zero locks.
 func (t *Table) SyncStatus() SyncStatus {
 	if s := t.snap.Load(); s != nil {

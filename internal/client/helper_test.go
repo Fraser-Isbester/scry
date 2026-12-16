@@ -37,34 +37,6 @@ func TestMetaFQN(t *testing.T) {
 	}
 }
 
-func TestCoFQN(t *testing.T) {
-	uu := map[string]struct {
-		meta metav1.ObjectMeta
-		co   string
-		e    string
-	}{
-		"empty": {
-			e: "-/:",
-		},
-		"full": {
-			meta: metav1.ObjectMeta{Name: "blee", Namespace: "ns1"},
-			co:   "fred",
-			e:    "ns1/blee:fred",
-		},
-		"no-co": {
-			meta: metav1.ObjectMeta{Name: "blee", Namespace: "ns1"},
-			e:    "ns1/blee:",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.e, client.CoFQN(&u.meta, u.co))
-		})
-	}
-}
-
 func TestIsClusterScoped(t *testing.T) {
 	uu := map[string]struct {
 		ns string

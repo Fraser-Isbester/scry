@@ -23,11 +23,6 @@ const (
 	Stale
 	// Offline indicates the cluster is unreachable or failed past the threshold.
 	Offline
-
-	// Backward-compatible aliases for callers using the previous names.
-	Ready    = Live
-	Degraded = Stale
-	Failed   = Offline
 )
 
 // String returns a human-readable state name.

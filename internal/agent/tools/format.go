@@ -75,3 +75,21 @@ func plural(n int, word string) string {
 
 	return fmt.Sprintf("%d %ss", n, word)
 }
+
+// withNotes ends s with each note, each after sep.
+func withNotes(s, sep string, notes []string) string {
+	for _, n := range notes {
+		s += sep + n
+	}
+
+	return s
+}
+
+// limitOr is n, or def when the caller gave none.
+func limitOr(n, def int) int {
+	if n < 1 {
+		return def
+	}
+
+	return n
+}

@@ -5,12 +5,10 @@ package dao
 
 import (
 	"context"
-	"log/slog"
 
 	"github.com/fraser-isbester/bosun/internal"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/slogs"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -54,15 +52,6 @@ func (c *Context) List(ctx context.Context, _ string) ([]runtime.Object, error) 
 	}
 
 	return cc, nil
-}
-
-// MustCurrentContextName return the active context name.
-func (c *Context) MustCurrentContextName() string {
-	cl, err := c.config().CurrentContextName()
-	if err != nil {
-		slog.Error("Fetching current context", slogs.Error, err)
-	}
-	return cl
 }
 
 // CanSwitch checks a context exists and can be switched to.

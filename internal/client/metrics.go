@@ -120,12 +120,10 @@ func (*MetricsServer) NodesMetrics(nodes *v1.NodeList, metrics *mv1beta1.NodeMet
 
 	for i := range nodes.Items {
 		mmx[nodes.Items[i].Name] = NodeMetrics{
-			AllocatableCPU:       nodes.Items[i].Status.Allocatable.Cpu().MilliValue(),
-			AllocatableMEM:       ToMB(nodes.Items[i].Status.Allocatable.Memory().Value()),
-			AllocatableEphemeral: ToMB(nodes.Items[i].Status.Allocatable.StorageEphemeral().Value()),
-			TotalCPU:             nodes.Items[i].Status.Capacity.Cpu().MilliValue(),
-			TotalMEM:             ToMB(nodes.Items[i].Status.Capacity.Memory().Value()),
-			TotalEphemeral:       ToMB(nodes.Items[i].Status.Capacity.StorageEphemeral().Value()),
+			AllocatableCPU: nodes.Items[i].Status.Allocatable.Cpu().MilliValue(),
+			AllocatableMEM: ToMB(nodes.Items[i].Status.Allocatable.Memory().Value()),
+			TotalCPU:       nodes.Items[i].Status.Capacity.Cpu().MilliValue(),
+			TotalMEM:       ToMB(nodes.Items[i].Status.Capacity.Memory().Value()),
 		}
 	}
 	for i := range metrics.Items {
@@ -169,7 +167,7 @@ func (m *MetricsServer) FetchNodesMetrics(ctx context.Context) (*mv1beta1.NodeMe
 	return m.src.FetchNodesMetrics(ctx)
 }
 
-// FetchNodeMetrics return all metrics for nodes.
+// FetchNodeMetrics returns the metrics of node n.
 func (m *MetricsServer) FetchNodeMetrics(ctx context.Context, n string) (*mv1beta1.NodeMetrics, error) {
 	mmx, err := m.FetchNodesMetricsMap(ctx)
 	if err != nil {
@@ -230,7 +228,7 @@ func (m *MetricsServer) FetchContainersMetrics(ctx context.Context, fqn string) 
 	return cmx, nil
 }
 
-// FetchPodMetrics return all metrics for pods in a given namespace.
+// FetchPodMetrics returns the metrics of the pod with the given ns/name.
 func (m *MetricsServer) FetchPodMetrics(ctx context.Context, fqn string) (*mv1beta1.PodMetrics, error) {
 	ns, _ := Namespaced(fqn)
 	if ns == NamespaceAll {
@@ -249,23 +247,6 @@ func (m *MetricsServer) FetchPodMetrics(ctx context.Context, fqn string) (*mv1be
 	return pmx, nil
 }
 
-// PodsMetrics retrieves metrics for all pods in a given namespace.
-func (*MetricsServer) PodsMetrics(pods *mv1beta1.PodMetricsList, mmx PodsMetrics) {
-	if pods == nil {
-		return
-	}
-
-	// Compute all pod's containers metrics.
-	for i := range pods.Items {
-		var mx PodMetrics
-		for _, c := range pods.Items[i].Containers {
-			mx.CurrentCPU += c.Usage.Cpu().MilliValue()
-			mx.CurrentMEM += ToMB(c.Usage.Memory().Value())
-		}
-		mmx[pods.Items[i].Namespace+"/"+pods.Items[i].Name] = mx
-	}
-}
-
 // ----------------------------------------------------------------------------
 // Helpers...
 
@@ -277,7 +258,7 @@ func ToMB(v int64) int64 {
 	return v / MegaByte
 }
 
-// ToPercentage computes percentage as string otherwise n/aa.
+// ToPercentage returns v as a whole percentage of dv, 0 when dv is 0.
 func ToPercentage(v, dv int64) int {
 	if dv == 0 {
 		return 0
@@ -286,7 +267,7 @@ func ToPercentage(v, dv int64) int {
 	return int(math.Floor((float64(v) / float64(dv)) * 100))
 }
 
-// ToPercentageStr computes percentage, but if v2 is 0, it will return NAValue instead of 0.
+// ToPercentageStr computes percentage, but if v2 is 0, it returns NA instead of 0.
 func ToPercentageStr(v, dv int64) string {
 	if dv == 0 {
 		return NA

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -339,14 +340,7 @@ func (s *Server) call(ctx context.Context, raw json.RawMessage) (any, *Error) {
 	if err := json.Unmarshal(raw, &p); err != nil || p.Name == "" {
 		return nil, &Error{Code: CodeInvalidParams, Message: "tools/call needs a tool name"}
 	}
-	known := false
-	for _, sp := range s.tools.Specs() {
-		if sp.Name == p.Name {
-			known = true
-			break
-		}
-	}
-	if !known {
+	if !slices.ContainsFunc(s.tools.Specs(), func(sp agent.ToolSpec) bool { return sp.Name == p.Name }) {
 		return nil, &Error{Code: CodeInvalidParams, Message: "unknown tool: " + p.Name}
 	}
 	args := p.Arguments

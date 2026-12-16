@@ -38,7 +38,7 @@ func NewDaemonSet(gvr *client.GVR) ResourceViewer {
 func (d *DaemonSet) showPods(app *App, _ ui.Tabular, _ *client.GVR, path string) {
 	ds, err := d.getInstance(path)
 	if err != nil {
-		d.App().Flash().Err(err)
+		app.Flash().Err(err)
 		return
 	}
 

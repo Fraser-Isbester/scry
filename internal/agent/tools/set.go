@@ -212,9 +212,8 @@ func (r *Registry) stage(ctx context.Context, c agent.ToolCall) (s *staged) {
 	defer func() {
 		if p := recover(); p != nil {
 			mode, since := r.asked()
-			bad := &change{ctx: ctx, r: r, start: r.o.Now(), mode: mode, since: since, rec: &Record{
-				At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: c.Name, Decision: DecisionNA, ArgsDigest: digest(c.Args), Mutating: true,
-			}}
+			bad := &change{ctx: ctx, r: r, start: r.o.Now(), mode: mode, since: since, rec: r.baseRecord(r.o.Now(), c.Name, c.Args)}
+			bad.rec.Mutating = true
 			bad.broke(p)
 			s = &staged{ctx: ctx, callID: c.ID, changes: []*change{bad}, plan: func() {}, result: func() agent.ToolResult { return *bad.res }}
 		}
@@ -230,10 +229,10 @@ func (r *Registry) stage(ctx context.Context, c agent.ToolCall) (s *staged) {
 func (r *Registry) newRecord(c agent.ToolCall) *Record {
 	act := r.Describe(c)
 
-	return &Record{
-		At: r.o.Now(), Source: r.sourceName(), Session: r.session, Tool: c.Name, Decision: DecisionNA, ArgsDigest: digest(c.Args),
-		Verb: act.Verb, Object: r.audited(c, &act), Cluster: act.Cluster, Mutating: act.Mutating,
-	}
+	rec := r.baseRecord(r.o.Now(), c.Name, c.Args)
+	rec.Verb, rec.Object, rec.Cluster, rec.Mutating = act.Verb, r.audited(c, &act), act.Cluster, act.Mutating
+
+	return rec
 }
 
 // newChange is the change of a call to a write tool.
@@ -248,7 +247,6 @@ func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) 
 		}
 		// What was asked for may hold a Secret: only the plan keeps what it sends.
 		defer func() { cc.a = args{} }()
-		cc.a = args{}
 		if err := json.Unmarshal(call.Args, &cc.a); err != nil {
 			return nil, fmt.Errorf("invalid arguments: %w", err)
 		}
@@ -271,6 +269,8 @@ func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) 
 		if err != nil {
 			return nil, errPlan{errors.New(scrubText(fmt.Sprintf("cluster %q: nothing was changed: %v", c.cluster, err)))}
 		}
+		// Which of several resources a name was taken for is shown before it is approved.
+		p.summary = withNotes(p.summary, "; ", cc.notes)
 
 		return p, nil
 	}
@@ -312,6 +312,7 @@ func (r *Registry) newChange(ctx context.Context, t *tool, call agent.ToolCall) 
 		}
 		agent.Report(ctx, agent.ToolDone, firstLine(text))
 		c.rec.Outcome = OutcomeOK
+		text = withNotes(text, "\nnote: ", cc.notes)
 
 		return r.result(text)
 	}
@@ -361,11 +362,15 @@ func askedTogether(all []*staged) {
 	for _, s := range all {
 		cc = append(cc, s.changes...)
 	}
+	if len(cc) == 0 {
+		return
+	}
+	first := cc[0].since
 	for _, c := range cc {
-		cc[0].since = min(cc[0].since, c.since)
+		first = min(first, c.since)
 	}
 	for _, c := range cc {
-		c.since = cc[0].since
+		c.since = first
 	}
 }
 

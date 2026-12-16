@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/client"
@@ -177,8 +178,8 @@ func nodeOf(d *Device) string {
 // shortModel drops what every model of a vendor starts with.
 func shortModel(m string) string {
 	for _, p := range []string{"NVIDIA ", "Tesla ", "GeForce "} {
-		if len(m) > len(p) && m[:len(p)] == p {
-			m = m[len(p):]
+		if rest, ok := strings.CutPrefix(m, p); ok && rest != "" {
+			m = rest
 		}
 	}
 

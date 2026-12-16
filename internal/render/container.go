@@ -22,24 +22,6 @@ import (
 
 const falseStr = "false"
 
-// ContainerWithMetrics represents a container and it's metrics.
-type ContainerWithMetrics interface {
-	// Container returns the container
-	Container() *v1.Container
-
-	// ContainerStatus returns the current container status.
-	ContainerStatus() *v1.ContainerStatus
-
-	// Metrics returns the container metrics.
-	Metrics() *mv1beta1.ContainerMetrics
-
-	// Age returns the pod age.
-	Age() metav1.Time
-
-	// IsInit indicates a init container.
-	IsInit() bool
-}
-
 // Container renders a K8s Container to screen.
 type Container struct {
 	Base
@@ -152,7 +134,6 @@ func (c Container) defaultRow(cr ContainerRes, r *model1.Row) error {
 	return nil
 }
 
-// Happy returns true if resource is happy, false otherwise.
 func (Container) diagnose(state, ready string) error {
 	if state == "Completed" {
 		return nil

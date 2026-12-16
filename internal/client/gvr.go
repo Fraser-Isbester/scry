@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -196,11 +197,6 @@ func (g *GVR) V() string {
 	return g.v
 }
 
-// RG returns the resource and group.
-func (g *GVR) RG() (resource, group string) {
-	return g.r, g.g
-}
-
 // R returns the resource name.
 func (g *GVR) R() string {
 	return g.r
@@ -209,11 +205,6 @@ func (g *GVR) R() string {
 // G returns the resource group name.
 func (g *GVR) G() string {
 	return g.g
-}
-
-// IsDecodable checks if the k8s resource has a decodable view
-func (g *GVR) IsDecodable() bool {
-	return g == SecGVR
 }
 
 var _ = yaml.Marshaler((*GVR)(nil))
@@ -259,20 +250,15 @@ func Can(verbs []string, v string) bool {
 	if len(verbs) == 0 {
 		return false
 	}
-	for _, verb := range verbs {
-		candidates, err := mapVerb(v)
-		if err != nil {
-			slog.Error("Access verb mapping failed", slogs.Error, err)
-			return false
-		}
-		for _, c := range candidates {
-			if verb == c {
-				return true
-			}
-		}
+	candidates, err := mapVerb(v)
+	if err != nil {
+		slog.Error("Access verb mapping failed", slogs.Error, err)
+		return false
 	}
 
-	return false
+	return slices.ContainsFunc(verbs, func(verb string) bool {
+		return slices.Contains(candidates, verb)
+	})
 }
 
 func mapVerb(v string) ([]string, error) {

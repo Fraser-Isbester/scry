@@ -43,10 +43,7 @@ func (s *Severity) Validate() {
 }
 
 func validateRange(v int) bool {
-	if v <= 0 || v > 100 {
-		return false
-	}
-	return true
+	return v > 0 && v <= 100
 }
 
 // Threshold tracks threshold to alert user when exceeded.

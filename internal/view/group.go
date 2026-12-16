@@ -42,7 +42,7 @@ func (g *Group) policyCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if path == "" {
 		return evt
 	}
-	if err := g.App().inject(NewPolicy(g.App(), "Group", path), false); err != nil {
+	if err := g.App().inject(NewPolicy("Group", path), false); err != nil {
 		g.App().Flash().Err(err)
 	}
 

@@ -23,31 +23,6 @@ func (c ContainerPortSpecs) Dump() string {
 	return strings.Join(ss, "\n")
 }
 
-// MatchSpec checks if given port matches a spec.
-func (c ContainerPortSpecs) MatchSpec(s string) bool {
-	// Skip validation if No port are exposed or no container port spec.
-	if len(c) == 0 || !strings.Contains(s, "::") {
-		return true
-	}
-	for _, spec := range c {
-		if spec.MatchSpec(s) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// ToTunnels convert port specs to tunnels.
-func (c ContainerPortSpecs) ToTunnels(address string) PortTunnels {
-	tt := make(PortTunnels, 0, len(c))
-	for _, spec := range c {
-		tt = append(tt, spec.ToTunnel(address))
-	}
-
-	return tt
-}
-
 // Find finds a matching container port.
 func (c ContainerPortSpecs) Find(pf *PFAnn) (ContainerPortSpec, bool) {
 	for _, spec := range c {
@@ -57,17 +32,6 @@ func (c ContainerPortSpecs) Find(pf *PFAnn) (ContainerPortSpec, bool) {
 	}
 
 	return ContainerPortSpec{}, false
-}
-
-// Match checks if container ports match a pf annotation.
-func (c ContainerPortSpecs) Match(pf *PFAnn) bool {
-	for _, spec := range c {
-		if spec.Match(pf) {
-			return true
-		}
-	}
-
-	return false
 }
 
 func (c ContainerPortSpecs) MatchAnnotations(s string) PFAnns {
@@ -112,23 +76,6 @@ func NewPortSpec(co, portName string, port int32) ContainerPortSpec {
 		Container: co,
 		PortName:  portName,
 		PortNum:   strconv.Itoa(int(port)),
-	}
-}
-
-func (c ContainerPortSpec) MatchSpec(s string) bool {
-	tokens := strings.Split(s, "::")
-	if len(tokens) < 2 {
-		return false
-	}
-
-	return tokens[0] == c.Container && tokens[1] == c.PortNum
-}
-
-func (c ContainerPortSpec) ToTunnel(address string) PortTunnel {
-	return PortTunnel{
-		Address:       address,
-		LocalPort:     c.PortNum,
-		ContainerPort: c.PortNum,
 	}
 }
 

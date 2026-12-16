@@ -28,14 +28,6 @@ func SanitizeFileName(name string) string {
 	return invalidPathCharsRX.ReplaceAllString(name, "-")
 }
 
-func defaultFGNodeShell() bool {
-	if a := os.Getenv(envFGNodeShell); a != "" {
-		return a == "true"
-	}
-
-	return false
-}
-
 // EnsureDirPath ensures a directory exist from the given path.
 func EnsureDirPath(path string, mod os.FileMode) error {
 	return EnsureFullPath(filepath.Dir(path), mod)

@@ -6,7 +6,6 @@ package watch
 import (
 	"context"
 	"errors"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,26 +23,9 @@ import (
 	"k8s.io/client-go/tools/cache"
 )
 
-type eventCollector struct {
-	mx     sync.Mutex
-	events []ObjectEvent
-}
-
-func (c *eventCollector) add(ev ObjectEvent) {
-	c.mx.Lock()
-	c.events = append(c.events, ev)
-	c.mx.Unlock()
-}
-
-func (c *eventCollector) get() []ObjectEvent {
-	c.mx.Lock()
-	defer c.mx.Unlock()
-	return append([]ObjectEvent(nil), c.events...)
-}
-
 func TestSubscribeEventsAddUpdateDelete(t *testing.T) {
 	f, rs := newRsFactory(t)
-	var got eventCollector
+	var got collector[ObjectEvent]
 	cancel, err := f.SubscribeEvents(client.RsGVR, "ns1", got.add)
 	require.NoError(t, err)
 	defer cancel()
@@ -90,15 +72,12 @@ func TestExtractObjectEventTombstone(t *testing.T) {
 }
 
 func TestSubscribeEventsClusterWideInMemoryNSFilter(t *testing.T) {
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-	)
+	dial := newRsDial()
 	f := NewFactory(dynConn{dial: dial})
 	f.Start("ns1")
 	t.Cleanup(f.Terminate)
 
-	var gotNS1 eventCollector
+	var gotNS1 collector[ObjectEvent]
 	cancel, err := f.SubscribeEvents(client.RsGVR, "ns1", gotNS1.add)
 	require.NoError(t, err)
 	defer cancel()
@@ -133,10 +112,7 @@ func (c *countingConn) CanI(_ string, _ *client.GVR, _ string, _ []string) (bool
 }
 
 func TestRBACCacheTTL(t *testing.T) {
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-	)
+	dial := newRsDial()
 	conn := &countingConn{dynConn: dynConn{dial: dial}}
 	f := NewFactory(conn)
 	now := time.Now()
@@ -168,10 +144,7 @@ func TestRBACCacheTTL(t *testing.T) {
 }
 
 func TestWaitForCacheSyncContextDoesNotHoldLock(t *testing.T) {
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-	)
+	dial := newRsDial()
 	dial.PrependReactor("list", "replicasets", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, errors.New("slow list")
 	})
@@ -218,10 +191,7 @@ func (nsOnlyConn) CanI(ns string, _ *client.GVR, _ string, _ []string) (bool, er
 }
 
 func TestNamespaceInformerLRU(t *testing.T) {
-	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
-		runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{client.RsGVR.GVR(): "ReplicaSetList"},
-	)
+	dial := newRsDial()
 	f := NewFactory(nsOnlyConn{dynConn: dynConn{dial: dial}})
 	f.maxNS = 2
 	f.Start("ns1")

@@ -53,11 +53,7 @@ func (c *Conversation) run(ctx context.Context, gen int, text string) {
 	sys := c.o.System
 	if c.o.Context != nil {
 		if block := c.o.Context(ctx); block != "" {
-			if sys != "" {
-				sys += "\n\n" + block
-			} else {
-				sys = block
-			}
+			sys += "\n\n" + block
 		}
 	}
 	t := &turn{
