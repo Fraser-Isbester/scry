@@ -377,6 +377,34 @@ func (c *change) claim(seen map[string]bool) {
 	}
 }
 
+// affordable returns the changes that the budget has room for, and their calls.
+// The others end here.
+func (r *Registry) affordable(ss []*staged) (live []*change, asking []*staged) {
+	left, capped := r.left()
+	for _, s := range ss {
+		cc := s.live()
+		// Tools that only read may ask too: they are not changes.
+		n := 0
+		for _, c := range cc {
+			if c.rec.Mutating {
+				n++
+			}
+		}
+		if capped && n > 0 && n > left {
+			for _, c := range cc {
+				c.end(r.refuse(c.ctx, c.rec, fmt.Sprintf("the budget of %d changes for this session has no room for this: nothing was changed", r.o.MaxWrites)))
+			}
+			continue
+		}
+		left -= n
+		if len(cc) > 0 {
+			live, asking = append(live, cc...), append(asking, s)
+		}
+	}
+
+	return live, asking
+}
+
 // settle decides on calls with one question, and runs them. failed remembers
 // the clusters where a change failed. It returns whether the user said no.
 func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
@@ -396,21 +424,7 @@ func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
 			}
 		}
 	}()
-	var live []*change
-	var asking []*staged
-	left, capped := r.left()
-	for _, s := range ss {
-		cc := s.live()
-		if capped && len(cc) > left-len(live) {
-			for _, c := range cc {
-				c.end(r.refuse(c.ctx, c.rec, fmt.Sprintf("the budget of %d changes for this session has no room for this: nothing was changed", r.o.MaxWrites)))
-			}
-			continue
-		}
-		if len(cc) > 0 {
-			live, asking = append(live, cc...), append(asking, s)
-		}
-	}
+	live, asking := r.affordable(ss)
 	if len(live) == 0 {
 		return false
 	}
