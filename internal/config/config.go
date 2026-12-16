@@ -297,6 +297,8 @@ func (c *Config) Load(path string, force bool) error {
 	}
 	bb, err := os.ReadFile(path)
 	if err != nil {
+		// No file says nothing of writes. One that can't be read may.
+		c.Bosun.setMainUnread(!errors.Is(err, fs.ErrNotExist))
 		return err
 	}
 	var errs error
@@ -309,10 +311,16 @@ func (c *Config) Load(path string, force bool) error {
 	if decodeErr != nil {
 		errs = errors.Join(errs, fmt.Errorf("main config.yaml load failed: %w", decodeErr))
 	}
+	var roErr error
+	if decodeErr == nil {
+		if roErr = data.CheckReadOnly(bb); roErr != nil {
+			errs = errors.Join(errs, fmt.Errorf("bosun config file %q: %w", path, roErr))
+		}
+	}
 	noRoot := cfg.Bosun == nil && len(bytes.TrimSpace(bb)) > 0
 	// Fail closed: an existing config that could not be read must not silently
 	// leave writes enabled, whatever a context says of its own.
-	c.Bosun.setMainUnread(decodeErr != nil || noRoot)
+	c.Bosun.setMainUnread(decodeErr != nil || roErr != nil || noRoot)
 	if noRoot {
 		errs = errors.Join(errs, fmt.Errorf("bosun config file %q missing required \"bosun\" root key", path))
 	}

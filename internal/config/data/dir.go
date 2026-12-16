@@ -110,6 +110,9 @@ func (d *Dir) loadConfig(path string) (*Config, error) {
 	if cfg.Context == nil {
 		return nil, fmt.Errorf("context-config %q missing required \"bosun\" root key", path)
 	}
+	if err := CheckReadOnly(bb); err != nil {
+		return nil, fmt.Errorf("context-config %q: %w", path, err)
+	}
 
 	return &cfg, nil
 }

@@ -244,6 +244,14 @@ func count(c *fakecluster.Cluster, method, sub string) int {
 
 var widgetGVR = client.NewGVR("example.com/v1/widgets")
 
+// awaitWatches waits for the last request a cluster gets on its own account, the
+// watch of its nodes that is opened in the background once it is dialed. Tests
+// that count every request start counting from there.
+func (*routeEnv) awaitWatches(t *testing.T, c *fakecluster.Cluster) {
+	t.Helper()
+	eventually(t, "watch of nodes", func() bool { return count(c, http.MethodGet, "/api/v1/nodes") > 0 })
+}
+
 func pathOf(cluster, p string) string { return client.ClusterFQN(cluster, p) }
 
 func TestMergedBrowserRows(t *testing.T) {
@@ -552,6 +560,7 @@ func TestPortForwardKeysRouteToTheRowCluster(t *testing.T) {
 
 	// A row of a cluster that is down is refused by name, whichever key.
 	selectPath(t, b, pathOf(cB, "default/web"))
+	e.awaitWatches(t, e.b)
 	e.failCluster(t, e.b)
 	before := len(e.b.Requests())
 	assert.Nil(t, px.portFwdCmd(evt))

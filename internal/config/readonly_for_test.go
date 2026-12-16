@@ -172,3 +172,52 @@ func TestIsReadOnlyFollowsTheMainConfigOnceItLoads(t *testing.T) {
 	assert.False(t, cfg.IsReadOnlyFor("ct-1-2"), "the context allows writes")
 	assert.True(t, cfg.IsReadOnlyFor("ct-1-3"), "no setting of its own")
 }
+
+// A file that speaks of readOnly in a way that can't be taken means something
+// by it: it is not one that leaves the matter open.
+func TestIsReadOnlyFailsClosedOnAnUnusableReadOnly(t *testing.T) {
+	for name, content := range map[string]string{
+		"null":       "bosun:\n  readOnly: null\n",
+		"blank":      "bosun:\n  readOnly:\n",
+		"misspelled": "bosun:\n  readonly: true\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := mock.NewMockConfig(t)
+			_, err := cfg.Bosun.ActivateContext("ct-1-1")
+			require.NoError(t, err)
+			path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+			assert.True(t, cfg.IsReadOnlyFor("ct-1-2"), "of a context")
+			assert.False(t, cfg.IsReadOnlyFor("ct-1-3"), "and only of that one")
+
+			path = filepath.Join(t.TempDir(), "config.yaml")
+			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+			require.Error(t, cfg.Load(path, true))
+			assert.True(t, cfg.IsReadOnlyFor("ct-1-3"), "of the main configuration")
+		})
+	}
+}
+
+// Any other key that is not known is warned of and changes nothing.
+func TestAnUnknownKeyDoesNotMakeAContextReadOnly(t *testing.T) {
+	cfg := mock.NewMockConfig(t)
+	_, err := cfg.Bosun.ActivateContext("ct-1-1")
+	require.NoError(t, err)
+	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+	require.NoError(t, os.WriteFile(path, []byte("bosun:\n  shrug: 1\n"), 0o600))
+
+	assert.False(t, cfg.IsReadOnlyFor("ct-1-2"))
+}
+
+func TestIsReadOnlyFailsClosedWhenTheMainConfigCannotBeRead(t *testing.T) {
+	cfg := mock.NewMockConfig(t)
+	no := false
+	saveContextRO(t, "ct-1-2", &no)
+
+	// A directory is there and can't be read as a file, whoever runs the test.
+	require.Error(t, cfg.Load(t.TempDir(), true))
+	assert.True(t, cfg.IsReadOnly())
+	assert.True(t, cfg.IsReadOnlyFor("ct-1-2"))
+}
