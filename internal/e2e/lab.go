@@ -8,8 +8,8 @@
 // inside a private tmux server and exposes the rendered screen, so scenarios
 // can assert on what a user sees and on what the clusters received.
 //
-// It is meant for tests and for the fleetlab tool only and must not be
-// imported from production code. Everything is behind the e2e build tag.
+// It is meant for tests only and must not be imported from production code.
+// Everything is behind the e2e build tag.
 package e2e
 
 import (
