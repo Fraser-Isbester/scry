@@ -516,8 +516,8 @@ func (a *App) refreshCluster(ctx context.Context) error {
 	count := sess.Failures()
 
 	switch state {
-	case fleet.Ready:
-		if prev == fleet.Degraded || prev == fleet.Failed {
+	case fleet.Live:
+		if prev == fleet.Stale || prev == fleet.Offline {
 			slog.Info("K8s connectivity restored", slogs.State, prev.String())
 			a.Status(model.FlashInfo, "K8s connectivity OK")
 			a.Flash().Info("K8s connectivity restored")
@@ -536,7 +536,7 @@ func (a *App) refreshCluster(ctx context.Context) error {
 		if a.factory != nil {
 			a.factory.ValidatePortForwards()
 		}
-		if prev == fleet.Failed && a.multiCluster() {
+		if prev == fleet.Offline && a.multiCluster() {
 			// A session that was down at startup has no informers yet.
 			a.wg.Add(1)
 			go func() {
@@ -544,17 +544,17 @@ func (a *App) refreshCluster(ctx context.Context) error {
 				a.activateSession(sess)
 			}()
 		}
-	case fleet.Degraded, fleet.Failed:
+	case fleet.Stale, fleet.Offline:
 		// In multi-cluster mode, only stop the view and report unreachable if
 		// no other cluster in the fleet is Live.
 		if !a.multiCluster() || a.fleet.AnyLive() == nil {
-			if prev == fleet.Connecting || prev == fleet.Ready {
+			if prev == fleet.Connecting || prev == fleet.Live {
 				if c != nil {
 					c.Stop()
 				}
 			}
-			if state == fleet.Failed {
-				if prev != fleet.Failed {
+			if state == fleet.Offline {
+				if prev != fleet.Offline {
 					slog.Error("K8s cluster unreachable", slogs.Retry, count, slogs.MaxRetries, maxConnRetry)
 					a.Flash().Errf("K8s cluster unreachable after %d attempts. bosun will keep retrying", count)
 				}

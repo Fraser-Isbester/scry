@@ -382,7 +382,7 @@ func TestDegradedClusterRefusesWrites(t *testing.T) {
 	s, _ := e.fleet.Get("west")
 	e.cl["west"].SetReachable(false)
 	s.Check()
-	require.Equal(t, fleet.Degraded, s.Health())
+	require.Equal(t, fleet.Stale, s.Health())
 
 	res := e.call("scale", map[string]any{"cluster": "west", "resource": "deploy", "name": "api", "namespace": "default", "replicas": 9})
 	assert.True(t, res.IsError)

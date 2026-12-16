@@ -121,7 +121,7 @@ func (r *Registry) queryClusterProm(
 	limit int,
 ) promClusterResult {
 	res := promClusterResult{Cluster: sess.Context()}
-	if sess.Health() == fleet.Failed || sess.Health() == fleet.Connecting {
+	if sess.Health() == fleet.Offline || sess.Health() == fleet.Connecting {
 		res.Error = fmt.Sprintf("cluster is %s: %s", sess.Health(), reason(sess))
 		return res
 	}
@@ -331,7 +331,7 @@ func (r *Registry) summarizeClusterMetrics(ctx context.Context, sess *fleet.Sess
 		Cluster: sess.Context(),
 		Health:  sess.Health().String(),
 	}
-	if sess.Health() == fleet.Failed || sess.Health() == fleet.Connecting {
+	if sess.Health() == fleet.Offline || sess.Health() == fleet.Connecting {
 		sum.Error = reason(sess)
 		return sum
 	}

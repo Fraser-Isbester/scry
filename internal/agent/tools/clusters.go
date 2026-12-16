@@ -27,16 +27,16 @@ func (r *Registry) resolve(name string, write bool) (sess *fleet.Session, notes 
 		return nil, nil, err
 	}
 	switch sess.Health() {
-	case fleet.Failed:
+	case fleet.Offline:
 		return nil, nil, fmt.Errorf("cluster %q is unhealthy: %s", name, reason(sess))
 	case fleet.Connecting:
 		return nil, nil, fmt.Errorf("cluster %q is still connecting", name)
-	case fleet.Degraded:
+	case fleet.Stale:
 		if write {
 			return nil, nil, fmt.Errorf("cluster %q is degraded, changes are refused until it recovers: %s", name, reason(sess))
 		}
 		notes = append(notes, fmt.Sprintf("cluster %q is degraded: %s; the data may be stale or incomplete", name, reason(sess)))
-	case fleet.Ready:
+	case fleet.Live:
 	}
 	if sess.Conn() == nil || sess.Factory() == nil {
 		return nil, nil, fmt.Errorf("cluster %q is not connected: %s", name, reason(sess))

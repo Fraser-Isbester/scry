@@ -274,7 +274,7 @@ func (t *Table) wanted(ctx context.Context) map[subKey]*client.GVR {
 func (t *Table) wantedFrom(ctx context.Context, s *fleet.Session) map[subKey]*client.GVR {
 	want := make(map[subKey]*client.GVR)
 	f := s.Factory()
-	if f == nil || s.Health() != fleet.Ready {
+	if f == nil || s.Health() != fleet.Live {
 		return want
 	}
 	if _, err := s.Meta().MetaFor(t.gvr); err != nil {

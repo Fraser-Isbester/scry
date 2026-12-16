@@ -93,7 +93,7 @@ func (a *App) resolve(path string) (*fleet.Session, string, error) {
 	}
 	// Single cluster mode keeps going on a cluster that fails its checks: it
 	// is the only one there is. With several, don't act on one that is down.
-	if a.multiCluster() && s.Health() == fleet.Failed {
+	if a.multiCluster() && s.Health() == fleet.Offline {
 		return s, plain, fmt.Errorf("cluster %q is unreachable%s", s.Name(), reasonOf(s))
 	}
 

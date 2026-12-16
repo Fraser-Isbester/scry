@@ -178,7 +178,7 @@ type FleetMeta struct {
 func (f *FleetMeta) Ready() int {
 	var n int
 	for i := range f.Members {
-		if f.Members[i].Health == fleet.Ready {
+		if f.Members[i].Health == fleet.Live {
 			n++
 		}
 	}
@@ -471,13 +471,13 @@ func (c *ClusterInfo) fleetMeta(v *FleetView) *FleetMeta {
 			c.nodeRound.take(m.Name, round, true)
 			delete(c.nodes, m.Name)
 		}
-		if m.Load == nil || m.Health != fleet.Ready {
+		if m.Load == nil || m.Health != fleet.Live {
 			// What can't be measured now doesn't count in the fleet's load.
 			c.loadRound.take(m.Name, round, true)
 			delete(c.loads, m.Name)
 			delete(c.answered, m.Name)
 		}
-		if m.GPU == nil || m.Health != fleet.Ready {
+		if m.GPU == nil || m.Health != fleet.Live {
 			c.gpuRound.take(m.Name, round, true)
 			delete(c.gpus, m.Name)
 		}
@@ -527,7 +527,7 @@ func (c *ClusterInfo) askMembers(ctx context.Context, v *FleetView, round uint64
 	var todo []*FleetRef
 	for i := range v.Members {
 		m := &v.Members[i]
-		if (m.Version == nil && m.Nodes == nil) || (m.Health != fleet.Ready && m.Health != fleet.Degraded) {
+		if (m.Version == nil && m.Nodes == nil) || (m.Health != fleet.Live && m.Health != fleet.Stale) {
 			continue
 		}
 		todo = append(todo, m)
@@ -701,7 +701,7 @@ func (c *ClusterInfo) settling(v *FleetView) bool {
 		_, answered := c.answered[m.Name]
 		switch {
 		case m.Health == fleet.Connecting:
-		case m.Load == nil || m.Health != fleet.Ready || answered:
+		case m.Load == nil || m.Health != fleet.Live || answered:
 			continue
 		}
 		if c.settleFrom.IsZero() {
@@ -724,7 +724,7 @@ func (c *ClusterInfo) fetchMember(ctx context.Context, m *FleetRef, round uint64
 	if m.Version == nil {
 		return
 	}
-	if m.Load != nil && m.Health == fleet.Ready {
+	if m.Load != nil && m.Health == fleet.Live {
 		mx, err := m.Load(ctx)
 		// Judged once: the deadline may pass between two looks at it.
 		told := err == nil || ctx.Err() == nil
@@ -812,7 +812,7 @@ func (c *ClusterInfo) fetchNodes(ctx context.Context, m *FleetRef, round uint64)
 // fetchGPU keeps what the GPUs of a member add up to, or forgets it if they
 // can't be told. A round older than the one that last stored them is dropped.
 func (c *ClusterInfo) fetchGPU(ctx context.Context, m *FleetRef, round uint64) {
-	if m.GPU == nil || m.Health != fleet.Ready {
+	if m.GPU == nil || m.Health != fleet.Live {
 		return
 	}
 	sum, err := m.GPU(ctx)

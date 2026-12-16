@@ -100,7 +100,7 @@ func (c *ClusterInfo) readyText(f *model.FleetMeta, ready, total int) string {
 		return text
 	}
 	for i := range f.Members {
-		if f.Members[i].Health == fleet.Failed {
+		if f.Members[i].Health == fleet.Offline {
 			return c.warnCell(text) + "[-::-]"
 		}
 	}
