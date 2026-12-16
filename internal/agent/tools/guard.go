@@ -150,7 +150,7 @@ func (r *Registry) trusted(live []*change) bool {
 // judge asks the gatekeeper. Anything but a clear yes is a reason to ask the user.
 // It also returns a fixed marker for the audit log so free-form gatekeeper text
 // (which may echo command arguments or secrets) is never persisted to disk.
-func (r *Registry) judge(ctx context.Context, live []*change) (Verdict, string) {
+func (r *Registry) judge(ctx context.Context, live []*change) (verdict Verdict, auditReason string) {
 	if r.o.Gatekeeper == nil {
 		const msg = "there is no gatekeeper"
 		return Verdict{Reason: msg}, msg
