@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"runtime/debug"
-	"strconv"
 	"strings"
 	"time"
 
@@ -36,9 +35,9 @@ const (
 var _ data.KubeSettings = (*client.Config)(nil)
 
 var (
-	version, commit, date, skipLatestRevCheck = "dev", "dev", client.NA, ""
-	bosunFlags                                *config.Flags
-	k8sFlags                                  *genericclioptions.ConfigFlags
+	version, commit, date = "dev", "dev", client.NA
+	bosunFlags            *config.Flags
+	k8sFlags              *genericclioptions.ConfigFlags
 
 	rootCmd = &cobra.Command{
 		Use:   appName,
@@ -50,10 +49,6 @@ var (
 	out = colorable.NewColorableStdout()
 )
 
-type flagError struct{ err error }
-
-func (e flagError) Error() string { return e.err.Error() }
-
 func setClientVersion(v string) {
 	client.Version = v
 }
@@ -64,10 +59,6 @@ func init() {
 	if err := config.InitLogLoc(); err != nil {
 		fmt.Printf("Fail to init bosun logs location %s\n", err)
 	}
-
-	rootCmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return flagError{err: err}
-	})
 
 	rootCmd.AddCommand(versionCmd(), infoCmd())
 	initBosunFlags()
@@ -94,11 +85,7 @@ func run(c *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("log file %q init failed: %w", *bosunFlags.LogFile, err)
 	}
-	defer func() {
-		if logFile != nil {
-			_ = logFile.Close()
-		}
-	}()
+	defer func() { _ = logFile.Close() }()
 	defer func() {
 		if err := recover(); err != nil {
 			slog.Error("Boom!! bosun init failed", slogs.Error, err)
@@ -176,11 +163,6 @@ func loadConfiguration() (*config.Config, error) {
 	if err := bosunCfg.Refine(k8sFlags, bosunFlags, k8sCfg); err != nil {
 		slog.Error("Fail to refine bosun config", slogs.Error, err)
 		errs = errors.Join(errs, err)
-	}
-	if skipLatestRevCheck != "" {
-		if b, err := strconv.ParseBool(skipLatestRevCheck); err == nil {
-			bosunCfg.Bosun.SkipLatestRevCheck = b
-		}
 	}
 
 	// Try to access server version if that fail. Connectivity issue?
