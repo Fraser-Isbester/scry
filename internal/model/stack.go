@@ -22,15 +22,6 @@ const (
 // StackAction represents an action on the stack.
 type StackAction int
 
-// StackEvent represents an operation on a view stack.
-type StackEvent struct {
-	// Kind represents the event condition.
-	Action StackAction
-
-	// Item represents the targeted item.
-	Component Component
-}
-
 // StackListener represents a stack listener.
 type StackListener interface {
 	// StackPushed indicates a new item was added.

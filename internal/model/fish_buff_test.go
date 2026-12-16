@@ -133,11 +133,3 @@ func (m *mockSuggestionListener) BufferActive(state bool, _ model.BufferKind) {
 
 	m.active = state
 }
-
-func (m *mockSuggestionListener) SuggestionChanged(_, sugg string) {
-	m.mx.Lock()
-	defer m.mx.Unlock()
-
-	m.suggestion = sugg
-	m.suggCount++
-}
