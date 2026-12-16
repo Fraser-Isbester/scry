@@ -28,6 +28,8 @@ type zeroEnv struct {
 	finds    int
 	resolved string // the model Resolve picks, when the candidate has none
 	resolveE error
+	refused  []string
+	retries  []bool
 	got      []*config.Agent
 }
 
@@ -47,14 +49,15 @@ func newZeroEnv(t *testing.T, found ...discover.Candidate) *zeroEnv {
 		z.finds++
 		return z.found
 	}
-	a.agentResolve = func(_ context.Context, c *discover.Candidate) error {
+	a.agentResolve = func(_ context.Context, c *discover.Candidate, retry bool) (discover.Choice, error) {
+		z.retries = append(z.retries, retry)
 		if z.resolveE != nil {
-			return z.resolveE
+			return discover.Choice{}, z.resolveE
 		}
-		if c.Config.Model == "" {
-			c.Config.Model = z.resolved
+		if m := c.Config.Model; m != "" {
+			return discover.Choice{Model: m}, nil
 		}
-		return nil
+		return discover.Choice{Model: z.resolved, Refused: z.refused}, nil
 	}
 	a.SetAgentOpener(func(_ context.Context, d agent.Deps) (agent.Conversation, error) {
 		z.opens++
