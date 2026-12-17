@@ -216,34 +216,36 @@ func (p *Pod) killCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	if len(selections) > 1 {
-		p.App().Flash().Infof("Delete %d marked %s", len(selections), p.GVR())
-	} else {
-		p.App().Flash().Infof("Delete resource %s %s", p.GVR(), p.App().displayPath(selections[0]))
-	}
-	p.GetTable().ShowDeleted()
-	done, errs := p.App().perRow("kill", selections, func(r rowRef, _ string) error {
-		res, err := dao.AccessorFor(r.Factory, p.GVR())
-		if err != nil {
-			return err
+	p.App().confirmDegradedWrite("kill", selections, func() {
+		if len(selections) > 1 {
+			p.App().Flash().Infof("Delete %d marked %s", len(selections), p.GVR())
+		} else {
+			p.App().Flash().Infof("Delete resource %s %s", p.GVR(), p.App().displayPath(selections[0]))
 		}
-		nuker, ok := res.(dao.Nuker)
-		if !ok {
-			return fmt.Errorf("expecting a nuker for %q", p.GVR())
-		}
-		if err := nuker.Delete(context.Background(), r.Path, nil, dao.NowGrace); err != nil {
-			return err
-		}
+		p.GetTable().ShowDeleted()
+		done, errs := p.App().perRow("kill", selections, func(r rowRef, _ string) error {
+			res, err := dao.AccessorFor(r.Factory, p.GVR())
+			if err != nil {
+				return err
+			}
+			nuker, ok := res.(dao.Nuker)
+			if !ok {
+				return fmt.Errorf("expecting a nuker for %q", p.GVR())
+			}
+			if err := nuker.Delete(context.Background(), r.Path, nil, dao.NowGrace); err != nil {
+				return err
+			}
 
-		return r.Factory.DeleteForwarder(r.Path)
+			return r.Factory.DeleteForwarder(r.Path)
+		})
+		for _, path := range done {
+			p.GetTable().DeleteMark(path)
+		}
+		if len(errs) > 0 {
+			p.App().Flash().Errf("Delete failed with %s", joinErrs(errs))
+		}
+		p.Refresh()
 	})
-	for _, path := range done {
-		p.GetTable().DeleteMark(path)
-	}
-	if len(errs) > 0 {
-		p.App().Flash().Errf("Delete failed with %s", joinErrs(errs))
-	}
-	p.Refresh()
 
 	return nil
 }

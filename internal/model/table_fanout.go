@@ -150,19 +150,6 @@ func (t *Table) ClusterStatuses() []ClusterStatus {
 	return append([]ClusterStatus(nil), t.fan.statuses...)
 }
 
-// IsClusterResource returns true if gvr is listed from the Kubernetes API, or
-// from what each cluster's session holds. Other resources bosun makes up
-// (contexts, aliases, helm...) are tagged as such in the resource metadata and
-// can't be merged across clusters.
-func IsClusterResource(gvr *client.GVR) bool {
-	res, err := dao.MetaFor(nil).MetaFor(gvr)
-	if err != nil {
-		return true
-	}
-
-	return dao.IsK8sMeta(res) || dao.IsFleetWide(gvr)
-}
-
 // HasGroupSpec returns true if the renderer of gvr tells how the rows of an
 // object on several clusters are folded into one, see model1.GroupSpecer.
 func HasGroupSpec(gvr *client.GVR) bool {
@@ -184,8 +171,12 @@ func clusterPin(ctx context.Context) string {
 // still qualified so later actions route correctly. A pin that names no
 // session yields an empty, non nil, slice.
 func (t *Table) fanoutSessions(ctx context.Context) []*fleet.Session {
+	scope := dao.FleetScope(t.gvr)
 	fl, ok := ctx.Value(internal.KeyFleet).(*fleet.Fleet)
-	if !ok || fl == nil || t.instance != "" || !IsClusterResource(t.gvr) {
+	if !ok || fl == nil || t.instance != "" || scope == dao.PrimaryOnly {
+		return nil
+	}
+	if scope == dao.PerCluster && clusterPin(ctx) == "" {
 		return nil
 	}
 	ss := fl.Sessions()

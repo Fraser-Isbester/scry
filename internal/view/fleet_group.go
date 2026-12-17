@@ -15,6 +15,7 @@ import (
 	"github.com/derailed/tcell/v2"
 	"github.com/fraser-isbester/bosun/internal"
 	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/dao"
 	"github.com/fraser-isbester/bosun/internal/fleetgroup"
 	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/fraser-isbester/bosun/internal/model1"
@@ -65,7 +66,7 @@ func (a *App) grouping() bool {
 // clusters of a fleet. Only the resources whose renderer knows how are: the
 // others stay a row per cluster, with their actions.
 func (a *App) groupable(gvr *client.GVR) bool {
-	return a.isFleet() && model.IsClusterResource(gvr) && model.HasGroupSpec(gvr) &&
+	return a.isFleet() && dao.FleetScope(gvr) == dao.Merged && model.HasGroupSpec(gvr) &&
 		fleetgroup.Groupable(gvr, a.Config.Bosun.FleetUngrouped())
 }
 
