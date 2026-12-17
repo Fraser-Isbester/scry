@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/Fraser-Isbester/bosun/compare/v0.4.0...v0.5.0) (2026-12-17)
+
+
+### Features
+
+* **agent:** allow agent to drive session navigation, sorting, and fleet focus ([#65](https://github.com/Fraser-Isbester/bosun/issues/65)) ([1a231e7](https://github.com/Fraser-Isbester/bosun/commit/1a231e799dae6466451b24f878c516b31cb00512))
+
+
+### Bug Fixes
+
+* **config:** avoid nil dereference and cross-context overwrite on save ([#61](https://github.com/Fraser-Isbester/bosun/issues/61)) ([03ef21b](https://github.com/Fraser-Isbester/bosun/commit/03ef21b7985335d6e2be3224d606fc78ab8179ef))
+* **model1:** keep wide-only columns wide when merging mixed GPU headers ([#62](https://github.com/Fraser-Isbester/bosun/issues/62)) ([2ac54c3](https://github.com/Fraser-Isbester/bosun/commit/2ac54c3af6a7beb17c75eb4202e6ed32506db46b))
+* **readme:** update logo image size and remove emblem ([c6841fe](https://github.com/Fraser-Isbester/bosun/commit/c6841fe01c8f90baf0f8aad859c30312d847fbb6))
+* **watch:** avoid blocking cache-only reads on RBAC checks ([#63](https://github.com/Fraser-Isbester/bosun/issues/63)) ([24af7f5](https://github.com/Fraser-Isbester/bosun/commit/24af7f5d2a59ecd8bd1b2270494f05a4a4263caf))
+
 ## [0.4.0](https://github.com/Fraser-Isbester/bosun/compare/v0.3.0...v0.4.0) (2026-12-17)
 
 
