@@ -51,7 +51,7 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 	schema := objectSchema(nil, props{
 		argView:        sStr("Target bosun view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
 		argCluster:     sStr("Optional kube context name, primary cluster, or fleet expression (e.g. prod, a,b, +dev, -dev, all) to switch or adjust the fleet."),
-		argNamespace:   sStr("Optional namespace to scope the view to."),
+		argNamespace:   sStr(`Optional namespace to scope the view to; use "all" for all namespaces.`),
 		argResource:    sStr("Optional resource name (e.g. pod-name or ns/name) for detail views like logs, yaml, or describe."),
 		argFilter:      sStr("Optional filter expression to apply in the view."),
 		argClearFilter: sBool("If true, clear the active filter on the current view."),
@@ -85,25 +85,36 @@ func (n *NavigateTools) Specs() []agent.ToolSpec {
 	return n.specs
 }
 
+func normalizeNavNamespace(ns string) string {
+	ns = strings.TrimSpace(ns)
+	switch strings.ToLower(ns) {
+	case "all", "-", "*", "all-namespaces":
+		return "all"
+	default:
+		return ns
+	}
+}
+
 // Describe implements agent.ToolSet.
 func (*NavigateTools) Describe(c agent.ToolCall) agent.Action {
 	var a navArgs
 	_ = json.Unmarshal(c.Args, &a)
+	ns := normalizeNavNamespace(a.Namespace)
 	var parts []string
 	if a.Back {
 		parts = append(parts, "back")
 	}
 	if v := strings.TrimSpace(a.View); v != "" {
 		obj := v
-		if a.Namespace != "" {
-			obj += " " + a.Namespace
+		if ns != "" {
+			obj += " " + ns
 		}
 		if a.Resource != "" {
 			obj += "/" + a.Resource
 		}
 		parts = append(parts, obj)
-	} else if a.Namespace != "" {
-		parts = append(parts, "ns="+a.Namespace)
+	} else if ns != "" {
+		parts = append(parts, "ns="+ns)
 	}
 	if a.ClearFilter {
 		parts = append(parts, "clear-filter")
@@ -148,7 +159,7 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 	target := agent.NavTarget{
 		View:        strings.TrimSpace(a.View),
 		Cluster:     strings.TrimSpace(a.Cluster),
-		Namespace:   strings.TrimSpace(a.Namespace),
+		Namespace:   normalizeNavNamespace(a.Namespace),
 		Resource:    strings.TrimSpace(a.Resource),
 		Filter:      strings.TrimSpace(a.Filter),
 		ClearFilter: a.ClearFilter,
