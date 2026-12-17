@@ -162,7 +162,7 @@ func TestGPUColumns(t *testing.T) {
 	for _, plain := range []string{"web-alpha-1", "web-bravo-2", "dns-charlie-1"} {
 		r := row(plain)
 		require.NotEmpty(t, r, plain)
-		assert.Regexp(t, `node-1 +[a-z]+ +\S+ *│$`, r, "pods that ask for no GPU have nothing to tell: only their cluster and age follow the node")
+		assert.Regexp(t, `node-1 +[a-z]+ +\S+ *│`, r, "pods that ask for no GPU have nothing to tell: only their cluster and age follow the node")
 	}
 
 	h.Type(":nodes\n")

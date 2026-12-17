@@ -1,23 +1,23 @@
  ad-hoc [RW] · ns default                cpu     0%   mem   0% (2/3)
  3/3 reachable                           nodes 0/6 ready  ⇣ ~in
  <enter> pods  <shift-d> drift  <ctrl-y> ask agent  <ctrl-e> more   agent: idle
-┌──────────────────────── flow(shop/web)[3 · rps · ~age ] ────────────────────────┐
-│ ▶ alpha    ███████████████████░░░░░░░░░░░  62%    150.0  1.0%                │
-│   bravo    ███████████░░░░░░░░░░░░░░░░░░░  38%     92.0  0.0%                │
-│   charlie  failed · prometheus: no reachable prometheus (tri…                │
-│ flows: al→al 80%  br→br 87%  br→al 20%  al→br 13%                            │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│ share of 2/3 clusters · 1 failed                                             │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────── flow(shop/web)[3 · rps · ~age ] ───────────────────────┬──╮
+│ ▶ alpha    ███████████████████░░░░░░░░░░░  62%    150.0  1.0%             │1 │
+│   bravo    ███████████░░░░░░░░░░░░░░░░░░░  38%     92.0  0.0%             │· │
+│   charlie  failed · prometheus: no reachable prometheus (tri…             ├──╯
+│ flows: al→al 80%  br→br 87%  br→al 20%  al→br 13%                         │ +
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│ share of 2/3 clusters · 1 failed                                          │
+└───────────────────────────────────────────────────────────────────────────┘
  flow

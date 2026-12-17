@@ -1,59 +1,59 @@
  ad-hoc [RW] · ns default                                                                                                      cpu   ────────────   0%   mem ────────────   0% 2/3 reporting      BOSUN
  3/3 reachable                                                                                                                 nodes ──────────── 0/6 ready  ⇣ ~in
  <enter> pods  <shift-d> drift  <b> bars only  <d> traffic  <r> poll now  <ctrl-y> ask agent  <ctrl-e> more                                                                                 agent: idle
-┌────────────────────────────────────────────────────────────────────── flow(shop/web)[3 clusters · rps · ~age window · every ~age ] ───────────────────────────────────────────────────────────────────────┐
-│   CLUSTER   SHARE                                               %       RPS    ERR    P50   P99  SRC               AGE  TREND                                                                        │
-│ ▶ alpha     ██████████████████████████████░░░░░░░░░░░░░░░░░░  62%     150.0   1.0%   12ms  85ms  prom               ~age                                     ███                                     │
-│     2 pods  ■▪                                                                                                                                                                                       │
-│   bravo     ██████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  38%      92.0   0.0%   12ms  85ms  prom               ~age                                     ███                                     │
-│     2 pods  ▪▫                                                                                                                                                                                       │
-│   charlie   failed · prometheus: no reachable prometheus (tried in-cluster prometheus)           –                   –                                       ···                                     │
-│      1 pod  ·                                                                                                                                                                                        │
-│                                                                                                                                                                                                      │
-│ FLOWS  from     → alpha  → bravo  → charlie                                                                                                                                                          │
-│        alpha        80%      13%        n/a                                                                                                                                                          │
-│        bravo        20%      87%        n/a                                                                                                                                                          │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│ share of 2/3 clusters · 1 failed                                                                                                                                                      ▶ alpha · prom │
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────── flow(shop/web)[3 clusters · rps · ~age window · every ~age ] ─────────────────────────────────────────────────────────────────────┬──╮
+│   CLUSTER   SHARE                                               %       RPS    ERR    P50   P99  SRC               AGE  TREND                                                                     │1 │
+│ ▶ alpha     ██████████████████████████████░░░░░░░░░░░░░░░░░░  62%     150.0   1.0%   12ms  85ms  prom               ~age                                     ███                                  │· │
+│     2 pods  ■▪                                                                                                                                                                                    ├──╯
+│   bravo     ██████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  38%      92.0   0.0%   12ms  85ms  prom               ~age                                     ███                                  │ +
+│     2 pods  ▪▫                                                                                                                                                                                    │
+│   charlie   failed · prometheus: no reachable prometheus (tried in-cluster prometheus)           –                   –                                       ···                                  │
+│      1 pod  ·                                                                                                                                                                                     │
+│                                                                                                                                                                                                   │
+│ FLOWS  from     → alpha  → bravo  → charlie                                                                                                                                                       │
+│        alpha        80%      13%        n/a                                                                                                                                                       │
+│        bravo        20%      87%        n/a                                                                                                                                                       │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│ share of 2/3 clusters · 1 failed                                                                                                                                                   ▶ alpha · prom │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  flow
