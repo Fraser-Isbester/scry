@@ -71,7 +71,7 @@ func winRow(i int, rnd *rand.Rand) model1.Row {
 	name := fmt.Sprintf("app-%04d", i)
 	// Whole minutes and a few seconds, over ten minutes: an age is told in
 	// minutes then, and does not tick over between two tables being compared.
-	age := time.Now().Add(-time.Duration(rnd.Intn(1600)+11)*time.Minute - 5*time.Second)
+	age := clock().Add(-time.Duration(rnd.Intn(1600)+11)*time.Minute - 5*time.Second)
 	if rnd.Intn(40) == 0 {
 		age = time.Time{}
 	}
@@ -119,6 +119,13 @@ func TestIncrementalEqualsRebuild(t *testing.T) {
 	eagerRows = 0
 	t.Cleanup(func() { eagerRows = old })
 
+	// Pin a single timestamp across both renders so AGE cells cannot tick over
+	// a minute boundary between the incremental table and the full rebuild.
+	fixed := time.Date(2026, 1, 1, 12, 0, 30, 0, time.UTC)
+	oldClock := clock
+	clock = func() time.Time { return fixed }
+	t.Cleanup(func() { clock = oldClock })
+
 	for seed := range int64(6) {
 		t.Run(strconv.FormatInt(seed, 10), func(t *testing.T) {
 			rnd := rand.New(rand.NewSource(seed)) //nolint:gosec // reproducible.
@@ -129,7 +136,7 @@ func TestIncrementalEqualsRebuild(t *testing.T) {
 			for ; next < 300; next++ {
 				rows = append(rows, winRow(next, rnd))
 			}
-			master.UpdateAt(rows, time.Now(), 0)
+			master.UpdateAt(rows, fixed, 0)
 			m := &winModel{data: master}
 
 			inc := newWinTable(t, m, 100, 20)
@@ -177,7 +184,7 @@ func TestIncrementalEqualsRebuild(t *testing.T) {
 				if rnd.Intn(3) == 0 {
 					inc.Select(1+rnd.Intn(max(1, len(inc.view.order.ids))), 0)
 				}
-				changed, deleted := master.UpdateAt(append(model1.Rows(nil), rows...), time.Now(), 0)
+				changed, deleted := master.UpdateAt(append(model1.Rows(nil), rows...), fixed, 0)
 				chg.Changed, chg.Deleted = changed, deleted
 				m.data = master
 				inc.ShowData(m.Peek(), chg)
