@@ -524,7 +524,7 @@ func TestPanelFirstOpenNotice(t *testing.T) {
 	out := joined(e.screen(70, 24))
 	assert.Contains(t, out, "Ask about your clusters.")
 	assert.Contains(t, out, "sent to api.example.com")
-	assert.Contains(t, out, "Writes ask first")
+	assert.Contains(t, out, "every change asks first")
 	assert.Contains(t, out, "/state/agent-audit.log")
 	assert.Contains(t, out, "Try:")
 
@@ -536,7 +536,7 @@ func TestPanelFirstOpenNotice(t *testing.T) {
 func TestPanelFirstOpenNoticeShortensTheAuditPath(t *testing.T) {
 	home, err := os.UserHomeDir()
 	require.NoError(t, err)
-	path := filepath.Join(home, ".local", "state", "some", "deeply", "nested", "directory", "k9s", "agent-audit.log")
+	path := filepath.Join(home, ".local", "state", "some", "deeply", "nested", "directory", "bosun", "agent-audit.log")
 	e := newPanelEnv(t, func(h *agentHost) { h.auditPath = path })
 	for _, w := range []int{44, 60} {
 		ll := e.screen(w, 24)
@@ -552,7 +552,7 @@ func TestPanelFirstOpenNoticeShortensTheAuditPath(t *testing.T) {
 		assert.Contains(t, found, "agent-audit.log", "width %d", w)
 		assert.LessOrEqual(t, runewidth.StringWidth(found), w, "width %d", w)
 	}
-	assert.Contains(t, joined(e.screen(100, 24)), "~/.local/state/some/deeply/nested/directory/k9s/agent-audit.log", "a wide panel shows all of it")
+	assert.Contains(t, joined(e.screen(100, 24)), "~/.local/state/some/deeply/nested/directory/bosun/agent-audit.log", "a wide panel shows all of it")
 }
 
 func TestMiddleCut(t *testing.T) {
@@ -562,7 +562,7 @@ func TestMiddleCut(t *testing.T) {
 		want  string
 	}{
 		"fits":  {"~/a/b.log", 20, "~/a/b.log"},
-		"cut":   {"~/state/k9s/some/dir/agent-audit.log", 24, "~/state/…agent-audit.log"},
+		"cut":   {"~/state/bosun/some/dir/agent-audit.log", 24, "~/state/…agent-audit.log"},
 		"tiny":  {"abcdefghij", 5, "ab…ij"},
 		"unfit": {"abcdefghij", 2, "abcdefghij"},
 	}
@@ -595,7 +595,7 @@ func TestPanelShowsWhyThereIsNoConversation(t *testing.T) {
 	out := joined(e.screen(60, 20))
 	assert.Contains(t, out, "The agent can't start.")
 	assert.Contains(t, out, "provider \"x\" is not one of")
-	assert.Contains(t, out, "Fix k9s.agent in config.yaml")
+	assert.Contains(t, out, "Fix bosun.agent in config.yaml")
 	assert.Contains(t, out, "not available")
 
 	e.typ("hi")
@@ -609,8 +609,8 @@ func TestPanelShowsWhyThereIsNoConversation(t *testing.T) {
 func TestPanelTitle(t *testing.T) {
 	e := newPanelEnv(t)
 	out := e.screen(60, 10)
-	assert.Contains(t, out[0], "Agent · test-model")
-	assert.NotContains(t, out[0], "read-only")
+	assert.Contains(t, out[0], "Agent · test-model", "the mode is named by the input, not here")
+	assert.Contains(t, out[len(out)-3], " safety ─")
 
 	info := testInfo()
 	info.Model = "[red]evil[-]"
@@ -620,8 +620,8 @@ func TestPanelTitle(t *testing.T) {
 	e.p.drain()
 	out = e.screen(80, 10)
 	assert.Contains(t, out[0], "[red]evil[-]", "a model name is not markup")
-	assert.Contains(t, out[0], "auto: prod-use1")
-	assert.Contains(t, out[0], "read-only")
+	assert.Contains(t, out[0], "trusted: prod-use1")
+	assert.Contains(t, out[len(out)-3], " read-only ─", "no mode can write")
 }
 
 func TestPanelTitleShowsBusy(t *testing.T) {
@@ -675,6 +675,7 @@ func TestPanelUsageFitsTheRoom(t *testing.T) {
 	assert.Empty(t, e.p.usageText(3))
 	e.p.usage = agent.Usage{}
 	assert.Equal(t, "3 tools", e.p.usageText(60))
+	assert.Empty(t, e.p.usageText(5), "the count too gives way")
 	e.p.tools = 1
 	assert.Equal(t, "1 tool", e.p.usageText(60))
 	e.p.tools = 0
@@ -745,8 +746,8 @@ func TestPanelFollowsTheSkin(t *testing.T) {
 	e := newPanelEnv(t)
 	e.say("text")
 	st := config.NewStyles()
-	st.K9s.Views.Log.FgColor = "#ff0000"
-	st.K9s.Frame.Border.FocusColor = "#00ff00"
+	st.Bosun.Views.Log.FgColor = "#ff0000"
+	st.Bosun.Frame.Border.FocusColor = "#00ff00"
 	e.p.StylesChanged(st)
 	assert.Equal(t, tcell.GetColor("#ff0000"), fgOf(e.p.th.base))
 	assert.Equal(t, tcell.GetColor("#ff0000"), fgOf(e.p.tr.flat[len(e.p.tr.flat)-1][1].st))
@@ -845,3 +846,16 @@ func TestPanelSpinnerTicksWhileBusy(t *testing.T) {
 	p.setBusy(false)
 	assert.Nil(t, p.tickStop)
 }
+
+// Rows returns the text of every row.
+func (t *agentTranscript) Rows() []string {
+	out := make([]string, len(t.flat))
+	for i, r := range t.flat {
+		out[i] = r.String()
+	}
+
+	return out
+}
+
+// Following tells whether the view sticks to the end.
+func (t *agentTranscript) Following() bool { return t.follow }

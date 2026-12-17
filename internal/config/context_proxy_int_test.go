@@ -24,7 +24,7 @@ func (proxyKS) GetContext(n string) (*api.Context, error) {
 }
 
 func TestContextProxyConcurrentWithConnectionReset(t *testing.T) {
-	k := NewK9s(nil, proxyKS{})
+	k := NewBosun(nil, proxyKS{})
 	k.dir = data.NewDir(t.TempDir())
 
 	var wg sync.WaitGroup
@@ -51,7 +51,7 @@ func TestContextProxyConcurrentWithConnectionReset(t *testing.T) {
 
 func TestContextProxyWritesNothing(t *testing.T) {
 	root := t.TempDir()
-	k := NewK9s(nil, proxyKS{})
+	k := NewBosun(nil, proxyKS{})
 	k.dir = data.NewDir(root)
 
 	p, err := k.ContextProxy("fleet-member")
@@ -68,7 +68,7 @@ func TestContextProxyWritesNothing(t *testing.T) {
 // connection from the caller's goroutine.
 func TestContextProxyDoesNotActivateTheActiveContext(t *testing.T) {
 	root := t.TempDir()
-	k := NewK9s(nil, proxyKS{})
+	k := NewBosun(nil, proxyKS{})
 	k.dir = data.NewDir(root)
 	k.setActiveContextName("mid-switch")
 	require.Nil(t, k.getActiveConfig())
@@ -86,7 +86,7 @@ func TestContextProxyDoesNotActivateTheActiveContext(t *testing.T) {
 // Mid-switch the active name is already the next context while the loaded
 // configuration is still the last one's: its proxy is not the next one's.
 func TestContextProxyMidSwitchIsNotTheLastContexts(t *testing.T) {
-	k := NewK9s(nil, proxyKS{})
+	k := NewBosun(nil, proxyKS{})
 	k.dir = data.NewDir(t.TempDir())
 
 	last := data.NewConfig(&api.Context{Cluster: "cl-last"})

@@ -11,7 +11,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 
-// Context tracks K9s context configuration.
+// Context tracks Bosun context configuration.
 type Context struct {
 	ClusterName  string          `yaml:"cluster,omitempty"`
 	ReadOnly     *bool           `yaml:"readOnly,omitempty"`
@@ -42,16 +42,6 @@ func NewContextFromConfig(cfg *api.Context) *Context {
 	return ct
 }
 
-// NewContextFromKubeConfig returns a new instance based on kubesettings or an error.
-func NewContextFromKubeConfig(ks KubeSettings) (*Context, error) {
-	ct, err := ks.CurrentContext()
-	if err != nil {
-		return nil, err
-	}
-
-	return NewContextFromConfig(ct), nil
-}
-
 func (c *Context) merge(old *Context) {
 	if old == nil || old.Namespace == nil {
 		return
@@ -76,7 +66,7 @@ func (c *Context) Validate(conn client.Connection, _, clusterName string) {
 
 	c.ClusterName = clusterName
 	if b := os.Getenv(envFGNodeShell); b != "" {
-		c.FeatureGates.NodeShell = defaultFGNodeShell()
+		c.FeatureGates.NodeShell = b == "true"
 	}
 
 	if c.Namespace == nil {

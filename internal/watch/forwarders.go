@@ -4,7 +4,6 @@
 package watch
 
 import (
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -60,21 +59,17 @@ func NewForwarders() Forwarders {
 
 // IsPodForwarded checks if pod has a forward.
 func (ff Forwarders) IsPodForwarded(fqn string) bool {
-	fqn += "|"
-	for k := range ff {
-		if strings.HasPrefix(k, fqn) {
-			return true
-		}
-	}
-
-	return false
+	return ff.hasPrefix(fqn + "|")
 }
 
-// IsContainerForwarded checks if pod has a forward.
+// IsContainerForwarded checks if container has a forward.
 func (ff Forwarders) IsContainerForwarded(fqn, co string) bool {
-	fqn += "|" + co
+	return ff.hasPrefix(fqn + "|" + co)
+}
+
+func (ff Forwarders) hasPrefix(prefix string) bool {
 	for k := range ff {
-		if strings.HasPrefix(k, fqn) {
+		if strings.HasPrefix(k, prefix) {
 			return true
 		}
 	}
@@ -131,12 +126,4 @@ func (ff Forwarders) Kill(path string) int {
 	}
 
 	return stats
-}
-
-// Dump for debug!
-func (ff Forwarders) Dump() {
-	slog.Debug("----------- PORT-FORWARDS --------------")
-	for k, f := range ff {
-		slog.Debug(fmt.Sprintf("  %s -- %s", k, f))
-	}
 }

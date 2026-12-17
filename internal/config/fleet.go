@@ -19,7 +19,7 @@ import (
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 
-// Fleet names a group of kube contexts k9s connects to at once.
+// Fleet names a group of kube contexts bosun connects to at once.
 type Fleet struct {
 	// Contexts lists the kubeconfig contexts that are members of the fleet.
 	Contexts []string `json:"contexts" yaml:"contexts"`
@@ -88,11 +88,11 @@ func FleetNames(path string) []string {
 		return nil
 	}
 	var cfg Config
-	if err := yaml.Unmarshal(bb, &cfg); err != nil || cfg.K9s == nil {
+	if err := yaml.Unmarshal(bb, &cfg); err != nil || cfg.Bosun == nil {
 		return nil
 	}
 
-	return slices.Sorted(maps.Keys(cfg.K9s.Fleets))
+	return slices.Sorted(maps.Keys(cfg.Bosun.Fleets))
 }
 
 // ResolveFleet turns flags, config and kubeconfig into a validated selection.
@@ -182,12 +182,12 @@ func (c *Config) ResolveFleet(flags *Flags, k8sFlags *genericclioptions.ConfigFl
 // NamedFleet returns the selection of a fleet defined in the config file. Its
 // current context is left unset: see PickCurrent.
 func (c *Config) NamedFleet(name string) (FleetSelection, error) {
-	c.K9s.mx.RLock()
-	defer c.K9s.mx.RUnlock()
+	c.Bosun.mx.RLock()
+	defer c.Bosun.mx.RUnlock()
 
-	f, ok := c.K9s.Fleets[name]
+	f, ok := c.Bosun.Fleets[name]
 	if !ok || f == nil {
-		return FleetSelection{}, fmt.Errorf("fleet %q not found in config, available fleets: %s", name, availableFleets(c.K9s.Fleets))
+		return FleetSelection{}, fmt.Errorf("fleet %q not found in config, available fleets: %s", name, availableFleets(c.Bosun.Fleets))
 	}
 	ctxs := dedupe(splitContexts(f.Contexts))
 	if len(ctxs) == 0 {
@@ -204,26 +204,26 @@ func (c *Config) NamedFleet(name string) (FleetSelection, error) {
 
 // FleetNames returns the sorted names of the fleets defined in the config.
 func (c *Config) FleetNames() []string {
-	c.K9s.mx.RLock()
-	defer c.K9s.mx.RUnlock()
+	c.Bosun.mx.RLock()
+	defer c.Bosun.mx.RUnlock()
 
-	return slices.Sorted(maps.Keys(c.K9s.Fleets))
+	return slices.Sorted(maps.Keys(c.Bosun.Fleets))
 }
 
 // HasFleet returns true if a fleet of that name is defined in the config.
 func (c *Config) HasFleet(name string) bool {
-	c.K9s.mx.RLock()
-	defer c.K9s.mx.RUnlock()
+	c.Bosun.mx.RLock()
+	defer c.Bosun.mx.RUnlock()
 
-	return c.K9s.Fleets[name] != nil
+	return c.Bosun.Fleets[name] != nil
 }
 
 // FleetDef returns a copy of the fleet defined under a name.
 func (c *Config) FleetDef(name string) (Fleet, bool) {
-	c.K9s.mx.RLock()
-	defer c.K9s.mx.RUnlock()
+	c.Bosun.mx.RLock()
+	defer c.Bosun.mx.RUnlock()
 
-	f := c.K9s.Fleets[name]
+	f := c.Bosun.Fleets[name]
 	if f == nil {
 		return Fleet{}, false
 	}
@@ -273,8 +273,8 @@ func (c *Config) DeleteFleet(name string) error {
 // writeFleets applies a change to a copy of the fleets and keeps it only if
 // the config file could be written.
 func (c *Config) writeFleets(change func(map[string]*Fleet)) error {
-	c.K9s.mx.Lock()
-	prev := c.K9s.Fleets
+	c.Bosun.mx.Lock()
+	prev := c.Bosun.Fleets
 	next := maps.Clone(prev)
 	if next == nil {
 		next = make(map[string]*Fleet)
@@ -283,13 +283,13 @@ func (c *Config) writeFleets(change func(map[string]*Fleet)) error {
 	if len(next) == 0 {
 		next = nil
 	}
-	c.K9s.Fleets = next
-	c.K9s.mx.Unlock()
+	c.Bosun.Fleets = next
+	c.Bosun.mx.Unlock()
 
 	if err := c.SaveFile(AppConfigFile); err != nil {
-		c.K9s.mx.Lock()
-		c.K9s.Fleets = prev
-		c.K9s.mx.Unlock()
+		c.Bosun.mx.Lock()
+		c.Bosun.Fleets = prev
+		c.Bosun.mx.Unlock()
 
 		return fmt.Errorf("unable to save the fleet to %s: %w", AppConfigFile, err)
 	}
@@ -346,7 +346,7 @@ func unknownContexts(contexts, known []string) []string {
 	return unknown
 }
 
-// ValidateSelection checks a selection is one k9s can run: it names at least
+// ValidateSelection checks a selection is one bosun can run: it names at least
 // one context, each exists in known, none is repeated, the current context is a member
 // and aliases and colors only decorate members without colliding.
 func ValidateSelection(sel FleetSelection, known []string) error {

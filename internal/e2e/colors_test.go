@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const coloredFleet = `k9s:
+const coloredFleet = `bosun:
   skipLatestRevCheck: true
   refreshRate: 2
   fleets:
@@ -39,6 +39,8 @@ func colorOf(t *testing.T, ansi, text string) string {
 // A cluster is shown in the color its fleet gives it, under its alias, in
 // every view that has a cluster column.
 func TestClusterColorsAreTheSameInEveryView(t *testing.T) {
+	t.Parallel()
+
 	h := e2e.Start(t, e2e.Options{
 		Clusters: 3, Args: []string{"--fleet", "prod"}, Config: coloredFleet, Seed: seedMesh,
 	})
@@ -65,7 +67,17 @@ func TestClusterColorsAreTheSameInEveryView(t *testing.T) {
 			return true
 		})
 		for _, c := range []string{"alpha", "bee", "charlie"} {
-			got := colorOf(t, ansi, c)
+			screen := ansi
+			if v.cmd == ":mesh" && c == "alpha" {
+				// Row 1 (alpha) starts under the cursor in :mesh and is drawn
+				// in the selected-row style; move down so alpha is unselected.
+				h.Press("Down")
+				h.Eventually("alpha unselected in :mesh", func() bool {
+					screen = h.ScreenANSI()
+					return colorOf(t, screen, "alpha") == want["alpha"]
+				})
+			}
+			got := colorOf(t, screen, c)
 			if prev, ok := want[c]; ok {
 				assert.Equal(t, prev, got, "%s in %s", c, v.cmd)
 			}

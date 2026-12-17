@@ -26,7 +26,7 @@ func init() {
 	// Switching context loads the aliases, and generates their file in the
 	// config dir: keep it out of the source tree.
 	if config.AppConfigDir == "" {
-		config.AppConfigDir = filepath.Join(os.TempDir(), "k9s-view-test-config")
+		config.AppConfigDir = filepath.Join(os.TempDir(), "bosun-view-test-config")
 	}
 }
 
@@ -188,7 +188,7 @@ func TestSetFleetSingleFleetSingle(t *testing.T) {
 	assert.Equal(t, int32(1), gpf.stops.Load())
 	assert.False(t, a.Config.FleetSelection().IsFleet())
 	assert.False(t, a.isFleet())
-	assert.Equal(t, fleet.Ready, a.currentSession().Health())
+	assert.Equal(t, fleet.Live, a.currentSession().Health())
 }
 
 func TestSetFleetInvalidChangesNothing(t *testing.T) {
@@ -353,7 +353,7 @@ func TestSetFleetCancelsDialsOfRemovedMembers(t *testing.T) {
 	assert.Equal(t, []string{"alpha", "beta"}, names(a))
 	assert.Nil(t, gamma.Conn())
 	beta, _ := a.Fleet().Get("beta")
-	assert.Equal(t, fleet.Ready, beta.Health(), "members that stay are not disturbed")
+	assert.Equal(t, fleet.Live, beta.Health(), "members that stay are not disturbed")
 
 	// The dial goroutine ends once it is canceled.
 	done := make(chan struct{})

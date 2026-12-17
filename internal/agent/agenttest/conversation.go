@@ -7,7 +7,9 @@ package agenttest
 
 import (
 	"context"
+	"errors"
 	"maps"
+	"net/url"
 	"slices"
 	"sync"
 	"time"
@@ -26,28 +28,33 @@ var _ agent.Conversation = (*Conversation)(nil)
 type Conversation struct {
 	// AutoApproveErr, if set, decides which contexts SetAutoApprove refuses.
 	AutoApproveErr func(contextName string) error
-	// AutoModeErr, if set, is what SetAutoMode(true) returns.
-	AutoModeErr error
+	// ModeErr, if set, is what SetMode returns for any mode but safety.
+	ModeErr error
+	// SetModelErr, if set, is what SetModel returns.
+	SetModelErr error
 
 	// dmu serializes delivery so subscribers see events in order.
 	dmu sync.Mutex
 
-	mx        sync.Mutex
-	info      agent.Info
-	entries   []agent.Entry
-	nextID    int
-	subs      map[int]func(agent.Event)
-	nextSub   int
-	busy      bool
-	closed    bool
-	gen       int
-	cancel    context.CancelFunc
-	scripts   []*Script
-	approver  agent.Approver
-	submitted []string
-	cancels   int
-	resets    int
-	auto      map[string]bool
+	mx           sync.Mutex
+	info         agent.Info
+	entries      []agent.Entry
+	nextID       int
+	subs         map[int]func(agent.Event)
+	nextSub      int
+	busy         bool
+	closed       bool
+	gen          int
+	cancel       context.CancelFunc
+	scripts      []*Script
+	approver     agent.Approver
+	submitted    []string
+	events       []string
+	cancels      int
+	resets       int
+	auto         map[string]bool
+	setModels    []agent.ModelOptions
+	pendingModel *agent.ModelOptions
 }
 
 // NewConversation returns an idle conversation described by info.
@@ -113,6 +120,14 @@ func (c *Conversation) Submitted() []string {
 	return slices.Clone(c.submitted)
 }
 
+// SubmittedEvents returns the texts passed to SubmitEvent.
+func (c *Conversation) SubmittedEvents() []string {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	return slices.Clone(c.events)
+}
+
 // Cancels returns how many times Cancel was called.
 func (c *Conversation) Cancels() int {
 	c.mx.Lock()
@@ -143,6 +158,14 @@ func (c *Conversation) Closed() bool {
 	defer c.mx.Unlock()
 
 	return c.closed
+}
+
+// SetModels returns the model options passed to SetModel.
+func (c *Conversation) SetModels() []agent.ModelOptions {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	return slices.Clone(c.setModels)
 }
 
 // Emit updates the transcript the way the real conversation does, then
@@ -181,6 +204,10 @@ func (c *Conversation) apply(e *agent.Event) {
 		c.busy = true
 	case agent.EventTurnEnded:
 		c.busy = false
+		if c.pendingModel != nil {
+			c.applyModelInfo(c.pendingModel)
+			c.pendingModel = nil
+		}
 	case agent.EventReset:
 		c.entries = nil
 	case agent.EventEntryAdded:
@@ -206,7 +233,12 @@ func (c *Conversation) index(id int) int {
 }
 
 // Submit implements agent.Conversation.
-func (c *Conversation) Submit(text string) error {
+func (c *Conversation) Submit(text string) error { return c.submit(text, &c.submitted) }
+
+// SubmitEvent implements agent.Conversation.
+func (c *Conversation) SubmitEvent(text string) error { return c.submit(text, &c.events) }
+
+func (c *Conversation) submit(text string, log *[]string) error {
 	c.mx.Lock()
 	switch {
 	case c.closed:
@@ -216,7 +248,7 @@ func (c *Conversation) Submit(text string) error {
 		c.mx.Unlock()
 		return agent.ErrBusy
 	}
-	c.submitted = append(c.submitted, text)
+	*log = append(*log, text)
 	var s *Script
 	if len(c.scripts) > 0 {
 		s, c.scripts = c.scripts[0], c.scripts[1:]
@@ -280,6 +312,10 @@ func (c *Conversation) Reset() {
 	c.busy = false
 	c.auto = make(map[string]bool)
 	c.info.AutoApproved = nil
+	if c.pendingModel != nil {
+		c.applyModelInfo(c.pendingModel)
+		c.pendingModel = nil
+	}
 	c.mx.Unlock()
 
 	c.Emit(&agent.Event{Kind: agent.EventReset})
@@ -357,19 +393,60 @@ func (c *Conversation) setAuto(contextName string, on bool) {
 	c.info.AutoApproved = slices.Sorted(maps.Keys(c.auto))
 }
 
-// SetAutoMode implements agent.Conversation. AutoModeErr, if set, refuses it.
-func (c *Conversation) SetAutoMode(on bool) error {
+// SetMode implements agent.Conversation. ModeErr, if set, refuses it.
+func (c *Conversation) SetMode(m agent.Mode) error {
 	c.mx.Lock()
-	if on && c.AutoModeErr != nil {
+	if m != agent.ModeSafety && c.ModeErr != nil {
 		c.mx.Unlock()
-		return c.AutoModeErr
+		return c.ModeErr
 	}
-	c.info.AutoMode = on
+	c.info.Mode = m
 	c.mx.Unlock()
 
 	c.Emit(&agent.Event{Kind: agent.EventInfoChanged})
 
 	return nil
+}
+
+// SetModel implements agent.Conversation. SetModelErr, if set, refuses it.
+func (c *Conversation) SetModel(opts agent.ModelOptions) error {
+	c.mx.Lock()
+	if c.closed {
+		c.mx.Unlock()
+		return agent.ErrClosed
+	}
+	if c.SetModelErr != nil {
+		c.mx.Unlock()
+		return c.SetModelErr
+	}
+	if opts.Config == nil {
+		c.mx.Unlock()
+		return errors.New("no agent configuration")
+	}
+	cp := *opts.Config
+	opts.Config = &cp
+	c.setModels = append(c.setModels, opts)
+	if c.busy {
+		c.pendingModel = &opts
+		c.mx.Unlock()
+		return nil
+	}
+	c.applyModelInfo(&opts)
+	c.mx.Unlock()
+
+	c.Emit(&agent.Event{Kind: agent.EventInfoChanged})
+
+	return nil
+}
+
+func (c *Conversation) applyModelInfo(opts *agent.ModelOptions) {
+	c.info.Provider = opts.Config.Provider
+	c.info.Model = opts.Config.Model
+	endpoint := opts.Config.BaseURL
+	if u, err := url.Parse(opts.Config.BaseURL); err == nil && u.Host != "" {
+		endpoint = u.Host
+	}
+	c.info.Endpoint = endpoint
 }
 
 // Close implements agent.Conversation.
@@ -401,4 +478,25 @@ func cloneEntry(e agent.Entry) agent.Entry {
 	}
 
 	return e
+}
+
+func (c *Conversation) ask(ctx context.Context, a *agent.Approval) (agent.Decision, error) {
+	c.mx.Lock()
+	ap := c.approver
+	c.mx.Unlock()
+	if ap == nil {
+		return agent.ApproveOnce, nil
+	}
+
+	return ap.Approve(ctx, a)
+}
+
+func (c *Conversation) newID() int {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	id := c.nextID
+	c.nextID++
+
+	return id
 }

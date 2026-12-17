@@ -4,7 +4,6 @@
 package config
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -50,7 +49,7 @@ type PluginInput struct {
 	Options  []string        `yaml:"options"`
 }
 
-// Plugin describes a K9s plugin.
+// Plugin describes a Bosun plugin.
 type Plugin struct {
 	Scopes          []string      `yaml:"scopes"`
 	Args            []string      `yaml:"args"`
@@ -118,7 +117,7 @@ func NewPlugins() Plugins {
 	}
 }
 
-// Load K9s plugins.
+// Load Bosun plugins.
 func (p Plugins) Load(path string, loadExtra bool) error {
 	var errs error
 
@@ -164,9 +163,6 @@ func (p *Plugins) load(path string) error {
 		return fmt.Errorf("plugin validation failed for %s: %w", path, err)
 	}
 
-	d := yaml.NewDecoder(bytes.NewReader(bb))
-	d.KnownFields(true)
-
 	switch scheme {
 	case json.PluginSchema:
 		var o Plugin
@@ -177,25 +173,19 @@ func (p *Plugins) load(path string) error {
 			return fmt.Errorf("plugin validation failed for %s: %w", path, err)
 		}
 		p.Plugins[strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))] = o
-	case json.PluginsSchema:
-		var oo Plugins
-		if err := yaml.Unmarshal(bb, &oo); err != nil {
-			return fmt.Errorf("plugin unmarshal failed for %s: %w", path, err)
-		}
-		for k := range oo.Plugins {
-			plug := oo.Plugins[k]
-			if err := plug.Validate(); err != nil {
-				return fmt.Errorf("plugin %q validation failed for %s: %w", k, path, err)
+	case json.PluginsSchema, json.PluginMultiSchema:
+		var found plugins
+		if scheme == json.PluginsSchema {
+			var oo Plugins
+			if err := yaml.Unmarshal(bb, &oo); err != nil {
+				return fmt.Errorf("plugin unmarshal failed for %s: %w", path, err)
 			}
-			p.Plugins[k] = plug
-		}
-	case json.PluginMultiSchema:
-		var oo plugins
-		if err := yaml.Unmarshal(bb, &oo); err != nil {
+			found = oo.Plugins
+		} else if err := yaml.Unmarshal(bb, &found); err != nil {
 			return fmt.Errorf("plugin unmarshal failed for %s: %w", path, err)
 		}
-		for k := range oo {
-			plug := oo[k]
+		for k := range found {
+			plug := found[k]
 			if err := plug.Validate(); err != nil {
 				return fmt.Errorf("plugin %q validation failed for %s: %w", k, path, err)
 			}
@@ -222,7 +212,7 @@ func (p Plugins) loadDir(dir string) error {
 			return nil
 		},
 		ErrorCallback: func(osPathname string, err error) godirwalk.ErrorAction {
-			slog.Warn("Error at %s: %v - skipping node", slogs.Path, osPathname, slogs.Error, err)
+			slog.Warn("Unable to read plugin dir entry, skipping", slogs.Path, osPathname, slogs.Error, err)
 			return godirwalk.SkipNode
 		},
 	}))

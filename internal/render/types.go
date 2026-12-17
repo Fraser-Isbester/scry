@@ -6,11 +6,6 @@ package render
 import "github.com/fraser-isbester/bosun/internal/model1"
 
 const (
-	// NonResource represents a custom resource.
-	NonResource = "*"
-)
-
-const (
 	// Terminating represents a pod terminating status.
 	Terminating = "Terminating"
 

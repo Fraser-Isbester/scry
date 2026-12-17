@@ -171,7 +171,7 @@ func (d *Describe) reconcile(ctx context.Context) error {
 	return nil
 }
 
-// Describe describes a given resource.
+// describe returns the describe output for the resource at path.
 func (d *Describe) describe(ctx context.Context, gvr *client.GVR, path string) (string, error) {
 	meta, path, err := getRoutedMeta(ctx, gvr, path)
 	if err != nil {

@@ -197,7 +197,7 @@ func TestResolveFleet(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
-			cfg.K9s.Fleets = fleets
+			cfg.Bosun.Fleets = fleets
 
 			kc, ctx := kubeCfg, u.context
 			k8sFlags := &genericclioptions.ConfigFlags{KubeConfig: &kc, Context: &ctx}
@@ -240,8 +240,8 @@ func TestConfigFleetsRoundTrip(t *testing.T) {
 		f      string
 		fleets int
 	}{
-		"without": {f: "testdata/configs/k9s.yaml"},
-		"with":    {f: "testdata/configs/k9s_fleets.yaml", fleets: 2},
+		"without": {f: "testdata/configs/bosun.yaml"},
+		"with":    {f: "testdata/configs/bosun_fleets.yaml", fleets: 2},
 	}
 
 	for k := range uu {
@@ -249,10 +249,10 @@ func TestConfigFleetsRoundTrip(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
 			require.NoError(t, cfg.Load(u.f, true))
-			assert.Len(t, cfg.K9s.Fleets, u.fleets)
+			assert.Len(t, cfg.Bosun.Fleets, u.fleets)
 			cfg.Validate("ct-1-1", "cl-1")
 
-			path := filepath.Join(t.TempDir(), "k9s.yaml")
+			path := filepath.Join(t.TempDir(), "bosun.yaml")
 			require.NoError(t, cfg.SaveFile(path))
 
 			got, err := os.ReadFile(path)
@@ -266,14 +266,14 @@ func TestConfigFleetsRoundTrip(t *testing.T) {
 
 func TestConfigFleetsLoaded(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	require.NoError(t, cfg.Load("testdata/configs/k9s_fleets.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/bosun_fleets.yaml", true))
 
 	assert.Equal(t, &config.Fleet{
 		Contexts: []string{"ct-1-1", "ct-1-2", "ct-2-1"},
 		Aliases:  map[string]string{"ct-1-1": "one"},
 		Colors:   map[string]string{"ct-1-1": "orange"},
-	}, cfg.K9s.Fleets["prod"])
-	assert.Equal(t, []string{"dev", "prod"}, config.FleetNames("testdata/configs/k9s_fleets.yaml"))
-	assert.Empty(t, config.FleetNames("testdata/configs/k9s.yaml"))
+	}, cfg.Bosun.Fleets["prod"])
+	assert.Equal(t, []string{"dev", "prod"}, config.FleetNames("testdata/configs/bosun_fleets.yaml"))
+	assert.Empty(t, config.FleetNames("testdata/configs/bosun.yaml"))
 	assert.Empty(t, config.FleetNames("testdata/configs/nope.yaml"))
 }

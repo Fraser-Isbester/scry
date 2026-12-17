@@ -12,6 +12,9 @@ type MenuHint struct {
 	Mnemonic    string
 	Description string
 	Visible     bool
+	// Dangerous is set for a key that changes or removes something: a header
+	// that has room for a few keys leaves it out of a read-only context.
+	Dangerous bool
 }
 
 // IsBlank checks if menu hint is a place holder.

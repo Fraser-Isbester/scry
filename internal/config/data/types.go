@@ -16,10 +16,10 @@ import (
 var JSONValidator = json.NewValidator()
 
 const (
-	// DefaultDirMod default unix perms for k9s directory.
+	// DefaultDirMod default unix perms for bosun directory.
 	DefaultDirMod os.FileMode = 0744
 
-	// DefaultFileMod default unix perms for k9s files.
+	// DefaultFileMod default unix perms for bosun files.
 	DefaultFileMod os.FileMode = 0600
 
 	// MainConfigFile track main configuration file.
@@ -28,21 +28,6 @@ const (
 
 // KubeSettings exposes kubeconfig context information.
 type KubeSettings interface {
-	// CurrentContextName returns the name of the current context.
-	CurrentContextName() (string, error)
-
-	// CurrentClusterName returns the name of the current cluster.
-	CurrentClusterName() (string, error)
-
-	// CurrentNamespaceName returns the name of the current namespace.
-	CurrentNamespaceName() (string, error)
-
-	// ContextNames returns all available context names.
-	ContextNames() (map[string]struct{}, error)
-
-	// CurrentContext returns the current context configuration.
-	CurrentContext() (*api.Context, error)
-
 	// GetContext returns a given context configuration or err if not found.
 	GetContext(string) (*api.Context, error)
 

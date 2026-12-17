@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/slogs"
@@ -20,8 +19,6 @@ import (
 )
 
 const (
-	defaultServiceAccount = "default"
-
 	// DefaultContainerAnnotation represents the annotation key for the default container.
 	DefaultContainerAnnotation = "kubectl.kubernetes.io/default-container"
 )
@@ -64,23 +61,6 @@ func FQN(ns, n string) string {
 	return ns + "/" + n
 }
 
-func inList(ll []string, s string) bool {
-	for _, l := range ll {
-		if l == s {
-			return true
-		}
-	}
-	return false
-}
-
-func toPerc(v, dv float64) float64 {
-	if dv == 0 {
-		return 0
-	}
-
-	return math.Round((v / dv) * 100)
-}
-
 // ToYAML converts a resource to its YAML representation.
 func ToYAML(o runtime.Object, showManaged bool) (string, error) {
 	if o == nil {
@@ -101,17 +81,6 @@ func ToYAML(o runtime.Object, showManaged bool) (string, error) {
 	}
 
 	return buff.String(), nil
-}
-
-// serviceAccountMatches validates that the ServiceAccount referenced in the PodSpec matches the incoming
-// ServiceAccount. If the PodSpec ServiceAccount is blank kubernetes will use the "default" ServiceAccount
-// when deploying the pod, so if the incoming SA is "default" and podSA is an empty string that is also a match.
-func serviceAccountMatches(podSA, saName string) bool {
-	if podSA == "" {
-		podSA = defaultServiceAccount
-	}
-
-	return podSA == saName
 }
 
 // ContinuousRanges takes a sorted slice of integers and returns a slice of

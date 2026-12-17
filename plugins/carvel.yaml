@@ -1,4 +1,4 @@
-# $HOME/.k9s/plugin.yml
+# $XDG_CONFIG_HOME/bosun/plugins.yaml
 plugins:
   kapp-inspect:
     shortCut: Shift-Z

@@ -8,6 +8,7 @@ import (
 	"github.com/derailed/tview"
 )
 
+// ModalList is a centered, framed list that takes the keyboard while shown.
 type ModalList struct {
 	*tview.Box
 
@@ -22,6 +23,7 @@ type ModalList struct {
 	done func(int, string)
 }
 
+// NewModalList returns a modal wrapping list under the given title.
 func NewModalList(title string, list *tview.List) *ModalList {
 	m := &ModalList{Box: tview.NewBox()}
 
@@ -62,6 +64,8 @@ func (m *ModalList) Draw(screen tcell.Screen) {
 	// Set the modal's position and size.
 	height := m.list.GetItemCount() + 4
 	width += 2
+	// A list longer than the screen scrolls inside the frame.
+	width, height = min(width, screenWidth), min(height, screenHeight)
 	x := (screenWidth - width) / 2
 	y := (screenHeight - height) / 2
 	m.SetRect(x, y, width, height)
@@ -71,6 +75,7 @@ func (m *ModalList) Draw(screen tcell.Screen) {
 	m.frame.Draw(screen)
 }
 
+// SetDoneFunc sets the handler called with the chosen item on selection.
 func (m *ModalList) SetDoneFunc(handler func(int, string)) *ModalList {
 	m.done = handler
 	return m

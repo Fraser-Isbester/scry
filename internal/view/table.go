@@ -64,7 +64,7 @@ func (t *Table) Init(ctx context.Context) (err error) {
 	ctx = context.WithValue(ctx, internal.KeyStyles, t.app.Styles)
 	ctx = context.WithValue(ctx, internal.KeyViewConfig, t.app.CustomView())
 	t.Table.Init(ctx)
-	if !t.app.Config.K9s.UI.Reactive {
+	if !t.app.Config.Bosun.UI.Reactive {
 		if err := t.app.RefreshCustomViews(); err != nil {
 			slog.Warn("CustomViews load failed", slogs.Error, err)
 			t.app.Logo().Warn("Views load failed!")
@@ -75,7 +75,7 @@ func (t *Table) Init(ctx context.Context) (err error) {
 	}
 	t.SetInputCapture(t.keyboard)
 	t.bindKeys()
-	t.GetModel().SetRefreshRate(t.app.Config.K9s.RefreshDuration())
+	t.GetModel().SetRefreshRate(t.app.Config.Bosun.RefreshDuration())
 	t.CmdBuff().AddListener(t)
 
 	return nil
@@ -314,9 +314,7 @@ func (t *Table) Start() {
 		if t.command.GetLine() != t.Table.GVR().String() {
 			cmds = append(cmds, t.command.GetLine())
 		}
-		for _, a := range t.command.Aliases() {
-			cmds = append(cmds, a)
-		}
+		cmds = append(cmds, t.command.Aliases()...)
 	}
 	t.App().CustomView().AddListeners(t.Table, cmds...)
 }
@@ -338,9 +336,6 @@ func (t *Table) SetEnterFn(f EnterFunc) {
 func (t *Table) SetGroupEnterFn(f GroupEnterFunc) {
 	t.groupEnterFn = f
 }
-
-// SetExtraActionsFn specifies custom keyboard behavior.
-func (*Table) SetExtraActionsFn(BoostActionsFunc) {}
 
 // BufferCompleted indicates input was accepted.
 func (t *Table) BufferCompleted(text, _ string) {
@@ -367,7 +362,7 @@ func (t *Table) BufferActive(state bool, k model.BufferKind) {
 }
 
 func (t *Table) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveTable(t.app.Config.K9s.ContextScreenDumpDir(), t.GVR().R(), t.app.displayPath(t.QualifiedPath()), t.GetFilteredData()); err != nil {
+	if path, err := saveTable(t.app.Config.Bosun.ContextScreenDumpDir(), t.GVR().R(), t.app.displayPath(t.QualifiedPath()), t.GetFilteredData()); err != nil {
 		t.app.Flash().Err(err)
 	} else {
 		t.app.Flash().Infof("File saved successfully: %q", render.Truncate(filepath.Base(path), 50))
@@ -409,54 +404,35 @@ func (t *Table) sortSelectedColumnCmd(*tcell.EventKey) *tcell.EventKey {
 }
 
 func (t *Table) cpCmd(evt *tcell.EventKey) *tcell.EventKey {
-	paths := t.GetSelectedItems()
-	if len(paths) == 0 {
-		return evt
-	}
-
-	names := make([]string, 0, len(paths))
-	for _, path := range paths {
-		_, n := client.Namespaced(path)
-		names = append(names, n)
-	}
-
-	text := strings.Join(names, "\n")
-	if err := clipboardWrite(text); err != nil {
-		t.app.Flash().Err(err)
-		return nil
-	}
-
-	if len(names) > 1 {
-		t.app.Flash().Infof("%d resource names copied to clipboard...", len(names))
-	} else {
-		t.app.Flash().Info("Resource name copied to clipboard...")
-	}
-
-	return nil
+	return t.copyField(evt, "name", func(_, n string) string { return n })
 }
 
 func (t *Table) cpNsCmd(evt *tcell.EventKey) *tcell.EventKey {
+	return t.copyField(evt, "namespace", func(ns, _ string) string { return ns })
+}
+
+// copyField copies one field of every selected path to the clipboard.
+func (t *Table) copyField(evt *tcell.EventKey, noun string, pick func(ns, n string) string) *tcell.EventKey {
 	paths := t.GetSelectedItems()
 	if len(paths) == 0 {
 		return evt
 	}
 
-	namespaces := make([]string, 0, len(paths))
+	fields := make([]string, 0, len(paths))
 	for _, path := range paths {
-		ns, _ := client.Namespaced(path)
-		namespaces = append(namespaces, ns)
+		ns, n := client.Namespaced(path)
+		fields = append(fields, pick(ns, n))
 	}
 
-	text := strings.Join(namespaces, "\n")
-	if err := clipboardWrite(text); err != nil {
+	if err := clipboardWrite(strings.Join(fields, "\n")); err != nil {
 		t.app.Flash().Err(err)
 		return nil
 	}
 
-	if len(namespaces) > 1 {
-		t.app.Flash().Infof("%d resource namespaces copied to clipboard...", len(namespaces))
+	if len(fields) > 1 {
+		t.app.Flash().Infof("%d resource %ss copied to clipboard...", len(fields), noun)
 	} else {
-		t.app.Flash().Info("Resource namespace copied to clipboard...")
+		t.app.Flash().Info("Resource " + noun + " copied to clipboard...")
 	}
 
 	return nil

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Tables k9s makes up are not merged across clusters, but for the few each
+// Tables bosun makes up are not merged across clusters, but for the few each
 // cluster's session holds.
 func TestFleetFansOutClusterResourcesOnly(t *testing.T) {
 	e := newFanEnv(t, "east", "west")
@@ -26,7 +26,7 @@ func TestFleetFansOutClusterResourcesOnly(t *testing.T) {
 	}
 
 	for _, gvr := range []*client.GVR{
-		client.WkGVR, client.RefGVR, client.DirGVR, client.CoGVR, client.CtGVR,
+		client.WkGVR, client.CoGVR, client.CtGVR,
 		client.RbacGVR, client.PolGVR, client.UsrGVR, client.GrpGVR, client.AliGVR,
 	} {
 		t.Run("not merged "+gvr.String(), func(t *testing.T) {

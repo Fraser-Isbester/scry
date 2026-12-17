@@ -1,6 +1,0 @@
-k9s:
-  fleets:
-    prod:
-      contexts: [a]
-      aliases:
-        a: 1

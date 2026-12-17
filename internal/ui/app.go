@@ -47,7 +47,7 @@ func NewApp(cfg *config.Config, _ string) *App {
 	a.views = map[string]tview.Primitive{
 		"menu":   NewMenu(a.Styles),
 		"logo":   NewLogo(a.Styles),
-		"prompt": NewPrompt(&a, a.Config.K9s.UI.NoIcons, a.Styles),
+		"prompt": NewPrompt(&a, a.Config.Bosun.UI.NoIcons, a.Styles),
 		"crumbs": NewCrumbs(a.Styles),
 	}
 
@@ -61,7 +61,7 @@ func (a *App) Init() {
 	a.cmdBuff.AddListener(a)
 	a.Styles.AddListener(a)
 
-	a.SetRoot(a.Main, true).EnableMouse(a.Config.K9s.UI.EnableMouse)
+	a.SetRoot(a.Main, true).EnableMouse(a.Config.Bosun.UI.EnableMouse)
 	a.SetBeforeDrawFunc(func(screen tcell.Screen) bool {
 		w, _ := screen.Size()
 		a.screenW.Store(int32(w))
@@ -148,12 +148,10 @@ func (a *App) StylesChanged(s *config.Styles) {
 	a.Main.SetBackgroundColor(s.BgColor())
 	if f, ok := a.Main.GetPrimitive("main").(*tview.Flex); ok {
 		f.SetBackgroundColor(s.BgColor())
-		if !a.Config.K9s.IsHeadless() {
-			if h, ok := f.ItemAt(0).(*tview.Flex); ok {
-				h.SetBackgroundColor(s.BgColor())
-			} else {
-				slog.Warn("Header not found", slogs.Subsys, "styles", slogs.Component, "app")
-			}
+		// The header is whichever of the full one, the three lines or the bar is
+		// up, not what the configuration started with. The last two set their own.
+		if h, ok := f.ItemAt(0).(*tview.Flex); ok {
+			h.SetBackgroundColor(s.BgColor())
 		}
 	} else {
 		slog.Error("Main panel not found", slogs.Subsys, "styles", slogs.Component, "app")
@@ -201,15 +199,12 @@ func (a *App) ResetCmd() {
 func (a *App) saveCmd(*tcell.EventKey) *tcell.EventKey {
 	if err := a.Config.Save(true); err != nil {
 		a.Flash().Err(err)
+
+		return nil
 	}
 	a.Flash().Info("current context config saved")
 
 	return nil
-}
-
-// ActivateCmd toggle command mode.
-func (a *App) ActivateCmd(b bool) {
-	a.cmdBuff.SetActive(b)
 }
 
 // GetCmd retrieves user command.
@@ -220,11 +215,6 @@ func (a *App) GetCmd() string {
 // CmdBuff returns the app cmd model.
 func (a *App) CmdBuff() *model.FishBuff {
 	return a.cmdBuff
-}
-
-// HasCmd check if cmd buffer is active and has a command.
-func (a *App) HasCmd() bool {
-	return a.cmdBuff.IsActive() && !a.cmdBuff.Empty()
 }
 
 // InCmdMode check if command mode is active.

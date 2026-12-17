@@ -49,7 +49,6 @@ type Table struct {
 	selectedColIdx int
 	manualSort     bool
 	Path           string
-	Extras         string
 	actions        *KeyActions
 	cmdBuff        *model.FishBuff
 	// shownFilter is the filter the rows were last narrowed by, and
@@ -362,32 +361,24 @@ func (t *Table) initSelectedColumn() {
 		return
 	}
 
-	sc := t.getSortCol()
-	if sc.Name == "" {
-		t.mx.Lock()
-		t.selectedColIdx = 0
-		t.mx.Unlock()
-		return
+	// Stays 0 when there is no sort column or it is not among the visible ones.
+	idx := 0
+	if sc := t.getSortCol(); sc.Name != "" {
+		visibleCol := 0
+		for _, h := range header {
+			if t.shouldExcludeColumn(h) {
+				continue
+			}
+			if h.Name == sc.Name {
+				idx = visibleCol
+				break
+			}
+			visibleCol++
+		}
 	}
 
-	// Find the visual column index for the current sort column
-	visibleCol := 0
-	for _, h := range header {
-		if t.shouldExcludeColumn(h) {
-			continue
-		}
-		if h.Name == sc.Name {
-			t.mx.Lock()
-			t.selectedColIdx = visibleCol
-			t.mx.Unlock()
-			return
-		}
-		visibleCol++
-	}
-
-	// If sort column not found in visible columns, default to 0
 	t.mx.Lock()
-	t.selectedColIdx = 0
+	t.selectedColIdx = idx
 	t.mx.Unlock()
 }
 
@@ -514,7 +505,6 @@ func (t *Table) SetContext(ctx context.Context) {
 func (t *Table) Init(ctx context.Context) {
 	t.SetFixed(1, 0)
 	t.SetBorder(true)
-	t.SetBorderAttributes(tcell.AttrBold)
 	t.SetBorderPadding(0, 0, 1, 1)
 	t.SetSelectable(true, false)
 	t.SetSelectionChangedFunc(t.selectionChanged)
@@ -531,7 +521,7 @@ func (t *Table) GVR() *client.GVR { return t.gvr }
 func (t *Table) ViewSettingsChanged(vs *config.ViewSetting) {
 	if t.SetViewSetting(vs) {
 		if vs == nil {
-			if !t.getMSort() && !t.sortCol.IsSet() {
+			if !t.getMSort() && !t.getSortCol().IsSet() {
 				t.setSortCol(model1.SortColumn{})
 			}
 		} else {
@@ -547,16 +537,10 @@ func (t *Table) StylesChanged(s *config.Styles) {
 	t.SetBorderColor(s.Frame().Border.FgColor.Color())
 	t.SetBorderFocusColor(s.Frame().Border.FocusColor.Color())
 	t.SetSelectedStyle(
-		tcell.StyleDefault.Foreground(t.styles.Table().CursorFgColor.Color()).
-			Background(t.styles.Table().CursorBgColor.Color()).Attributes(tcell.AttrBold))
+		tcell.StyleDefault.Foreground(s.Table().CursorFgColor.Color()).
+			Background(s.Table().CursorBgColor.Color()).Attributes(tcell.AttrBold))
 	t.selFgColor = s.Table().CursorFgColor.Color()
 	t.selBgColor = s.Table().CursorBgColor.Color()
-	t.Refresh()
-}
-
-// ResetToast resets toast flag.
-func (t *Table) ResetToast() {
-	t.toast = false
 	t.Refresh()
 }
 
@@ -987,19 +971,6 @@ func (t *Table) GetSelectedRow(path string) *model1.Row {
 	return &re.Row
 }
 
-// NameColIndex returns the index of the resource name column.
-func (t *Table) NameColIndex() int {
-	col := 0
-	if client.IsClusterScoped(t.GetModel().GetNamespace()) {
-		return col
-	}
-	if t.GetModel().ClusterWide() {
-		col++
-	}
-
-	return col
-}
-
 // AddHeaderCell configures a table cell header.
 func (t *Table) AddHeaderCell(col int, h model1.HeaderColumn) {
 	sc := t.getSortCol()
@@ -1074,9 +1045,6 @@ func (t *Table) styleTitle() string {
 		} else {
 			ns = path
 		}
-	}
-	if t.Extras != "" {
-		ns = t.Extras
 	}
 
 	resource := t.gvr.R()

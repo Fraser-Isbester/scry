@@ -37,11 +37,11 @@ func dumpInfo(c *ClusterInfo) string {
 func singleMeta() (prev, curr *model.ClusterMeta) {
 	prev = &model.ClusterMeta{
 		Context: "alpha", Cluster: "alpha-cluster", User: "fred",
-		K9sVer: "v0.50.0", K8sVer: "v1.30.1", Cpu: 10, Mem: 20,
+		BosunVer: "v0.50.0", K8sVer: "v1.30.1", Cpu: 10, Mem: 20,
 	}
 	curr = &model.ClusterMeta{
 		Context: "alpha", Cluster: "alpha-cluster", User: "fred",
-		K9sVer: "v0.50.0", K9sLatest: "v0.51.0", K8sVer: "v1.30.1", Cpu: 12, Mem: 18,
+		BosunVer: "v0.50.0", BosunLatest: "v0.51.0", K8sVer: "v1.30.1", Cpu: 12, Mem: 18,
 	}
 
 	return prev, curr
@@ -98,36 +98,39 @@ func newInfoView(t *testing.T) *ClusterInfo {
 func TestClusterInfoFleetThreeMembersOneFailed(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Version: "v1.30.1", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Alias: "bee", Version: "v1.29.4", Health: fleet.Ready},
-		model.FleetMember{Name: "gamma", Health: fleet.Failed},
+		model.FleetMember{Name: "alpha", Version: "v1.30.1", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Alias: "bee", Version: "v1.29.4", Health: fleet.Live},
+		model.FleetMember{Name: "gamma", Health: fleet.Offline},
 	)
 	curr.Fleet.Name = "prod"
 
 	ci.render(prev, curr)
 
+	errCol := ci.styles.Frame().Status.ErrorColor.String()
+	mutedCol := ci.styles.Bosun.Info.FgColor.String()
 	assert.Equal(t, []string{
-		"Fleet:|prod [RW] [orangered::b](2/3 ready)[-::-]",
+		"Fleet:|prod [RW] [" + errCol + "::b](2/3 ready)[-::-]",
 		"Current:|alpha",
 		"Bosun Rev:|v0.50.0 ⚡️[cadetblue::b]v0.51.0",
-		"CPU:|[orangered::b]n/a",
-		"MEM:|[orangered::b]n/a",
+		"CPU:|[" + mutedCol + "::-]—",
+		"MEM:|[" + mutedCol + "::-]—",
 	}, texts(ci))
 }
 
 func TestClusterInfoFleetAdHocAllReady(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Degraded},
+		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Stale},
 	)
 
 	ci.render(prev, curr)
-	assert.Equal(t, "Fleet:|ad-hoc [RW] [mediumvioletred::b](1/2 ready)[-::-]", texts(ci)[0])
+	pendingCol := ci.styles.Frame().Status.PendingColor.String()
+	assert.Equal(t, "Fleet:|ad-hoc [RW] ["+pendingCol+"::b](1/2 ready)[-::-]", texts(ci)[0])
 
 	prev, curr = fleetMeta(
-		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Ready},
+		model.FleetMember{Name: "alpha", Version: "v1", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Version: "v2", Health: fleet.Live},
 	)
 	ci.render(prev, curr)
 	assert.Equal(t, "Fleet:|ad-hoc [RW] (2/2 ready)", texts(ci)[0])
@@ -137,7 +140,7 @@ func TestClusterInfoFleetHeightIsFixed(t *testing.T) {
 	ci := newInfoView(t)
 	members := make([]model.FleetMember, 0, 50)
 	for i := range 50 {
-		members = append(members, model.FleetMember{Name: fmt.Sprintf("c%d", i), Version: "v1", Health: fleet.Ready})
+		members = append(members, model.FleetMember{Name: fmt.Sprintf("c%d", i), Version: "v1", Health: fleet.Live})
 	}
 	prev, curr := fleetMeta(members...)
 
@@ -152,9 +155,9 @@ func TestClusterInfoFleetHeightIsFixed(t *testing.T) {
 func TestClusterInfoFleetLoad(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Health: fleet.Ready},
-		model.FleetMember{Name: "gamma", Health: fleet.Ready},
+		model.FleetMember{Name: "alpha", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Health: fleet.Live},
+		model.FleetMember{Name: "gamma", Health: fleet.Live},
 	)
 	prev.Cpu, prev.Mem = 18, 40
 	curr.Cpu, curr.Mem = 18, 40
@@ -174,8 +177,8 @@ func TestClusterInfoFleetLoad(t *testing.T) {
 func TestClusterInfoLeavesFleetMode(t *testing.T) {
 	ci := newInfoView(t)
 	prev, curr := fleetMeta(
-		model.FleetMember{Name: "alpha", Health: fleet.Ready},
-		model.FleetMember{Name: "beta", Health: fleet.Ready},
+		model.FleetMember{Name: "alpha", Health: fleet.Live},
+		model.FleetMember{Name: "beta", Health: fleet.Live},
 	)
 	ci.render(prev, curr)
 
@@ -192,7 +195,7 @@ func TestClusterInfoLeavesFleetMode(t *testing.T) {
 func TestFleetHeaderReadyRightAfterDial(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta", "gamma")
 	a := e.app
-	a.Config.K9s.SkipLatestRevCheck = true
+	a.Config.Bosun.SkipLatestRevCheck = true
 	l := new(metaListener)
 	a.clusterModel.AddListener(l)
 	a.clusterModel.SetFleetSource(a.fleetView)
@@ -218,7 +221,7 @@ func TestFleetHeaderFromSessions(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta", "gamma")
 	e.dial(t)
 	a := e.app
-	a.Config.K9s.SkipLatestRevCheck = true
+	a.Config.Bosun.SkipLatestRevCheck = true
 	a.Config.SetFleetSelection(config.FleetSelection{
 		Name: "prod", Contexts: []string{"alpha", "beta", "gamma"}, Current: "alpha",
 		Aliases: map[string]string{"beta": "bee"},
@@ -231,7 +234,7 @@ func TestFleetHeaderFromSessions(t *testing.T) {
 
 	// gamma is down and beta answers too late.
 	e.clusters["gamma"].SetReachable(false)
-	for range int(a.Config.K9s.MaxConnRetry) + 1 {
+	for range int(a.Config.Bosun.MaxConnRetry) + 1 {
 		a.checkFleet(t.Context())
 	}
 	e.clusters["beta"].SetLatency(2 * time.Second)
@@ -248,12 +251,12 @@ func TestFleetHeaderFromSessions(t *testing.T) {
 	require.Len(t, meta.Fleet.Members, 3)
 	alpha, beta, gamma := meta.Fleet.Members[0], meta.Fleet.Members[1], meta.Fleet.Members[2]
 	assert.Equal(t, "alpha", alpha.Name, "the current context comes first")
-	assert.Equal(t, fleet.Ready, alpha.Health)
+	assert.Equal(t, fleet.Live, alpha.Health)
 	assert.NotEmpty(t, alpha.Version)
 	assert.Equal(t, "bee", beta.Alias)
 	assert.Equal(t, "red", beta.Color)
 	assert.Empty(t, beta.Version)
-	assert.Equal(t, fleet.Failed, gamma.Health, "the health is the session's")
+	assert.Equal(t, fleet.Offline, gamma.Health, "the health is the session's")
 	assert.Empty(t, gamma.Version)
 	assert.Equal(t, 2, meta.Fleet.Ready())
 }

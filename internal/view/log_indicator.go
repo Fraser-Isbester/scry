@@ -5,6 +5,7 @@ package view
 
 import (
 	"fmt"
+	"strings"
 	"sync/atomic"
 
 	"github.com/derailed/tview"
@@ -18,8 +19,7 @@ type LogIndicator struct {
 	*tview.TextView
 
 	styles                     *config.Styles
-	scrollStatus               int32
-	indicator                  []byte
+	scroll                     atomic.Bool
 	fullScreen                 bool
 	textWrap                   bool
 	showTime                   bool
@@ -33,18 +33,14 @@ func NewLogIndicator(cfg *config.Config, styles *config.Styles, allContainers bo
 	l := LogIndicator{
 		styles:                     styles,
 		TextView:                   tview.NewTextView(),
-		indicator:                  make([]byte, 0, 100),
-		scrollStatus:               1,
-		fullScreen:                 cfg.K9s.UI.DefaultsToFullScreen,
-		textWrap:                   cfg.K9s.Logger.TextWrap,
-		showTime:                   cfg.K9s.Logger.ShowTime,
+		fullScreen:                 cfg.Bosun.UI.DefaultsToFullScreen,
+		textWrap:                   cfg.Bosun.Logger.TextWrap,
+		showTime:                   cfg.Bosun.Logger.ShowTime,
 		shouldDisplayAllContainers: allContainers,
-		columnLock:                 cfg.K9s.Logger.ColumnLock,
+		columnLock:                 cfg.Bosun.Logger.ColumnLock,
 	}
 
-	if cfg.K9s.Logger.DisableAutoscroll {
-		l.scrollStatus = 0
-	}
+	l.scroll.Store(!cfg.Bosun.Logger.DisableAutoscroll)
 
 	l.StylesChanged(styles)
 	styles.AddListener(&l)
@@ -56,14 +52,14 @@ func NewLogIndicator(cfg *config.Config, styles *config.Styles, allContainers bo
 
 // StylesChanged notifies listener the skin changed.
 func (l *LogIndicator) StylesChanged(styles *config.Styles) {
-	l.SetBackgroundColor(styles.K9s.Views.Log.Indicator.BgColor.Color())
-	l.SetTextColor(styles.K9s.Views.Log.Indicator.FgColor.Color())
+	l.SetBackgroundColor(styles.Bosun.Views.Log.Indicator.BgColor.Color())
+	l.SetTextColor(styles.Bosun.Views.Log.Indicator.FgColor.Color())
 	l.Refresh()
 }
 
 // AutoScroll reports the current scrolling status.
 func (l *LogIndicator) AutoScroll() bool {
-	return atomic.LoadInt32(&l.scrollStatus) == 1
+	return l.scroll.Load()
 }
 
 // ColumnLock reports the current column lock mode.
@@ -110,11 +106,7 @@ func (l *LogIndicator) ToggleTextWrap() {
 
 // ToggleAutoScroll toggles the scroll mode.
 func (l *LogIndicator) ToggleAutoScroll() {
-	var val int32 = 1
-	if l.AutoScroll() {
-		val = 0
-	}
-	atomic.StoreInt32(&l.scrollStatus, val)
+	l.scroll.Store(!l.scroll.Load())
 	l.Refresh()
 }
 
@@ -124,58 +116,32 @@ func (l *LogIndicator) ToggleAllContainers() {
 	l.Refresh()
 }
 
-func (l *LogIndicator) reset() {
-	l.Clear()
-	l.indicator = l.indicator[:0]
-}
-
 // Refresh updates the view.
 func (l *LogIndicator) Refresh() {
-	l.reset()
+	l.Clear()
 
 	var (
 		toggleFmt    = "[::b]%s:["
-		toggleOnFmt  = toggleFmt + string(l.styles.K9s.Views.Log.Indicator.ToggleOnColor) + "::b]On[-::] %s"
-		toggleOffFmt = toggleFmt + string(l.styles.K9s.Views.Log.Indicator.ToggleOffColor) + "::d]Off[-::]%s"
+		toggleOnFmt  = toggleFmt + string(l.styles.Bosun.Views.Log.Indicator.ToggleOnColor) + "::b]On[-::] %s"
+		toggleOffFmt = toggleFmt + string(l.styles.Bosun.Views.Log.Indicator.ToggleOffColor) + "::d]Off[-::]%s"
+		b            strings.Builder
 	)
-
-	if l.shouldDisplayAllContainers {
-		if l.allContainers {
-			l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "AllContainers", spacer)...)
+	toggle := func(label string, on bool, tail string) {
+		if on {
+			fmt.Fprintf(&b, toggleOnFmt, label, tail)
 		} else {
-			l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "AllContainers", spacer)...)
+			fmt.Fprintf(&b, toggleOffFmt, label, tail)
 		}
 	}
 
-	if l.AutoScroll() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "Autoscroll", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "Autoscroll", spacer)...)
+	if l.shouldDisplayAllContainers {
+		toggle("AllContainers", l.allContainers, spacer)
 	}
+	toggle("Autoscroll", l.AutoScroll(), spacer)
+	toggle("ColumnLock", l.ColumnLock(), spacer)
+	toggle("FullScreen", l.FullScreen(), spacer)
+	toggle("Timestamps", l.Timestamp(), spacer)
+	toggle("Wrap", l.TextWrap(), "")
 
-	if l.ColumnLock() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "ColumnLock", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "ColumnLock", spacer)...)
-	}
-
-	if l.FullScreen() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "FullScreen", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "FullScreen", spacer)...)
-	}
-
-	if l.Timestamp() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "Timestamps", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "Timestamps", spacer)...)
-	}
-
-	if l.TextWrap() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "Wrap", "")...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "Wrap", "")...)
-	}
-
-	_, _ = l.Write(l.indicator)
+	_, _ = l.Write([]byte(b.String()))
 }

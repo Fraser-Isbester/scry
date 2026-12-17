@@ -10,7 +10,6 @@ var (
 	RsGVR  = NewGVR("apps/v1/replicasets")
 
 	// Core...
-	RcGVR   = NewGVR("v1/replicationcontrollers")
 	SaGVR   = NewGVR("v1/serviceaccounts")
 	PvcGVR  = NewGVR("v1/persistentvolumeclaims")
 	PvGVR   = NewGVR("v1/persistentvolumes")
@@ -26,9 +25,6 @@ var (
 	// Discovery...
 	EpsGVR = NewGVR("discovery.k8s.io/v1/endpointslices")
 
-	// Autoscaling...
-	HpaGVR = NewGVR("autoscaling/v1/horizontalpodautoscalers")
-
 	// Batch...
 	CjGVR  = NewGVR("batch/v1/cronjobs")
 	JobGVR = NewGVR("batch/v1/jobs")
@@ -41,23 +37,18 @@ var (
 
 	// Policy...
 	PdbGVR = NewGVR("policy/v1/poddisruptionbudgets")
-	PspGVR = NewGVR("policy/v1beta1/podsecuritypolicies")
-
-	IngGVR = NewGVR("networking.k8s.io/v1/ingresses")
 
 	// Metrics...
 	NmxGVR = NewGVR("metrics.k8s.io/v1beta1/nodes")
 	PmxGVR = NewGVR("metrics.k8s.io/v1beta1/pods")
 
-	// K9s...
+	// Bosun...
 	CpuGVR = NewGVR("cpu")
 	MemGVR = NewGVR("memory")
 	WkGVR  = NewGVR("workloads")
 	CoGVR  = NewGVR("containers")
 	CtGVR  = NewGVR("contexts")
 	FlGVR  = NewGVR("fleets")
-	RefGVR = NewGVR("references")
-	DirGVR = NewGVR("dirs")
 	PfGVR  = NewGVR("portforwards")
 	AliGVR = NewGVR("aliases")
 	HlpGVR = NewGVR("help")
@@ -71,6 +62,11 @@ var (
 
 	// GPUs...
 	GpuGVR = NewGVR("gpu")
+
+	// Agent...
+	WatchGVR = NewGVR("watches")
+	PermGVR  = NewGVR("perms")
+	AgentGVR = NewGVR("agents")
 
 	// Helm...
 	HmGVR  = NewGVR("helm")
@@ -94,8 +90,6 @@ var reservedGVRs = sets.New(
 	CoGVR,
 	CtGVR,
 	FlGVR,
-	RefGVR,
-	DirGVR,
 	PfGVR,
 	AliGVR,
 	MeshGVR,
@@ -103,6 +97,9 @@ var reservedGVRs = sets.New(
 	TrafficGVR,
 	FlowGVR,
 	GpuGVR,
+	WatchGVR,
+	PermGVR,
+	AgentGVR,
 	HlpGVR,
 	QGVR,
 	HmGVR,

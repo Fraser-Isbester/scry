@@ -362,7 +362,7 @@ func TestAdjustCancelsTheDialOfAMemberRemovedMeanwhile(t *testing.T) {
 	}
 	assert.Equal(t, []string{"alpha", "beta"}, names(a))
 	beta, _ := a.Fleet().Get("beta")
-	assert.Equal(t, fleet.Ready, beta.Health())
+	assert.Equal(t, fleet.Live, beta.Health())
 }
 
 func TestAdjustRemovingTheCurrentContextRefusesAnUnreachableNextMember(t *testing.T) {

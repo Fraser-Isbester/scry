@@ -20,7 +20,9 @@ import (
 // The contexts view builds a fleet out of the marked contexts, and @* widens it
 // to every context.
 func TestContextsViewMakesFleet(t *testing.T) {
-	h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--context", "alpha"}, Seed: seedWorkloads})
+	t.Parallel()
+
+	h := e2e.Start(t, e2e.Options{Clusters: 3, Args: []string{"--headless=false", "--context", "alpha"}, Seed: seedWorkloads})
 	h.WaitFor("web-alpha-3")
 	require.NotContains(t, h.Screen(), "Fleet:")
 
@@ -33,7 +35,7 @@ func TestContextsViewMakesFleet(t *testing.T) {
 	h.Press("u")
 
 	s = h.WaitFor("(2/2 ready)")
-	assert.Contains(t, s, "Current: bravo", "the context under the cursor, being marked, becomes the current context")
+	assert.Regexp(t, `Current:\s+bravo`, s, "the context under the cursor, being marked, becomes the current context")
 	s = h.WaitFor("web-bravo-3")
 	assert.Contains(t, s, "web-alpha-1")
 	assert.NotContains(t, s, "charlie")
@@ -61,6 +63,8 @@ func seedDrift(name string, c *fakecluster.Cluster) {
 
 // The drift view lists drifted workloads first, and d diffs their templates.
 func TestDrift(t *testing.T) {
+	t.Parallel()
+
 	h := startFleet(t, e2e.Options{Seed: seedDrift})
 
 	h.Type(":drift\n")
@@ -87,7 +91,7 @@ func TestDrift(t *testing.T) {
 	assert.Contains(t, s, "+  - image: api:2")
 }
 
-const readOnlyBravo = `k9s:
+const readOnlyBravo = `bosun:
   cluster: bravo
   readOnly: true
 `
@@ -95,6 +99,8 @@ const readOnlyBravo = `k9s:
 // A context can be read-only on its own: a delete is refused on its rows, before
 // any dialog, and goes through on the others'.
 func TestPerContextReadOnly(t *testing.T) {
+	t.Parallel()
+
 	h := startFleet(t, e2e.Options{Files: map[string]string{"clusters/bravo/bravo/config.yaml": readOnlyBravo}})
 
 	filterTo(h, "web-bravo-1", 1)

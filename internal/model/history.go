@@ -41,6 +41,8 @@ func (h *History) Top() (string, bool) {
 	return h.at(h.currentIdx)
 }
 
+// SwitchNS rewrites the namespace argument of the latest command and pushes
+// the result when it differs.
 func (h *History) SwitchNS(ns string) {
 	c, ok := h.Top()
 	if !ok {
@@ -52,7 +54,6 @@ func (h *History) SwitchNS(ns string) {
 	if _, ok := i.NSArg(); ok && line != c {
 		h.Push(line)
 		slog.Debug("History (switch-ns)", slogs.Stack, strings.Join(h.List(), "|"))
-		return
 	}
 }
 
@@ -94,14 +95,7 @@ func (h *History) Forward() (string, bool) {
 // Pop removes the single most recent history item
 // and returns a bool if the list changed.
 func (h *History) Pop() bool {
-	return h.popN(1)
-}
-
-// PopN removes the N most recent history item
-// and returns a bool if the list changed.
-// Argument specifies how many to remove from the history
-func (h *History) popN(n int) bool {
-	pop := len(h.commands) - n
+	pop := len(h.commands) - 1
 	if h.Empty() || pop < 0 {
 		return false
 	}

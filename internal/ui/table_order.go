@@ -82,7 +82,6 @@ func (o *rowOrder) apply(data *model1.TableData, changed, deleted []string) bool
 	for _, id := range deleted {
 		affected[id] = struct{}{}
 	}
-	o.dropped, o.added = o.dropped[:0], o.added[:0]
 	kept := o.ids[:0]
 	for _, id := range o.ids {
 		if _, ok := affected[id]; ok {

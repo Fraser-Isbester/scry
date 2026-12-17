@@ -14,7 +14,7 @@ import (
 // offlineWord is what a cluster that cannot be reached is called on screen.
 const offlineWord = "offline"
 
-// SyncStatus summarizes the real-time fleet/cluster sync state of a Table or RowStore.
+// SyncStatus summarizes the real-time fleet/cluster sync state of a Table.
 // It is embedded in immutable TableSnapshot values so the UI can read it lock-free.
 type SyncStatus struct {
 	TotalClusters   int
@@ -51,7 +51,7 @@ func (s SyncStatus) Summary() string {
 		case s.Syncing || s.SyncingClusters > 0:
 			return "syncing…"
 		case s.StaleClusters > 0:
-			return "stale"
+			return labelStale
 		case s.OfflineClusters > 0:
 			return offlineWord
 		default:
@@ -114,7 +114,7 @@ func syncStatusFromClusters(statuses []ClusterStatus, lastDelta time.Time) (stat
 	return st, staleSet
 }
 
-// TableSnapshot is an immutable point-in-time view of a Table or RowStore,
+// TableSnapshot is an immutable point-in-time view of a Table,
 // published via atomic.Pointer so the UI read path requires zero locks.
 type TableSnapshot struct {
 	Version    uint64
@@ -123,15 +123,6 @@ type TableSnapshot struct {
 	Clusters   []ClusterStatus
 	StaleSet   map[string]struct{}
 	UpdatedAt  time.Time
-}
-
-// IsStale reports whether rows belonging to cluster should be styled as stale/reconnecting.
-func (s *TableSnapshot) IsStale(cluster string) bool {
-	if s == nil || len(s.StaleSet) == 0 || cluster == "" {
-		return false
-	}
-	_, ok := s.StaleSet[cluster]
-	return ok
 }
 
 // SyncStatusListener is optionally implemented by TableListener implementations

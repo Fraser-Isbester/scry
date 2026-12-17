@@ -22,7 +22,7 @@ type UI struct {
 	// Headless toggles top header display.
 	Headless bool `json:"headless" yaml:"headless"`
 
-	// LogoLess toggles k9s logo.
+	// LogoLess toggles bosun logo.
 	Logoless bool `json:"logoless" yaml:"logoless"`
 
 	// Crumbsless toggles nav crumb display.
@@ -30,6 +30,12 @@ type UI struct {
 
 	// Splashless disables the splash screen on startup.
 	Splashless bool `json:"splashless" yaml:"splashless"`
+
+	// OneLine keeps the single-line header bar instead of the three-line one.
+	OneLine bool `json:"oneLine" yaml:"oneLine"`
+
+	// Animations toggles short UI animations. A config omitting it reads true.
+	Animations bool `json:"animations" yaml:"animations"`
 
 	// Reactive toggles reactive ui changes.
 	Reactive bool `json:"reactive" yaml:"reactive"`
@@ -40,7 +46,7 @@ type UI struct {
 	// Invert inverts all skin colors using Oklch lightness inversion.
 	Invert bool `json:"invert" yaml:"invert"`
 
-	// Skin reference the general k9s skin name.
+	// Skin reference the general bosun skin name.
 	// Can be overridden per context.
 	Skin string `json:"skin" yaml:"skin,omitempty"`
 
@@ -59,4 +65,14 @@ type UI struct {
 	manualCrumbsless *bool
 	manualSplashless *bool
 	manualInvert     *bool
+}
+
+// NewUI returns UI settings with Bosun's defaults (headless header, splash
+// screen on, animations on).
+func NewUI() UI {
+	return UI{
+		Headless:   true,
+		Splashless: DefaultSplashless,
+		Animations: true,
+	}
 }

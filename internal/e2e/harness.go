@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -29,16 +30,14 @@ const (
 	// condition holds, so it only matters when something is wrong.
 	DefaultTimeout = 30 * time.Second
 
-	pollEvery = 40 * time.Millisecond
+	pollEvery = 20 * time.Millisecond
 	session   = "bosun"
 )
 
 // Options configures a harness.
 type Options struct {
-	// Clusters is the number of fake clusters, named alpha, bravo, ... It is
-	// ignored if Specs is set. Defaults to 1.
+	// Clusters is the number of fake clusters, named alpha, bravo, ... Defaults to 1.
 	Clusters int
-	Specs    []ClusterSpec
 
 	// Args are passed to bosun after --kubeconfig. Use ContextList to name the
 	// fake clusters, e.g. "--contexts", ContextList(3).
@@ -47,12 +46,12 @@ type Options struct {
 	// Cols and Rows size the terminal. Defaults to 200x50.
 	Cols, Rows int
 
-	// Config is the content of bosun' config.yaml. A minimal one that turns off
+	// Config is the content of bosun's config.yaml. A minimal one that turns off
 	// the network release check is used if empty.
 	Config string
 
-	// Plugins and Hotkeys are the content of plugins.yaml and hotkeys.yaml.
-	Plugins, Hotkeys string
+	// Plugins is the content of plugins.yaml.
+	Plugins string
 
 	// Files holds more files under the bosun config dir, by relative path. A
 	// per-context config lives at clusters/<cluster>/<context>/config.yaml.
@@ -60,12 +59,9 @@ type Options struct {
 
 	// Seed populates each cluster before bosun starts.
 	Seed func(name string, c *fakecluster.Cluster)
-
-	// Env adds environment variables for bosun.
-	Env map[string]string
 }
 
-const defaultConfig = `k9s:
+const defaultConfig = `bosun:
   skipLatestRevCheck: true
   refreshRate: 1
 `
@@ -79,7 +75,6 @@ type Harness struct {
 	Dir string
 
 	t       testing.TB
-	extra   []mask
 	sock    string
 	cols    int
 	rows    int
@@ -156,11 +151,7 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 	}
 	bin := bosunBinary(t)
 
-	specs := opts.Specs
-	if len(specs) == 0 {
-		specs = SpecsFor(max(opts.Clusters, 1))
-	}
-	lab := NewLab(t, specs)
+	lab := NewLab(t, SpecsFor(max(opts.Clusters, 1)))
 	if opts.Seed != nil {
 		lab.Each(opts.Seed)
 	}
@@ -183,7 +174,7 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 		// the exit of its child proved intermittent.
 		"--", "sh", "-c", `status=$1; shift; env "$@"; echo $? > "$status"`, "sh", filepath.Join(h.Dir, "status"),
 	}
-	args = append(args, h.env(opts.Env)...)
+	args = append(args, h.env()...)
 	args = append(args, bin, "--kubeconfig", lab.Kubeconfig, "--splashless")
 	args = append(args, opts.Args...)
 	if out, err := h.tmux(args...); err != nil {
@@ -193,24 +184,21 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 	return h
 }
 
-func (h *Harness) env(extra map[string]string) []string {
+func (h *Harness) env() []string {
 	cfg := filepath.Join(h.Dir, "config")
 	env := map[string]string{
-		"HOME":            filepath.Join(h.Dir, "home"),
-		"XDG_CONFIG_HOME": filepath.Join(h.Dir, "xdg", "config"),
-		"XDG_DATA_HOME":   filepath.Join(h.Dir, "xdg", "data"),
-		"XDG_STATE_HOME":  filepath.Join(h.Dir, "xdg", "state"),
-		"BOSUN_CONFIG_DIR":  cfg,
-		"BOSUN_LOGS_DIR":    filepath.Join(h.Dir, "logs"),
-		"KUBECACHEDIR":    filepath.Join(h.Dir, "kubecache"),
-		"TERM":            "xterm-256color",
-		"LC_ALL":          "C.UTF-8",
-		"NO_PROXY":        "127.0.0.1,localhost",
-		"no_proxy":        "127.0.0.1,localhost",
-		"KUBECONFIG":      h.Lab.Kubeconfig,
-	}
-	for k, v := range extra {
-		env[k] = v
+		"HOME":             filepath.Join(h.Dir, "home"),
+		"XDG_CONFIG_HOME":  filepath.Join(h.Dir, "xdg", "config"),
+		"XDG_DATA_HOME":    filepath.Join(h.Dir, "xdg", "data"),
+		"XDG_STATE_HOME":   filepath.Join(h.Dir, "xdg", "state"),
+		"BOSUN_CONFIG_DIR": cfg,
+		"BOSUN_LOGS_DIR":   filepath.Join(h.Dir, "logs"),
+		"KUBECACHEDIR":     filepath.Join(h.Dir, "kubecache"),
+		"TERM":             "xterm-256color",
+		"LC_ALL":           "C.UTF-8",
+		"NO_PROXY":         "127.0.0.1,localhost",
+		"no_proxy":         "127.0.0.1,localhost",
+		"KUBECONFIG":       h.Lab.Kubeconfig,
 	}
 	out := make([]string, 0, len(env))
 	// What the agent finds credentials in must not leak in from the machine
@@ -255,12 +243,11 @@ func (h *Harness) writeFiles(opts Options) string { //nolint:gocritic // options
 	if opts.Plugins != "" {
 		files["plugins.yaml"] = opts.Plugins
 	}
-	if opts.Hotkeys != "" {
-		files["hotkeys.yaml"] = opts.Hotkeys
-	}
 	for k, v := range opts.Files {
 		files[k] = v
 	}
+	// The wordmark flutters on events, at times no test can fix.
+	files["config.yaml"] = withoutAnimations(files["config.yaml"])
 	for name, content := range files {
 		h.write(filepath.Join(dir, "config", name), content)
 	}
@@ -271,6 +258,35 @@ func (h *Harness) writeFiles(opts Options) string { //nolint:gocritic // options
 	}
 
 	return dir
+}
+
+// withoutAnimations turns ui.animations off in a configuration, unless it
+// sets it. A configuration that is not readable is returned as it is: the
+// application will say what is wrong with it.
+func withoutAnimations(cfg string) string {
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(cfg), &doc); err != nil {
+		return cfg
+	}
+	root, ok := doc["bosun"].(map[string]any)
+	if !ok {
+		return cfg
+	}
+	ui, ok := root["ui"].(map[string]any)
+	if !ok {
+		ui = map[string]any{}
+		root["ui"] = ui
+	}
+	if _, set := ui["animations"]; set {
+		return cfg
+	}
+	ui["animations"] = false
+	out, err := yaml.Marshal(doc)
+	if err != nil {
+		return cfg
+	}
+
+	return string(out)
 }
 
 func (h *Harness) write(path, content string) {
@@ -288,12 +304,6 @@ func (h *Harness) write(path, content string) {
 // requested size, and a pane that stays after bosun exits, so its status is known.
 func (h *Harness) tmuxConf() {
 	h.write(filepath.Join(h.Dir, "tmux.conf"), "set -g status off\nset -g remain-on-exit on\nset -g history-limit 2000\n")
-}
-
-// Tmux runs a tmux command against the harness' terminal and returns its
-// output, for what the other methods don't cover.
-func (h *Harness) Tmux(args ...string) (string, error) {
-	return h.tmux(args...)
 }
 
 func (h *Harness) tmux(args ...string) (string, error) {
@@ -363,7 +373,7 @@ func (h *Harness) Quit(timeout time.Duration) (dead bool, status string) {
 	for next := time.Now(); time.Now().Before(deadline); time.Sleep(pollEvery) {
 		if time.Now().After(next) && strings.TrimSpace(h.Screen()) != "" {
 			_, _ = h.tmux("send-keys", "-t", session, "C-c")
-			next = time.Now().Add(2 * time.Second)
+			next = time.Now().Add(500 * time.Millisecond)
 		}
 		if dead, status = h.exitStatus(); dead {
 			return dead, status
@@ -560,7 +570,7 @@ func (h *Harness) WaitFor(want any, timeout ...time.Duration) string {
 	return h.WaitUntil("the screen to show "+what, ok, timeout...)
 }
 
-// WaitFlash waits for a message in bosun' flash line, given as the parts it must
+// WaitFlash waits for a message in bosun's flash line, given as the parts it must
 // hold. A flash goes away after a moment and may be gone before the next poll,
 // so an error flash also counts when the log has it.
 func (h *Harness) WaitFlash(parts ...string) {

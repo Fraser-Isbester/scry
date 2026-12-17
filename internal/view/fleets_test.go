@@ -34,7 +34,7 @@ func newFleetsEnv(t *testing.T) *fleetsEnv {
 	t.Helper()
 
 	old := config.AppConfigFile
-	path := filepath.Join(t.TempDir(), "k9s", "config.yaml")
+	path := filepath.Join(t.TempDir(), "bosun", "config.yaml")
 	config.AppConfigFile = path
 	t.Cleanup(func() { config.AppConfigFile = old })
 

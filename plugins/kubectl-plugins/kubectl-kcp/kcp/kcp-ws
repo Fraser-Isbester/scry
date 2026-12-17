@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Switches the kcp workspace from a k9s plugin and asks the k9s-kcp wrapper to
-# restart k9s, since k9s caches the kubeconfig and won't pick up the new URL.
+# Switches the kcp workspace from a bosun plugin and asks the bosun-kcp wrapper to
+# restart bosun, since bosun caches the kubeconfig and won't pick up the new URL.
 #
 #   kcp-ws use  <context> <workspace> <view>
 #   kcp-ws tree <context> <view>
@@ -13,7 +13,7 @@ kube_state() {
 }
 
 pause() {
-	read -rsn1 -p "${1:-Press any key to return to k9s...}"
+	read -rsn1 -p "${1:-Press any key to return to bosun...}"
 }
 
 case $action in
@@ -36,7 +36,7 @@ tree)
 	;;
 esac
 
-# Not started via k9s-kcp: fall back to the manual reconnect.
+# Not started via bosun-kcp: fall back to the manual reconnect.
 if [[ -z ${BOSUN_KCP_RESTART_FILE:-} || $(ps -o ppid= -p "$PPID" | tr -d ' ') != "${BOSUN_KCP_PID:-}" ]]; then
 	pause "Reconnect via :ctx -> workspace.kcp.io/current. Press any key..."
 	exit 0

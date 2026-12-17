@@ -29,7 +29,7 @@ func NewRestartExtender(v ResourceViewer) ResourceViewer {
 	return &r
 }
 
-// BindKeys creates additional menu actions.
+// bindKeys adds the restart action unless the context is read-only.
 func (r *RestartExtender) bindKeys(aa *ui.KeyActions) {
 	if r.App().Config.IsReadOnly() {
 		return
@@ -100,12 +100,6 @@ func (r *RestartExtender) restartRollout(ctx context.Context, ref *rowRef, opts 
 	return s.Restart(ctx, ref.Path, opts)
 }
 
-// Helpers...
-
 func singularize(s string) string {
-	if strings.LastIndex(s, "s") == len(s)-1 {
-		return s[:len(s)-1]
-	}
-
-	return s
+	return strings.TrimSuffix(s, "s")
 }

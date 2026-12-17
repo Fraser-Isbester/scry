@@ -48,12 +48,12 @@ func (i MetricsInfo) Short() string {
 
 // memberMetrics describes how the usage of a member is served. It needs c.mx held.
 func (c *ClusterInfo) memberMetrics(m *FleetRef) MetricsInfo {
-	if m.Metrics == nil || (m.Health != fleet.Ready && m.Health != fleet.Degraded) {
+	if m.Metrics == nil || (m.Health != fleet.Live && m.Health != fleet.Stale) {
 		return MetricsInfo{}
 	}
 	_, read := c.loads[m.Name]
 
-	i := newMetricsInfo(m.Metrics(), m.Load != nil && m.Health == fleet.Ready && !read)
+	i := newMetricsInfo(m.Metrics(), m.Load != nil && m.Health == fleet.Live && !read)
 	i.Known = true
 
 	return i
@@ -135,7 +135,7 @@ const (
 	firstProblem    = 2
 )
 
-var groupLabels = [metricsGroups]string{"prom", "ms", "stale", "fallback", "failed", "pending"}
+var groupLabels = [metricsGroups]string{"prom", "ms", labelStale, "fallback", "failed", "pending"}
 
 type metricsGroup struct {
 	n     int

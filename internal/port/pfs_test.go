@@ -103,7 +103,7 @@ func TestPFsToTunnel(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			pfs, err := port.ParsePFs(u.exp)
 			require.NoError(t, err)
-			pts, err := pfs.ToTunnels("fred", u.specs, f)
+			pts, err := pfs.ToTunnels("fred", f)
 			assert.Equal(t, u.e, err)
 			if err != nil {
 				return

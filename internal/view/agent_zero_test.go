@@ -21,13 +21,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// zeroEnv is an app with an opener and no k9s.agent, as k9s starts.
+// zeroEnv is an app with an opener and no bosun.agent, as bosun starts.
 type zeroEnv struct {
 	*wireEnv
 	found    []discover.Candidate
 	finds    int
 	resolved string // the model Resolve picks, when the candidate has none
 	resolveE error
+	refused  []string
+	retries  []bool
 	got      []*config.Agent
 }
 
@@ -47,14 +49,15 @@ func newZeroEnv(t *testing.T, found ...discover.Candidate) *zeroEnv {
 		z.finds++
 		return z.found
 	}
-	a.agentResolve = func(_ context.Context, c *discover.Candidate) error {
+	a.agentResolve = func(_ context.Context, c *discover.Candidate, retry bool) (discover.Choice, error) {
+		z.retries = append(z.retries, retry)
 		if z.resolveE != nil {
-			return z.resolveE
+			return discover.Choice{}, z.resolveE
 		}
-		if c.Config.Model == "" {
-			c.Config.Model = z.resolved
+		if m := c.Config.Model; m != "" {
+			return discover.Choice{Model: m}, nil
 		}
-		return nil
+		return discover.Choice{Model: z.resolved, Refused: z.refused}, nil
 	}
 	a.SetAgentOpener(func(_ context.Context, d agent.Deps) (agent.Conversation, error) {
 		z.opens++
@@ -203,42 +206,15 @@ func TestAgentModelSwitchesTheModel(t *testing.T) {
 	e.size(160, 40)
 	e.app.agentCmd(cmd.NewInterpreter("agent"))
 	e.app.agentCmd(cmd.NewInterpreter("agent model other"))
-	require.Len(t, got, 2)
+	require.Len(t, got, 1, "switching in-place keeps the conversation")
 	assert.Equal(t, "m", got[0].Model)
-	assert.Equal(t, "other", got[1].Model)
-	assert.Equal(t, config.AgentProviderAnthropic, got[1].Provider)
+	conv := e.app.agentPanel.Conversation().(*agenttest.Conversation)
+	require.Len(t, conv.SetModels(), 1)
+	assert.Equal(t, "other", conv.SetModels()[0].Config.Model)
+	assert.Equal(t, config.AgentProviderAnthropic, conv.SetModels()[0].Config.Provider)
+	assert.Equal(t, "other", conv.Info().Model)
 
 	z := newZeroEnv(t)
 	z.app.agentCmd(cmd.NewInterpreter("agent model x"))
 	assert.Contains(t, z.flashed()[len(z.flashed())-1], "no provider yet")
-}
-
-func TestAutoMode(t *testing.T) {
-	z := newZeroEnv(t, claude)
-	z.ctrlX()
-	z.pump.run(t)
-	z.pump.run(t)
-	require.NotNil(t, z.app.agentPanel.Conversation())
-
-	z.app.agentCmd(cmd.NewInterpreter("agent auto on"))
-	assert.True(t, z.conv.Info().AutoMode)
-	z.app.agentPanel.info = z.conv.Info()
-	assert.Contains(t, z.app.agentPanel.title(), "auto mode")
-
-	// Shift-Tab in the panel turns it off.
-	z.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyBacktab, 0, tcell.ModNone), nil)
-	assert.False(t, z.conv.Info().AutoMode)
-
-	// It is kept for the next conversation.
-	z.app.agentCmd(cmd.NewInterpreter("agent auto"))
-	next := agenttest.NewConversation(testInfo())
-	z.conv = next
-	z.app.agentCmd(cmd.NewInterpreter("agent new"))
-	assert.True(t, next.Info().AutoMode)
-
-	next.AutoModeErr = errors.New("writes are disabled")
-	_ = next.SetAutoMode(false)
-	z.app.agentCmd(cmd.NewInterpreter("agent auto on"))
-	assert.Contains(t, z.flashed()[len(z.flashed())-1], "writes are disabled")
-	assert.False(t, z.app.agentAuto)
 }

@@ -92,11 +92,9 @@ func (c *Command) Reset(path string, nuke bool) error {
 	if nuke {
 		c.alias.Clear()
 	}
-	if _, err := c.alias.Ensure(path); err != nil {
-		return err
-	}
+	_, err := c.alias.Ensure(path)
 
-	return nil
+	return err
 }
 
 func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
@@ -120,18 +118,13 @@ func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
 	return c.exec(p, gvr, c.componentFor(gvr, ct, v), true, pushCmd)
 }
 
-func (*Command) namespaceCmd(p *cmd.Interpreter) bool {
+func (*Command) namespaceCmd(p *cmd.Interpreter) {
 	ns, ok := p.NSArg()
-	if !ok {
-		return false
+	if !ok || ns == "" {
+		return
 	}
-
-	if ns != "" {
-		_ = p.Reset(client.PodGVR.String(), "")
-		p.SwitchNS(ns)
-	}
-
-	return false
+	_ = p.Reset(client.PodGVR.String(), "")
+	p.SwitchNS(ns)
 }
 
 func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
@@ -186,7 +179,7 @@ func (c *Command) flowCmd(p *cmd.Interpreter, pushCmd bool) error {
 	return c.exec(p, client.FlowGVR, NewFlowOf(client.FlowGVR, flow.ServiceRef{Namespace: ns, Name: name}), true, pushCmd)
 }
 
-// Run execs the command by showing associated display.
+// run execs the command by showing associated display.
 func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) error {
 	return c.runPinned(p, fqn, "", clearStack, pushCmd)
 }
@@ -298,7 +291,7 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 	case p.IsRBACCmd():
 		if cat, sub, ok := p.RBACArgs(); !ok {
 			c.app.Flash().Errf("Invalid command. Use `can [u|g|s]:xxx`")
-		} else if err := c.app.inject(NewPolicy(c.app, cat, sub), true); err != nil {
+		} else if err := c.app.inject(NewPolicy(cat, sub), true); err != nil {
 			c.app.Flash().Err(err)
 		}
 	case p.IsFlowCmd():
@@ -316,13 +309,9 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 			c.app.Flash().Err(err)
 		}
 	case p.IsNamespaceCmd():
-		return c.namespaceCmd(p)
-	case p.IsDirCmd():
-		if a, ok := p.DirArg(); !ok {
-			c.app.Flash().Errf("Invalid command. Use `dir xxx`")
-		} else if err := c.app.dirCmd(a, pushCmd); err != nil {
-			c.app.Flash().Err(err)
-		}
+		c.namespaceCmd(p)
+
+		return false
 	default:
 		return false
 	}

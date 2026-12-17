@@ -35,13 +35,12 @@ func (f Fields) Diff(ff Fields, ageCol int) bool {
 	return !reflect.DeepEqual(f[ageCol+1:], ff[ageCol+1:])
 }
 
-// Clone returns a copy of the fields.
 // Equal returns true if both hold the same values.
 func (f Fields) Equal(ff Fields) bool {
 	if len(f) != len(ff) {
 		return false
 	}
-	if len(f) == 0 || &f[0] == &ff[0] { //nolint:gosec // len(f) == len(ff) > 0 checked above.
+	if len(f) == 0 || &f[0] == &ff[0] {
 		return true
 	}
 

@@ -5,6 +5,7 @@ package view
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/fraser-isbester/bosun/internal/slogs"
 	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/ui/dialog"
-	"github.com/go-errors/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -79,7 +79,7 @@ func (v *OwnerExtender) findOwnerFor(path string) error {
 
 	u, ok := v.asUnstructuredObject(o)
 	if !ok {
-		return errors.Errorf("unsupported object type: %t", o)
+		return fmt.Errorf("unsupported object type: %T", o)
 	}
 
 	ns, _ := client.Namespaced(ref.Path)
@@ -94,14 +94,17 @@ func (v *OwnerExtender) findOwnerFor(path string) error {
 
 		d := v.App().Styles.Dialog()
 		dialog.ShowSelection(&d, v.App().Content.Pages, "Jump To", owners, func(index int) {
-			if index >= 0 {
-				err = v.jumpOwner(ref.Cluster, ns, &ownerReferences[index])
+			if index < 0 {
+				return
+			}
+			if err := v.jumpOwner(ref.Cluster, ns, &ownerReferences[index]); err != nil {
+				v.App().Flash().Warnf("Unable to jump owner: %s", err)
 			}
 		})
-		return err
+		return nil
 	}
 
-	return errors.Errorf("no owner found")
+	return errors.New("no owner found")
 }
 
 func (v *OwnerExtender) jumpOwner(cluster, ns string, owner *metav1.OwnerReference) error {
@@ -116,7 +119,7 @@ func (v *OwnerExtender) jumpOwner(cluster, ns string, owner *metav1.OwnerReferen
 	}
 	gvr, namespaced, found := meta.GVK2GVR(gv, owner.Kind)
 	if !found {
-		return errors.Errorf("unsupported GVK: %s/%s", owner.APIVersion, owner.Kind)
+		return fmt.Errorf("unsupported GVK: %s/%s", owner.APIVersion, owner.Kind)
 	}
 
 	var ownerFQN string

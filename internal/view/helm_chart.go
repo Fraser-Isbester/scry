@@ -29,13 +29,8 @@ func NewHelmChart(gvr *client.GVR) ResourceViewer {
 		Background(tcell.ColorMediumSpringGreen).Attributes(tcell.AttrNone))
 	c.AddBindKeysFn(c.bindKeys)
 	c.GetTable().SetEnterFn(c.viewReleases)
-	c.SetContextFn(c.chartContext)
 
 	return &c
-}
-
-func (*HelmChart) chartContext(ctx context.Context) context.Context {
-	return ctx
 }
 
 func (c *HelmChart) bindKeys(aa *ui.KeyActions) {

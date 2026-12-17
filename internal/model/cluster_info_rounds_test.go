@@ -32,7 +32,7 @@ func TestFleetMetaLateAnswerDoesNotClobberNewer(t *testing.T) {
 		<-gate
 	}
 	slow := FleetRef{
-		Name: "m", Health: fleet.Ready,
+		Name: "m", Health: fleet.Live,
 		Load: func(context.Context) (client.ClusterMetrics, error) {
 			deaf()
 			return cpuLoad(100), nil
@@ -47,7 +47,7 @@ func TestFleetMetaLateAnswerDoesNotClobberNewer(t *testing.T) {
 		},
 	}
 	fresh := FleetRef{
-		Name: "m", Health: fleet.Ready,
+		Name: "m", Health: fleet.Live,
 		Load:    func(context.Context) (client.ClusterMetrics, error) { return cpuLoad(900), nil },
 		GPU:     func(context.Context) (gpu.Summary, error) { return gpu.Summary{Alloc: 2, Total: 4}, nil },
 		Version: ver("v-new"),
@@ -73,7 +73,7 @@ func TestFleetMetaLateAnswerStandsWhenNothingNewer(t *testing.T) {
 	c := newFleetInfo(50 * time.Millisecond)
 	gate := make(chan struct{})
 	view := &FleetView{Members: []FleetRef{{
-		Name: "m", Health: fleet.Ready, Version: ver("v1"),
+		Name: "m", Health: fleet.Live, Version: ver("v1"),
 		Load: func(context.Context) (client.ClusterMetrics, error) {
 			<-gate
 			return cpuLoad(100), nil
@@ -105,7 +105,7 @@ func TestFleetMetaTimeoutKeepsTheFigureAsLate(t *testing.T) {
 		return ctx.Err()
 	}
 	view := &FleetView{Members: []FleetRef{{
-		Name: "m", Health: fleet.Ready, Version: ver("v1"),
+		Name: "m", Health: fleet.Live, Version: ver("v1"),
 		Load: func(ctx context.Context) (client.ClusterMetrics, error) {
 			return cpuLoad(100), wait(ctx)
 		},
@@ -142,14 +142,14 @@ func TestFleetMetaLateAnswerThenTimeoutIsLate(t *testing.T) {
 	c := newFleetInfo(50 * time.Millisecond)
 	gate := make(chan struct{})
 	slow := &FleetView{Members: []FleetRef{{
-		Name: "m", Health: fleet.Ready, Version: ver("v1"),
+		Name: "m", Health: fleet.Live, Version: ver("v1"),
 		Load: func(context.Context) (client.ClusterMetrics, error) {
 			<-gate
 			return cpuLoad(100), nil
 		},
 	}}}
 	hung := &FleetView{Members: []FleetRef{{
-		Name: "m", Health: fleet.Ready, Version: ver("v1"),
+		Name: "m", Health: fleet.Live, Version: ver("v1"),
 		Load: func(ctx context.Context) (client.ClusterMetrics, error) {
 			<-ctx.Done()
 			return client.ClusterMetrics{}, ctx.Err()
@@ -170,7 +170,7 @@ func TestFleetMetaFailureDropsTheFigure(t *testing.T) {
 	c := newFleetInfo(time.Second)
 	var failing atomic.Bool
 	view := &FleetView{Members: []FleetRef{{
-		Name: "m", Health: fleet.Ready, Version: ver("v1"),
+		Name: "m", Health: fleet.Live, Version: ver("v1"),
 		Load: func(context.Context) (client.ClusterMetrics, error) {
 			if failing.Load() {
 				return client.ClusterMetrics{}, errors.New("no metrics")
@@ -193,7 +193,7 @@ func TestFleetMetaAnswerFromBeforeLeavingIsDropped(t *testing.T) {
 	c := newFleetInfo(50 * time.Millisecond)
 	gate := make(chan struct{})
 	deaf := FleetRef{
-		Name: "m", Health: fleet.Ready,
+		Name: "m", Health: fleet.Live,
 		Load: func(context.Context) (client.ClusterMetrics, error) {
 			<-gate
 			return cpuLoad(100), nil
@@ -212,12 +212,12 @@ func TestFleetMetaAnswerFromBeforeLeavingIsDropped(t *testing.T) {
 		return ctx.Err()
 	}
 	back := FleetRef{
-		Name: "m", Health: fleet.Ready,
+		Name: "m", Health: fleet.Live,
 		Load:    func(ctx context.Context) (client.ClusterMetrics, error) { return client.ClusterMetrics{}, hung(ctx) },
 		GPU:     func(ctx context.Context) (gpu.Summary, error) { return gpu.Summary{}, hung(ctx) },
 		Version: func(ctx context.Context) (string, error) { return "", hung(ctx) },
 	}
-	other := FleetRef{Name: "o", Health: fleet.Ready, Version: ver("v1")}
+	other := FleetRef{Name: "o", Health: fleet.Live, Version: ver("v1")}
 
 	c.fleetMeta(&FleetView{Members: []FleetRef{deaf, other}})
 	c.fleetMeta(&FleetView{Members: []FleetRef{other}})
@@ -270,7 +270,7 @@ func TestRefreshCoalescesCallers(t *testing.T) {
 
 func member(name string, cpu int64, gpus int) FleetRef {
 	return FleetRef{
-		Name: name, Health: fleet.Ready, Version: ver("v1"),
+		Name: name, Health: fleet.Live, Version: ver("v1"),
 		Load: func(context.Context) (client.ClusterMetrics, error) { return cpuLoad(cpu), nil },
 		GPU:  func(context.Context) (gpu.Summary, error) { return gpu.Summary{Total: gpus}, nil },
 	}
@@ -304,7 +304,7 @@ func TestFleetMetaStragglerOfLeaverIsDropped(t *testing.T) {
 	c := newFleetInfo(50 * time.Millisecond)
 	gate, wrote := make(chan struct{}), make(chan struct{})
 	x := FleetRef{
-		Name: "x", Health: fleet.Ready,
+		Name: "x", Health: fleet.Live,
 		Load: func(context.Context) (client.ClusterMetrics, error) {
 			<-gate
 			return cpuLoad(900), nil

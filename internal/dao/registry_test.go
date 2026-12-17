@@ -26,7 +26,7 @@ func TestMetaFor(t *testing.T) {
 				Name:       "policies",
 				Kind:       "Rules",
 				Namespaced: true,
-				Categories: []string{k9sCat},
+				Categories: []string{bosunCat},
 			},
 		},
 
@@ -120,7 +120,6 @@ func TestIsScalableGVR(t *testing.T) {
 		},
 		"replicationcontrollers": {
 			gvr: client.NewGVR("v1/replicationcontrollers"),
-			e:   true,
 		},
 		"apps-replicationcontrollers": {
 			gvr: client.NewGVR("apps/v1/replicationcontrollers"),

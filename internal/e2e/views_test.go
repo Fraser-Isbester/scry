@@ -20,6 +20,8 @@ import (
 // Logs of a pod that exists in every cluster, from every cluster, each line
 // said where it comes from.
 func TestLogsAcrossClusters(t *testing.T) {
+	t.Parallel()
+
 	h := startFleet(t, e2e.Options{Seed: seedMesh, Cols: 120, Rows: 35})
 	filterTo(h, "shared", 3)
 
@@ -40,6 +42,8 @@ var sameRow = regexp.MustCompile(`Deployment +same +3/3`)
 // Drift lists what differs first, narrows to it with t, and opens the workload
 // of every cluster with enter.
 func TestDriftKeys(t *testing.T) {
+	t.Parallel()
+
 	h := startFleet(t, e2e.Options{Seed: seedMesh})
 	allReady(h)
 
@@ -58,11 +62,13 @@ func TestDriftKeys(t *testing.T) {
 	assert.Contains(t, s, "api")
 }
 
-// Without k9s.agent the panel still opens: it looks for model credentials, and
+// Without bosun.agent the panel still opens: it looks for model credentials, and
 // without any says how to set one up. Esc gives the keyboard back to the views.
 // The harness keeps the host's own model credentials out of the child.
 func TestAgentWithoutConfigOrCredentials(t *testing.T) {
-	h := startFleet(t, e2e.Options{})
+	t.Parallel()
+
+	h := startFleet(t, e2e.Options{Args: []string{"--headless=false"}})
 	allReady(h)
 
 	s := h.Screen()
@@ -81,6 +87,8 @@ func TestAgentWithoutConfigOrCredentials(t *testing.T) {
 // The look of the fleet on a light skin: the same screens, in the colors of
 // the skin, with nothing of the markup left on the screen.
 func TestLightSkin(t *testing.T) {
+	t.Parallel()
+
 	skin, err := os.ReadFile(filepath.Join("..", "..", "skins", "gruvbox-light.yaml"))
 	require.NoError(t, err)
 

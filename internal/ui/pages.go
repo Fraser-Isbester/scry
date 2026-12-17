@@ -50,28 +50,18 @@ func (p *Pages) Show(c model.Component) {
 	p.SwitchToPage(componentID(c))
 }
 
-// Current returns the current component.
-func (p *Pages) Current() model.Component {
-	c := p.CurrentPage()
-	if c == nil {
-		return nil
-	}
-
-	return c.Item.(model.Component)
-}
-
-// AddAndShow adds a new page and bring it to front.
+// addAndShow adds a new page and bring it to front.
 func (p *Pages) addAndShow(c model.Component) {
 	p.add(c)
 	p.Show(c)
 }
 
-// Add adds a new page.
+// add adds a new page.
 func (p *Pages) add(c model.Component) {
 	p.AddPage(componentID(c), c, true, true)
 }
 
-// Delete removes a page.
+// delete removes a page.
 func (p *Pages) delete(c model.Component) {
 	p.RemovePage(componentID(c))
 }

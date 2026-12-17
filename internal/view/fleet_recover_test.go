@@ -35,6 +35,6 @@ func TestRecoveredClusterListsAgainAtOnce(t *testing.T) {
 	e.app.checkFleet(t.Context())
 	s, ok := e.app.Fleet().Get(cB)
 	require.True(t, ok)
-	require.Equal(t, fleet.Ready, s.Health())
+	require.Equal(t, fleet.Live, s.Health())
 	assert.Equal(t, int32(1), top.starts.Load())
 }

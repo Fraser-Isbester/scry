@@ -8,13 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/gatekeeper"
 	"github.com/fraser-isbester/bosun/internal/agent/mcp"
 	"github.com/fraser-isbester/bosun/internal/agent/provider"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
@@ -51,6 +51,7 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		aud = auditor
 	}
 	var conv *Conversation
+	lm := newLightModel(cfg, prov, d.LightModel)
 	reg := tools.New(&tools.Options{
 		Fleet:          d.Fleet,
 		ReadOnly:       d.ReadOnly,
@@ -64,20 +65,29 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		MaxResultBytes: cfg.MaxResultBytes,
 		Source:         d.Source,
 		OnTrust:        func() { conv.NotifyInfo() },
+		Batch:          true,
+		Said: func() []string {
+			said, _ := conv.Said()
+			return said
+		},
+		Gatekeeper: gatekeeper.New(&gatekeeper.Options{
+			Provider: lm.provider,
+			Said:     func() ([]string, bool) { return conv.Said() },
+		}),
 	})
 
-	endpoint := cfg.BaseURL
-	if u, perr := url.Parse(cfg.BaseURL); perr == nil && u.Host != "" {
-		endpoint = u.Host
-	}
-
 	ext := newExternals(cfg.MCPServers, reg)
-	set, err := ext.join(reg)
+	extra := slices.Clone(d.ExtraTools)
+	if d.Navigator != nil {
+		extra = append(extra, agent.Named{Set: tools.NewNavigateTools(d.Navigator)})
+	}
+	set, err := ext.join(extra...)
 	if err != nil {
 		return nil, err
 	}
 	conv = New(&Options{
 		Provider:      prov,
+		NewProvider:   func(c *config.Agent) (agent.Provider, error) { return provider.New(c, nil) },
 		Tools:         set,
 		Auto:          reg,
 		System:        SystemPrompt(cfg.SystemPrompt),
@@ -85,9 +95,12 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 		MaxTokens:     cfg.MaxTokens,
 		ContextBudget: cfg.ContextBudget,
 		Context:       func(ctx context.Context) string { return clusterContext(ctx, &d) },
-		Info:          agent.Info{Provider: prov.Name(), Model: prov.Model(), Endpoint: endpoint, WritesEnabled: writes},
+		Info:          agent.Info{Provider: prov.Name(), Model: prov.Model(), Endpoint: endpointOf(cfg.BaseURL), WritesEnabled: writes},
 		Servers:       ext.info,
+		OnAuto:        lm.warm,
+		OnSwitch:      lm.switchTo,
 		OnClose: func() error {
+			lm.close()
 			ext.close()
 			if auditor == nil {
 				return nil
@@ -138,7 +151,7 @@ func clusterContext(ctx context.Context, d *agent.Deps) string {
 		current := d.Fleet.Current()
 		sessions := slices.Clone(d.Fleet.Sessions())
 		slices.SortFunc(sessions, func(x, y *fleet.Session) int { return strings.Compare(x.Context(), y.Context()) })
-		b.WriteString("clusters (pass the context name as \"cluster\"):\n")
+		b.WriteString("clusters of the fleet (by context name; a read with no \"cluster\" reads them all):\n")
 		for _, s := range sessions {
 			fmt.Fprintf(&b, "- %s", s.Context())
 			if a := aliases[s.Context()]; a != "" {
@@ -146,7 +159,7 @@ func clusterContext(ctx context.Context, d *agent.Deps) string {
 			}
 			fmt.Fprintf(&b, ": %s", s.Health())
 			if current != nil && current.Name() == s.Name() {
-				b.WriteString(", current context")
+				b.WriteString(", current context (where the views are; not a default)")
 			}
 			if d.ReadOnly != nil && d.ReadOnly(s.Context()) {
 				b.WriteString(", read-only")
@@ -185,14 +198,16 @@ func writeView(b *strings.Builder, v *agent.ViewSnapshot) {
 	}
 	b.WriteString("\n")
 	if v.Selected != nil {
-		fmt.Fprintf(b, "selected row: %s\n", rowText(v.Selected))
+		fmt.Fprintf(b, "selected row: %s\n", v.Selected.Text())
 	}
 	if n := len(v.Marked); n > 0 {
-		fmt.Fprintf(b, "marked rows: %d\n", n)
+		marked := make([]string, 0, n)
+		for i := range v.Marked {
+			marked = append(marked, v.Marked[i].Text())
+		}
+		fmt.Fprintf(b, "marked rows (%d): %s\n", n, strings.Join(marked, ", "))
 	}
 }
-
-func rowText(r *agent.RowRef) string { return r.Text() }
 
 // externals are the tool servers of the configuration, started in the
 // background: a server that is slow or broken must not hold up the panel.
@@ -226,17 +241,100 @@ func newExternals(servers []config.MCPServer, reg *tools.Registry) *externals {
 	return e
 }
 
-// join returns the tools of the registry and, once they are up, those of the servers.
-func (e *externals) join(reg *tools.Registry) (agent.ToolSet, error) {
-	if len(e.servers) == 0 {
-		return reg, nil
+// join returns the tools of the registry, any extra tool sets, and, once they are up, those of the servers.
+func (e *externals) join(extra ...agent.Named) (agent.ToolSet, error) {
+	if len(e.servers) == 0 && len(extra) == 0 {
+		return e.reg, nil
 	}
-	sets := []agent.Named{{Set: reg}}
+	base := []agent.ToolSet{e.reg}
+	var prefixed []agent.Named
+	for _, ts := range extra {
+		if ts.Set == nil {
+			continue
+		}
+		// Merge unprefixed extra sets and built-in WatchTools directly into the
+		// unprefixed built-in set so watch_condition, list_watches, and
+		// cancel_watch are never double-prefixed as watch_watch_condition.
+		if ts.Prefix == "" || isWatchToolSet(ts.Set) {
+			base = append(base, ts.Set)
+			continue
+		}
+		prefixed = append(prefixed, ts)
+	}
+	var baseSet agent.ToolSet = e.reg
+	if len(base) > 1 {
+		baseSet = &mergedToolSet{sets: base}
+	}
+	if len(e.servers) == 0 && len(prefixed) == 0 {
+		return baseSet, nil
+	}
+	sets := make([]agent.Named, 0, 1+len(prefixed)+len(e.servers))
+	sets = append(sets, agent.Named{Set: baseSet})
+	sets = append(sets, prefixed...)
 	for _, s := range e.servers {
 		sets = append(sets, agent.Named{Prefix: s.cfg.Name, Set: s.late})
 	}
 
 	return agent.Join(sets...)
+}
+
+func isWatchToolSet(s agent.ToolSet) bool {
+	_, ok := s.(*tools.WatchTools)
+	return ok
+}
+
+// mergedToolSet combines multiple unprefixed built-in ToolSets, preserving
+// first-set-wins precedence without adding a name prefix.
+type mergedToolSet struct {
+	sets []agent.ToolSet
+}
+
+func (m *mergedToolSet) Specs() []agent.ToolSpec {
+	seen := make(map[string]bool)
+	var out []agent.ToolSpec
+	for _, s := range m.sets {
+		for _, sp := range s.Specs() {
+			if seen[sp.Name] {
+				continue
+			}
+			seen[sp.Name] = true
+			out = append(out, sp)
+		}
+	}
+	return out
+}
+
+func (m *mergedToolSet) owner(name string) agent.ToolSet {
+	for _, s := range m.sets {
+		for _, sp := range s.Specs() {
+			if sp.Name == name {
+				return s
+			}
+		}
+	}
+	return nil
+}
+
+func (m *mergedToolSet) Describe(c agent.ToolCall) agent.Action {
+	if s := m.owner(c.Name); s != nil {
+		return s.Describe(c)
+	}
+	return agent.Action{Verb: c.Name}
+}
+
+// Stages implements agent.Stager.
+func (m *mergedToolSet) Stages(c agent.ToolCall) bool { return agent.Stages(m.owner(c.Name), c) }
+
+// Stage implements agent.Stager.
+func (m *mergedToolSet) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
+	return agent.Stage(ctx, m.owner(c.Name), c)
+}
+
+func (m *mergedToolSet) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {
+	if s := m.owner(c.Name); s != nil {
+		return s.Call(ctx, c)
+	}
+	return agent.ToolResult{CallID: c.ID, Text: fmt.Sprintf("unknown tool %q", strings.TrimSpace(c.Name)), IsError: true}
 }
 
 // start launches the servers. changed is called whenever one of them comes up or goes down.
@@ -330,6 +428,14 @@ func (l *lateSet) Describe(c agent.ToolCall) agent.Action {
 	}
 
 	return agent.Action{Verb: c.Name}
+}
+
+// Stages implements agent.Stager.
+func (l *lateSet) Stages(c agent.ToolCall) bool { return agent.Stages(l.current(), c) }
+
+// Stage implements agent.Stager.
+func (l *lateSet) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
+	return agent.Stage(ctx, l.current(), c)
 }
 
 func (l *lateSet) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {

@@ -1,10 +1,6 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <b>       Bars Only
- Current: alpha                                    <shift-d> Drift
- K9r Rev: ~ver                                     <enter>   Pods
- CPU:     0% (2/3)                                 <r>       Poll Now
- MEM:     0% (2/3)                                 <s>       Scale
- Metrics: prom 2 · ms 1                            <d>       Traffic
-
+ ad-hoc [RW] · ns default                cpu     0%   mem   0% (2/3)
+ 3/3 reachable                           nodes 0/6 ready  ⇣ ~in
+ <enter> pods  <shift-d> drift  <ctrl-y> ask agent  <ctrl-e> more   agent: idle
 ┌──────────────────────── flow(shop/web)[3 · rps · ~age ] ────────────────────────┐
 │ ▶ alpha    ███████████████████░░░░░░░░░░░  62%    150.0  1.0%                │
 │   bravo    ███████████░░░░░░░░░░░░░░░░░░░  38%     92.0  0.0%                │
@@ -18,6 +14,10 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 │ share of 2/3 clusters · 1 failed                                             │
 └──────────────────────────────────────────────────────────────────────────────┘
-  <flow>
+ flow

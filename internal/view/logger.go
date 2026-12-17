@@ -17,10 +17,9 @@ import (
 type Logger struct {
 	*tview.TextView
 
-	actions        *ui.KeyActions
-	app            *App
-	title, subject string
-	cmdBuff        *model.FishBuff
+	actions *ui.KeyActions
+	app     *App
+	cmdBuff *model.FishBuff
 }
 
 // NewLogger returns a logger viewer.
@@ -35,9 +34,6 @@ func NewLogger(app *App) *Logger {
 
 // Init initializes the viewer.
 func (l *Logger) Init(_ context.Context) error {
-	if l.title != "" {
-		l.SetBorder(true)
-	}
 	l.SetScrollable(true).SetWrap(true)
 	l.SetDynamicColors(true)
 	l.SetHighlightColor(tcell.ColorOrange)
@@ -52,7 +48,6 @@ func (l *Logger) Init(_ context.Context) error {
 	l.cmdBuff.AddListener(l)
 
 	l.bindKeys()
-	l.SetInputCapture(l.keyboard)
 
 	return nil
 }
@@ -72,7 +67,6 @@ func (l *Logger) bindKeys() {
 	l.actions.Bulk(ui.KeyMap{
 		tcell.KeyEscape: ui.NewKeyAction("Back", l.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", l.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", l.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(l.app.Flash(), l.TextView), true),
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", l.activateCmd, false),
 		tcell.KeyDelete: ui.NewSharedKeyAction("Erase", l.eraseCmd, false),
@@ -94,35 +88,14 @@ func (l *Logger) StylesChanged(*config.Styles) {
 	l.SetBorderFocusColor(l.app.Styles.Frame().Border.FocusColor.Color())
 }
 
-// SetSubject updates the subject.
-func (l *Logger) SetSubject(s string) {
-	l.subject = s
-}
-
 // Actions returns menu actions.
 func (l *Logger) Actions() *ui.KeyActions {
 	return l.actions
 }
 
-// Name returns the component name.
-func (l *Logger) Name() string { return l.title }
-
-// Start starts the view updater.
-func (*Logger) Start() {}
-
 // Stop terminates the updater.
 func (l *Logger) Stop() {
 	l.app.Styles.RemoveListener(l)
-}
-
-// Hints returns menu hints.
-func (l *Logger) Hints() model.MenuHints {
-	return l.actions.Hints()
-}
-
-// ExtraHints returns additional hints.
-func (*Logger) ExtraHints() map[string]string {
-	return nil
 }
 
 func (l *Logger) activateCmd(evt *tcell.EventKey) *tcell.EventKey {
@@ -150,16 +123,6 @@ func (l *Logger) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 	l.cmdBuff.SetActive(false)
 	l.cmdBuff.Reset()
-
-	return nil
-}
-
-func (l *Logger) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveYAML(l.app.Config.K9s.ContextScreenDumpDir(), l.title, l.GetText(true)); err != nil {
-		l.app.Flash().Err(err)
-	} else {
-		l.app.Flash().Infof("Log %s saved successfully!", path)
-	}
 
 	return nil
 }

@@ -66,7 +66,7 @@ func (c *ClusterInfo) layoutSections(sections []string) {
 	}
 }
 
-// revCol is the section of the version of k9s.
+// revCol is the section of the version of bosun.
 const revCol = "Bosun Rev"
 
 var (
@@ -86,7 +86,7 @@ func (c *ClusterInfo) sectionCell(t string) *tview.TableCell {
 func (c *ClusterInfo) infoCell(t string) *tview.TableCell {
 	cell := tview.NewTableCell(t)
 	cell.SetExpansion(2)
-	cell.SetTextColor(c.styles.K9s.Info.FgColor.Color())
+	cell.SetTextColor(c.styles.Bosun.Info.FgColor.Color())
 	cell.SetBackgroundColor(c.app.Styles.BgColor())
 
 	return cell
@@ -105,8 +105,12 @@ func (c *ClusterInfo) ClusterInfoUpdated(data *model.ClusterMeta) {
 	c.ClusterInfoChanged(data, data)
 }
 
-func (*ClusterInfo) warnCell(s string) string {
-	return fmt.Sprintf("[orangered::b]%s", s)
+func (c *ClusterInfo) warnCell(s string) string {
+	return fmt.Sprintf("[%s::b]%s", c.styles.Frame().Status.ErrorColor, s)
+}
+
+func (c *ClusterInfo) mutedNA() string {
+	return fmt.Sprintf("[%s::-]—", c.styles.Bosun.Info.FgColor)
 }
 
 // ClusterInfoChanged notifies the cluster meta was changed.
@@ -130,7 +134,7 @@ func (c *ClusterInfo) render(prev, curr *model.ClusterMeta) {
 	}
 
 	context := curr.Context
-	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.K9s.UI.NoIcons); ic != "" {
+	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.Bosun.UI.NoIcons); ic != "" {
 		context += " " + ic
 	}
 	row := c.setCell(0, context)
@@ -138,10 +142,10 @@ func (c *ClusterInfo) render(prev, curr *model.ClusterMeta) {
 		row = c.setCell(row, curr.Cluster)
 	}
 	row = c.setCell(row, curr.User)
-	if curr.K9sLatest != "" {
-		row = c.setCell(row, fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.K9sVer, curr.K9sLatest))
+	if curr.BosunLatest != "" {
+		row = c.setCell(row, fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.BosunVer, curr.BosunLatest))
 	} else {
-		row = c.setCell(row, curr.K9sVer)
+		row = c.setCell(row, curr.BosunVer)
 	}
 	row = c.setCell(row, curr.K8sVer)
 	if c.hasMetrics() {
@@ -157,8 +161,8 @@ func (c *ClusterInfo) render(prev, curr *model.ClusterMeta) {
 			c.setDefCon(curr.Cpu, curr.Mem, flashed)
 		}
 	} else {
-		row = c.setCell(row, c.warnCell(render.NAValue))
-		row = c.setCell(row, c.warnCell(render.NAValue))
+		row = c.setCell(row, c.mutedNA())
+		row = c.setCell(row, c.mutedNA())
 	}
 	if gpus {
 		_ = c.setCell(row, c.gpuText(curr.GPU, 1))
@@ -172,12 +176,12 @@ const defconFmt = "%s %s level!"
 // is not, unless a flash is up that must not be wiped out.
 func (c *ClusterInfo) setDefCon(cpu, mem int, keepFlash bool) {
 	var set bool
-	l := c.app.Config.K9s.Thresholds.LevelFor(config.CPU, cpu)
+	l := c.app.Config.Bosun.Thresholds.LevelFor(config.CPU, cpu)
 	if l > config.SeverityLow {
 		c.app.Status(flashLevel(l), fmt.Sprintf(defconFmt, flashMessage(l), "CPU"))
 		set = true
 	}
-	l = c.app.Config.K9s.Thresholds.LevelFor(config.MEM, mem)
+	l = c.app.Config.Bosun.Thresholds.LevelFor(config.MEM, mem)
 	if l > config.SeverityLow {
 		c.app.Status(flashLevel(l), fmt.Sprintf(defconFmt, flashMessage(l), "Memory"))
 		set = true
@@ -189,11 +193,11 @@ func (c *ClusterInfo) setDefCon(cpu, mem int, keepFlash bool) {
 
 func (c *ClusterInfo) updateStyle() {
 	for row := range c.GetRowCount() {
-		c.GetCell(row, 0).SetTextColor(c.styles.K9s.Info.FgColor.Color())
+		c.GetCell(row, 0).SetTextColor(c.styles.Bosun.Info.FgColor.Color())
 		c.GetCell(row, 0).SetBackgroundColor(c.styles.BgColor())
 		var s tcell.Style
 		s = s.Bold(true)
-		s = s.Foreground(c.styles.K9s.Info.SectionColor.Color())
+		s = s.Foreground(c.styles.Bosun.Info.SectionColor.Color())
 		s = s.Background(c.styles.BgColor())
 		c.GetCell(row, 1).SetStyle(s)
 	}

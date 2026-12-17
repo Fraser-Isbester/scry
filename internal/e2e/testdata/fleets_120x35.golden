@@ -1,10 +1,6 @@
- Fleet:   duo [RW] (3/3 ready)                     <ctrl-d> Delete                           ____  __ ________
- Current: alpha                                    <?>      Help                            |    |/  /   __   \_______
- K9r Rev: ~ver                                     <enter>  Use                             |       /\____    /\_  __ \
- CPU:     n/a                                                                               |    \   \  /    /  |  | \/
- MEM:     n/a                                                                               |____|\__ \/____/   |__|
-                                                                                                     \/
-
+ duo [RW] · ns default                                                                                            BOSUN
+ 3/3 reachable  ⇣ ~in
+ <enter> use  <ctrl-y> ask agent  <ctrl-e> more                                                             agent: idle
 ┌─────────────────────────────────────────────────── fleets(all)[1] ───────────────────────────────────────────────────┐
 │ NAME↑                            CONTEXTS                          MEMBERS                                           │
 │ duo(*)                           3                                 alpha, charlie, bravo                             │
@@ -30,5 +26,9 @@
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  <fleets>
+ fleets

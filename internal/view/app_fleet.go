@@ -72,15 +72,15 @@ func (a *App) Fleet() *fleet.Fleet {
 
 // initFleet creates the fleet and adopts the initial connection and factory
 // as a regular ephemeral member. A connection that is not usable yet is not
-// adopted in single-cluster mode: the fleet stays empty, as k9s can run without
+// adopted in single-cluster mode: the fleet stays empty, as bosun can run without
 // a reachable cluster.
 func (a *App) initFleet() {
 	conn := a.Conn()
 	a.fleet = fleet.New(conn.Config(), fleet.Options{
 		Dialer:     a.dialer,
-		ProxyFor:   a.Config.K9s.ContextProxy,
+		ProxyFor:   a.Config.Bosun.ContextProxy,
 		MetricsFor: a.metricsSpecFor,
-		FailAfter:  int(a.Config.K9s.MaxConnRetry),
+		FailAfter:  int(a.Config.Bosun.MaxConnRetry),
 		OnReady:    a.activateSession,
 	})
 	if !conn.ConnectionOK() && !a.multiCluster() {
@@ -187,7 +187,7 @@ func (a *App) setActiveNS(ns string) error {
 // namespace and loads its resource metadata.
 func (a *App) activateSession(s *fleet.Session) {
 	if s.Activate(a.Config.ActiveNamespace()) {
-		a.noteSeen(s.Name(), fleet.Ready)
+		a.noteSeen(s.Name(), fleet.Live)
 	}
 }
 
@@ -237,15 +237,36 @@ func (a *App) refreshWhenDialed(ctx context.Context) {
 	a.fleetMx.Lock()
 	done := a.dialDone
 	a.fleetMx.Unlock()
-	if done == nil || a.clusterModel == nil {
+	if a.clusterModel == nil {
 		return
 	}
-	select {
-	case <-done:
-		a.clusterModel.Refresh()
-	case <-ctx.Done():
+	if done != nil {
+		select {
+		case <-done:
+			a.clusterModel.Refresh()
+		case <-ctx.Done():
+			return
+		}
+	}
+	// Nodes are listed in the background: what is missing of them comes within
+	// moments, not a refresh period later. A cluster that takes longer is left
+	// to the period.
+	for range nodesFillTries {
+		select {
+		case <-time.After(nodesFillEvery):
+		case <-ctx.Done():
+			return
+		}
+		if a.clusterModel.NodesFilling() {
+			a.clusterModel.Refresh()
+		}
 	}
 }
+
+const (
+	nodesFillEvery = time.Second
+	nodesFillTries = 10
+)
 
 // dialFleet connects all members in the selection (already-registered contexts
 // are skipped by Fleet.Dial) and flashes a summary. It returns an error only if
@@ -359,7 +380,7 @@ func (a *App) plainFleetSummary(sel config.FleetSelection) (lvl model.FlashLevel
 
 	var bad []string
 	for _, s := range a.fleet.Sessions() {
-		if s.Health() == fleet.Ready {
+		if s.Health() == fleet.Live {
 			continue
 		}
 		reason := "unreachable"
@@ -499,14 +520,14 @@ func cmpDuration(d, def time.Duration) time.Duration {
 func (a *App) checkSession(ctx context.Context, s *fleet.Session) {
 	if s.Conn() == nil {
 		// Never reached, or lost: dial again, on the check cadence.
-		if s.Health() != fleet.Failed {
+		if s.Health() != fleet.Offline {
 			return
 		}
 		if err := a.fleet.Redial(ctx, s.Name()); err != nil {
 			slog.Debug("Redial failed", slogs.Context, s.Context(), slogs.Error, err)
 			return
 		}
-		a.noteSeen(s.Name(), fleet.Ready)
+		a.noteSeen(s.Name(), fleet.Live)
 		a.flash(model.FlashInfo, fmt.Sprintf("Cluster %s is back", a.clusterLabel(string(s.Name()))))
 		a.listAgain()
 		return
@@ -515,9 +536,9 @@ func (a *App) checkSession(ctx context.Context, s *fleet.Session) {
 	st := s.Check()
 	prev := a.noteSeen(s.Name(), st)
 	switch {
-	case prev == fleet.Ready && (st == fleet.Degraded || st == fleet.Failed):
+	case prev == fleet.Live && (st == fleet.Stale || st == fleet.Offline):
 		a.flash(model.FlashWarn, fmt.Sprintf("Cluster %s is unreachable", a.clusterLabel(string(s.Name()))))
-	case (prev == fleet.Degraded || prev == fleet.Failed) && st == fleet.Ready:
+	case (prev == fleet.Stale || prev == fleet.Offline) && st == fleet.Live:
 		a.flash(model.FlashInfo, fmt.Sprintf("Cluster %s is back", a.clusterLabel(string(s.Name()))))
 		a.listAgain()
 	}

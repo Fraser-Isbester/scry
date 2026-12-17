@@ -25,7 +25,7 @@ import (
 
 const (
 	crdCat   = "crd"
-	k9sCat   = "k9s"
+	bosunCat = "bosun"
 	helmCat  = "helm"
 	scaleCat = "scale"
 
@@ -46,7 +46,7 @@ var stdGroups = sets.New[string](
 	"v1",
 )
 
-var scalableRes = sets.New(client.DpGVR, client.StsGVR, client.RsGVR, client.RcGVR)
+var scalableRes = sets.New(client.DpGVR, client.StsGVR, client.RsGVR)
 
 // ResourceMetas represents a collection of resource metadata.
 type ResourceMetas map[*client.GVR]*metav1.APIResource
@@ -84,8 +84,14 @@ func ReleaseMeta(f Factory) {
 // Meta represents available resource metas.
 type Meta struct {
 	resMetas ResourceMetas
-	mx       sync.RWMutex
-	loadMx   sync.Mutex // serializes loads, which are not safe on a shared discovery cache.
+	// gvRank is the place of each group version in discovery, which the API
+	// server orders by group priority, then by version priority.
+	gvRank map[string]int
+	// crdsKnown is true once the cluster's CRDs were listed. Until then a
+	// CRD in a group named like a built-in one carries no crd category.
+	crdsKnown bool
+	mx        sync.RWMutex
+	loadMx    sync.Mutex // serializes loads, which are not safe on a shared discovery cache.
 }
 
 // NewMeta returns a resource meta.
@@ -139,6 +145,26 @@ func (m *Meta) GVK2GVR(gv schema.GroupVersion, kind string) (*client.GVR, bool, 
 	return client.NoGVR, false, false
 }
 
+// VersionRank tells where discovery placed a group version ("v1",
+// "apps/v1"): the lower, the more the API server prefers it. It is false for
+// a group version the last discovery did not list.
+func (m *Meta) VersionRank(gv string) (int, bool) {
+	m.mx.RLock()
+	defer m.mx.RUnlock()
+	r, ok := m.gvRank[gv]
+
+	return r, ok
+}
+
+// CRDsKnown tells if the cluster's CRDs were ever listed, so that the crd
+// category can be trusted.
+func (m *Meta) CRDsKnown() bool {
+	m.mx.RLock()
+	defer m.mx.RUnlock()
+
+	return m.crdsKnown
+}
+
 // IsNamespaced checks if a given resource is namespaced.
 func (m *Meta) IsNamespaced(gvr *client.GVR) (bool, error) {
 	res, err := m.MetaFor(gvr)
@@ -169,22 +195,22 @@ func IsCRD(r *metav1.APIResource) bool {
 // IsK8sMeta checks for non resource meta.
 func IsK8sMeta(m *metav1.APIResource) bool {
 	return !slices.ContainsFunc(m.Categories, func(category string) bool {
-		return category == k9sCat || category == helmCat
+		return category == bosunCat || category == helmCat
 	})
 }
 
-// fleetWide are the resources k9s makes up that a fleet lists from every
+// fleetWide are the resources bosun makes up that a fleet lists from every
 // cluster: what they show is held by the cluster's own session.
 var fleetWide = []*client.GVR{client.PfGVR, client.HmGVR, client.HmhGVR}
 
-// IsFleetWide checks if a resource k9s makes up is listed across the clusters of a fleet.
+// IsFleetWide checks if a resource bosun makes up is listed across the clusters of a fleet.
 func IsFleetWide(gvr *client.GVR) bool {
 	return slices.Contains(fleetWide, gvr)
 }
 
-// IsK9sMeta checks for non resource meta.
-func IsK9sMeta(m *metav1.APIResource) bool {
-	return slices.Contains(m.Categories, k9sCat)
+// IsBosunMeta checks for non resource meta.
+func IsBosunMeta(m *metav1.APIResource) bool {
+	return slices.Contains(m.Categories, bosunCat)
 }
 
 // IsScalable check if the resource can be scaled
@@ -204,7 +230,8 @@ func (m *Meta) LoadResources(f Factory) error {
 	m.mx.RUnlock()
 
 	rm := make(ResourceMetas)
-	partial, err := loadPreferred(f, rm)
+	rank := make(map[string]int)
+	partial, err := loadPreferred(f, rm, rank)
 	if err != nil {
 		if len(prev) > 0 {
 			// Keep what was last known rather than forget the cluster's resources.
@@ -226,12 +253,16 @@ func (m *Meta) LoadResources(f Factory) error {
 
 	// We've actually loaded all the CRDs in loadPreferred, and we're now adding
 	// some additional CRD properties on top of that.
-	if !loadCRDs(f, rm) {
+	known := loadCRDs(f, rm)
+	if !known {
 		keepCRDProperties(prev, rm)
+		m.mx.RLock()
+		known = m.crdsKnown
+		m.mx.RUnlock()
 	}
 
 	m.mx.Lock()
-	m.resMetas = rm
+	m.resMetas, m.gvRank, m.crdsKnown = rm, rank, known
 	m.mx.Unlock()
 
 	return nil
@@ -239,39 +270,26 @@ func (m *Meta) LoadResources(f Factory) error {
 
 // BOZO!! Need countermeasures for direct commands!
 func loadNonResource(m ResourceMetas) {
-	loadK9s(m)
+	loadBosun(m)
 	loadRBAC(m)
 	loadHelm(m)
 }
 
-func loadK9s(m ResourceMetas) {
+func loadBosun(m ResourceMetas) {
 	m[client.WkGVR] = &metav1.APIResource{
 		Name:         "workloads",
 		Kind:         "Workload",
 		SingularName: "workload",
 		Namespaced:   true,
 		ShortNames:   []string{"wk"},
-		Categories:   []string{k9sCat},
-	}
-	m[client.DirGVR] = &metav1.APIResource{
-		Name:         "dirs",
-		Kind:         "Dir",
-		SingularName: "dir",
-		Categories:   []string{k9sCat},
-	}
-	m[client.RefGVR] = &metav1.APIResource{
-		Name:         "references",
-		Kind:         "References",
-		SingularName: "reference",
-		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.AliGVR] = &metav1.APIResource{
 		Name:         "aliases",
 		Kind:         "Aliases",
 		SingularName: "alias",
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.CtGVR] = &metav1.APIResource{
 		Name:         client.CtGVR.String(),
@@ -279,7 +297,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "context",
 		ShortNames:   []string{"ctx"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.FlGVR] = &metav1.APIResource{
 		Name:         client.FlGVR.String(),
@@ -287,7 +305,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "fleet",
 		ShortNames:   []string{"fleet"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.MeshGVR] = &metav1.APIResource{
 		Name:         "mesh",
@@ -295,7 +313,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "mesh",
 		ShortNames:   []string{"istio"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.DriftGVR] = &metav1.APIResource{
 		Name:         "drift",
@@ -303,7 +321,7 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "drift",
 		Namespaced:   true,
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.TrafficGVR] = &metav1.APIResource{
 		Name:         "traffic",
@@ -312,7 +330,7 @@ func loadK9s(m ResourceMetas) {
 		ShortNames:   []string{"tf"},
 		Namespaced:   true,
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.FlowGVR] = &metav1.APIResource{
 		Name:         "flow",
@@ -321,7 +339,7 @@ func loadK9s(m ResourceMetas) {
 		ShortNames:   []string{"inbound"},
 		Namespaced:   true,
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.GpuGVR] = &metav1.APIResource{
 		Name:         "gpu",
@@ -329,7 +347,31 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "gpu",
 		ShortNames:   []string{"gpus"},
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
+	}
+	m[client.WatchGVR] = &metav1.APIResource{
+		Name:         "watches",
+		Kind:         "Watches",
+		SingularName: "watch",
+		ShortNames:   []string{"watch"},
+		Verbs:        []string{verbDelete},
+		Categories:   []string{bosunCat},
+	}
+	m[client.PermGVR] = &metav1.APIResource{
+		Name:         "perms",
+		Kind:         "Permissions",
+		SingularName: "perm",
+		ShortNames:   []string{"perm", "permissions"},
+		Verbs:        []string{},
+		Categories:   []string{bosunCat},
+	}
+	m[client.AgentGVR] = &metav1.APIResource{
+		Name:         "agents",
+		Kind:         "Agents",
+		SingularName: "agent",
+		ShortNames:   []string{"agent-sessions"},
+		Verbs:        []string{verbDelete},
+		Categories:   []string{bosunCat},
 	}
 	m[client.PfGVR] = &metav1.APIResource{
 		Name:         "portforwards",
@@ -338,14 +380,14 @@ func loadK9s(m ResourceMetas) {
 		SingularName: "portforward",
 		ShortNames:   []string{"pf"},
 		Verbs:        []string{verbDelete},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 	m[client.CoGVR] = &metav1.APIResource{
 		Name:         "containers",
 		Kind:         "Containers",
 		SingularName: "container",
 		Verbs:        []string{},
-		Categories:   []string{k9sCat},
+		Categories:   []string{bosunCat},
 	}
 }
 
@@ -370,23 +412,23 @@ func loadRBAC(m ResourceMetas) {
 	m[client.RbacGVR] = &metav1.APIResource{
 		Name:       "rbacs",
 		Kind:       "Rules",
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 	m[client.PolGVR] = &metav1.APIResource{
 		Name:       "policies",
 		Kind:       "Rules",
 		Namespaced: true,
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 	m[client.UsrGVR] = &metav1.APIResource{
 		Name:       "users",
 		Kind:       "User",
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 	m[client.GrpGVR] = &metav1.APIResource{
 		Name:       "groups",
 		Kind:       "Group",
-		Categories: []string{k9sCat},
+		Categories: []string{bosunCat},
 	}
 }
 
@@ -409,9 +451,10 @@ func keepCRDProperties(prev, m ResourceMetas) {
 	}
 }
 
-// loadPreferred loads what the API server serves. It tells if only part of it
-// could be discovered.
-func loadPreferred(f Factory, m ResourceMetas) (partial bool, err error) {
+// loadPreferred loads what the API server serves, and ranks its group versions
+// in the order discovery lists them. It tells if only part of it could be
+// discovered.
+func loadPreferred(f Factory, m ResourceMetas, rank map[string]int) (partial bool, err error) {
 	if f == nil || f.Client() == nil || !f.Client().ConnectionOK() {
 		// Only log as error if we have a context configured
 		if f != nil && f.Client() != nil && f.Client().ActiveContext() != "" {
@@ -433,6 +476,9 @@ func loadPreferred(f Factory, m ResourceMetas) (partial bool, err error) {
 		partial = true
 	}
 	for _, r := range rr {
+		if _, ok := rank[r.GroupVersion]; !ok {
+			rank[r.GroupVersion] = len(rank)
+		}
 		for i := range r.APIResources {
 			res := r.APIResources[i]
 			gvr := client.FromGVAndR(r.GroupVersion, res.Name)

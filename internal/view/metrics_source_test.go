@@ -25,7 +25,7 @@ func bindContexts(a *App, ctxs ...string) {
 	for _, c := range ctxs {
 		m.Contexts[c] = &data.MetricsBinding{Source: "p"}
 	}
-	a.Config.K9s.Metrics = m
+	a.Config.Bosun.Metrics = m
 }
 
 func specOf(t *testing.T, a *App, name string) *client.MetricsSpec {
@@ -110,10 +110,10 @@ func TestMetricsSpecOfAContextSwitch(t *testing.T) {
 func TestFleetBindingFollowsTheNamedFleet(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta")
 	a := e.app
-	a.Config.K9s.Metrics = &config.Metrics{Sources: map[string]*config.MetricsSource{
+	a.Config.Bosun.Metrics = &config.Metrics{Sources: map[string]*config.MetricsSource{
 		"p": {URL: "https://prom.example.com"},
 	}}
-	a.Config.K9s.Fleets = map[string]*config.Fleet{
+	a.Config.Bosun.Fleets = map[string]*config.Fleet{
 		"prod": {Contexts: []string{"alpha", "beta"}, Metrics: &data.MetricsBinding{Source: "p"}},
 	}
 	sel := a.Config.FleetSelection()

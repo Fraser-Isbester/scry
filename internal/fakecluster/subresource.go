@@ -59,6 +59,10 @@ func (c *Cluster) serveScale(w http.ResponseWriter, r *http.Request, gvr schema.
 			status(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, "not a valid Scale")
 			return
 		}
+		if stale(cur, sc.ResourceVersion) {
+			conflict(w, gvr.Resource, name, staleVersion)
+			return
+		}
 		cur = cur.DeepCopy()
 		if err := unstructured.SetNestedField(cur.Object, int64(sc.Spec.Replicas), "spec", "replicas"); err != nil {
 			status(w, http.StatusInternalServerError, metav1.StatusReasonInternalError, err.Error())
@@ -66,13 +70,16 @@ func (c *Cluster) serveScale(w http.ResponseWriter, r *http.Request, gvr schema.
 		}
 		if !dryRun(r) {
 			c.Update(cur)
+			if now, ok := c.Get(gvr, ns, name); ok {
+				cur = now
+			}
 		}
 	}
 
 	replicas, _, _ := unstructured.NestedInt64(cur.Object, "spec", "replicas")
 	reply(w, http.StatusOK, autoscalingv1.Scale{
 		TypeMeta:   metav1.TypeMeta{Kind: "Scale", APIVersion: "autoscaling/v1"},
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns, UID: cur.GetUID(), ResourceVersion: cur.GetResourceVersion()},
 		Spec:       autoscalingv1.ScaleSpec{Replicas: int32(replicas)},
 	})
 }

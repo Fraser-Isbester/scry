@@ -119,7 +119,7 @@ func (t *Table) build(first, last int) {
 		hdr     = v.data.Header()
 		color   = model1.DefaultColorer
 		styles  = t.styles.Table()
-		markFg  = styles.MarkColor.Color()
+		tint    = markTint(styles.MarkColor.Color(), styles.BgColor.Color())
 		cluster = model1.ClusterColName
 	)
 	if t.colorerFn != nil {
@@ -143,11 +143,11 @@ func (t *Table) build(first, last int) {
 			v.nbuilt++
 		}
 		v.built[r] = v.gen
-		t.buildRow(r, &re, hdr, ns, color, cluster, markFg)
+		t.buildRow(r, &re, hdr, ns, color, cluster, tint)
 	}
 }
 
-func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string, color model1.ColorerFunc, clusterCol string, markFg tcell.Color) {
+func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string, color model1.ColorerFunc, clusterCol string, tint tcell.Color) {
 	v := &t.view
 	var (
 		col     int
@@ -171,9 +171,7 @@ func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string,
 		}
 
 		if h.IsTimeCol(c) {
-			if isAgeCol(h, c) && !re.Row.CreationTimestamp().IsZero() {
-				field = re.Row.FormatAge(now)
-			} else if formatted, ok := formatPaintAge(field, now); ok {
+			if formatted, ok := paintTime(h, c, re, field, now); ok {
 				field = formatted
 			}
 		} else if !re.Deltas.IsBlank() {
@@ -194,7 +192,7 @@ func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string,
 				field = formatCell(field, v.pads[c])
 			}
 		}
-		if h[c].Clusters && !marked {
+		if h[c].Clusters {
 			field = t.colorClusters(field)
 		}
 
@@ -207,7 +205,9 @@ func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string,
 			cell.SetTextColor(cc)
 		}
 		if marked {
-			cell.SetTextColor(markFg)
+			// The row keeps the color of its status, so a marked failing row
+			// still reads as failing. The mark is the tint and the glyph.
+			cell.SetBackgroundColor(tint)
 		}
 		if stale {
 			cell.SetAttributes(tcell.AttrDim)
@@ -225,6 +225,17 @@ func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string,
 // time of their own: the age of the row is not theirs.
 func isAgeCol(h model1.Header, c int) bool {
 	return h.IsTimeCol(c) && strings.EqualFold(h[c].Name, "AGE")
+}
+
+// paintTime tells the time cell c shows at paint time: the age of the row for
+// an AGE column, else field as an age if it is a timestamp. It returns false
+// where the cell keeps what it has.
+func paintTime(h model1.Header, c int, re *model1.RowEvent, field string, now time.Time) (string, bool) {
+	if isAgeCol(h, c) && !re.Row.CreationTimestamp().IsZero() {
+		return re.Row.FormatAge(now), true
+	}
+
+	return formatPaintAge(field, now)
 }
 
 // padAge pads a time cell to the width of its column but never cuts it: the
@@ -287,15 +298,9 @@ func (t *Table) refreshVisibleAges() {
 			if ac.fieldIdx >= len(re.Row.Fields) {
 				continue
 			}
-			var formatted string
-			if isAgeCol(hdr, ac.fieldIdx) && !re.Row.CreationTimestamp().IsZero() {
-				formatted = re.Row.FormatAge(now)
-			} else {
-				var ok bool
-				formatted, ok = formatPaintAge(re.Row.Fields[ac.fieldIdx], now)
-				if !ok {
-					continue
-				}
+			formatted, ok := paintTime(hdr, ac.fieldIdx, &re, re.Row.Fields[ac.fieldIdx], now)
+			if !ok {
+				continue
 			}
 			if hdr[ac.fieldIdx].Decorator != nil {
 				formatted = hdr[ac.fieldIdx].Decorator(formatted)
@@ -312,6 +317,11 @@ func (t *Table) refreshVisibleAges() {
 
 // Draw draws the table, with cells for the rows it shows.
 func (t *Table) Draw(screen tcell.Screen) {
+	t.drawCells(screen)
+	t.drawMarks(screen)
+}
+
+func (t *Table) drawCells(screen tcell.Screen) {
 	t.materialize()
 	t.refreshVisibleAges()
 	t.SelectTable.Table.Draw(screen)

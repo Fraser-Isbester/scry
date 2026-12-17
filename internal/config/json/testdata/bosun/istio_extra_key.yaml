@@ -1,0 +1,3 @@
+bosun:
+  istio:
+    root: istio-system

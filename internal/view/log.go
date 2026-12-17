@@ -102,12 +102,12 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	l.model.Configure(l.app.Config.K9s.Logger)
+	l.model.Configure(l.app.Config.Bosun.Logger)
 
 	l.SetBorder(true)
 	l.SetDirection(tview.FlexRow)
 
-	l.indicator = NewLogIndicator(l.app.Config, l.app.Styles, l.isContainerLogView())
+	l.indicator = NewLogIndicator(l.app.Config, l.app.Styles, l.model.HasDefaultContainer())
 	l.AddItem(l.indicator, 1, 1, false)
 	if !l.model.HasDefaultContainer() {
 		l.indicator.ToggleAllContainers()
@@ -120,8 +120,8 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	}
 	l.logs.SetBorderPadding(0, 0, 1, 1)
 	l.logs.SetText("[orange::d]" + logMessage)
-	l.logs.SetWrap(l.app.Config.K9s.Logger.TextWrap)
-	l.logs.SetMaxLines(l.app.Config.K9s.Logger.BufferSize)
+	l.logs.SetWrap(l.app.Config.Bosun.Logger.TextWrap)
+	l.logs.SetMaxLines(l.app.Config.Bosun.Logger.BufferSize)
 
 	l.ansiWriter = tview.ANSIWriter(l.logs, l.app.Styles.Views().Log.FgColor.String(), l.app.Styles.Views().Log.BgColor.String())
 	l.AddItem(l.logs, 0, 1, true)
@@ -133,10 +133,10 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	l.model.Init(f)
 	l.updateTitle()
 
-	l.follow = !l.app.Config.K9s.Logger.DisableAutoscroll
-	l.columnLock = l.app.Config.K9s.Logger.ColumnLock
+	l.follow = !l.app.Config.Bosun.Logger.DisableAutoscroll
+	l.columnLock = l.app.Config.Bosun.Logger.ColumnLock
 
-	l.model.ToggleShowTimestamp(l.app.Config.K9s.Logger.ShowTime)
+	l.model.ToggleShowTimestamp(l.app.Config.Bosun.Logger.ShowTime)
 
 	return nil
 }
@@ -275,6 +275,7 @@ func (l *Log) Stop() {
 	l.app.Styles.RemoveListener(l)
 	l.logs.cmdBuff.RemoveListener(l)
 	l.logs.cmdBuff.RemoveListener(l.app.Prompt())
+	l.logs.Stop()
 }
 
 // Name returns the component name.
@@ -389,9 +390,6 @@ func (l *Log) Logs() *Logger {
 	return l.logs
 }
 
-// EOL tracks end of lines.
-var EOL = []byte{'\n'}
-
 // Flush write logs to viewer.
 func (l *Log) Flush(lines [][]byte) {
 	defer func() {
@@ -467,7 +465,7 @@ func (l *Log) filterCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 // SaveCmd dumps the logs to file.
 func (l *Log) SaveCmd(*tcell.EventKey) *tcell.EventKey {
-	path, err := saveData(l.app.Config.K9s.ContextScreenDumpDir(), l.logName(), l.logs.GetText(true))
+	path, err := saveData(l.app.Config.Bosun.ContextScreenDumpDir(), l.logName(), l.logs.GetText(true))
 	if err != nil {
 		l.app.Flash().Err(err)
 		return nil
@@ -495,7 +493,7 @@ func saveData(dir, fqn, logs string) (string, error) {
 			slogs.Path, path,
 			slogs.Error, err,
 		)
-		return "", nil
+		return "", err
 	}
 	defer func() {
 		if err := file.Close(); err != nil {
@@ -519,7 +517,7 @@ func (l *Log) clearCmd(*tcell.EventKey) *tcell.EventKey {
 
 func (l *Log) markCmd(*tcell.EventKey) *tcell.EventKey {
 	_, _, w, _ := l.GetRect()
-	_, _ = fmt.Fprintf(l.ansiWriter, "[%s:-:b]%s[-:-:-]\n", l.app.Styles.Views().Log.FgColor.String(), strings.Repeat("-", w-4))
+	_, _ = fmt.Fprintf(l.ansiWriter, "[%s:-:b]%s[-:-:-]\n", l.app.Styles.Views().Log.FgColor.String(), strings.Repeat("-", max(w-4, 0)))
 	l.follow = true
 
 	return nil
@@ -531,7 +529,7 @@ func (l *Log) toggleTimestampCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	l.indicator.ToggleTimestamp()
-	l.model.ToggleShowTimestamp(l.indicator.showTime)
+	l.model.ToggleShowTimestamp(l.indicator.Timestamp())
 	l.indicator.Refresh()
 
 	return nil
@@ -543,7 +541,7 @@ func (l *Log) toggleTextWrapCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	l.indicator.ToggleTextWrap()
-	l.logs.SetWrap(l.indicator.textWrap)
+	l.logs.SetWrap(l.indicator.TextWrap())
 	l.indicator.Refresh()
 
 	return nil
@@ -593,8 +591,4 @@ func (l *Log) toggleFullScreen() {
 	} else {
 		l.logs.SetBorderPadding(0, 0, 1, 1)
 	}
-}
-
-func (l *Log) isContainerLogView() bool {
-	return l.model.HasDefaultContainer()
 }

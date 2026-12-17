@@ -6,6 +6,7 @@ package render
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/derailed/tcell/v2"
@@ -165,20 +166,10 @@ func accessMode(aa []v1.PersistentVolumeAccessMode) string {
 	return strings.Join(s, ",")
 }
 
-func accessContains(cc []v1.PersistentVolumeAccessMode, a v1.PersistentVolumeAccessMode) bool {
-	for _, c := range cc {
-		if c == a {
-			return true
-		}
-	}
-
-	return false
-}
-
 func accessDedup(cc []v1.PersistentVolumeAccessMode) []v1.PersistentVolumeAccessMode {
 	set := []v1.PersistentVolumeAccessMode{}
 	for _, c := range cc {
-		if !accessContains(set, c) {
+		if !slices.Contains(set, c) {
 			set = append(set, c)
 		}
 	}

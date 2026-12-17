@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -57,10 +58,10 @@ const (
 	initContainersKey = "initContainers"
 )
 
-// NormalizeTemplate returns a copy of the pod template of a workload, stripped
+// normalizeTemplate returns a copy of the pod template of a workload, stripped
 // of what is allowed to differ between clusters. It is nil for an object that
 // has no template. The object is not modified.
-func NormalizeTemplate(o *unstructured.Unstructured) map[string]any {
+func normalizeTemplate(o *unstructured.Unstructured) map[string]any {
 	if o == nil {
 		return nil
 	}
@@ -75,7 +76,7 @@ func NormalizeTemplate(o *unstructured.Unstructured) map[string]any {
 
 // TemplateYAML renders the normalised pod template of a workload.
 func TemplateYAML(o *unstructured.Unstructured) string {
-	tpl := NormalizeTemplate(o)
+	tpl := normalizeTemplate(o)
 	if tpl == nil {
 		return ""
 	}
@@ -90,7 +91,7 @@ func TemplateYAML(o *unstructured.Unstructured) string {
 // SpecHash returns a stable hash of the pod template, normalised, and leaving
 // out the images and the Istio revision label of the template.
 func SpecHash(o *unstructured.Unstructured) string {
-	tpl := NormalizeTemplate(o)
+	tpl := normalizeTemplate(o)
 	if tpl == nil {
 		return ""
 	}
@@ -162,13 +163,7 @@ func normalize(tpl map[string]any) {
 }
 
 func isTopologyKey(k string) bool {
-	for _, p := range topologyPrefixes {
-		if strings.HasPrefix(k, p) {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(topologyPrefixes, func(p string) bool { return strings.HasPrefix(k, p) })
 }
 
 func forEachMap(v any, fn func(map[string]any)) {
@@ -202,13 +197,7 @@ func dropEnv(c map[string]any) {
 }
 
 func isIgnoredEnv(n string) bool {
-	for _, e := range ignoredEnv {
-		if n == e {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(ignoredEnv, n)
 }
 
 // pruneNodeAffinity drops the topology keys of the node affinity, and whatever

@@ -1,10 +1,6 @@
- Fleet:   ad-hoc [RW] (3/3 ready)                  <0> all
- Current: alpha                                    <1> default
- K9r Rev: ~ver
- CPU:     n/a
- MEM:     n/a
-
-
+ ad-hoc [RW] · ns default
+ 3/3 reachable  ⇣ ~in
+ <l> logs  <s> shell  <ctrl-y> ask agent  <ctrl-e> more             agent: idle
 ┌──────────────────────── pods(default)[9] live · 3/3 ─────────────────────────┐
 │ NAME↑          PF READY STATUS   RESTARTS IP        NODE    CLUSTER   AGE    │
 │ web-alpha-1    ●  1/1   Running         0 10.0.0.1  node-1  alpha     ~age   │
@@ -19,5 +15,9 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
-  <pod>
+ pod

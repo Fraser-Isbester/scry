@@ -30,12 +30,7 @@ func NewSecret(gvr *client.GVR) ResourceViewer {
 func (s *Secret) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeyX: ui.NewKeyAction("Decode", s.decodeCmd, true),
-		ui.KeyU: ui.NewKeyAction("UsedBy", s.refCmd, true),
 	})
-}
-
-func (s *Secret) refCmd(evt *tcell.EventKey) *tcell.EventKey {
-	return scanRefs(evt, s.App(), s.GetTable(), client.SecGVR)
 }
 
 func (s *Secret) decodeCmd(evt *tcell.EventKey) *tcell.EventKey {
@@ -67,7 +62,7 @@ func (s *Secret) decodeCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	details := NewDetails(s.App(), "Secret Decoder", s.App().displayPath(path), contentYAML, true).Update(string(raw))
+	details := NewDetails(s.App(), "Secret Decoder", s.App().displayPath(path), contentYAML).Update(string(raw))
 	if err := s.App().inject(details, false); err != nil {
 		s.App().Flash().Err(err)
 	}

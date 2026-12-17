@@ -5,14 +5,6 @@ package model
 
 import "sort"
 
-// SuggestionListener listens for suggestions.
-type SuggestionListener interface {
-	BuffWatcher
-
-	// SuggestionChanged notifies suggestion changes.
-	SuggestionChanged(text, sugg string)
-}
-
 // SuggestionFunc produces suggestions.
 type SuggestionFunc func(text string) sort.StringSlice
 
@@ -84,19 +76,6 @@ func (f *FishBuff) CurrentSuggestion() (string, bool) {
 	}
 
 	return f.suggestions[f.suggestionIndex], true
-}
-
-// AutoSuggests returns true if model implements auto suggestions.
-func (*FishBuff) AutoSuggests() bool {
-	return true
-}
-
-// Suggestions returns suggestions.
-func (f *FishBuff) Suggestions() []string {
-	if f.suggestionFn != nil {
-		return f.suggestionFn(string(f.buff))
-	}
-	return nil
 }
 
 // SetSuggestionFn sets up suggestions.

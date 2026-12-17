@@ -57,7 +57,7 @@ func (a *App) grouping() bool {
 	case groupOff:
 		return false
 	default:
-		return a.Config.K9s.FleetGrouped()
+		return a.Config.Bosun.FleetGrouped()
 	}
 }
 
@@ -66,7 +66,7 @@ func (a *App) grouping() bool {
 // others stay a row per cluster, with their actions.
 func (a *App) groupable(gvr *client.GVR) bool {
 	return a.isFleet() && model.IsClusterResource(gvr) && model.HasGroupSpec(gvr) &&
-		fleetgroup.Groupable(gvr, a.Config.K9s.FleetUngrouped())
+		fleetgroup.Groupable(gvr, a.Config.Bosun.FleetUngrouped())
 }
 
 // setGrouping makes the views of the session show a row per object, or per
@@ -159,7 +159,7 @@ func firstGroupRow(ids []string) (string, bool) {
 // fares and where is never left out. The wide columns that name the clusters are
 // not here, the user asked for them.
 var groupDropOrder = []string{
-	"EXTERNAL-IP", "CLUSTER-IP", "AVAILABLE", "UP-TO-DATE", "CURRENT", "VS", "AGE",
+	"EXTERNAL-IP", "CLUSTER-IP", "AVAILABLE", "UP-TO-DATE", "CURRENT", "VS", ageCol,
 }
 
 // groupFit is which columns of a table of groups are left out to fit the screen.
@@ -296,16 +296,21 @@ func (b *Browser) Draw(screen tcell.Screen) {
 
 // toggleGroupingCmd switches the view between a row per object and a row per
 // cluster, for the session.
-func (b *Browser) toggleGroupingCmd(*tcell.EventKey) *tcell.EventKey {
-	a := b.app
-	on := !a.grouping()
-	a.setGrouping(on)
-	a.restartTopView()
+// flashGrouping says how rows are shown now.
+func (a *App) flashGrouping(on bool) {
 	if on {
 		a.Flash().Info("Rows are grouped across clusters")
 	} else {
 		a.Flash().Info("Rows are shown per cluster")
 	}
+}
+
+func (b *Browser) toggleGroupingCmd(*tcell.EventKey) *tcell.EventKey {
+	a := b.app
+	on := !a.grouping()
+	a.setGrouping(on)
+	a.restartTopView()
+	a.flashGrouping(on)
 
 	return nil
 }
@@ -327,11 +332,7 @@ func (a *App) fleetMode(args []string) error {
 	a.setGrouping(on)
 	err := a.Config.SetFleetGrouped(on)
 	a.refreshViews()
-	if on {
-		a.Flash().Info("Rows are grouped across clusters")
-	} else {
-		a.Flash().Info("Rows are shown per cluster")
-	}
+	a.flashGrouping(on)
 
 	return err
 }

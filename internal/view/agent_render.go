@@ -19,7 +19,6 @@ import (
 
 const (
 	maxToolDetailLines = 40
-	toolIndent         = 2
 	detailIndent       = 4
 )
 
@@ -144,9 +143,7 @@ func (o *renderOpts) icon(fancy, plain string) string {
 // Text of the model, of tools and of clusters is never interpreted: the rows
 // hold it as is, and a color tag in it is shown as typed.
 func renderEntry(e *agent.Entry, th *agentTheme, o *renderOpts) []row {
-	if o.width < 8 {
-		o.width = 8
-	}
+	o.width = max(o.width, 8)
 	switch e.Kind {
 	case agent.EntryUser:
 		return renderUser(e, th, o)
@@ -192,7 +189,11 @@ func renderNotice(e *agent.Entry, th *agentTheme, o *renderOpts) []row {
 	case agent.NoticeError:
 		mark, st = o.icon("✗ ", "x "), th.errorStyle
 	}
-	body := wrapPlain(ui.PlainText(e.Text), st, o.width-2)
+	text := ui.PlainText(e.Text)
+	if strings.HasPrefix(text, "── ") || strings.HasPrefix(text, "-- ") || strings.HasPrefix(text, "◉ ") {
+		return wrapPlain(text, st, o.width)
+	}
+	body := wrapPlain(text, st, o.width-2)
 
 	return prefixed(span{mark, st}, span{twoSpaces, th.base}, body)
 }
@@ -270,10 +271,7 @@ func markdownRows(ln string, th *agentTheme, o *renderOpts) []row {
 	}
 	if mark, rest, ok := listItem(trim); ok {
 		pad := span{strings.Repeat(" ", min(indent, width/3)), th.base}
-		bullet := span{mark, th.mark}
-		if !strings.ContainsAny(mark[:1], "•-*+") || mark[:1] != "•" {
-			bullet = span{mark, th.dim}
-		}
+		bullet := span{mark, th.dim}
 		hang := span{strings.Repeat(" ", runewidth.StringWidth(mark)), th.base}
 
 		return wrapRuns(inline(rest, th, th.base), width, row{pad, bullet}, row{pad, hang})
@@ -542,7 +540,7 @@ func renderTool(e *agent.Entry, th *agentTheme, o *renderOpts) []row {
 	glyph, label, gst := toolStatus(t, th, o)
 	verb := ui.PlainText(t.Action.Verb)
 	if verb == "" {
-		verb = ui.PlainText(t.Tool)
+		verb = humanToolName(ui.PlainText(t.Tool))
 	}
 	vst := th.verb
 	if t.Action.Mutating {
@@ -551,13 +549,14 @@ func renderTool(e *agent.Entry, th *agentTheme, o *renderOpts) []row {
 	object := oneLine(ui.PlainText(t.Action.Object))
 
 	tags := clusterTags(&t.Action, th, o)
+	timed := t.Elapsed > 0 && t.Status != agent.ToolPending
 	right := []string{glyph}
-	if t.Elapsed > 0 && t.Status != agent.ToolPending {
+	if timed {
 		right = []string{glyph + " " + elapsed(t.Elapsed), glyph}
 	}
 	if label != "" {
 		full := glyph + " " + label
-		if t.Elapsed > 0 && t.Status != agent.ToolPending {
+		if timed {
 			full += " " + elapsed(t.Elapsed)
 		}
 		right = append([]string{full}, right...)
@@ -592,12 +591,13 @@ func renderTool(e *agent.Entry, th *agentTheme, o *renderOpts) []row {
 }
 
 // noteBelow is the outcome that is too long for the line, or that matters
-// more than the line does: why a call failed or was refused.
+// more than the line does: why a call failed or was refused, or what was made
+// before it was canceled.
 func noteBelow(t *agent.ToolActivity) string {
 	switch t.Status {
-	case agent.ToolFailed, agent.ToolRefused, agent.ToolDenied:
+	case agent.ToolFailed, agent.ToolRefused, agent.ToolDenied, agent.ToolCanceled:
 		return t.Note
-	case agent.ToolPending, agent.ToolAwaitingApproval, agent.ToolRunning, agent.ToolDone, agent.ToolCanceled:
+	case agent.ToolPending, agent.ToolAwaitingApproval, agent.ToolRunning, agent.ToolDone:
 	}
 
 	return ""
@@ -626,25 +626,20 @@ func toolStatus(t *agent.ToolActivity, th *agentTheme, o *renderOpts) (glyph, la
 	return "", "", th.dim
 }
 
-type clusterTagRun struct {
-	text string
-	st   tcell.Style
-}
-
-func clusterTags(a *agent.Action, th *agentTheme, o *renderOpts) []clusterTagRun {
+func clusterTags(a *agent.Action, th *agentTheme, o *renderOpts) []span {
 	names := a.Clusters
 	if len(names) == 0 && a.Cluster != "" {
 		names = []string{a.Cluster}
 	}
 	mark := o.icon("⎈", "@")
-	out := make([]clusterTagRun, 0, len(names))
+	out := make([]span, 0, len(names))
 	for _, n := range names {
 		label, col := o.tag(ui.PlainText(n))
 		st := th.base.Foreground(th.cluster)
 		if col != tcell.ColorDefault {
 			st = th.base.Foreground(col)
 		}
-		out = append(out, clusterTagRun{mark + oneLine(ui.PlainText(label)), st.Bold(true)})
+		out = append(out, span{mark + oneLine(ui.PlainText(label)), st.Bold(true)})
 	}
 
 	return out
@@ -653,7 +648,7 @@ func clusterTags(a *agent.Action, th *agentTheme, o *renderOpts) []clusterTagRun
 // fitToolLine lays out "▸ verb object  ⎈cluster          ✓ 0.4s" in width
 // columns. rights are the ways to write the outcome, longest first: the first
 // that leaves the object whole is used, else the second, and the object is cut.
-func fitToolLine(mark, verb, object string, tags []clusterTagRun, rights []string, vst, gst, lst tcell.Style, th *agentTheme, width int) row {
+func fitToolLine(mark, verb, object string, tags []span, rights []string, vst, gst, lst tcell.Style, th *agentTheme, width int) row {
 	tagWidth := 0
 	for _, t := range tags {
 		tagWidth += runewidth.StringWidth(t.text) + 2
@@ -694,7 +689,7 @@ func fitToolLine(mark, verb, object string, tags []clusterTagRun, rights []strin
 		r = append(r, span{" " + object, th.base})
 	}
 	for _, t := range tags {
-		r = append(r, span{twoSpaces, th.base}, span{t.text, t.st})
+		r = append(r, span{twoSpaces, th.base}, t)
 	}
 	r = append(r, span{strings.Repeat(" ", max(width-r.width()-rw, 1)), th.base})
 	g, l, _ := strings.Cut(right, " ")
@@ -729,6 +724,21 @@ func detailRows(t *agent.ToolActivity, th *agentTheme, o *renderOpts) []row {
 	}
 
 	return out
+}
+
+func humanToolName(name string) string {
+	name = strings.TrimPrefix(name, "watch_watch_")
+	if strings.HasPrefix(name, "condition") {
+		name = "watch_" + name
+	}
+	switch name {
+	case "watch_list_watches", "watch_list":
+		return "list watches"
+	case "watch_cancel_watch", "watch_cancel":
+		return "cancel watch"
+	default:
+		return strings.ReplaceAll(name, "_", " ")
+	}
 }
 
 func oneLine(s string) string {

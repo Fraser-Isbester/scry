@@ -31,23 +31,6 @@ type CollectSummary[T any] struct {
 	Failures []CollectResult[T]
 }
 
-// OK returns only the results that succeeded without error.
-func (s CollectSummary[T]) OK() []CollectResult[T] {
-	ok := make([]CollectResult[T], 0, len(s.Results)-len(s.Failures))
-	for _, r := range s.Results {
-		if r.Err == nil {
-			ok = append(ok, r)
-		}
-	}
-
-	return ok
-}
-
-// HasFailures reports whether at least one cluster failed or timed out.
-func (s CollectSummary[T]) HasFailures() bool {
-	return len(s.Failures) > 0
-}
-
 // Collector runs a per-cluster function across a set of sessions with bounded
 // concurrency, per-cluster timeouts, and partial-failure tracking.
 type Collector[T any] struct {

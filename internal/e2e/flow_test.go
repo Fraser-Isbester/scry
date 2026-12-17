@@ -22,7 +22,7 @@ import (
 // flowConfig binds alpha and bravo to a Prometheus behind the API server, and
 // samples every second. charlie has no source. A source that fails is given up
 // on after two seconds, so that a lane goes to no data within a test.
-const flowConfig = `k9s:
+const flowConfig = `bosun:
   skipLatestRevCheck: true
   refreshRate: 1
   metrics:
@@ -132,6 +132,8 @@ var (
 // what it serves, says by name which cluster has no data and why, follows what
 // the sources say, and goes on to the pods and the traffic of the service.
 func TestFlowView(t *testing.T) {
+	t.Parallel()
+
 	h, f := startFlowFleet(t, 120, 40, flowConfig)
 
 	// From the services, with Shift-I on the one under the cursor: one row for
@@ -175,6 +177,8 @@ func TestFlowView(t *testing.T) {
 // A pod that starts is shown with no query to the source: what the clusters
 // say is read once in a while, who the pods are is watched.
 func TestFlowFollowsPods(t *testing.T) {
+	t.Parallel()
+
 	slow := strings.Replace(flowConfig, "interval: 1s", "interval: 10m", 1)
 	h, f := startFlowFleet(t, 120, 40, slow)
 
@@ -193,6 +197,8 @@ func TestFlowFollowsPods(t *testing.T) {
 // Every size reads: the flows line names clusters by what tells them apart, and
 // nothing is cut but the end of a line.
 func TestFlowSizes(t *testing.T) {
+	t.Parallel()
+
 	for _, sz := range []struct{ cols, rows int }{{80, 24}, {120, 40}, {200, 60}} {
 		name := fmt.Sprintf("flow_fleet_%dx%d", sz.cols, sz.rows)
 		t.Run(name, func(t *testing.T) {
@@ -205,6 +211,8 @@ func TestFlowSizes(t *testing.T) {
 				// The trend of a lane holds as many samples as are kept.
 				h.WaitFor(regexp.MustCompile(`alpha\s.*█{3}\s+│`))
 			}
+			h.WaitFor(usageOfTwo)
+			h.WaitFor("/6 ready") // the nodes of every cluster are counted
 			h.Golden(name)
 		})
 	}

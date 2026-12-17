@@ -135,7 +135,7 @@ func Spawn(ctx context.Context, cfg *config.MCPServer) (*Client, error) {
 	}
 	go func() {
 		<-waited
-		c.fail(fmt.Errorf("the server process exited"))
+		c.fail(errors.New("the server process exited"))
 	}()
 
 	return c, nil

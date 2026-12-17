@@ -30,7 +30,7 @@ func withCurrentContext(t *testing.T, kubeconfig, current string) string {
 }
 
 func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
-	fleetCfg := "k9s:\n  fleets:\n    prod:\n      contexts:\n        - west\n        - east\n"
+	fleetCfg := "bosun:\n  fleets:\n    prod:\n      contexts:\n        - west\n        - east\n"
 
 	uu := map[string]struct {
 		current string
@@ -88,10 +88,10 @@ func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
 			require.NoError(t, config.InitLocs())
 			require.NoError(t, os.WriteFile(config.AppConfigFile, []byte(fleetCfg), 0o600))
 
-			// Parse the flags the way k9s does, into fresh persistent kube flags.
-			oldK9s, oldK8s, oldRoot := k9sFlags, k8sFlags, rootCmd
-			defer func() { k9sFlags, k8sFlags, rootCmd = oldK9s, oldK8s, oldRoot }()
-			k9sFlags = config.NewFlags()
+			// Parse the flags the way bosun does, into fresh persistent kube flags.
+			oldBosun, oldK8s, oldRoot := bosunFlags, k8sFlags, rootCmd
+			defer func() { bosunFlags, k8sFlags, rootCmd = oldBosun, oldK8s, oldRoot }()
+			bosunFlags = config.NewFlags()
 			var (
 				cfg     *config.Config
 				loadErr error
@@ -100,7 +100,7 @@ func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
 				cfg, loadErr = loadConfiguration()
 				return nil
 			}}
-			initK9sFlags()
+			initBosunFlags()
 			initK8sFlags()
 			rootCmd.SetArgs(append([]string{"--kubeconfig", kc}, u.args...))
 			require.NoError(t, rootCmd.Execute())

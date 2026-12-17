@@ -26,7 +26,7 @@ type Policy struct {
 }
 
 // NewPolicy returns a new viewer.
-func NewPolicy(_ *App, subject, name string) *Policy {
+func NewPolicy(subject, name string) *Policy {
 	p := Policy{
 		ResourceViewer: NewBrowser(client.PolGVR),
 		subjectKind:    subject,

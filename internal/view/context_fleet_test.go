@@ -78,24 +78,24 @@ func TestContextViewFleetColumns(t *testing.T) {
 	rows := contextRows(t, c)
 	require.Len(t, rows, 4)
 	// NAME, CLUSTER, AUTHINFO, NAMESPACE, FLEET, HEALTH
-	assert.Equal(t, []string{"member", "live"}, []string(rows["alpha"][4:]))
-	assert.Equal(t, []string{"member", "live"}, []string(rows["beta"][4:]))
-	assert.Equal(t, []string{"member", "live"}, []string(rows["gamma"][4:]))
-	assert.Equal(t, []string{"", ""}, []string(rows["delta"][4:]), "not a member")
+	assert.Equal(t, []string{"member", "live"}, []string(rows["alpha"][4:6]))
+	assert.Equal(t, []string{"member", "live"}, []string(rows["beta"][4:6]))
+	assert.Equal(t, []string{"member", "live"}, []string(rows["gamma"][4:6]))
+	assert.Equal(t, []string{"", ""}, []string(rows["delta"][4:6]), "not a member")
 
 	// The columns follow the health of the sessions.
 	e.clusters["beta"].SetReachable(false)
-	for range int(a.Config.K9s.MaxConnRetry) + 1 {
+	for range int(a.Config.Bosun.MaxConnRetry) + 1 {
 		a.checkFleet(t.Context())
 	}
 	rows = contextRows(t, c)
-	assert.Equal(t, []string{"member", "offline"}, []string(rows["beta"][4:]))
-	assert.Equal(t, []string{"member", "live"}, []string(rows["gamma"][4:]))
+	assert.Equal(t, []string{"member", "offline"}, []string(rows["beta"][4:6]))
+	assert.Equal(t, []string{"member", "live"}, []string(rows["gamma"][4:6]))
 
 	e.clusters["beta"].SetReachable(true)
 	a.checkFleet(t.Context())
 	eventually(t, "beta back", func() bool {
-		return contextRows(t, c)["beta"][5] == fleet.Ready.String()
+		return contextRows(t, c)["beta"][5] == fleet.Live.String()
 	})
 }
 
@@ -104,7 +104,7 @@ func TestContextViewFleetColumnsSingle(t *testing.T) {
 	c := newContextView(t, e)
 
 	for n, f := range contextRows(t, c) {
-		assert.Equal(t, []string{"", ""}, []string(f[4:]), n)
+		assert.Equal(t, []string{"", ""}, []string(f[4:6]), n)
 	}
 }
 
@@ -113,8 +113,8 @@ func TestContextViewColumnsOfMemberNotYetDialed(t *testing.T) {
 	c := newContextView(t, e)
 
 	rows := contextRows(t, c)
-	assert.Equal(t, []string{"member", "live"}, []string(rows["alpha"][4:]))
-	assert.Equal(t, []string{"member", "connecting"}, []string(rows["beta"][4:]))
+	assert.Equal(t, []string{"member", "live"}, []string(rows["alpha"][4:6]))
+	assert.Equal(t, []string{"member", "connecting"}, []string(rows["beta"][4:6]))
 }
 
 func TestContextViewRefusesToChangeMembers(t *testing.T) {

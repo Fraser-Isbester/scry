@@ -22,7 +22,7 @@ import (
 
 const (
 	helpTitle    = "Help"
-	helpTitleFmt = " [aqua::b]%s "
+	helpTitleFmt = " [%s::b]%s "
 )
 
 // HelpFunc processes menu hints.
@@ -75,6 +75,7 @@ func (*Help) InCmdMode() bool {
 func (h *Help) StylesChanged(s *config.Styles) {
 	h.styles = s
 	h.SetBackgroundColor(s.BgColor())
+	h.resetTitle()
 	h.updateStyle()
 }
 
@@ -275,6 +276,10 @@ func (*Help) showGeneral() model.MenuHints {
 			Description: "Toggle Header",
 		},
 		{
+			Mnemonic:    "Ctrl-v",
+			Description: "Contexts, Unreachable First",
+		},
+		{
 			Mnemonic:    "Ctrl-g",
 			Description: "Toggle Crumbs",
 		},
@@ -310,7 +315,11 @@ func (*Help) showGeneral() model.MenuHints {
 }
 
 func (h *Help) resetTitle() {
-	h.SetTitle(fmt.Sprintf(helpTitleFmt, helpTitle))
+	s := h.styles
+	if s == nil {
+		s = h.Styles()
+	}
+	h.SetTitle(fmt.Sprintf(helpTitleFmt, s.Bosun.Help.SectionColor.String(), helpTitle))
 }
 
 func (h *Help) addSpacer(c int) {
@@ -351,11 +360,11 @@ func (h *Help) addSection(c int, title string, hh model.MenuHints) {
 
 func (h *Help) updateStyle() {
 	var (
-		style   = tcell.StyleDefault.Background(h.styles.K9s.Help.BgColor.Color())
-		key     = style.Foreground(h.styles.K9s.Help.KeyColor.Color()).Bold(true)
-		numKey  = style.Foreground(h.app.Styles.K9s.Help.NumKeyColor.Color()).Bold(true)
-		info    = style.Foreground(h.app.Styles.K9s.Help.FgColor.Color())
-		heading = style.Foreground(h.app.Styles.K9s.Help.SectionColor.Color())
+		style   = tcell.StyleDefault.Background(h.styles.Bosun.Help.BgColor.Color())
+		key     = style.Foreground(h.styles.Bosun.Help.KeyColor.Color()).Bold(true)
+		numKey  = style.Foreground(h.app.Styles.Bosun.Help.NumKeyColor.Color()).Bold(true)
+		info    = style.Foreground(h.app.Styles.Bosun.Help.FgColor.Color())
+		heading = style.Foreground(h.app.Styles.Bosun.Help.SectionColor.Color())
 	)
 	for col := range h.GetColumnCount() {
 		for row := range h.GetRowCount() {
@@ -392,7 +401,7 @@ func extractRef(c *tview.TableCell) string {
 
 func (h *Help) titleCell(title string) *tview.TableCell {
 	c := tview.NewTableCell(title)
-	c.SetTextColor(h.Styles().K9s.Help.SectionColor.Color())
+	c.SetTextColor(h.Styles().Bosun.Help.SectionColor.Color())
 	c.SetAttributes(tcell.AttrBold)
 	c.SetExpansion(1)
 	c.SetAlign(tview.AlignLeft)

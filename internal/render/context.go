@@ -37,11 +37,38 @@ func (Context) ColorerFunc() model1.ColorerFunc {
 func (Context) Header(string) model1.Header {
 	return model1.Header{
 		model1.HeaderColumn{Name: colName, Attrs: model1.Attrs{Clusters: true}},
-		model1.HeaderColumn{Name: "CLUSTER"},
+		model1.HeaderColumn{Name: colCluster},
 		model1.HeaderColumn{Name: "AUTHINFO"},
 		model1.HeaderColumn{Name: colNamespace},
 		model1.HeaderColumn{Name: "FLEET"},
 		model1.HeaderColumn{Name: "HEALTH"},
+		// REACH is not shown: it is what the contexts are ordered by to put the
+		// ones that can't be reached first.
+		model1.HeaderColumn{Name: ReachCol, Attrs: model1.Attrs{Hide: true}},
+	}
+}
+
+// ReachCol is the hidden column that orders contexts by how well they can be
+// reached.
+const ReachCol = "REACH"
+
+// reachRank orders a health, as written in the HEALTH column, from the worst:
+// what can't be reached, what is on the way, what is live, and last what no
+// session tells of.
+func reachRank(health string) string {
+	switch health {
+	case "offline", "skipped":
+		return "0"
+	case "stale":
+		return "1"
+	case "syncing":
+		return "2"
+	case "connecting":
+		return "3"
+	case "live":
+		return "4"
+	default:
+		return "5"
 	}
 }
 
@@ -54,7 +81,7 @@ func (Context) Render(o any, _ string, r *model1.Row) error {
 
 	name := ctx.Name
 	if ctx.IsCurrentContext(ctx.Name) {
-		name += "(*)"
+		name += activeMarker
 	}
 
 	r.ID = ctx.Name
@@ -65,6 +92,7 @@ func (Context) Render(o any, _ string, r *model1.Row) error {
 		ctx.Context.Namespace,
 		ctx.Fleet,
 		ctx.Health,
+		reachRank(ctx.Health),
 	}
 
 	return nil

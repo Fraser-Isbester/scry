@@ -222,36 +222,6 @@ func TestTruncate(t *testing.T) {
 	}
 }
 
-func TestToSelector(t *testing.T) {
-	uu := map[string]struct {
-		m map[string]string
-		e []string
-	}{
-		"cool": {
-			map[string]string{"app": "fred", "env": "test"},
-			[]string{"app=fred,env=test", "env=test,app=fred"},
-		},
-		"empty": {
-			map[string]string{},
-			[]string{""},
-		},
-	}
-
-	for k := range uu {
-		uc := uu[k]
-		t.Run(k, func(t *testing.T) {
-			s := toSelector(uc.m)
-			var match bool
-			for _, e := range uc.e {
-				if e == s {
-					match = true
-				}
-			}
-			assert.True(t, match)
-		})
-	}
-}
-
 func TestBlank(t *testing.T) {
 	uu := map[string]struct {
 		a []string
@@ -333,47 +303,6 @@ func BenchmarkMapToStr(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		mapToStr(ll)
-	}
-}
-
-func TestRunesToNum(t *testing.T) {
-	uu := map[string]struct {
-		rr []rune
-		e  int64
-	}{
-		"0": {
-			rr: []rune(""),
-			e:  0,
-		},
-		"100": {
-			rr: []rune("100"),
-			e:  100,
-		},
-		"64": {
-			rr: []rune("64"),
-			e:  64,
-		},
-		"52640": {
-			rr: []rune("52640"),
-			e:  52640,
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.e, runesToNum(u.rr))
-		})
-	}
-}
-
-func BenchmarkRunesToNum(b *testing.B) {
-	rr := []rune("5465")
-
-	b.ReportAllocs()
-	b.ResetTimer()
-	for range b.N {
-		runesToNum(rr)
 	}
 }
 

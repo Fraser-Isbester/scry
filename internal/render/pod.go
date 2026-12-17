@@ -31,17 +31,13 @@ const (
 	// NodeUnreachablePodReason is reason and message set on a pod when its state
 	// cannot be confirmed as kubelet is unresponsive on the node it is (was) running.
 	NodeUnreachablePodReason = "NodeLost" // k8s.io/kubernetes/pkg/util/node.NodeUnreachablePodReason
-	vulIdx                   = 2
 )
 
 const (
 	PhaseTerminating            = "Terminating"
-	PhaseInitialized            = "Initialized"
 	PhaseRunning                = "Running"
 	PhaseNotReady               = "NoReady"
 	PhaseCompleted              = "Completed"
-	PhaseContainerCreating      = "ContainerCreating"
-	PhasePodInitializing        = "PodInitializing"
 	PhaseUnknown                = "Unknown"
 	PhaseCrashLoop              = "CrashLoopBackOff"
 	PhaseError                  = "Error"
@@ -209,7 +205,7 @@ func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
 		na(st.PodIP),
 		na(PodNodeName(spec)),
 		na(spec.ServiceAccountName),
-		asNominated(st.NominatedNodeName),
+		missing(st.NominatedNodeName),
 		asReadinessGate(spec, &st),
 		p.mapQOS(st.QOSClass),
 		mapToStr(pwm.Raw.GetLabels()),
@@ -278,13 +274,6 @@ func (*Pod) diagnose(phase string, cr, ct int, ready bool, rgr, rgt int) error {
 
 // ----------------------------------------------------------------------------
 // Helpers...
-
-func asNominated(n string) string {
-	if n == "" {
-		return MissingValue
-	}
-	return n
-}
 
 func asReadinessGate(spec *v1.PodSpec, st *v1.PodStatus) string {
 	if len(spec.ReadinessGates) == 0 {

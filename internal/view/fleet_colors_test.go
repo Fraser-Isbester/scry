@@ -21,7 +21,7 @@ func TestLogsFleetCarryClusterColors(t *testing.T) {
 	e.app.Config.SetFleetSelection(sel)
 	lx := deployExtender(t, e)
 
-	lv, err := lx.newFleetLog("default/api")
+	lv, err := lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 
 	ss := lv.model.Sources()
@@ -32,7 +32,7 @@ func TestLogsFleetCarryClusterColors(t *testing.T) {
 	// A cluster without a color, or with one that is no color, is painted as before.
 	sel.Colors = map[string]string{cB: "chartreusish"}
 	e.app.Config.SetFleetSelection(sel)
-	lv, err = lx.newFleetLog("default/api")
+	lv, err = lx.newFleetLogOf("default/api", false)
 	require.NoError(t, err)
 	for _, s := range lv.model.Sources() {
 		assert.Empty(t, s.Opts.ClusterColor)

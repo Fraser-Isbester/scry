@@ -302,7 +302,7 @@ func (s *MCPServer) CallTimeout() time.Duration {
 
 // AgentConfig returns a copy of the agent settings, or nil when none are set.
 // Use AgentError to learn whether they are usable.
-func (k *K9s) AgentConfig() *Agent {
+func (k *Bosun) AgentConfig() *Agent {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
@@ -327,14 +327,14 @@ func (k *K9s) AgentConfig() *Agent {
 }
 
 // AgentError returns why the agent settings are unusable, as found by the last Validate.
-func (k *K9s) AgentError() error {
+func (k *Bosun) AgentError() error {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
 	return k.agentErr
 }
 
-func (k *K9s) validateAgent() {
+func (k *Bosun) validateAgent() {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 

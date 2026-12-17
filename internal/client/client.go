@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -38,7 +39,7 @@ const (
 	cacheNSKey    = "validNamespaces"
 )
 
-var supportedMetricsAPIVersions = []string{"v1beta1"}
+const supportedMetricsAPIVersion = "v1beta1"
 
 // NamespaceNames tracks a collection of namespace names.
 type NamespaceNames map[string]struct{}
@@ -150,15 +151,6 @@ func (a *APIClient) ActiveContext() string {
 func (a *APIClient) HasActiveContext() bool {
 	ctx, _ := a.config.CurrentContextName()
 	return ctx != ""
-}
-
-// IsActiveNamespace returns true if namespaces matches.
-func (a *APIClient) IsActiveNamespace(ns string) bool {
-	if a.ActiveNamespace() == BlankNamespace {
-		return true
-	}
-
-	return a.ActiveNamespace() == ns
 }
 
 // ActiveNamespace returns the current namespace.
@@ -607,7 +599,6 @@ func (a *APIClient) invalidateCache() error {
 }
 
 func (a *APIClient) reset() {
-	a.config.reset()
 	a.clearCache()
 
 	a.setDClient(nil)
@@ -685,13 +676,7 @@ func (a *APIClient) supportsMetricsResources() error {
 }
 
 func checkMetricsVersion(grp *metav1.APIGroup) bool {
-	for _, v := range grp.Versions {
-		for _, supportedVersion := range supportedMetricsAPIVersions {
-			if v.Version == supportedVersion {
-				return true
-			}
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(grp.Versions, func(v metav1.GroupVersionForDiscovery) bool {
+		return v.Version == supportedMetricsAPIVersion
+	})
 }

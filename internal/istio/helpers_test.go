@@ -4,9 +4,11 @@
 package istio_test
 
 import (
+	"context"
 	"encoding/base64"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
@@ -61,4 +63,13 @@ func remoteSecret(ns, name string, data map[string][]byte) *unstructured.Unstruc
 	o.Object["data"] = enc
 
 	return o
+}
+
+func ctx5(t *testing.T) context.Context {
+	t.Helper()
+
+	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Cleanup(cancel)
+
+	return c
 }

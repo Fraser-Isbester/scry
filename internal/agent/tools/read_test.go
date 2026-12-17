@@ -32,7 +32,7 @@ func names(specs []agent.ToolSpec) []string {
 func TestSpecs(t *testing.T) {
 	reads := []string{
 		"list_clusters", "list_api_resources", "list_resources", "get_resource", "describe_resource",
-		"get_logs", "list_events", "fleet_drift", "drift_diff", "mesh_identity", "prom_query", "fleet_metrics",
+		"get_logs", "list_events", "fleet_drift", "drift_diff", "mesh_identity", "prom_query", "fleet_metrics", "check_permissions", "gpu_summary", "inference_metrics",
 	}
 	writes := []string{"apply_manifest", "delete_resource", "scale", "restart", "patch_resource", "label_resource", "annotate_resource"}
 
@@ -52,7 +52,7 @@ func TestSpecs(t *testing.T) {
 		assert.True(t, json.Valid(s.InputSchema), s.Name)
 		assert.NotEmpty(t, s.Description, s.Name)
 		assert.Equal(t, !strings.HasPrefix(s.Name, "list_") && !strings.HasPrefix(s.Name, "get_") && !strings.HasPrefix(s.Name, "describe_") &&
-			s.Name != "fleet_drift" && s.Name != "drift_diff" && s.Name != "mesh_identity" && s.Name != "prom_query" && s.Name != "fleet_metrics" && s.Name != "current_view", s.Mutating, s.Name)
+			s.Name != "fleet_drift" && s.Name != "drift_diff" && s.Name != "mesh_identity" && s.Name != "prom_query" && s.Name != "fleet_metrics" && s.Name != "check_permissions" && s.Name != "gpu_summary" && s.Name != "inference_metrics" && s.Name != "current_view", s.Mutating, s.Name)
 	}
 }
 
@@ -86,17 +86,11 @@ func TestStrictClusterResolution(t *testing.T) {
 		cluster any
 		want    []string
 	}{
-		{"blank", "", []string{"cluster is required", "east", "west"}},
-		{"missing", nil, []string{"cluster is required"}},
 		{"unknown", "mars", []string{`"mars"`, "not in this session", "east"}},
 		{"alias", "prod-e", []string{`"prod-e"`, "alias of", `"east"`}},
 		{"unhealthy", "dead", []string{`"dead"`, "unhealthy"}},
 	} {
-		args := map[string]any{"resource": "pods", "namespace": "default"}
-		if tc.cluster != nil {
-			args["cluster"] = tc.cluster
-		}
-		res := e.call("list_resources", args)
+		res := e.call("list_resources", map[string]any{"resource": "pods", "namespace": "default", "cluster": tc.cluster})
 		assert.True(t, res.IsError, tc.name)
 		for _, w := range tc.want {
 			assert.Contains(t, res.Text, w, tc.name)
@@ -314,13 +308,31 @@ func TestDrift(t *testing.T) {
 func TestCurrentView(t *testing.T) {
 	e := setup(t, func(o *tools.Options) {
 		o.View = agenttest.ViewFunc(func(context.Context) (agent.ViewSnapshot, error) {
-			return agent.ViewSnapshot{Command: "pods", GVR: "v1/pods", Namespace: "default", Selected: &agent.RowRef{Cluster: "west", Namespace: "default", Name: "web-west"}}, nil
+			return agent.ViewSnapshot{
+				Command:   "pods",
+				GVR:       "v1/pods",
+				Namespace: "default",
+				Selected:  &agent.RowRef{Cluster: "west", Namespace: "default", Name: "web-west"},
+				Marked: []agent.RowRef{
+					{Cluster: "west", Namespace: "default", Name: "web-west"},
+					{Cluster: "east", Namespace: "default", Name: "web-east"},
+				},
+				Excerpt: "line1: crash\ntoken: super-secret-token-value-1234567890",
+			}, nil
 		})
 	}, []string{"east", "west"})
 	res := e.call("current_view", nil)
 	require.False(t, res.IsError, res.Text)
 	assert.Contains(t, res.Text, `"selected": "west default/web-west"`)
 	assert.Contains(t, res.Text, `"command": "pods"`)
+	assert.Contains(t, res.Text, `"west default/web-west"`)
+	assert.Contains(t, res.Text, `"east default/web-east"`)
+	assert.Contains(t, res.Text, `"excerpt"`)
+	assert.Contains(t, res.Text, "line1: crash")
+	assert.NotContains(t, res.Text, "super-secret-token-value-1234567890")
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(res.Text), &got))
+	assert.Contains(t, got["excerpt"], "<redacted>")
 }
 
 func TestTruncation(t *testing.T) {
@@ -341,7 +353,7 @@ func TestDegradedClusterIsSaidSo(t *testing.T) {
 	require.True(t, ok)
 	e.cl["west"].SetReachable(false)
 	s.Check()
-	require.Equal(t, fleet.Degraded, s.Health())
+	require.Equal(t, fleet.Stale, s.Health())
 
 	res := e.call("get_resource", map[string]any{"cluster": "west", "resource": "deploy", "name": "api", "namespace": "default"})
 	assert.True(t, res.IsError)
@@ -359,13 +371,13 @@ func TestDriftWithAnUnhealthyCluster(t *testing.T) {
 	clusters := []string{"east", "west", "north"}
 
 	e.cl["west"].SetReachable(false)
-	require.Equal(t, fleet.Degraded, west.Check())
+	require.Equal(t, fleet.Stale, west.Check())
 	res := e.call("fleet_drift", map[string]any{"clusters": clusters})
 	require.False(t, res.IsError, res.Text)
 	assert.Contains(t, res.Text, "Not read: west")
 	assert.Contains(t, res.Text, `cluster "west" is degraded`)
 
-	require.Eventually(t, func() bool { return west.Check() == fleet.Failed }, 30*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return west.Check() == fleet.Offline }, 30*time.Second, 10*time.Millisecond)
 	for tool, a := range map[string]map[string]any{
 		"fleet_drift": {"clusters": clusters},
 		"drift_diff":  {"clusters": clusters, "kind": "Deployment", "namespace": "default", "name": "api"},

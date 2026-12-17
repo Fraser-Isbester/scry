@@ -28,6 +28,15 @@ const (
 	OutcomeRefused  = "refused"
 	OutcomeDenied   = "denied"
 	OutcomeCanceled = "canceled"
+	OutcomeSkipped  = "skipped" // not run, because of another change
+)
+
+// Who decided on a change.
+const (
+	ByUser       = "user"
+	ByTrust      = "trust" // the user trusts the context
+	ByGatekeeper = "gatekeeper"
+	ByDanger     = "danger" // the mode that approves everything
 )
 
 // maxAuditSize is the size past which the audit log is rotated.
@@ -36,16 +45,21 @@ const maxAuditSize = 10 << 20
 // Record is the audit entry of a tool call. It never holds results, nor the
 // arguments themselves: only their digest.
 type Record struct {
-	At          time.Time     `json:"at"`
-	Source      string        `json:"source"`
-	Session     string        `json:"session"`
-	Tool        string        `json:"tool"`
-	Cluster     string        `json:"cluster,omitempty"`
-	Verb        string        `json:"verb,omitempty"`
-	Object      string        `json:"object,omitempty"`
-	Mutating    bool          `json:"mutating"`
-	Decision    string        `json:"decision"`
-	Reason      string        `json:"reason,omitempty"`
+	At       time.Time `json:"at"`
+	Source   string    `json:"source"`
+	Session  string    `json:"session"`
+	Tool     string    `json:"tool"`
+	Cluster  string    `json:"cluster,omitempty"`
+	Verb     string    `json:"verb,omitempty"`
+	Object   string    `json:"object,omitempty"`
+	Mutating bool      `json:"mutating"`
+	Decision string    `json:"decision"`
+	Reason   string    `json:"reason,omitempty"`
+	// Mode is the approval mode the decision was made in, and DecidedBy who made it.
+	Mode      string `json:"mode,omitempty"`
+	DecidedBy string `json:"decidedBy,omitempty"`
+	// Gatekeeper is the model that was asked, whatever it said.
+	Gatekeeper  string        `json:"gatekeeper,omitempty"`
 	Outcome     string        `json:"outcome"`
 	Error       string        `json:"error,omitempty"`
 	Elapsed     time.Duration `json:"elapsedNs"`

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -23,7 +24,7 @@ import (
 )
 
 const (
-	fieldManager = "k9s-agent"
+	fieldManager = "bosun-agent"
 	restartedAt  = "kubectl.kubernetes.io/restartedAt"
 
 	patchMerge     = "merge"
@@ -37,22 +38,37 @@ var dryRunAll = []string{metav1.DryRunAll}
 type plan struct {
 	summary string
 	detail  string
+	// masked is the detail the gatekeeper is shown, if it is not the same.
+	masked string
+	// hidden are the new values that masked does not show.
+	hidden []HiddenValue
+	// targets are the objects changed, to tell two changes to one object.
+	targets []string
 	// noop, if set, says why there is nothing to change: no approval is asked.
 	noop string
-	// noTrust keeps the change from ever being auto-approved.
+	// noTrust keeps the trust in a context from covering the change.
 	noTrust bool
+	// askUser bypasses the gatekeeper in auto mode so the user is asked directly.
+	askUser bool
 	// timeout bounds run. DefaultTimeout if zero.
 	timeout time.Duration
-	// run makes the change.
+	// run makes the change. It keeps no object: only what is sent, and a digest
+	// of what was shown. It returns a failedRun for a command that failed.
 	run func(ctx context.Context) (string, error)
 }
+
+// failedRun is the output of a command that ran and failed. It is a result like
+// any other, but what depends on it must not go on.
+type failedRun struct{ text string }
+
+func (failedRun) Error() string { return "the command failed" }
 
 func writeTools() []*tool {
 	return []*tool{
 		{
 			name: toolApply,
 			desc: "Create or update objects of a cluster from a YAML or JSON manifest (one or several documents), by server-side apply, like kubectl apply. " +
-				"The change is checked with a dry run and shown to the user for confirmation before anything is changed.",
+				"The change is checked with a dry run, and approved, before anything is changed.",
 			required: []string{argCluster, "manifest"},
 			props: withCluster(props{
 				"manifest":       sStr("The manifest: YAML (documents separated by ---) or JSON."),
@@ -73,7 +89,7 @@ func writeTools() []*tool {
 		},
 		{
 			name:     toolDelete,
-			desc:     "Delete one object of a cluster, like kubectl delete. The user always confirms it, even where changes are auto-approved.",
+			desc:     "Delete one object of a cluster, like kubectl delete.",
 			required: []string{argCluster, argResource, argName},
 			props: withCluster(props{
 				argResource:          sStr(resourceHint),
@@ -126,7 +142,7 @@ func writeTools() []*tool {
 		{
 			name: toolPatch,
 			desc: "Patch one object of a cluster, like kubectl patch. The patch is a JSON document. " +
-				"The change is checked with a dry run and shown to the user for confirmation.",
+				"The change is checked with a dry run, and approved, before anything is changed.",
 			required: []string{argCluster, argResource, argName, argPatch},
 			props: withCluster(props{
 				argResource:  sStr(resourceHint),
@@ -137,7 +153,7 @@ func writeTools() []*tool {
 			}),
 			mutating:   true,
 			clusterArg: true,
-			describe:   func(a *args) (string, string) { return argPatch, objectOf(a) },
+			describe:   func(a *args) (string, string) { return verbPatch, objectOf(a) },
 			plan:       planPatch,
 		},
 		{
@@ -173,9 +189,8 @@ func writeTools() []*tool {
 			plan:       func(cc *callCtx) (*plan, error) { return planMeta(cc, "annotations") },
 		},
 		{
-			name: toolExec,
-			desc: "Run a command in a container of a pod and return its output, like kubectl exec. The command is an argument list run without a shell. " +
-				"The user always confirms it, even where changes are auto-approved.",
+			name:     toolExec,
+			desc:     "Run a command in a container of a pod and return its output, like kubectl exec. The command is an argument list run without a shell.",
 			required: []string{argCluster, argNamespace, argPod, argCommand},
 			props: withCluster(props{
 				argNamespace:     sStr("Namespace of the pod."),
@@ -189,6 +204,9 @@ func writeTools() []*tool {
 			clusterArg: true,
 			describe: func(a *args) (string, string) {
 				return "exec", fmt.Sprintf("%s/%s: %s", a.Namespace, a.Pod, shellLine(a.Command))
+			},
+			audited: func(a *args) string {
+				return fmt.Sprintf("%s/%s: %s", a.Namespace, a.Pod, shellLine(a.Command[:min(len(a.Command), 1)]))
 			},
 			plan: planExec,
 		},
@@ -216,54 +234,46 @@ func kindName(kind, ns, name string) string {
 	return fmt.Sprintf("%s %s/%s", strings.ToLower(kind), ns, name)
 }
 
-// target finds the resource a call names and its client.
-func (cc *callCtx) target(verbs ...string) (kubeResource, dynamic.ResourceInterface, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, verbs...)
-	if err != nil {
-		return k, nil, err
-	}
-	if nerr := needNamespace(k, cc.a.Namespace); nerr != nil {
-		return k, nil, nerr
-	}
-	ri, err := cc.resourceClient(k, cc.a.Namespace)
-
-	return k, ri, err
-}
-
-func (cc *callCtx) nsOf(k kubeResource) string {
-	if !k.meta.Namespaced {
-		return ""
-	}
-
-	return cc.a.Namespace
-}
-
 // patchPlan checks a patch with a dry run and prepares it.
 func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt types.PatchType, body []byte, summary string) (*plan, error) {
 	name := cc.a.Name
-	live, err := ri.Get(cc.ctx, name, metav1.GetOptions{})
+	e, err := effectOf(func() (*unstructured.Unstructured, error) {
+		return ri.Get(cc.ctx, name, metav1.GetOptions{})
+	}, func() (*unstructured.Unstructured, error) {
+		after, err := ri.Patch(cc.ctx, name, pt, body, metav1.PatchOptions{FieldManager: fieldManager, DryRun: dryRunAll})
+		if err != nil {
+			return nil, fmt.Errorf("dry run: %w", err)
+		}
+
+		return after, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	after, err := ri.Patch(cc.ctx, name, pt, body, metav1.PatchOptions{FieldManager: fieldManager, DryRun: dryRunAll})
-	if err != nil {
-		return nil, fmt.Errorf("dry run: %w", err)
-	}
 	obj := kindName(k.meta.Kind, cc.nsOf(k), name)
-	diff := cc.r.diffObjects(live, after)
+	if _, err = heldTo(pt, body, e.live.GetResourceVersion()); err != nil {
+		return nil, err
+	}
+	shown, err := seenOf(e.live, e.status)
+	if err != nil {
+		return nil, err
+	}
 	p := &plan{
 		summary: summary,
-		detail:  diff,
+		detail:  e.show(cc.r.o.RevealSecrets),
+		masked:  e.show(false),
+		hidden:  e.newHidden(obj, cc.r.said()),
+		targets: []string{k.key(cc.nsOf(k), name)},
 		noTrust: k.alwaysAsks(),
 		run: func(ctx context.Context) (string, error) {
-			if _, err := ri.Patch(ctx, name, pt, body, metav1.PatchOptions{FieldManager: fieldManager}); err != nil {
+			if err := patchShown(ctx, ri, name, obj, shown, pt, body, &metav1.PatchOptions{FieldManager: fieldManager}); err != nil {
 				return "", err
 			}
 
 			return "changed " + obj, nil
 		},
 	}
-	if diff == "" {
+	if e.none() {
 		p.noop = obj + " already is as asked: nothing to change"
 	}
 
@@ -271,7 +281,7 @@ func (cc *callCtx) patchPlan(k kubeResource, ri dynamic.ResourceInterface, pt ty
 }
 
 func planPatch(cc *callCtx) (*plan, error) {
-	k, ri, err := cc.target("get", argPatch)
+	k, ri, err := cc.target("get", verbPatch)
 	if err != nil {
 		return nil, err
 	}
@@ -291,12 +301,12 @@ func planPatch(cc *callCtx) (*plan, error) {
 
 // planMeta changes the labels or the annotations of an object.
 func planMeta(cc *callCtx, field string) (*plan, error) {
-	k, ri, err := cc.target("get", argPatch)
+	k, ri, err := cc.target("get", verbPatch)
 	if err != nil {
 		return nil, err
 	}
 	if len(cc.a.Set) == 0 && len(cc.a.Remove) == 0 {
-		return nil, fmt.Errorf("nothing to do: pass set or remove")
+		return nil, errors.New("nothing to do: pass set or remove")
 	}
 	entries := make(map[string]any, len(cc.a.Set)+len(cc.a.Remove))
 	for key, v := range cc.a.Set {
@@ -312,10 +322,8 @@ func planMeta(cc *callCtx, field string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	var parts []string
-	for _, key := range sortedKeys(cc.a.Set) {
-		parts = append(parts, key+"="+cc.a.Set[key])
-	}
+	// The names only: a summary is not redacted, and the detail has the values.
+	parts := slices.Sorted(maps.Keys(cc.a.Set))
 	for _, key := range cc.a.Remove {
 		parts = append(parts, key+"-")
 	}
@@ -324,18 +332,8 @@ func planMeta(cc *callCtx, field string) (*plan, error) {
 	return cc.patchPlan(k, ri, types.MergePatchType, body, fmt.Sprintf("%s %s: %s", verb, kindName(k.meta.Kind, cc.nsOf(k), cc.a.Name), strings.Join(parts, " ")))
 }
 
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-
-	return keys
-}
-
 func planRestart(cc *callCtx) (*plan, error) {
-	k, ri, err := cc.target("get", argPatch)
+	k, ri, err := cc.target("get", verbPatch)
 	if err != nil {
 		return nil, err
 	}
@@ -378,8 +376,22 @@ func planScale(cc *callCtx) (*plan, error) {
 	p := &plan{
 		summary: fmt.Sprintf("%s: replicas %d → %d", obj, have, want),
 		detail:  fmt.Sprintf("%s\nspec.replicas: %d → %d", obj, have, want),
+		targets: []string{k.key(cc.nsOf(k), name)},
 		run: func(ctx context.Context) (string, error) {
+			// As in recheck, the version seen by the dry run would not do.
+			now, err := ri.Get(ctx, name, metav1.GetOptions{}, "scale")
+			if err != nil {
+				return "", err
+			}
+			if n, _, _ := unstructured.NestedInt64(now.Object, "spec", "replicas"); n != have || now.GetUID() != sc.GetUID() {
+				return "", errChanged(obj)
+			}
+			sc.SetResourceVersion(now.GetResourceVersion())
 			if _, err := ri.Update(ctx, sc, metav1.UpdateOptions{FieldManager: fieldManager}, "scale"); err != nil {
+				if apierrors.IsConflict(err) {
+					return "", errChanged(obj)
+				}
+
 				return "", err
 			}
 
@@ -403,18 +415,16 @@ func planDelete(cc *callCtx) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	opts := metav1.DeleteOptions{GracePeriodSeconds: cc.a.GracePeriodSeconds}
+	uid := live.GetUID()
+	opts := metav1.DeleteOptions{GracePeriodSeconds: cc.a.GracePeriodSeconds, Preconditions: &metav1.Preconditions{UID: &uid}}
+	policy := metav1.DeletePropagationBackground
 	switch cc.a.Propagation {
 	case "foreground":
-		pp := metav1.DeletePropagationForeground
-		opts.PropagationPolicy = &pp
+		policy = metav1.DeletePropagationForeground
 	case "orphan":
-		pp := metav1.DeletePropagationOrphan
-		opts.PropagationPolicy = &pp
-	default:
-		pp := metav1.DeletePropagationBackground
-		opts.PropagationPolicy = &pp
+		policy = metav1.DeletePropagationOrphan
 	}
+	opts.PropagationPolicy = &policy
 	dry := opts
 	dry.DryRun = dryRunAll
 	if err := ri.Delete(cc.ctx, name, dry); err != nil {
@@ -437,9 +447,14 @@ func planDelete(cc *callCtx) (*plan, error) {
 	return &plan{
 		summary: "delete " + obj,
 		detail:  strings.TrimRight(detail.String(), "\n"),
+		targets: []string{k.key(cc.nsOf(k), name)},
 		noTrust: true,
 		run: func(ctx context.Context) (string, error) {
 			if err := ri.Delete(ctx, name, opts); err != nil {
+				if apierrors.IsConflict(err) {
+					return "", errChanged(obj)
+				}
+
 				return "", err
 			}
 
@@ -450,11 +465,16 @@ func planDelete(cc *callCtx) (*plan, error) {
 
 // applyItem is one object of a manifest.
 type applyItem struct {
-	obj  *unstructured.Unstructured
 	ri   dynamic.ResourceInterface
-	name string
-	body []byte
+	id   string // the name of the object
+	name string // with its kind and namespace
+	body []byte // what is sent
+	key  string
 	asks bool // see kubeResource.alwaysAsks
+	// status tells that the manifest has one.
+	status bool
+	// shown is the object as it was planned on.
+	shown seen
 }
 
 func planApply(cc *callCtx) (*plan, error) {
@@ -465,33 +485,35 @@ func planApply(cc *callCtx) (*plan, error) {
 	force := cc.a.ForceConflicts
 	var (
 		detail  strings.Builder
+		masked  strings.Builder
 		changed int
 		asks    bool
+		hidden  []HiddenValue
+		said    = cc.r.said()
 		names   = make([]string, 0, len(items))
+		targets = make([]string, 0, len(items))
 	)
-	for _, it := range items {
-		names = append(names, it.name)
+	for i := range items {
+		it := &items[i]
+		names, targets = append(names, it.name), append(targets, it.key)
 		asks = asks || it.asks
-		live, err := it.ri.Get(cc.ctx, it.obj.GetName(), metav1.GetOptions{})
-		if err != nil && !apierrors.IsNotFound(err) {
-			return nil, fmt.Errorf("reading %s: %w", it.name, err)
-		}
+		e, err := it.effect(cc.ctx, force)
 		if err != nil {
-			live = nil
+			return nil, err
 		}
-		after, err := it.ri.Patch(cc.ctx, it.obj.GetName(), types.ApplyPatchType, it.body, metav1.PatchOptions{FieldManager: fieldManager, Force: &force, DryRun: dryRunAll})
-		if err != nil {
-			return nil, fmt.Errorf("dry run of %s: %w", it.name, err)
-		}
-		diff := cc.r.diffObjects(live, after)
-		if diff != "" {
-			changed++
+		if it.shown, err = seenOf(e.live, e.status); err != nil {
+			return nil, fmt.Errorf("%s: %w", it.name, err)
 		}
 		fmt.Fprintf(&detail, "== %s ==\n", it.name)
-		if diff == "" {
+		fmt.Fprintf(&masked, "== %s ==\n", it.name)
+		if e.none() {
 			detail.WriteString("no change\n")
+			masked.WriteString("no change\n")
 		} else {
-			detail.WriteString(diff + "\n")
+			changed++
+			detail.WriteString(e.show(cc.r.o.RevealSecrets) + "\n")
+			masked.WriteString(e.show(false) + "\n")
+			hidden = append(hidden, e.newHidden(it.name, said)...)
 		}
 	}
 
@@ -499,11 +521,31 @@ func planApply(cc *callCtx) (*plan, error) {
 		// The summary is never cut, so it names every object the apply touches.
 		summary: fmt.Sprintf("apply %s: %s", plural(len(items), "object"), strings.Join(names, ", ")),
 		detail:  strings.TrimRight(detail.String(), "\n"),
+		masked:  strings.TrimRight(masked.String(), "\n"),
+		hidden:  hidden,
+		targets: targets,
 		noTrust: asks,
 		run: func(ctx context.Context) (string, error) {
+			// All are looked at first, so as not to stop halfway for what can be seen now.
+			for i := range items {
+				it := &items[i]
+				if _, err := recheck(ctx, it.ri, it.id, it.name, it.shown); err != nil {
+					return "", err
+				}
+			}
 			var done []string
-			for i, it := range items {
-				if _, err := it.ri.Patch(ctx, it.obj.GetName(), types.ApplyPatchType, it.body, metav1.PatchOptions{FieldManager: fieldManager, Force: &force}); err != nil {
+			for i := range items {
+				it := &items[i]
+				if !it.shown.exists {
+					note, err := createShown(ctx, it.ri, it)
+					if err != nil {
+						return "", fmt.Errorf("applied %d of %d objects, then %s failed: %w", i, len(items), it.name, err)
+					}
+					done = append(done, "applied "+it.name+note)
+					continue
+				}
+				opts := &metav1.PatchOptions{FieldManager: fieldManager, Force: &force}
+				if err := patchShown(ctx, it.ri, it.id, it.name, it.shown, types.ApplyPatchType, it.body, opts); err != nil {
 					return "", fmt.Errorf("applied %d of %d objects, then %s failed: %w", i, len(items), it.name, err)
 				}
 				done = append(done, "applied "+it.name)
@@ -519,10 +561,38 @@ func planApply(cc *callCtx) (*plan, error) {
 	return p, nil
 }
 
+// effect is what applying the object would do.
+func (it *applyItem) effect(ctx context.Context, force bool) (effect, error) {
+	e, err := effectOf(func() (*unstructured.Unstructured, error) {
+		live, err := it.ri.Get(ctx, it.id, metav1.GetOptions{})
+		switch {
+		case apierrors.IsNotFound(err):
+			return nil, nil
+		case err != nil:
+			return nil, fmt.Errorf("reading %s: %w", it.name, err)
+		}
+
+		return live, nil
+	}, func() (*unstructured.Unstructured, error) {
+		after, err := it.ri.Patch(ctx, it.id, types.ApplyPatchType, it.body, metav1.PatchOptions{FieldManager: fieldManager, Force: &force, DryRun: dryRunAll})
+		if err != nil {
+			return nil, fmt.Errorf("dry run of %s: %w", it.name, err)
+		}
+
+		return after, nil
+	})
+	if e.live == nil {
+		e.status = it.status
+	}
+
+	return e, err
+}
+
 // manifestItems decodes the manifest of a call and resolves each of its objects.
 func (cc *callCtx) manifestItems() ([]applyItem, error) {
 	dec := yaml.NewYAMLOrJSONDecoder(strings.NewReader(cc.a.Manifest), 4096)
 	var items []applyItem
+	seen := map[string]bool{}
 	for {
 		var doc map[string]any
 		if err := dec.Decode(&doc); err != nil {
@@ -564,7 +634,14 @@ func (cc *callCtx) manifestItems() ([]applyItem, error) {
 		if err != nil {
 			return nil, err
 		}
-		items = append(items, applyItem{obj: o, ri: ri, name: kindName(o.GetKind(), ns, o.GetName()), body: body, asks: k.alwaysAsks()})
+		if seen[k.key(ns, o.GetName())] {
+			return nil, fmt.Errorf("%s is twice in the manifest: merge the two", kindName(o.GetKind(), ns, o.GetName()))
+		}
+		seen[k.key(ns, o.GetName())] = true
+		_, status := o.Object[keyStatus]
+		items = append(items, applyItem{
+			ri: ri, id: o.GetName(), name: kindName(o.GetKind(), ns, o.GetName()), body: body, key: k.key(ns, o.GetName()), asks: k.alwaysAsks(), status: status,
+		})
 	}
 	if len(items) == 0 {
 		return nil, errors.New("the manifest holds no object")
@@ -606,7 +683,7 @@ func planExec(cc *callCtx) (*plan, error) {
 
 	return &plan{
 		summary: fmt.Sprintf("exec in %s: %s", where, shellLine(argv)),
-		detail:  fmt.Sprintf("pod: %s\ncommand: %s\ntimeout: %ds\nrun without a shell", where, shellLine(argv), secs),
+		detail:  fmt.Sprintf("pod: %s\ncommand: %s\ntimeout: %ds\nrun without a shell", where, strings.ReplaceAll(shellLine(argv), "\n", "\n    "), secs),
 		noTrust: true,
 		timeout: timeout + 5*time.Second,
 		run: func(ctx context.Context) (string, error) {
@@ -623,7 +700,12 @@ func planExec(cc *callCtx) (*plan, error) {
 				return "", err
 			}
 
-			return fmt.Sprintf("exit code: %d\nstdout:\n%s\nstderr:\n%s", code, out.text(), errOut.text()), nil
+			text := fmt.Sprintf("exit code: %d\nstdout:\n%s\nstderr:\n%s", code, out.text(), errOut.text())
+			if code != 0 {
+				return "", failedRun{text}
+			}
+
+			return text, nil
 		},
 	}, nil
 }

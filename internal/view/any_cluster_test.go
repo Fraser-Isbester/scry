@@ -53,6 +53,7 @@ func TestSanitizeRefusals(t *testing.T) {
 	b := browserOf(t, pods)
 	loadRows(t, b, 2)
 	p := pods.(*Pod)
+	e.awaitWatches(t, e.b)
 	before := len(e.b.Requests())
 
 	selectPath(t, b, pathOf(cB, "default/web"))

@@ -2,10 +2,10 @@
 // Copyright Authors of K9s
 
 // Package agent models a conversation with a language model that reads and
-// changes the clusters of a k9s session through tools.
+// changes the clusters of a bosun session through tools.
 //
 // It holds the domain types and the interfaces that the panel, the loop, the
-// providers and the tools meet at. It has no behavior of its own.
+// providers and the tools meet at, and the few helpers they share.
 package agent
 
 import (
@@ -146,10 +146,8 @@ type Info struct {
 	Tools           int
 	Servers         []ServerInfo
 	AutoApproved    []string
-	// AutoMode approves the changes of every context without asking, but for
-	// those that always ask: see SetAutoMode.
-	AutoMode      bool
-	WritesEnabled bool
+	Mode            Mode
+	WritesEnabled   bool
 }
 
 // Conversation errors.
@@ -161,8 +159,12 @@ var (
 // Conversation is a chat with tool use. Methods are safe for concurrent use and
 // never block on the network.
 type Conversation interface {
-	// Submit starts a turn. It returns ErrBusy while a turn runs.
+	// Submit starts a turn with what the user typed: in auto mode, it is what
+	// tells which changes the user wants. It returns ErrBusy while a turn runs.
 	Submit(text string) error
+	// SubmitEvent starts a turn that the user did not ask for, such as one for a
+	// watch that fired. Its text is never taken for the user's word.
+	SubmitEvent(text string) error
 	// Cancel stops the running turn: the stream is closed, a pending approval
 	// is withdrawn, a running tool's context is canceled.
 	Cancel()
@@ -182,13 +184,23 @@ type Conversation interface {
 	// conversation. Only the host's user may call it: no tool can. Deletes and
 	// exec always ask. It fails for unknown or read-only contexts.
 	SetAutoApprove(contextName string, on bool) error
-	// SetAutoMode runs changes without asking, on every context that is not
-	// read-only. Deletes, exec, and changes to RBAC, Secrets or cluster-scoped
-	// objects still ask. Only the host's user may call it. It fails when writes
-	// are disabled. Reset leaves it as it is.
-	SetAutoMode(on bool) error
+	// SetMode says who approves changes from now on. Only the host's user may
+	// call it: no tool can. Any mode but safety fails when writes are disabled.
+	// Reset leaves it as it is.
+	SetMode(m Mode) error
+	// SetModel switches the model used for future turns without resetting the
+	// conversation. If a turn is running, it finishes on the current model and
+	// the switch takes effect on the next turn. Only the host's user may call
+	// it: no tool can.
+	SetModel(opts ModelOptions) error
 	// Close ends the conversation and releases its resources.
 	Close() error
+}
+
+// ModelOptions configures a model switch on an existing conversation.
+type ModelOptions struct {
+	Config     *config.Agent
+	LightModel func(ctx context.Context) (string, error)
 }
 
 // ---------------------------------------------------------------- host side
@@ -208,8 +220,11 @@ type Approval struct {
 	Tool     string
 	Action   Action
 	Summary  string // "replicas 2 → 3"
-	Detail   string // diff of live vs dry-run, argv, manifest list; redacted and capped
-	CanTrust bool   // false for delete and exec
+	Detail   string // diff of live vs dry-run, argv, the list of a set; redacted, never cut
+	CanTrust bool   // false for delete and exec, and for a set over several contexts
+	// Reason is why the gatekeeper did not approve in auto mode. A model wrote
+	// it, after reading what the changes hold.
+	Reason string
 }
 
 // Approver asks the user to confirm a change.
@@ -254,11 +269,26 @@ type ViewSnapshot struct {
 	Labels    string
 	Selected  *RowRef
 	Marked    []RowRef
+	Excerpt   string // redacted visible excerpt (e.g. logs, YAML, describe)
 }
 
 // ViewSource reports the current view.
 type ViewSource interface {
 	Snapshot(ctx context.Context) (ViewSnapshot, error)
+}
+
+// NavTarget describes a bosun view the agent wants to open for the user.
+type NavTarget struct {
+	View      string
+	Cluster   string
+	Namespace string
+	Resource  string
+	Filter    string
+}
+
+// Navigator drives the bosun UI to a requested view.
+type Navigator interface {
+	Navigate(ctx context.Context, target *NavTarget) error
 }
 
 // Fleet is what tools read clusters from. *fleet.Fleet satisfies it.
@@ -271,16 +301,19 @@ type Fleet interface {
 
 // Deps is what a host gives a conversation.
 type Deps struct {
-	Config    *config.Agent
-	Fleet     Fleet
-	ReadOnly  func(contextName string) bool
-	Aliases   func() map[string]string // context -> alias
-	RootNS    string                   // Istio root namespace, "" for the default
-	View      ViewSource               // nil: no current_view tool
-	Approver  Approver
-	AuditPath string
-	Source    string // "panel" or "mcp"
-	Version   string
+	Config     *config.Agent
+	Fleet      Fleet
+	ReadOnly   func(contextName string) bool
+	Aliases    func() map[string]string // context -> alias
+	RootNS     string                   // Istio root namespace, "" for the default
+	View       ViewSource               // nil: no current_view tool
+	Navigator  Navigator                // nil: no navigate_view tool
+	Approver   Approver
+	Source     string // "panel" or "mcp"
+	ExtraTools []Named
+	// LightModel names a small model that the credentials of Config can call,
+	// blank if there is none. It may call the network. Nil: none is known.
+	LightModel func(ctx context.Context) (string, error)
 }
 
 // Opener builds a conversation. The view gets one injected by cmd.
@@ -331,9 +364,10 @@ type Block struct {
 	Text   string
 	Call   ToolCall
 	Result ToolResult
-	// Raw is the block of an opaque kind, as the provider sent it.
+	// Raw is the block of an opaque kind, as the provider sent it. On a tool use,
+	// it is what the provider attached to the call and wants back with it.
 	Raw json.RawMessage
-	// Provider names who wrote an opaque block; no other provider is sent it.
+	// Provider names who wrote Raw; no other provider is sent it.
 	Provider string
 }
 

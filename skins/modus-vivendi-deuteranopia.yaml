@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Vivendi Deuteranopia skin for k9s
+# Modus Vivendi Deuteranopia skin for bosun
 #
 # Dark theme tuned for red-green color deficiency (blue/yellow axis).
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#ffa00f"
 killColor: &kill "#b6a0ff"
 
 # Skin...
-k9s:
+bosun:
   body:
     fgColor: *foreground
     bgColor: *background

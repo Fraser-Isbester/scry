@@ -32,10 +32,6 @@ type LevelMessage struct {
 	Text  string
 }
 
-func newClearMessage() LevelMessage {
-	return LevelMessage{}
-}
-
 // IsClear returns true if message is empty.
 func (l LevelMessage) IsClear() bool {
 	return l.Text == ""
@@ -46,15 +42,6 @@ type FlashLevel int
 
 // FlashChan represents a flash event channel.
 type FlashChan chan LevelMessage
-
-// FlashListener represents a text model listener.
-type FlashListener interface {
-	// FlashChanged notifies the model changed.
-	FlashChanged(FlashLevel, string)
-
-	// FlashCleared notifies when the filter changed.
-	FlashCleared()
-}
 
 // Flash represents a flash message model.
 type Flash struct {
@@ -185,5 +172,5 @@ func (f *Flash) refresh(ctx context.Context) {
 }
 
 func (f *Flash) fireCleared() {
-	f.msgChan <- newClearMessage()
+	f.msgChan <- LevelMessage{}
 }

@@ -141,10 +141,10 @@ func TestIstioRootNamespaceFromConfig(t *testing.T) {
 	_, err := a.selectionFor("istio")
 	require.Error(t, err)
 
-	a.Config.K9s.Istio = nil
-	a.Config.K9s.Merge(nil)
+	a.Config.Bosun.Istio = nil
+	a.Config.Bosun.Merge(nil)
 	require.Equal(t, "istio-system", a.istioRootNS())
-	a.Config.K9s.Istio = &config.Istio{RootNamespace: "mesh-root"}
+	a.Config.Bosun.Istio = &config.Istio{RootNamespace: "mesh-root"}
 	sel, err := a.selectionFor("istio")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"alpha", "beta"}, sel.Contexts)

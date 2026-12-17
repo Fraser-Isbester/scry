@@ -25,31 +25,50 @@ type base struct {
 	key  *keySource
 	host string
 	url  string
+	// retries is how often a throttled or failed request is sent again.
+	retries int
 }
 
 // New returns the provider the configuration asks for. A nil client gets one
 // that honors the proxy environment.
 func New(cfg *config.Agent, hc *http.Client) (agent.Provider, error) {
+	b, err := newBase(cfg, hc)
+	if err != nil {
+		return nil, err
+	}
+
+	return b.provider()
+}
+
+func newBase(cfg *config.Agent, hc *http.Client) (*base, error) {
 	if cfg == nil {
 		return nil, errors.New("no agent configuration")
 	}
 	if hc == nil {
 		hc = &http.Client{Transport: http.DefaultTransport}
 	}
+	safe := *hc
+	safe.CheckRedirect = agent.SameOrigin
 	u, err := url.Parse(cfg.BaseURL)
 	if err != nil || u.Host == "" {
 		return nil, errors.New("agent: baseURL is not a valid URL")
 	}
-	b := base{cfg: cfg, hc: hc, key: &keySource{cfg: cfg}, host: u.Host, url: strings.TrimRight(cfg.BaseURL, "/")}
 
-	switch cfg.Provider {
+	return &base{
+		cfg: cfg, hc: &safe, key: &keySource{cfg: cfg}, host: u.Host,
+		url: strings.TrimRight(cfg.BaseURL, "/"), retries: maxRetries,
+	}, nil
+}
+
+func (b *base) provider() (agent.Provider, error) {
+	switch b.cfg.Provider {
 	case config.AgentProviderAnthropic:
-		return &anthropic{base: b}, nil
+		return &anthropic{base: *b}, nil
 	case config.AgentProviderOpenAI:
-		return &openai{base: b}, nil
+		return &openai{base: *b}, nil
 	}
 
-	return nil, fmt.Errorf("agent: unknown provider %q", cfg.Provider)
+	return nil, fmt.Errorf("agent: unknown provider %q", b.cfg.Provider)
 }
 
 // credential is the value of the auth header for a key.
@@ -80,7 +99,12 @@ func (b *base) open(ctx context.Context, path string, payload []byte, auth func(
 	sctx, cancel := context.WithCancel(ctx)
 	w := newWatch(b.cfg.Timeout(), cancel)
 	target := b.endpoint(path)
-	resp, err := b.post(sctx, target, payload, w, auth) //nolint:bodyclose // the stream closes the body.
+	var sent string // the key of this request
+	sign := func(h http.Header, key string) {
+		sent = key
+		auth(h, key)
+	}
+	resp, err := b.post(sctx, target, payload, w, sign) //nolint:bodyclose // the stream closes the body.
 	if err != nil {
 		w.stop()
 		cancel()
@@ -91,7 +115,7 @@ func (b *base) open(ctx context.Context, path string, payload []byte, auth func(
 		return nil, err
 	}
 
-	return &stream{src: mk(newSSEReader(resp.Body)), body: resp.Body, cancel: cancel, w: w, ctx: ctx}, nil
+	return &stream{src: mk(newSSEReader(resp.Body)), body: resp.Body, cancel: cancel, w: w, ctx: ctx, sent: sent}, nil
 }
 
 // streamer turns server-sent events into stream events.
@@ -107,6 +131,7 @@ type stream struct {
 	cancel context.CancelFunc
 	w      *watch
 	ctx    context.Context
+	sent   string // the key, to keep out of errors
 
 	q    []agent.StreamEvent
 	done bool
@@ -122,6 +147,10 @@ func (s *stream) Recv() (agent.StreamEvent, error) {
 		if err != nil {
 			if s.ctx.Err() != nil {
 				return agent.StreamEvent{}, s.ctx.Err()
+			}
+			var pe *agent.ProviderError
+			if errors.As(err, &pe) {
+				pe.Type, pe.Message = scrub(pe.Type, s.sent), scrub(pe.Message, s.sent)
 			}
 			return agent.StreamEvent{}, err
 		}

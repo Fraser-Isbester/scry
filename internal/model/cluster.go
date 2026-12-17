@@ -90,6 +90,64 @@ func (c *Cluster) UserName() string {
 	return n
 }
 
+// ErrNodesPending says the nodes of the cluster are yet to be read whole. It is
+// not a cluster of no nodes.
+var ErrNodesPending = errors.New("nodes not read yet")
+
+// nodeReads is how often the nodes are read before they are left for later:
+// the first read of all is what makes their cache known.
+const nodeReads = 2
+
+// Nodes counts the nodes of the cluster, and those that are ready. It reads
+// the cache of the informer, as Metrics does, and starts that informer on a
+// cluster that has no source of usage and so had none. It does not wait for the
+// cache to fill. What it reads is kept for Metrics, so that asking for both
+// lists the nodes once.
+func (c *Cluster) Nodes(ctx context.Context) (NodeCount, error) {
+	if c.nodesPending() {
+		return NodeCount{}, ErrNodesPending
+	}
+	for range nodeReads {
+		// As in listWhole: only a cache that was synced before the read, and is
+		// the same one after, was read whole. A change of namespace makes it anew.
+		before, whole := readState(c.factory, client.NodeGVR, client.BlankNamespace)
+		nn, err := dao.FetchNodes(ctx, c.factory, "")
+		if err != nil {
+			return NodeCount{}, err
+		}
+		if nn == nil {
+			return NodeCount{}, errors.New("unable to fetch nodes list")
+		}
+		after, _ := readState(c.factory, client.NodeGVR, client.BlankNamespace)
+		if after != before || (after != nil && !whole) {
+			continue
+		}
+		if len(nn.Items) > 0 {
+			c.cache.Add(clusterNodesKey, nn, clusterCacheExpiry)
+		}
+
+		return countNodes(nn), nil
+	}
+
+	return NodeCount{}, ErrNodesPending
+}
+
+func countNodes(nn *v1.NodeList) NodeCount {
+	n := NodeCount{Total: len(nn.Items)}
+	for i := range nn.Items {
+		for _, cond := range nn.Items[i].Status.Conditions {
+			if cond.Type == v1.NodeReady {
+				if cond.Status == v1.ConditionTrue {
+					n.Ready++
+				}
+				break
+			}
+		}
+	}
+
+	return n
+}
+
 // Metrics gathers node level metrics and compute utilization percentages.
 func (c *Cluster) Metrics(ctx context.Context, mx *client.ClusterMetrics) error {
 	var (

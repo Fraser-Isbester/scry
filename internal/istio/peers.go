@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-// Package istio holds the logic behind k9s' Istio multi-cluster features:
+// Package istio holds the logic behind bosun's Istio multi-cluster features:
 // discovering the clusters of a mesh, resolving the mesh identity of a cluster
 // and feeding the mesh and drift views.
 //
@@ -10,6 +10,7 @@
 package istio
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -66,6 +67,8 @@ type PeerSet struct {
 	Skipped []string
 }
 
+func rootOr(ns string) string { return cmp.Or(ns, DefaultRootNS) }
+
 // Peers lists the remote clusters the given cluster knows about.
 func Peers(ctx context.Context, f dao.Factory, rootNS string) ([]Peer, error) {
 	ps, err := ListPeers(ctx, f, rootNS)
@@ -85,9 +88,7 @@ func ListPeers(ctx context.Context, f dao.Factory, rootNS string) (PeerSet, erro
 	if f == nil || f.Client() == nil {
 		return ps, errors.New("no cluster connection")
 	}
-	if rootNS == "" {
-		rootNS = DefaultRootNS
-	}
+	rootNS = rootOr(rootNS)
 	if ok, err := f.Client().CanI(rootNS, client.SecGVR, "", client.ListAccess); err != nil || !ok {
 		return ps, fmt.Errorf("listing secrets in namespace %q is not allowed: %w", rootNS, ErrDenied)
 	}

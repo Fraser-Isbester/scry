@@ -87,6 +87,7 @@ func TestPortForwardStartsOnRowCluster(t *testing.T) {
 func TestPortForwardRefusedOnUnreachableCluster(t *testing.T) {
 	e := newRouteEnv(t)
 	b := e.browser(t, client.PodGVR)
+	e.awaitWatches(t, e.b)
 	e.failCluster(t, e.b)
 	before := len(e.b.Requests())
 
@@ -182,7 +183,7 @@ func TestContainerPortForwardIndicatorIsPerCluster(t *testing.T) {
 
 	flagged := func(cluster string) string {
 		v := NewContainer(client.CoGVR)
-		v.SetContextFn(pinned(cluster, podCtx(e.app, "default/web", "")))
+		v.SetContextFn(pinned(cluster, podCtx("default/web", "")))
 		require.NoError(t, v.Init(e.ctx()))
 		b := browserOf(t, v)
 		loadRows(t, b, 1)

@@ -14,6 +14,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/dao"
 	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/watch"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -92,7 +93,7 @@ func (a *App) resolve(path string) (*fleet.Session, string, error) {
 	}
 	// Single cluster mode keeps going on a cluster that fails its checks: it
 	// is the only one there is. With several, don't act on one that is down.
-	if a.multiCluster() && s.Health() == fleet.Failed {
+	if a.multiCluster() && s.Health() == fleet.Offline {
 		return s, plain, fmt.Errorf("cluster %q is unreachable%s", s.Name(), reasonOf(s))
 	}
 
@@ -116,7 +117,7 @@ func (a *App) ref(path string) (rowRef, error) {
 		if cluster == "" && errors.Is(err, errNoSession) && a.factory != nil {
 			return rowRef{
 				Path:    plain,
-				Context: a.Config.K9s.ActiveContextName(),
+				Context: a.Config.Bosun.ActiveContextName(),
 				Factory: a.factory,
 				Conn:    a.Conn(),
 			}, nil
@@ -272,12 +273,9 @@ func (a *App) mutate(action, path string) (rowRef, error) {
 
 // dangerousErr refuses a plugin that is flagged dangerous on a read-only row.
 func (a *App) dangerousErr(action, path string) error {
-	r, err := a.ref(path)
-	if err != nil {
-		return err
-	}
+	_, err := a.mutate(action, path)
 
-	return a.readOnlyErr(action, r.Context)
+	return err
 }
 
 // pathGroup is the paths of a selection that live on the same cluster.
@@ -433,6 +431,17 @@ func (a *App) rowConfig(path string) (*client.Config, error) {
 // must not be written to, is not touched and is reported once. The paths f
 // handled are returned, along with what went wrong, cluster by cluster.
 func (a *App) perRow(action string, paths []string, f func(r rowRef, path string) error) (done []string, errs []error) {
+	// The wordmark tells how the change went, once, for the whole batch. A row
+	// that was refused did not try, and says nothing.
+	var tried, failed bool
+	defer func() {
+		switch {
+		case failed:
+			a.slimHeader().Pulse(ui.PulseError)
+		case tried:
+			a.slimHeader().Pulse(ui.PulseGood)
+		}
+	}()
 	for _, g := range a.groupByCluster(paths) {
 		err := g.err
 		if err == nil {
@@ -449,7 +458,9 @@ func (a *App) perRow(action string, paths []string, f func(r rowRef, path string
 		for _, p := range g.paths {
 			r := g.ref
 			r.Path = client.PlainPath(p)
+			tried = true
 			if err := f(r, p); err != nil {
+				failed = true
 				errs = append(errs, fmt.Errorf("%s: %w", a.displayPath(p), err))
 				continue
 			}
@@ -553,5 +564,5 @@ func (a *App) currentTag() string {
 // singleClusterGVRs are the views that show the current context's cluster only.
 var singleClusterGVRs = []*client.GVR{
 	client.HmhGVR, client.WkGVR,
-	client.PolGVR, client.DirGVR,
+	client.PolGVR,
 }

@@ -531,7 +531,7 @@ func TestParallelReadCallsAndSequentialMutatingCalls(t *testing.T) {
 type fakeAuto struct {
 	mx   sync.Mutex
 	on   map[string]bool
-	mode bool
+	mode agent.Mode
 	err  error
 }
 
@@ -554,20 +554,22 @@ func (f *fakeAuto) SetAutoApprove(name string, on bool) error {
 	return nil
 }
 
-func (f *fakeAuto) SetAutoMode(on bool) error {
+func (f *fakeAuto) SetMode(m agent.Mode) error {
 	f.mx.Lock()
 	defer f.mx.Unlock()
-	f.mode = on
+	f.mode = m
 
 	return nil
 }
 
-func (f *fakeAuto) AutoMode() bool {
+func (f *fakeAuto) Mode() agent.Mode {
 	f.mx.Lock()
 	defer f.mx.Unlock()
 
 	return f.mode
 }
+
+func (*fakeAuto) Settle([]agent.Staged) []agent.ToolResult { return nil }
 
 func (f *fakeAuto) AutoApproved() []string {
 	f.mx.Lock()
@@ -619,7 +621,10 @@ func TestCloseRunsHook(t *testing.T) {
 func TestSystemPrompt(t *testing.T) {
 	def := loop.SystemPrompt("")
 	assert.Contains(t, def, "bosun")
-	assert.Contains(t, def, `"cluster" argument`)
+	assert.Contains(t, def, "The fleet is the scope, not one cluster", "the rule the tools are built on")
+	assert.Contains(t, def, "Do not ask which cluster")
+	assert.Contains(t, def, "different namespaces, or as different kinds, is different objects")
+	assert.NotContains(t, def, "never assume a default cluster")
 
 	custom := loop.SystemPrompt("  You are a terse SRE.  ")
 	assert.True(t, strings.HasPrefix(custom, "You are a terse SRE.\n\nRules:"))

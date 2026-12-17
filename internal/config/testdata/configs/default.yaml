@@ -1,7 +1,7 @@
-k9s:
+bosun:
   liveViewAutoRefresh: false
   gpuVendors: {}
-  screenDumpDir: /tmp/k9s-test/screen-dumps
+  screenDumpDir: /tmp/bosun-test/screen-dumps
   refreshRate: 2
   apiServerTimeout: 2m0s
   maxConnRetry: 5
@@ -10,10 +10,12 @@ k9s:
   portForwardAddress: localhost
   ui:
     enableMouse: false
-    headless: false
+    headless: true
     logoless: false
     crumbsless: false
-    splashless: false
+    splashless: true
+    oneLine: false
+    animations: true
     reactive: false
     noIcons: false
     invert: false

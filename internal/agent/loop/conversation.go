@@ -9,28 +9,36 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/url"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/provider"
+	"github.com/fraser-isbester/bosun/internal/config"
 )
 
 var _ agent.Conversation = (*Conversation)(nil)
 
-// AutoApprover is a tool set that lets the user trust a context.
+// AutoApprover decides on changes, as the user told it to.
 type AutoApprover interface {
 	SetAutoApprove(contextName string, on bool) error
 	AutoApproved() []string
-	SetAutoMode(on bool) error
-	AutoMode() bool
+	SetMode(m agent.Mode) error
+	Mode() agent.Mode
+	// Settle decides on the staged calls of a step together, runs those that
+	// are approved and returns a result for each.
+	Settle(calls []agent.Staged) []agent.ToolResult
 }
 
 // Options configures a conversation.
 type Options struct {
 	Provider agent.Provider
-	Tools    agent.ToolSet
-	// Auto is who SetAutoApprove goes to. Nil refuses it.
+	// NewProvider constructs a provider for SetModel. Nil uses provider.New.
+	NewProvider func(*config.Agent) (agent.Provider, error)
+	Tools       agent.ToolSet
+	// Auto is who SetAutoApprove and SetMode go to. Nil refuses them.
 	Auto AutoApprover
 	// System is the system prompt, as sent.
 	System string
@@ -48,6 +56,10 @@ type Options struct {
 	Info agent.Info
 	// Servers reports the external tool servers, if any.
 	Servers func() []agent.ServerInfo
+	// OnAuto is called when auto mode is turned on. It must not block.
+	OnAuto func()
+	// OnSwitch is called when a model switch takes effect. It must not block.
+	OnSwitch func(*config.Agent, agent.Provider, func(context.Context) (string, error))
 	// OnClose runs once when the conversation is closed.
 	OnClose func() error
 }
@@ -61,6 +73,16 @@ const (
 	maxDetail = 8192
 )
 
+// modelSwitch is a validated provider switch waiting to take effect.
+type modelSwitch struct {
+	cfg           *config.Agent
+	prov          agent.Provider
+	endpoint      string
+	maxTokens     int
+	contextBudget int
+	light         func(context.Context) (string, error)
+}
+
 // Conversation is an agent.Conversation backed by a provider and a tool set.
 type Conversation struct {
 	o Options
@@ -71,6 +93,11 @@ type Conversation struct {
 	mx      sync.Mutex
 	entries []agent.Entry
 	history []agent.Message
+	// said is what the user typed, which the history does not tell apart from
+	// the results of tools and the prompts of watches. typed tells whether the
+	// user started the last turn.
+	said    []string
+	typed   bool
 	nextID  int
 	subs    map[int]func(agent.Event)
 	nextSub int
@@ -79,6 +106,7 @@ type Conversation struct {
 	gen     int
 	cancel  context.CancelFunc
 	done    chan struct{}
+	pending *modelSwitch
 }
 
 // New returns an idle conversation.
@@ -101,7 +129,21 @@ func New(o *Options) *Conversation {
 }
 
 // Submit implements agent.Conversation.
-func (c *Conversation) Submit(text string) error {
+func (c *Conversation) Submit(text string) error { return c.submit(text, true) }
+
+// SubmitEvent implements agent.Conversation.
+func (c *Conversation) SubmitEvent(text string) error { return c.submit(text, false) }
+
+// Said returns what the user typed since the last reset, oldest first, and
+// whether the last turn was started by the user.
+func (c *Conversation) Said() (messages []string, typed bool) {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	return slices.Clone(c.said), c.typed
+}
+
+func (c *Conversation) submit(text string, typed bool) error {
 	c.mx.Lock()
 	switch {
 	case c.closed:
@@ -114,6 +156,10 @@ func (c *Conversation) Submit(text string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
 	c.busy = true
+	c.typed = typed
+	if typed {
+		c.said = append(c.said, text)
+	}
 	gen := c.gen
 	done := make(chan struct{})
 	c.done = done
@@ -150,15 +196,26 @@ func (c *Conversation) Reset() {
 	}
 	c.gen++
 	c.busy = false
-	c.history = nil
+	c.history, c.said, c.typed = nil, nil, false
+	sw := c.pending
+	c.pending = nil
+	if sw != nil {
+		c.applyModelSwitchLocked(sw)
+	}
 	c.mx.Unlock()
 
+	if sw != nil {
+		c.afterModelSwitch(sw)
+	}
 	if c.o.Auto != nil {
 		for _, name := range c.o.Auto.AutoApproved() {
 			_ = c.o.Auto.SetAutoApprove(name, false)
 		}
 	}
 	c.emit(-1, &agent.Event{Kind: agent.EventReset})
+	if sw != nil {
+		c.NotifyInfo()
+	}
 }
 
 // Busy implements agent.Conversation.
@@ -201,7 +258,10 @@ func (c *Conversation) Subscribe(fn func(agent.Event)) func() {
 
 // Info implements agent.Conversation.
 func (c *Conversation) Info() agent.Info {
+	c.mx.Lock()
 	info := c.o.Info
+	c.mx.Unlock()
+
 	if c.o.Tools != nil {
 		info.Tools = len(c.o.Tools.Specs())
 	}
@@ -210,7 +270,7 @@ func (c *Conversation) Info() agent.Info {
 	}
 	if c.o.Auto != nil {
 		info.AutoApproved = slices.Sorted(slices.Values(c.o.Auto.AutoApproved()))
-		info.AutoMode = c.o.Auto.AutoMode()
+		info.Mode = c.o.Auto.Mode()
 	}
 
 	return info
@@ -235,20 +295,131 @@ func (c *Conversation) SetAutoApprove(contextName string, on bool) error {
 	return nil
 }
 
-// SetAutoMode implements agent.Conversation.
-func (c *Conversation) SetAutoMode(on bool) error {
+// SetMode implements agent.Conversation.
+func (c *Conversation) SetMode(m agent.Mode) error {
 	if c.o.Auto == nil {
-		if !on {
+		if m == agent.ModeSafety {
 			return nil
 		}
 		return errors.New("this conversation has no tools that can change a cluster")
 	}
-	if err := c.o.Auto.SetAutoMode(on); err != nil {
+	if err := c.o.Auto.SetMode(m); err != nil {
 		return err
+	}
+	if m == agent.ModeAuto && c.o.OnAuto != nil {
+		c.o.OnAuto()
 	}
 	c.NotifyInfo()
 
 	return nil
+}
+
+// SetModel implements agent.Conversation.
+func (c *Conversation) SetModel(opts agent.ModelOptions) error {
+	if opts.Config == nil {
+		return errors.New("no agent configuration")
+	}
+	cfg := *opts.Config
+	newProv := c.o.NewProvider
+	if newProv == nil {
+		newProv = func(a *config.Agent) (agent.Provider, error) { return provider.New(a, nil) }
+	}
+	prov, err := newProv(&cfg)
+	if err != nil {
+		return err
+	}
+	sw := &modelSwitch{
+		cfg:           &cfg,
+		prov:          prov,
+		endpoint:      endpointOf(cfg.BaseURL),
+		maxTokens:     cfg.MaxTokens,
+		contextBudget: cfg.ContextBudget,
+		light:         opts.LightModel,
+	}
+
+	c.mx.Lock()
+	if c.closed {
+		c.mx.Unlock()
+		return agent.ErrClosed
+	}
+	if c.busy {
+		c.pending = sw
+		c.mx.Unlock()
+		c.emit(-1, &agent.Event{
+			Kind:  agent.EventEntryAdded,
+			Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switching to " + prov.Model() + " after this reply.", At: time.Now()},
+		})
+
+		return nil
+	}
+	c.pending = nil
+	c.applyModelSwitchLocked(sw)
+	c.mx.Unlock()
+
+	c.finishSwitch(sw)
+
+	return nil
+}
+
+// endpointOf is the host of baseURL, or baseURL itself when it has none.
+func endpointOf(baseURL string) string {
+	if u, err := url.Parse(baseURL); err == nil && u.Host != "" {
+		return u.Host
+	}
+
+	return baseURL
+}
+
+// finishSwitch runs what follows an applied switch. Caller has released c.mx.
+func (c *Conversation) finishSwitch(sw *modelSwitch) {
+	c.afterModelSwitch(sw)
+	c.NotifyInfo()
+	c.emit(-1, &agent.Event{
+		Kind:  agent.EventEntryAdded,
+		Entry: agent.Entry{Kind: agent.EntryNotice, Level: agent.NoticeInfo, Text: "Switched to " + sw.prov.Model() + ".", At: time.Now()},
+	})
+}
+
+// applyModelSwitchLocked swaps the active provider and strips provider-private
+// blocks from history. Caller holds c.mx.
+func (c *Conversation) applyModelSwitchLocked(sw *modelSwitch) {
+	c.o.Provider = sw.prov
+	c.o.Info.Provider = sw.prov.Name()
+	c.o.Info.Model = sw.prov.Model()
+	c.o.Info.Endpoint = sw.endpoint
+	if sw.maxTokens > 0 {
+		c.o.MaxTokens = sw.maxTokens
+	}
+	if sw.contextBudget > 0 {
+		c.o.ContextBudget = sw.contextBudget
+	}
+	if len(c.history) > 0 {
+		c.history = stripProviderState(c.history)
+	}
+}
+
+func (c *Conversation) afterModelSwitch(sw *modelSwitch) {
+	if c.o.OnSwitch != nil {
+		c.o.OnSwitch(sw.cfg, sw.prov, sw.light)
+	}
+	if c.o.Auto != nil && c.o.Auto.Mode() == agent.ModeAuto && c.o.OnAuto != nil {
+		c.o.OnAuto()
+	}
+}
+
+// promotePendingModel applies a model switch that was requested while a turn ran.
+func (c *Conversation) promotePendingModel() {
+	c.mx.Lock()
+	if c.closed || c.busy || c.pending == nil {
+		c.mx.Unlock()
+		return
+	}
+	sw := c.pending
+	c.pending = nil
+	c.applyModelSwitchLocked(sw)
+	c.mx.Unlock()
+
+	c.finishSwitch(sw)
 }
 
 // Close implements agent.Conversation. It waits for a running turn to wind down.

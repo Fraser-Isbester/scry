@@ -6,7 +6,6 @@ package view
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -14,10 +13,13 @@ import (
 	"github.com/derailed/tview"
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/discover"
+	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/render"
 	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/ui/dialog"
 	"github.com/fraser-isbester/bosun/internal/view/cmd"
@@ -25,7 +27,7 @@ import (
 
 const (
 	errAgentMissing = "the agent is not available in this build"
-	agentUsage      = "usage: agent [new | use [provider] | model <id> | auto [on|off] | trust <context> | untrust <context|all>]"
+	agentUsage      = "usage: agent [new | use [provider] | model [id] | mode [safety|auto|danger] | auto [on|off] | trust <context> | untrust <context|all>]"
 
 	// dialogPage is the page of the dialogs of package dialog.
 	dialogPage          = "dialog"
@@ -35,16 +37,28 @@ const (
 	agentHowToSetUp    = "Set one of ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY,\n" +
 		"sign in with `ant auth login`, or with `gcloud auth application-default login`\n" +
 		"and a project in GOOGLE_CLOUD_PROJECT for Vertex AI.\n" +
-		"Then :agent use. Or configure k9s.agent in config.yaml."
+		"Then :agent use. Or configure bosun.agent in config.yaml."
 )
+
+// agentSession represents one concurrent agent conversation and its panel.
+type agentSession struct {
+	ID     string
+	Config *config.Agent
+	Conv   agent.Conversation
+	Panel  *agentPanel
+	Cancel context.CancelFunc
+}
 
 // agentState is what the app keeps of the agent panel. The panel and its
 // conversation are made the first time they are asked for.
 type agentState struct {
-	agentOpen   agent.Opener
-	agentPanel  *agentPanel
-	agentBody   *agentSplit
-	agentCancel context.CancelFunc
+	agentOpen       agent.Opener
+	agentPanel      *agentPanel
+	agentBody       *agentSplit
+	agentWatch      *watch.Manager
+	agentSessions   []*agentSession
+	activeSessionID string
+	agentSeq        int
 
 	// agentQueue and agentUI replace the UI event loop. Tests set them.
 	agentQueue func(func())
@@ -53,10 +67,12 @@ type agentState struct {
 	// agentCfg is the model of this session, when picked here rather than in
 	// config.yaml. It wins over config.yaml.
 	agentCfg *config.Agent
-	// agentAuto is auto mode, kept for the conversations to come.
-	agentAuto bool
+	// agentMode is who approves changes, kept for the conversations to come.
+	agentMode agent.Mode
 	// agentFinding is set while credentials are looked for.
 	agentFinding bool
+	// agentFindPick is agentPick when that search was last asked for.
+	agentFindPick int
 	// agentWant is the candidate the running search is for: see findAgent.
 	agentWant string
 	// agentFailed is a candidate whose model could not be picked, for :agent model.
@@ -64,11 +80,20 @@ type agentState struct {
 	// agentFind and agentResolve look for credentials and pick a model: they
 	// may be slow, and never run on the UI goroutine. Tests set them.
 	agentFind    func(ctx context.Context) []discover.Candidate
-	agentResolve func(ctx context.Context, c *discover.Candidate) error
+	agentResolve func(ctx context.Context, c *discover.Candidate, retry bool) (discover.Choice, error)
+	// agentModels lists the models of a candidate, off the UI goroutine too.
+	agentModels func(ctx context.Context, c *discover.Candidate) (discover.Listing, error)
+	// agentCatalog is made on first use: see catalog.
+	agentCatalog *discover.Catalog
+	// agentPick counts the models chosen: a lookup that ends after another
+	// choice was made is dropped.
+	agentPick int
+	// agentListing is set while the model picker waits for the providers.
+	agentListing bool
 }
 
 // SetAgentOpener sets how conversations are made. Without one the app has no
-// agent panel and no key for it. With one, the panel works without k9s.agent
+// agent panel and no key for it. With one, the panel works without bosun.agent
 // in the configuration: it looks for credentials in the environment.
 func (a *App) SetAgentOpener(op agent.Opener) {
 	a.agentOpen = op
@@ -81,16 +106,18 @@ func (a *App) bindAgentKeys() {
 	}
 	a.AddActions(ui.NewKeyActionsFromMap(ui.KeyMap{
 		tcell.KeyCtrlX: ui.NewSharedKeyAction("Agent", a.agentToggleCmd, false),
+		tcell.KeyCtrlY: ui.NewSharedKeyAction("Ask Agent", a.agentAskCmd, false),
 	}))
 }
 
 // bodyView returns what takes the room between the header and the crumbs.
 func (a *App) bodyView() tview.Primitive {
-	if a.agentOpen == nil && a.Config.K9s.AgentConfig() == nil && a.Config.K9s.AgentError() == nil {
+	if a.agentOpen == nil && a.Config.Bosun.AgentConfig() == nil && a.Config.Bosun.AgentError() == nil {
 		return a.Content
 	}
 	a.agentBody = newAgentSplit(a.Content, nil)
 	a.agentBody.moved = a.agentMoved
+	a.agentBody.focusColor = func() tcell.Color { return a.Styles.Frame().Status.HighlightColor.Color() }
 
 	return a.agentBody
 }
@@ -140,6 +167,20 @@ func (a *App) agentToggleCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
+// agentAskCmd opens and focuses the agent panel cleanly without polluting the
+// input box; the agent inspects the current view via current_view.
+func (a *App) agentAskCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if a.InCmdMode() {
+		return evt
+	}
+	if a.agentBody == nil {
+		return nil
+	}
+	a.showAgent(true)
+
+	return nil
+}
+
 func (a *App) agentFlash(l model.FlashLevel, msg string) {
 	if a.flashFn != nil {
 		a.flashFn(l, msg)
@@ -174,6 +215,7 @@ func (a *App) showAgent(focus bool) {
 		return
 	}
 	a.agentBody.shown = true
+	a.EnableMouse(true)
 	if focus || a.agentBody.takeover() {
 		a.focusAgent()
 	}
@@ -217,7 +259,16 @@ func (a *App) hideAgent() {
 		return
 	}
 	a.agentBody.shown = false
+	a.restoreMouse()
 	a.focusViews()
+}
+
+// restoreMouse puts mouse capture back to the configured setting once the
+// panel stops needing its own.
+func (a *App) restoreMouse() {
+	if a.Config != nil && a.Config.Bosun != nil {
+		a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
+	}
 }
 
 // agentRepin shows the hints of the panel again, if it has the keyboard.
@@ -246,11 +297,69 @@ func (a *App) agentCycle() {
 	}
 }
 
+// ensureWatchManager lazily creates the shared watch.Manager for the app.
+func (a *App) ensureWatchManager() *watch.Manager {
+	if a.agentWatch != nil {
+		return a.agentWatch
+	}
+	var wm *watch.Manager
+	wopts := &watch.Options{
+		OnFire: func(ev watch.FireEvent) {
+			a.agentQ(func() {
+				if a.agentWatch != wm || a.agentPanel == nil {
+					return
+				}
+				msg := fmt.Sprintf("watch %s: %s", ev.Label, ev.Reason)
+				switch {
+				case ev.TimedOut, ev.Action == watch.ActionTriage:
+					a.agentFlash(model.FlashWarn, "watch triage: "+msg)
+					divider := fmt.Sprintf("── ◉ Watch fired: %s (%s) ──", ev.Label, ev.Reason)
+					if a.Config.Bosun.UI.NoIcons {
+						divider = fmt.Sprintf("-- * Watch fired: %s (%s) --", ev.Label, ev.Reason)
+					}
+					verb := "fired"
+					if ev.TimedOut {
+						verb = "timed out"
+					}
+					prompt := fmt.Sprintf("Watch %q %s (%s). Investigate what happened and explain concisely.", ev.Label, verb, ev.Reason)
+					if ev.Cluster != "" {
+						// A watch is about its own cluster: the triage must not widen to the fleet.
+						prompt = fmt.Sprintf("Watch %q on cluster %s %s (%s). Investigate what happened there and explain concisely.", ev.Label, ev.Cluster, verb, ev.Reason)
+					}
+					a.agentPanel.queueTriage(divider, prompt)
+				default:
+					a.agentFlash(model.FlashInfo, msg)
+					notice := fmt.Sprintf("◉ Watch fired: %s (%s)", ev.Label, ev.Reason)
+					if a.Config.Bosun.UI.NoIcons {
+						notice = fmt.Sprintf("* Watch fired: %s (%s)", ev.Label, ev.Reason)
+					}
+					a.agentPanel.addNotice(agent.NoticeInfo, notice)
+				}
+			})
+		},
+	}
+	if a.fleet != nil {
+		wopts.K8sEvents = watch.NewFleetK8sEventSource(a.fleet)
+		wopts.K8sConditions = watch.NewFleetK8sConditionChecker(a.fleet)
+		wopts.Prom = watch.NewFleetPromEvaluator(a.fleet)
+	}
+	wm = watch.NewManager(wopts)
+	a.agentWatch = wm
+
+	return wm
+}
+
 // ensureAgent makes the panel, with a conversation or with the reason there is none.
 func (a *App) ensureAgent() bool {
 	if a.agentPanel != nil {
 		return true
 	}
+
+	return a.createAgentSession()
+}
+
+// createAgentSession spawns a new concurrent agentSession and makes it active.
+func (a *App) createAgentSession() bool {
 	if a.agentOpen == nil {
 		a.agentFlash(model.FlashErr, errAgentMissing)
 
@@ -258,6 +367,8 @@ func (a *App) ensureAgent() bool {
 	}
 	host := a.newAgentHost()
 	var conv agent.Conversation
+	var cancel context.CancelFunc
+	var sessCfg *config.Agent
 	switch cfg, err := a.agentConfig(); {
 	case err != nil:
 		host.problem = err.Error()
@@ -265,70 +376,292 @@ func (a *App) ensureAgent() bool {
 		host.status = "Looking for model credentials…"
 		a.findAgent("")
 	default:
-		ctx, cancel := context.WithCancel(context.Background())
+		sessCfg = cfg
+		ctx, cxl := context.WithCancel(context.Background())
+		wm := a.ensureWatchManager()
 		deps := a.agentDeps()
 		deps.Config = cfg
+		deps.ExtraTools = append(deps.ExtraTools, agent.Named{Prefix: "watch", Set: tools.WatchToolSpecs(wm)})
 		c, err := a.agentOpen(ctx, deps)
 		if err != nil {
-			cancel()
+			cxl()
 			host.problem = err.Error()
 			if a.agentCfg != nil {
 				host.fix = "Pick another model with :agent use."
 			}
 			break
 		}
-		conv, a.agentCancel = c, cancel
-		if a.agentAuto {
-			if err := c.SetAutoMode(true); err != nil {
-				a.agentAuto = false
-			}
+		conv, cancel = c, cxl
+		if err := c.SetMode(a.agentMode); err != nil {
+			a.agentFlash(model.FlashErr, "agent: back to safety mode: "+err.Error())
+			_ = a.applyMode(agent.ModeSafety)
 		}
 	}
 	p := newAgentPanel(host, conv)
 	a.Styles.AddListener(p)
+
+	a.agentSeq++
+	id := fmt.Sprintf("agent-%d", a.agentSeq)
+	sess := &agentSession{
+		ID:     id,
+		Config: sessCfg,
+		Conv:   conv,
+		Panel:  p,
+		Cancel: cancel,
+	}
+	a.agentSessions = append(a.agentSessions, sess)
+	a.activeSessionID = id
 	a.agentPanel = p
-	a.agentBody.panel = p
+	if a.agentBody != nil {
+		a.agentBody.panel = p
+	}
 
 	return true
 }
 
-// closeAgent drops the panel and its conversation.
-func (a *App) closeAgent() {
-	p := a.agentPanel
-	if p == nil {
+// newAgentSession spawns a new concurrent session and switches the active panel
+// to it while previous sessions keep running in the background.
+func (a *App) newAgentSession() {
+	if a.agentBody == nil {
 		return
 	}
+	if !a.createAgentSession() {
+		return
+	}
+	a.agentBody.shown = true
+	a.focusAgent()
+	a.agentFlash(model.FlashInfo, "agent: started "+a.activeSessionID)
+}
+
+// listAgentSessions returns a snapshot of all concurrent agent sessions
+// formatted for the :agents view.
+func (a *App) listAgentSessions() []*render.AgentEntry {
+	watchCnt := 0
+	if a.agentWatch != nil {
+		watchCnt = a.agentWatch.Count()
+	}
+	out := make([]*render.AgentEntry, 0, len(a.agentSessions))
+	for _, s := range a.agentSessions {
+		status := agentStatusIdle
+		modelName := "-"
+		toolsCnt := 0
+		activity := agentStatusIdle
+		switch {
+		case s.Conv == nil:
+			status = "unavailable"
+			activity = "no conversation"
+		case s.Panel != nil && s.Panel.Busy():
+			status = "running"
+			activity, _ = s.Panel.state()
+		}
+		if s.Panel != nil {
+			if s.Panel.info.Model != "" {
+				modelName = s.Panel.info.Model
+			}
+			toolsCnt = s.Panel.tools
+		}
+		out = append(out, &render.AgentEntry{
+			Session:  s.ID,
+			Status:   status,
+			Model:    modelName,
+			Tools:    fmt.Sprintf("%d", toolsCnt),
+			Watches:  fmt.Sprintf("%d", watchCnt),
+			Activity: activity,
+			Active:   s.ID == a.activeSessionID,
+		})
+	}
+
+	return out
+}
+
+// switchAgentSession switches the active panel to the session with the given ID.
+func (a *App) switchAgentSession(id string) bool {
+	for _, s := range a.agentSessions {
+		if s.ID != id {
+			continue
+		}
+		a.activeSessionID = s.ID
+		a.agentPanel = s.Panel
+		if a.agentBody != nil {
+			a.agentBody.panel = s.Panel
+			a.agentBody.shown = true
+		}
+		a.focusAgent()
+
+		return true
+	}
+
+	return false
+}
+
+// focusAgentSession implements the :agents view provider interface.
+func (a *App) focusAgentSession(id string) error {
+	if !a.switchAgentSession(id) {
+		return fmt.Errorf("agent session %q not found", id)
+	}
+
+	return nil
+}
+
+// closeAgentSession closes a single concurrent session by ID.
+func (a *App) closeAgentSession(id string) error {
+	idx := -1
+	for i, s := range a.agentSessions {
+		if s.ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return fmt.Errorf("agent session %q not found", id)
+	}
+	s := a.agentSessions[idx]
+	wasActive := a.activeSessionID == id
+	if wasActive && a.agentFocused() {
+		a.focusViews()
+	}
+	if s.Panel != nil {
+		a.Styles.RemoveListener(s.Panel)
+		s.Panel.Close()
+	}
+	if s.Conv != nil {
+		_ = s.Conv.Close()
+	}
+	if s.Cancel != nil {
+		s.Cancel()
+	}
+	a.agentSessions = append(a.agentSessions[:idx], a.agentSessions[idx+1:]...)
+
+	if wasActive {
+		if len(a.agentSessions) > 0 {
+			next := a.agentSessions[len(a.agentSessions)-1]
+			a.activeSessionID = next.ID
+			a.agentPanel = next.Panel
+			if a.agentBody != nil {
+				a.agentBody.panel = next.Panel
+			}
+		} else {
+			a.activeSessionID = ""
+			a.agentPanel = nil
+			if a.agentBody != nil {
+				a.agentBody.panel = nil
+				a.agentBody.shown = false
+			}
+			a.restoreMouse()
+		}
+	}
+
+	return nil
+}
+
+// listWatches returns all active background watches formatted for the :watches view.
+func (a *App) listWatches() []*render.WatchEntry {
+	if a.agentWatch == nil {
+		return nil
+	}
+	raw := a.agentWatch.List()
+	out := make([]*render.WatchEntry, 0, len(raw))
+	for i := range raw {
+		w := &raw[i]
+		target := w.Name
+		if w.Namespace != "" && target != "" {
+			target = w.Namespace + "/" + target
+		} else if w.Namespace != "" {
+			target = w.Namespace
+		}
+		if w.Expr != "" {
+			target = w.Expr
+		}
+		if target == "" {
+			target = "-"
+		}
+		cluster := w.Cluster
+		if cluster == "" {
+			cluster = "default"
+		}
+		exp := "none"
+		if !w.ExpiresAt.IsZero() {
+			exp = time.Until(w.ExpiresAt).Truncate(time.Second).String()
+		}
+		out = append(out, &render.WatchEntry{
+			ID:      w.ID,
+			Label:   w.Label,
+			Kind:    string(w.Kind),
+			Cluster: cluster,
+			Target:  target,
+			Action:  string(w.OnFire),
+			Expires: exp,
+		})
+	}
+
+	return out
+}
+
+// cancelWatch cancels an active background watch by ID.
+func (a *App) cancelWatch(id string) error {
+	if a.agentWatch == nil || !a.agentWatch.Cancel(id) {
+		return fmt.Errorf("watch %q not found", id)
+	}
+
+	return nil
+}
+
+// closeAgent drops all sessions, panels, conversations, and watches.
+func (a *App) closeAgent() {
 	if a.agentFocused() {
 		a.focusViews()
 	}
-	a.Styles.RemoveListener(p)
-	p.Close()
-	if c := p.Conversation(); c != nil {
-		_ = c.Close()
+	for _, s := range a.agentSessions {
+		if s.Panel != nil {
+			a.Styles.RemoveListener(s.Panel)
+			s.Panel.Close()
+		}
+		if s.Conv != nil {
+			_ = s.Conv.Close()
+		}
+		if s.Cancel != nil {
+			s.Cancel()
+		}
 	}
-	if a.agentCancel != nil {
-		a.agentCancel()
-		a.agentCancel = nil
+	a.agentSessions = nil
+	a.activeSessionID = ""
+	if a.agentWatch != nil {
+		a.agentWatch.Close()
+		a.agentWatch = nil
 	}
-	a.agentPanel, a.agentBody.panel = nil, nil
+	a.agentPanel = nil
+	if a.agentBody != nil {
+		a.agentBody.panel = nil
+	}
 }
 
 func (a *App) newAgentHost() *agentHost {
 	h := &agentHost{
 		styles:    a.Styles,
-		noIcons:   a.Config.K9s.UI.NoIcons,
+		noIcons:   a.Config.Bosun.UI.NoIcons,
 		cluster:   a.agentTag,
 		flash:     a.agentFlash,
 		queue:     a.agentQ,
 		leave:     a.agentEscape,
 		hints:     a.agentRepin,
+		finished:  func() { a.slimHeader().Pulse(ui.PulseGood) },
 		preset:    a.agentCycle,
 		tickEvery: agentSpinEvery,
 	}
 	if c, _ := a.agentConfig(); c != nil {
 		h.auditPath = c.AuditLog
 	}
-	h.autoMode = func() { a.agentSetAuto(!a.agentAuto) }
+	h.cycleMode = func() { a.agentSetMode(a.agentMode.Next()) }
+	h.newSession = a.newAgentSession
+	h.slash = a.agentSlashCmd
+	h.slashCmds = agentSlashSpecs()
+	h.words = a.agentWords
+	h.watchCount = func() int {
+		if a.agentWatch == nil {
+			return 0
+		}
+		return a.agentWatch.Count()
+	}
 
 	return h
 }
@@ -340,11 +673,11 @@ func (a *App) agentConfig() (*config.Agent, error) {
 		c := *a.agentCfg
 		return &c, nil
 	}
-	if err := a.Config.K9s.AgentError(); err != nil {
+	if err := a.Config.Bosun.AgentError(); err != nil {
 		return nil, err
 	}
 
-	return a.Config.K9s.AgentConfig(), nil
+	return a.Config.Bosun.AgentConfig(), nil
 }
 
 // agentTag tells how a cluster is shown in the panel: as everywhere else, by
@@ -360,31 +693,24 @@ func (a *App) agentTag(contextName string) (label string, color tcell.Color) {
 
 func (a *App) agentDeps() agent.Deps {
 	cfg, _ := a.agentConfig()
-	audit := ""
-	if cfg != nil {
-		audit = cfg.AuditLog
-	}
-	if audit == "" {
-		audit = filepath.Join(filepath.Dir(config.AppLogFile), "agent-audit.log")
-	}
 
 	return agent.Deps{
-		Config:    cfg,
-		Fleet:     appFleet{a},
-		ReadOnly:  a.Config.IsReadOnlyFor,
-		Aliases:   func() map[string]string { return a.Config.FleetSelection().Aliases },
-		RootNS:    a.istioRootNS(),
-		View:      viewSource{a},
-		Approver:  panelApprover{a},
-		AuditPath: audit,
-		Source:    "panel",
-		Version:   a.version,
+		Config:     cfg,
+		Fleet:      appFleet{a},
+		ReadOnly:   a.Config.IsReadOnlyFor,
+		Aliases:    func() map[string]string { return a.Config.FleetSelection().Aliases },
+		RootNS:     a.istioRootNS(),
+		View:       viewSource{a},
+		Navigator:  a,
+		Approver:   panelApprover{a},
+		Source:     "panel",
+		LightModel: a.agentLightModel(cfg),
 	}
 }
 
 // ------------------------------------------------------------------- :agent
 
-// agentCmd runs `:agent [new | use [provider] | model id | auto [on|off] | trust ctx | untrust ctx|all]`.
+// agentCmd runs `:agent [new | use [provider] | model [id] | mode [name] | auto [on|off] | trust ctx | untrust ctx|all]`.
 func (a *App) agentCmd(p *cmd.Interpreter) {
 	if a.agentBody == nil {
 		a.agentFlash(model.FlashErr, errAgentMissing)
@@ -405,19 +731,235 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 		}
 		a.showAgent(true)
 		a.findAgent(want)
-	case args[0] == "model" && len(args) == 2:
+	case args[0] == cmdModel && len(args) == 1:
+		a.agentPickModel()
+	case args[0] == cmdModel && len(args) == 2:
 		a.agentModel(args[1])
-	case args[0] == "auto" && len(args) == 1:
-		a.agentSetAuto(!a.agentAuto)
-	case args[0] == "auto" && len(args) == 2 && (args[1] == wordOn || args[1] == wordOff):
-		a.agentSetAuto(args[1] == wordOn)
+	case args[0] == cmdMode && len(args) <= 2 && a.agentModeCmd(strings.Join(args[1:], "")):
+	case args[0] == clipboardModeAuto && len(args) <= 2 && a.agentAutoCmd(strings.Join(args[1:], "")):
 	case args[0] == "trust" && len(args) == 2:
 		a.agentTrust(args[1], true)
 	case args[0] == "untrust" && len(args) == 2:
 		a.agentTrust(args[1], false)
+	case args[0] == cmdPerms && len(args) == 1:
+		a.agentPermsCmd()
 	default:
 		a.agentFlash(model.FlashErr, agentUsage)
 	}
+}
+
+const (
+	cmdPerms = "perms"
+	cmdModel = "model"
+)
+
+// agentSlash is a slash command of the agent panel. The dispatcher, the usage
+// and the hints shown while typing all read agentSlashCmds, so a command cannot
+// be added without its hint.
+type agentSlash struct {
+	slashSpec
+	run func(a *App, rest string)
+}
+
+// agentSlashCmds is built on each call rather than held in a var: its entries
+// reach agentSlashCmd again, which Go refuses as an initialization cycle.
+func agentSlashCmds() []agentSlash {
+	return []agentSlash{
+		{slashSpec{"new", "", "start a new conversation"}, func(a *App, _ string) { a.newAgentSession() }},
+		{slashSpec{cmdModel, "[id]", "pick a model, or switch to one"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentPickModel()
+				return
+			}
+			a.agentModel(rest)
+		}},
+		{slashSpec{"use", "[provider]", "pick the provider to talk to"}, func(a *App, rest string) {
+			want := "?"
+			if rest != "" {
+				want = rest
+			}
+			a.showAgent(true)
+			a.findAgent(want)
+		}},
+		{slashSpec{cmdMode, "[safety|auto|danger]", "show or set when changes ask first"}, func(a *App, rest string) {
+			if !a.agentModeCmd(rest) {
+				a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|danger]")
+			}
+		}},
+		{slashSpec{clipboardModeAuto, "[on|off]", "switch between auto and safety mode"}, func(a *App, rest string) {
+			if !a.agentAutoCmd(strings.ToLower(rest)) {
+				a.agentFlash(model.FlashErr, "usage: /auto [on|off]")
+			}
+		}},
+		{slashSpec{"trust", "<ctx>", "let changes to a context go without asking"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentFlash(model.FlashErr, "usage: /trust <context>")
+				return
+			}
+			a.agentTrust(rest, true)
+		}},
+		{slashSpec{"untrust", "<ctx|all>", "ask again before changes to a context"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentFlash(model.FlashErr, "usage: /untrust <context|all>")
+				return
+			}
+			a.agentTrust(rest, false)
+		}},
+		{slashSpec{cmdPerms, "", "show what the agent may change, and check access"}, func(a *App, _ string) { a.agentPermsCmd() }},
+		{slashSpec{"prom", "<query>", "run a PromQL query and summarize it"}, func(a *App, rest string) {
+			if rest == "" {
+				a.agentFlash(model.FlashErr, "usage: /prom <promql-query>")
+				return
+			}
+			if a.agentPanel == nil || a.agentPanel.Conversation() == nil {
+				a.agentFlash(model.FlashErr, "agent: no active conversation")
+				return
+			}
+			a.agentPanel.submit("Run this PromQL query and summarize the results: " + rest)
+		}},
+		{slashSpec{"watches", "", "list the active watches"}, func(a *App, _ string) { a.agentWatchesCmd() }},
+		{slashSpec{"help", "", "list the slash commands"}, func(a *App, _ string) { a.agentHelpCmd() }},
+	}
+}
+
+// agentSlashSpecs returns what the input needs to hint the slash commands.
+func agentSlashSpecs() []slashSpec {
+	cc := agentSlashCmds()
+	ss := make([]slashSpec, 0, len(cc))
+	for _, c := range cc {
+		ss = append(ss, c.slashSpec)
+	}
+
+	return ss
+}
+
+func agentSlashUsage() string {
+	ff := make([]string, 0, len(agentSlashCmds()))
+	for _, s := range agentSlashSpecs() {
+		ff = append(ff, s.form())
+	}
+
+	return "slash commands: " + strings.Join(ff, ", ")
+}
+
+// agentSlashHelp lists the slash commands, one a line, each with what it does.
+// The transcript wraps at spaces and does not keep columns, so a dash, not
+// padding, sets the command apart.
+func agentSlashHelp() string {
+	var b strings.Builder
+	b.WriteString("Slash commands:")
+	for _, s := range agentSlashSpecs() {
+		fmt.Fprintf(&b, "\n%s — %s", s.form(), s.desc)
+	}
+
+	return b.String()
+}
+
+// agentHelpCmd prints the slash commands into the transcript, where they stay
+// to be read. It costs no tokens: the model never sees them.
+func (a *App) agentHelpCmd() {
+	if a.agentPanel == nil {
+		a.agentFlash(model.FlashInfo, agentSlashUsage())
+
+		return
+	}
+	a.agentPanel.addNotice(agent.NoticeInfo, agentSlashHelp())
+}
+
+// agentSlashCmd handles slash commands typed directly into the agent panel input.
+func (a *App) agentSlashCmd(line string) bool {
+	fields := strings.Fields(line)
+	if len(fields) == 0 || !strings.HasPrefix(fields[0], "/") {
+		return false
+	}
+	cmdName := strings.ToLower(strings.TrimPrefix(fields[0], "/"))
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), fields[0]))
+	for _, c := range agentSlashCmds() {
+		if c.name == cmdName {
+			c.run(a, rest)
+
+			return true
+		}
+	}
+	a.agentFlash(model.FlashErr, "unknown slash command: /"+cmdName+" — /help lists them")
+
+	return true
+}
+
+// agentWatchesCmd deterministically lists active watches into the panel
+// transcript without consuming any LLM tokens.
+func (a *App) agentWatchesCmd() {
+	watches := a.listWatches()
+	if len(watches) == 0 {
+		if a.agentPanel != nil {
+			a.agentPanel.addNotice(agent.NoticeInfo, "No active watches.")
+		} else {
+			a.agentFlash(model.FlashInfo, "No active watches.")
+		}
+
+		return
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Active watches (%d):", len(watches))
+	for _, w := range watches {
+		fmt.Fprintf(&b, "\n  %s | %s (%s) | %s | %s | on_fire=%s | exp=%s",
+			w.ID, w.Label, w.Kind, w.Cluster, w.Target, w.Action, w.Expires)
+	}
+	if a.agentPanel != nil {
+		a.agentPanel.addNotice(agent.NoticeInfo, b.String())
+	} else {
+		a.agentFlash(model.FlashInfo, b.String())
+	}
+}
+
+// agentPermsCmd summarizes the agent's current write/auto-approval permissions
+// and runs a fleet RBAC/telemetry preflight deterministically (0 LLM tokens),
+// printing the result into the panel transcript.
+func (a *App) agentPermsCmd() {
+	var autoSummary string
+	switch {
+	case a.agentPanel == nil || a.agentPanel.Conversation() == nil:
+		autoSummary = a.agentMode.String() + " mode (no active conversation)"
+	default:
+		info := a.agentPanel.Conversation().Info()
+		if !info.WritesEnabled {
+			autoSummary = "read-only (writes disabled)"
+		} else {
+			parts := []string{info.Mode.String() + " mode: " + modeText(info.Mode)}
+			if len(info.AutoApproved) > 0 {
+				parts = append(parts, "trusted: "+strings.Join(info.AutoApproved, ", "))
+			} else {
+				parts = append(parts, "trusted: none")
+			}
+			autoSummary = strings.Join(parts, " · ")
+		}
+	}
+
+	fl := a.Fleet()
+	if fl == nil {
+		msg := "Permissions: " + autoSummary
+		if a.agentPanel != nil {
+			a.agentPanel.addNotice(agent.NoticeInfo, msg)
+		} else {
+			a.agentFlash(model.FlashInfo, msg)
+		}
+
+		return
+	}
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		report := fleet.CheckPermissions(ctx, fl, &fleet.PermOptions{Timeout: 5 * time.Second})
+		msg := "Permissions: " + autoSummary + "\n" + report.Summary()
+		a.agentOnUI(func() {
+			if a.agentPanel != nil {
+				a.agentPanel.addNotice(agent.NoticeInfo, msg)
+			} else {
+				a.agentFlash(model.FlashInfo, strings.ReplaceAll(msg, "\n", "; "))
+			}
+		})
+	}()
 }
 
 func (a *App) agentTrust(name string, on bool) {
@@ -434,7 +976,7 @@ func (a *App) agentTrust(name string, on bool) {
 		for _, c := range conv.Info().AutoApproved {
 			_ = conv.SetAutoApprove(c, false)
 		}
-		a.agentFlash(model.FlashInfo, "agent: writes ask before they run on every cluster")
+		a.agentFlash(model.FlashInfo, "agent: no cluster is trusted any more")
 
 		return
 	}
@@ -445,7 +987,8 @@ func (a *App) agentTrust(name string, on bool) {
 		return
 	}
 	if on {
-		a.agentFlash(model.FlashWarn, fmt.Sprintf("agent: writes to %s run without asking, until this conversation ends. Deletes and exec still ask", a.clusterLabel(ctxName)))
+		a.agentFlash(model.FlashWarn, fmt.Sprintf(
+			"agent: writes to %s run without asking, until this conversation ends. Trust does not cover deletes and exec", a.clusterLabel(ctxName)))
 
 		return
 	}
@@ -503,32 +1046,48 @@ func (v viewSource) Snapshot(ctx context.Context) (agent.ViewSnapshot, error) {
 }
 
 func (a *App) viewSnapshot() agent.ViewSnapshot {
-	top := a.Content.Top()
-	rv, ok := top.(ResourceViewer)
-	if !ok {
-		return agent.ViewSnapshot{}
-	}
-	tbl := rv.GetTable()
-	snap := agent.ViewSnapshot{
-		Command:   top.Name(),
-		GVR:       rv.GVR().String(),
-		Namespace: tbl.GetNamespace(),
-	}
-	if c := tbl.CmdBuff(); c != nil && !c.Empty() {
-		snap.Filter = c.GetText()
-	}
-	if l := tbl.GetModel().GetLabelSelector(); l != nil && !l.Empty() {
-		snap.Labels = l.String()
-	}
-	if sel := tbl.GetSelectedItem(); sel != "" {
-		r := a.rowRefOf(tbl, sel)
-		snap.Selected = &r
-	}
-	for _, m := range tbl.GetSelectedItems() {
-		snap.Marked = append(snap.Marked, a.rowRefOf(tbl, m))
-	}
+	snap := a.contextSnapshot()
+	return snap.ViewSnapshot()
+}
 
-	return snap
+// Navigate implements agent.Navigator, driving the main bosun viewport to the
+// requested view, namespace, filter, cluster, or resource on the UI goroutine.
+func (a *App) Navigate(ctx context.Context, target *agent.NavTarget) error {
+	if target == nil {
+		return fmt.Errorf("navigate_view: target is required")
+	}
+	viewName := strings.TrimSpace(target.View)
+	if viewName == "" {
+		return fmt.Errorf("navigate_view: view is required")
+	}
+	var b strings.Builder
+	b.WriteString(viewName)
+	if ns := strings.TrimSpace(target.Namespace); ns != "" {
+		b.WriteByte(' ')
+		b.WriteString(ns)
+	}
+	if flt := strings.TrimSpace(target.Filter); flt != "" {
+		b.WriteString(" /")
+		b.WriteString(strings.TrimPrefix(flt, "/"))
+	}
+	if cl := strings.TrimSpace(target.Cluster); cl != "" {
+		b.WriteString(" @")
+		b.WriteString(strings.TrimPrefix(cl, "@"))
+	}
+	cmdStr := b.String()
+	resource := strings.TrimSpace(target.Resource)
+
+	done := make(chan struct{}, 1)
+	a.agentOnUI(func() {
+		a.gotoResource(cmdStr, resource, false, true)
+		done <- struct{}{}
+	})
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // rowRefOf names the row of a table path. A row of the current context's
@@ -580,9 +1139,10 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 		return
 	}
 	before := a.GetFocus()
+	a.slimHeader().Pulse(ui.PulseAttention)
 	if a.agentBody != nil && !a.agentBody.shown {
 		a.agentBody.shown = true
-		a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+a.clusterLabel(ap.Action.Cluster))
+		a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+a.approvalClusters(ap))
 		if a.agentBody.takeover() && a.agentPanel != nil {
 			before = a.agentPanel
 		}
@@ -590,12 +1150,10 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 	st := a.Styles
 	d := st.Dialog()
 	fr := st.Frame().Status
-	label := ""
-	if c := ap.Action.Cluster; c != "" {
-		label = a.clusterLabel(c)
-		if label != c {
-			label += " (" + c + ")"
-		}
+	label := a.approvalClusters(ap)
+	if ap.Detail == "" && a.agentFocused() && a.agentPanel != nil {
+		a.agentPanel.setPendingApproval(ap, label, answer)
+		return
 	}
 	spec := &dialog.ApprovalSpec{
 		Title:        "Approve " + ap.Action.Verb,
@@ -604,6 +1162,7 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 		Cluster:      label,
 		ClusterColor: a.clusterColor(ap.Action.Cluster),
 		Summary:      ap.Summary,
+		Reason:       approvalReason(ap),
 		Detail:       ap.Detail,
 		Danger:       !ap.CanTrust,
 		AddColor:     fr.NewColor.Color(),
@@ -624,8 +1183,39 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 	a.SetFocus(dlg)
 }
 
-// dropApproval removes the dialog of an approval that is not wanted any more.
+// approvalClusters names the clusters that an approval is about.
+func (a *App) approvalClusters(ap *agent.Approval) string {
+	cc := ap.Action.Clusters
+	if ap.Action.Cluster != "" {
+		cc = []string{ap.Action.Cluster}
+	}
+	names := make([]string, 0, len(cc))
+	for _, c := range cc {
+		label := a.clusterLabel(c)
+		if label != c {
+			label += " (" + c + ")"
+		}
+		names = append(names, label)
+	}
+
+	return strings.Join(names, ", ")
+}
+
+// approvalReason says why the gatekeeper did not let a change through. The
+// words are a model's: they are named as such.
+func approvalReason(ap *agent.Approval) string {
+	if ap.Reason == "" {
+		return ""
+	}
+
+	return "gatekeeper: " + ap.Reason
+}
+
+// dropApproval removes the dialog or inline banner of an approval that is not wanted any more.
 func (a *App) dropApproval() {
+	if a.agentPanel != nil {
+		a.agentPanel.clearPendingApproval()
+	}
 	dialog.DismissApproval(a.Main)
 	a.restoreFocus(nil)
 }
@@ -647,7 +1237,8 @@ func (a *App) restoreFocus(p tview.Primitive) {
 // empty want takes the only one without asking; "?" always asks.
 func (a *App) findAgent(want string) {
 	if want != "" || !a.agentFinding {
-		a.agentWant = want
+		a.agentPick++ // a switch still under way is not wanted any more
+		a.agentWant, a.agentFindPick = want, a.agentPick
 	}
 	if a.agentFinding {
 		return
@@ -662,6 +1253,9 @@ func (a *App) findAgent(want string) {
 		cc := find(context.Background())
 		a.agentOnUI(func() {
 			a.agentFinding = false
+			if a.agentFindPick != a.agentPick {
+				return
+			}
 			a.agentFound(cc, a.agentWant)
 		})
 	}()
@@ -670,14 +1264,14 @@ func (a *App) findAgent(want string) {
 // agentFound acts on what findAgent found. It runs on the UI goroutine.
 func (a *App) agentFound(cc []discover.Candidate, want string) {
 	if len(cc) == 0 {
-		a.agentNotice(agentNoCredentials, agentHowToSetUp, "")
+		a.agentProblem(agentNoCredentials, agentHowToSetUp)
 
 		return
 	}
 	if want != "" && want != "?" {
 		for i := range cc {
 			if cc[i].ID == want {
-				a.agentUse(&cc[i])
+				a.agentUse(&cc[i], true)
 
 				return
 			}
@@ -693,7 +1287,12 @@ func (a *App) agentFound(cc []discover.Candidate, want string) {
 		return
 	}
 	if len(cc) == 1 && want == "" {
-		a.agentUse(&cc[0])
+		a.agentUse(&cc[0], false)
+
+		return
+	}
+	if a.questionOpen() {
+		a.agentFlash(model.FlashInfo, "agent: answer the open question first, then type :agent use again")
 
 		return
 	}
@@ -711,7 +1310,7 @@ func (a *App) agentFound(cc []discover.Candidate, want string) {
 
 			return
 		}
-		a.agentUse(&cc[i])
+		a.agentUse(&cc[i], true)
 	})
 	if dlg := a.Main.GetPrimitive(dialogPage); dlg != nil {
 		a.SetFocus(dlg)
@@ -719,35 +1318,61 @@ func (a *App) agentFound(cc []discover.Candidate, want string) {
 }
 
 // agentUse makes a candidate the model of the session: it picks the model if
-// need be, off the UI goroutine, then starts a new conversation with it.
-func (a *App) agentUse(c *discover.Candidate) {
+// need be, off the UI goroutine, then starts a new conversation with it. With
+// retry, a lookup that failed a moment ago is tried again.
+func (a *App) agentUse(c *discover.Candidate, retry bool) {
 	a.agentNotice("", "", "Starting "+c.Label+"…")
 	resolve := a.agentResolve
 	if resolve == nil {
-		resolve = func(ctx context.Context, c *discover.Candidate) error {
-			return discover.Resolve(ctx, discover.System(), c)
-		}
+		resolve = a.catalog().Pick
 	}
 	cand := *c
+	a.agentPick++
+	pick := a.agentPick
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), agentResolveTimeout)
 		defer cancel()
-		err := resolve(ctx, &cand)
+		ch, err := resolve(ctx, &cand, retry)
 		a.agentOnUI(func() {
+			if pick != a.agentPick {
+				return
+			}
 			if err != nil {
-				a.agentNotice(err.Error(), "Set the model with :agent model <id>, or pick another with :agent use.", "")
+				a.agentProblem(err.Error(), "Choose one with :agent model, or pick another with :agent use.")
 				cfg := cand.Config
 				a.agentFailed = &cfg
 				return
 			}
-			a.agentStart(&cand.Config, cand.Label)
+			cand.Config.Model = ch.Model
+			a.agentStart(&cand.Config, cand.Label, ch.Refused...)
 		})
 	}()
 }
 
-// agentModel switches the model of the session, for a new conversation.
+// activeAgentSession returns the active session, or nil if none is active.
+func (a *App) activeAgentSession() *agentSession {
+	for _, s := range a.agentSessions {
+		if s.ID == a.activeSessionID {
+			return s
+		}
+	}
+
+	return nil
+}
+
+// agentModel switches the model of the active session and sets the default for
+// new sessions.
 func (a *App) agentModel(id string) {
-	cfg, err := a.agentConfig()
+	var (
+		cfg *config.Agent
+		err error
+	)
+	if sess := a.activeAgentSession(); sess != nil && sess.Config != nil {
+		c := *sess.Config
+		cfg = &c
+	} else {
+		cfg, err = a.agentConfig()
+	}
 	if cfg == nil && a.agentFailed != nil {
 		c := *a.agentFailed
 		cfg, err = &c, nil
@@ -761,18 +1386,61 @@ func (a *App) agentModel(id string) {
 	a.agentStart(cfg, id)
 }
 
-// agentStart validates a configuration and starts a new conversation with it.
-func (a *App) agentStart(cfg *config.Agent, label string) {
-	c := *cfg
+// agentStart validates a configuration and switches the active session to it
+// in place, or opens a conversation if the active session has none.
+// Other sessions and watches carry on untouched, and the chosen model becomes
+// the default for new sessions.
+// refused are the models that would have been used if there was access to them.
+func (a *App) agentStart(cfg *config.Agent, label string, refused ...string) {
+	a.agentPick++
+	c := a.withOwnSettings(cfg)
 	if err := c.Validate(); err != nil {
-		a.agentNotice(err.Error(), "Pick another model with :agent use.", "")
+		a.agentProblem(err.Error(), "Pick another model with :agent use.")
 
 		return
 	}
-	a.agentCfg, a.agentFailed = &c, nil
-	a.closeAgent()
+	msg := "agent: " + label + " · " + c.Model
+	if len(refused) > 0 {
+		msg += " (no access to " + strings.Join(refused, ", ") + ")"
+	}
+	if sess := a.activeAgentSession(); sess != nil && sess.Conv != nil {
+		if err := sess.Conv.SetModel(agent.ModelOptions{Config: c, LightModel: a.agentLightModel(c)}); err != nil {
+			a.agentProblem(err.Error(), "Pick another model with :agent use.")
+
+			return
+		}
+		a.agentCfg, a.agentFailed = c, nil
+		sess.Config = c
+		if sess.Conv.Busy() {
+			msg += " (after this reply)"
+		}
+		a.agentFlash(model.FlashInfo, msg)
+
+		return
+	}
+	prevCfg := a.agentCfg
+	a.agentCfg, a.agentFailed = c, nil
+	if sess := a.activeAgentSession(); sess != nil && sess.Conv == nil {
+		_ = a.closeAgentSession(sess.ID)
+	}
 	a.showAgent(true)
-	a.agentFlash(model.FlashInfo, "agent: "+label+" · "+c.Model)
+	if a.agentPanel == nil || a.agentPanel.Conversation() == nil {
+		if prevCfg != nil {
+			a.agentCfg = prevCfg
+		}
+
+		return
+	}
+	a.agentFlash(model.FlashInfo, msg)
+}
+
+// agentProblem says why a model cannot be used: in the panel, or in a flash
+// when a conversation goes on there, or no panel is open.
+func (a *App) agentProblem(problem, fix string) {
+	a.agentNotice(problem, fix, "")
+	if p := a.agentPanel; p == nil || p.Conversation() != nil {
+		a.agentFlash(model.FlashErr, "agent: "+problem)
+	}
 }
 
 // agentNotice changes what a panel without a conversation says.
@@ -780,26 +1448,4 @@ func (a *App) agentNotice(problem, fix, status string) {
 	if p := a.agentPanel; p != nil && p.Conversation() == nil {
 		p.notice(problem, fix, status)
 	}
-}
-
-// agentSetAuto turns auto mode on or off, now and for the conversations to come.
-func (a *App) agentSetAuto(on bool) {
-	if !a.ensureAgent() {
-		return
-	}
-	if conv := a.agentPanel.Conversation(); conv != nil {
-		if err := conv.SetAutoMode(on); err != nil {
-			a.agentAuto = false
-			a.agentFlash(model.FlashErr, "agent: auto mode: "+err.Error())
-
-			return
-		}
-	}
-	a.agentAuto = on
-	if on {
-		a.agentFlash(model.FlashWarn, "agent: auto mode: changes run without asking. Deletes, exec, RBAC, Secrets and cluster-wide objects still ask")
-
-		return
-	}
-	a.agentFlash(model.FlashInfo, "agent: auto mode off: every change asks first")
 }

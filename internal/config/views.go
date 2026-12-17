@@ -4,7 +4,6 @@
 package config
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -37,10 +36,6 @@ type ViewSetting struct {
 	SortColumn string   `yaml:"sortColumn"`
 }
 
-func (v *ViewSetting) HasCols() bool {
-	return len(v.Columns) > 0
-}
-
 func (v *ViewSetting) IsBlank() bool {
 	return v == nil || (len(v.Columns) == 0 && v.SortColumn == "")
 }
@@ -66,11 +61,7 @@ func (v *ViewSetting) Equals(vs *ViewSetting) bool {
 		return false
 	}
 
-	if c := slices.Compare(v.Columns, vs.Columns); c != 0 {
-		return false
-	}
-
-	return cmp.Compare(v.SortColumn, vs.SortColumn) == 0
+	return slices.Equal(v.Columns, vs.Columns) && v.SortColumn == vs.SortColumn
 }
 
 // CustomView represents a collection of view customization.
@@ -89,9 +80,7 @@ func NewCustomView() *CustomView {
 
 // Reset clears out configurations.
 func (v *CustomView) Reset() {
-	for k := range v.Views {
-		delete(v.Views, k)
-	}
+	clear(v.Views)
 }
 
 // Load loads view configurations.
@@ -126,12 +115,6 @@ func (v *CustomView) AddListeners(l ViewConfigListener, cmds ...string) {
 			v.listeners[cmd] = l
 		}
 	}
-	v.fireConfigChanged()
-}
-
-// AddListener registers a new listener.
-func (v *CustomView) AddListener(cmd string, l ViewConfigListener) {
-	v.listeners[cmd] = l
 	v.fireConfigChanged()
 }
 

@@ -4,6 +4,7 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -173,4 +174,108 @@ func TestOpenAINoToolsNoToolChoice(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(rp.requests()[0].Body), "tool_choice")
 	assert.NotContains(t, string(rp.requests()[0].Body), "stream_options")
+}
+
+// Gemini refuses the next step of a turn without the signature it gave a call.
+func TestOpenAICallsKeepWhatTheProviderAttached(t *testing.T) {
+	const sig = `{"google":{"thought_signature":"c2ln"}}`
+	for name, chunks := range map[string][]string{
+		"with the call": {`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","extra_content":` + sig + `,"function":{"name":"get","arguments":"{}"}},{"index":1,"id":"b","type":"function","function":{"name":"get","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`},
+		"later": {
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"get","arguments":"{}"}},{"index":1,"id":"b","type":"function","function":{"name":"get","arguments":"{}"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"extra_content":` + sig + `,"function":{"arguments":""}}]},"finish_reason":"tool_calls"}]}`,
+		},
+		"then null": {
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","extra_content":` + sig + `,"function":{"name":"get","arguments":""}},{"index":1,"id":"b","type":"function","extra_content":null,"function":{"name":"get","arguments":"{}"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"extra_content":null,"function":{"arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rp := newReplay(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				for _, c := range chunks {
+					_, _ = w.Write([]byte("data: " + c + "\n\n"))
+				}
+				_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			})
+			p, err := New(cfgFor(t, config.AgentProviderOpenAI, rp.srv.URL), nil)
+			require.NoError(t, err)
+			ask := agent.Message{Role: agent.RoleUser, Blocks: []agent.Block{{Kind: agent.BlockText, Text: "hi"}}}
+			var said agent.Message
+			for range 2 {
+				req := agent.Request{Messages: []agent.Message{ask}}
+				if len(said.Blocks) > 0 {
+					req.Messages = append(req.Messages, said)
+				}
+				s, err := p.Stream(context.Background(), req)
+				require.NoError(t, err)
+				for {
+					ev, err := s.Recv()
+					require.NoError(t, err)
+					if ev.Kind == agent.StreamDone {
+						said = ev.Message
+						break
+					}
+				}
+				require.NoError(t, s.Close())
+			}
+			var body struct {
+				Messages []struct {
+					ToolCalls []map[string]json.RawMessage `json:"tool_calls"`
+				} `json:"messages"`
+			}
+			require.NoError(t, json.Unmarshal(rp.requests()[1].Body, &body))
+			calls := body.Messages[len(body.Messages)-1].ToolCalls
+			require.Len(t, calls, 2)
+			require.Contains(t, calls[0], "extra_content")
+			assert.JSONEq(t, sig, string(calls[0]["extra_content"]))
+			assert.NotContains(t, calls[1], "extra_content")
+		})
+	}
+}
+
+func TestOpenAIGeminiSkipThoughtSignature(t *testing.T) {
+	hist := []agent.Message{
+		{Role: agent.RoleUser, Blocks: []agent.Block{{Kind: agent.BlockText, Text: "check pods"}}},
+		{Role: agent.RoleAssistant, Blocks: []agent.Block{
+			{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: "c1", Name: "get", Args: json.RawMessage(`{}`)}},
+			{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: "c2", Name: "list", Args: json.RawMessage(`{}`)}},
+		}},
+		{Role: agent.RoleUser, Blocks: []agent.Block{
+			{Kind: agent.BlockToolResult, Result: agent.ToolResult{CallID: "c1", Text: "ok"}},
+			{Kind: agent.BlockToolResult, Result: agent.ToolResult{CallID: "c2", Text: "ok"}},
+		}},
+	}
+
+	t.Run("gemini injects skip validator on unsigned history tool calls", func(t *testing.T) {
+		cfg := cfgFor(t, config.AgentProviderOpenAI, "https://generativelanguage.googleapis.com/v1beta/openai")
+		cfg.Model = "gemini-3-pro"
+		p, err := New(cfg, nil)
+		require.NoError(t, err)
+
+		raw, err := p.(*openai).body(&agent.Request{Messages: hist})
+		require.NoError(t, err)
+		var body struct {
+			Messages []struct {
+				Role      string                       `json:"role"`
+				ToolCalls []map[string]json.RawMessage `json:"tool_calls"`
+			} `json:"messages"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &body))
+		require.Len(t, body.Messages[1].ToolCalls, 2)
+		assert.JSONEq(t, `{"google":{"thought_signature":"skip_thought_signature_validator"}}`, string(body.Messages[1].ToolCalls[0]["extra_content"]))
+		assert.NotContains(t, body.Messages[1].ToolCalls[1], "extra_content")
+	})
+
+	t.Run("non-gemini openai does not inject extra_content", func(t *testing.T) {
+		cfg := cfgFor(t, config.AgentProviderOpenAI, "https://api.openai.com/v1")
+		cfg.Model = "gpt-5"
+		p, err := New(cfg, nil)
+		require.NoError(t, err)
+
+		raw, err := p.(*openai).body(&agent.Request{Messages: hist})
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "extra_content")
+		assert.NotContains(t, string(raw), "skip_thought_signature_validator")
+	})
 }

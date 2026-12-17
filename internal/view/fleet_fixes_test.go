@@ -35,12 +35,12 @@ func (r *routeEnv) failCluster(t *testing.T, c *fakecluster.Cluster) {
 
 	name := c.Name()
 	c.SetReachable(false)
-	for range int(r.app.Config.K9s.MaxConnRetry) + 2 {
+	for range int(r.app.Config.Bosun.MaxConnRetry) + 2 {
 		r.app.checkFleet(t.Context())
 	}
 	s, ok := r.app.fleet.Get(fleet.ClusterName(name))
 	require.True(t, ok)
-	require.Equal(t, fleet.Failed, s.Health())
+	require.Equal(t, fleet.Offline, s.Health())
 }
 
 // browserOf unwraps the browser of a view, whatever extends it.
@@ -65,7 +65,7 @@ func (r *routeEnv) containersOf(t *testing.T, cluster string) *Browser {
 	t.Helper()
 
 	co := NewContainer(client.CoGVR)
-	co.SetContextFn(pinned(cluster, podCtx(r.app, "default/web", "")))
+	co.SetContextFn(pinned(cluster, podCtx("default/web", "")))
 	require.NoError(t, co.Init(r.ctx()))
 	b := browserOf(t, co)
 	loadRows(t, b, 1)
@@ -219,30 +219,23 @@ func TestEnvOfPinnedMetaRowsIsThePins(t *testing.T) {
 		assert.Equal(t, "default", env["NAMESPACE"])
 	})
 
-	for name, gvr := range map[string]*client.GVR{"rbac": client.RbacGVR, "reference": client.RefGVR} {
-		t.Run(name, func(t *testing.T) {
-			var v ResourceViewer
-			if gvr == client.RbacGVR {
-				v = NewRbac(gvr)
-			} else {
-				v = NewReference(gvr)
-			}
-			require.NoError(t, v.Init(e.ctx()))
-			b := browserOf(t, v)
-			b.pinTo(cB)
+	t.Run("rbac", func(t *testing.T) {
+		v := NewRbac(client.RbacGVR)
+		require.NoError(t, v.Init(e.ctx()))
+		b := browserOf(t, v)
+		b.pinTo(cB)
 
-			assert.Equal(t, cB, b.GetTable().RowCluster("cluster-admin"))
-			env, err := b.GetTable().defaultEnv()
-			require.NoError(t, err)
-			sameEnv(t, cfgB, env)
-			assert.Equal(t, cB, env["CONTEXT"])
-		})
-	}
+		assert.Equal(t, cB, b.GetTable().RowCluster("cluster-admin"))
+		env, err := b.GetTable().defaultEnv()
+		require.NoError(t, err)
+		sameEnv(t, cfgB, env)
+		assert.Equal(t, cB, env["CONTEXT"])
+	})
 }
 
 func TestDefaultEnvOfPinToLostClusterFails(t *testing.T) {
 	e := newRouteEnv(t)
-	v := NewReference(client.RefGVR)
+	v := NewRbac(client.RbacGVR)
 	require.NoError(t, v.Init(e.ctx()))
 	b := browserOf(t, v)
 	b.pinTo("gone")
@@ -362,7 +355,7 @@ func (r *routeEnv) pinnedPods(t *testing.T, cluster string) *Browser {
 	t.Helper()
 
 	sel := labels.SelectorFromSet(map[string]string{"app": "api"})
-	v := podsViewFor(r.app, pathOf(cluster, "default/api"), sel, "")
+	v := podsViewFor(pathOf(cluster, "default/api"), sel, "")
 	require.NoError(t, v.Init(r.ctx()))
 	b := browserOf(t, v)
 	loadRows(t, b, 1)

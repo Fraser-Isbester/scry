@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
@@ -19,7 +20,12 @@ import (
 const (
 	oaiDone         = "[DONE]"
 	maxCompletionKW = "max_completion_tokens"
+	geminiHost      = "generativelanguage.googleapis.com"
 )
+
+// skipThoughtSignature tells Gemini 3+ to accept a tool call from another model
+// that has no thought_signature of its own.
+var skipThoughtSignature = json.RawMessage(`{"google":{"thought_signature":"skip_thought_signature_validator"}}`)
 
 // openai speaks the Chat Completions API.
 type openai struct {
@@ -59,6 +65,9 @@ type oaiMessage struct {
 }
 
 type oaiToolCall struct {
+	// ExtraContent is where Gemini puts the signature of its reasoning.
+	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
+
 	Index    *int   `json:"index,omitempty"`
 	ID       string `json:"id,omitempty"`
 	Type     string `json:"type,omitempty"`
@@ -66,6 +75,14 @@ type oaiToolCall struct {
 		Name      string `json:"name,omitempty"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
+}
+
+// isGemini reports whether this provider talks to a Gemini model over OpenAI
+// Chat Completions compatibility (Google AI Studio, Vertex AI, or a gateway).
+func (o *openai) isGemini() bool {
+	return o.cfg.Vertex != nil ||
+		strings.EqualFold(o.host, geminiHost) ||
+		strings.HasPrefix(strings.TrimPrefix(o.cfg.Model, "google/"), "gemini-")
 }
 
 func (o *openai) body(r *agent.Request) ([]byte, error) {
@@ -86,8 +103,9 @@ func (o *openai) body(r *agent.Request) ([]byte, error) {
 	if r.System != "" {
 		req.Messages = append(req.Messages, oaiMessage{Role: "system", Content: r.System})
 	}
+	gemini := o.isGemini()
 	for i := range r.Messages {
-		req.Messages = append(req.Messages, oaiMessagesOf(&r.Messages[i])...)
+		req.Messages = append(req.Messages, oaiMessagesOf(&r.Messages[i], gemini)...)
 	}
 	for i := range r.Tools {
 		t := &r.Tools[i]
@@ -104,7 +122,7 @@ func (o *openai) body(r *agent.Request) ([]byte, error) {
 
 // oaiMessagesOf maps a message: tool results become messages of their own,
 // ahead of any text of the same user message.
-func oaiMessagesOf(m *agent.Message) []oaiMessage {
+func oaiMessagesOf(m *agent.Message, isGemini bool) []oaiMessage {
 	var (
 		out   []oaiMessage
 		text  []string
@@ -117,11 +135,14 @@ func oaiMessagesOf(m *agent.Message) []oaiMessage {
 			text = append(text, b.Text)
 		case agent.BlockToolUse:
 			args := string(b.Call.Args)
-			if !json.Valid(b.Call.Args) || len(b.Call.Args) == 0 {
+			if !json.Valid(b.Call.Args) {
 				args = "{}"
 			}
 			tc := oaiToolCall{ID: b.Call.ID, Type: "function"}
 			tc.Function.Name, tc.Function.Arguments = b.Call.Name, args
+			if b.Provider == config.AgentProviderOpenAI && json.Valid(b.Raw) {
+				tc.ExtraContent = b.Raw
+			}
 			calls = append(calls, tc)
 		case agent.BlockToolResult:
 			txt := b.Result.Text
@@ -134,6 +155,9 @@ func oaiMessagesOf(m *agent.Message) []oaiMessage {
 	joined := strings.Join(text, "\n")
 	switch {
 	case m.Role == agent.RoleAssistant:
+		if isGemini && len(calls) > 0 && !slices.ContainsFunc(calls, func(c oaiToolCall) bool { return len(c.ExtraContent) > 0 }) {
+			calls[0].ExtraContent = skipThoughtSignature
+		}
 		am := oaiMessage{Role: "assistant", ToolCalls: calls}
 		if joined != "" {
 			am.Content = joined
@@ -180,6 +204,7 @@ type oaiCall struct {
 	id      string
 	name    string
 	args    strings.Builder
+	extra   json.RawMessage
 	started bool
 }
 
@@ -271,6 +296,9 @@ func (s *oaiStream) fragment(tc *oaiToolCall, pos int) []agent.StreamEvent {
 		call.name = tc.Function.Name
 	}
 	call.args.WriteString(tc.Function.Arguments)
+	if x := string(tc.ExtraContent); x != "" && x != "null" {
+		call.extra = tc.ExtraContent
+	}
 	if call.started || call.name == "" {
 		return nil
 	}
@@ -317,23 +345,23 @@ func (s *oaiStream) done() []agent.StreamEvent {
 	if s.text.Len() > 0 {
 		m.Blocks = append(m.Blocks, agent.Block{Kind: agent.BlockText, Text: s.text.String()})
 	}
-	for i, c := range s.calls {
+	for _, c := range s.calls {
 		if c.name == "" {
 			continue
-		}
-		id := c.id
-		if id == "" {
-			id = fmt.Sprintf("call_%d", i)
 		}
 		args := json.RawMessage(strings.TrimSpace(c.args.String()))
 		if len(args) == 0 {
 			args = emptyInput
 		}
-		m.Blocks = append(m.Blocks, agent.Block{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: id, Name: c.name, Args: args}})
+		b := agent.Block{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: c.id, Name: c.name, Args: args}}
+		if len(c.extra) > 0 {
+			b.Raw, b.Provider = c.extra, config.AgentProviderOpenAI
+		}
+		m.Blocks = append(m.Blocks, b)
 	}
 	stop := agent.StopEnd
 	switch {
-	case hasToolUse(&m):
+	case slices.ContainsFunc(m.Blocks, func(b agent.Block) bool { return b.Kind == agent.BlockToolUse }):
 		stop = agent.StopToolUse
 	case s.finish == "length":
 		stop = agent.StopMaxTokens
@@ -342,14 +370,4 @@ func (s *oaiStream) done() []agent.StreamEvent {
 	}
 
 	return []agent.StreamEvent{{Kind: agent.StreamDone, Message: m, Stop: stop, Usage: s.usage}}
-}
-
-func hasToolUse(m *agent.Message) bool {
-	for i := range m.Blocks {
-		if m.Blocks[i].Kind == agent.BlockToolUse {
-			return true
-		}
-	}
-
-	return false
 }

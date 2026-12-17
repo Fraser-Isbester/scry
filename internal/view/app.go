@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"os/signal"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -36,7 +37,6 @@ import (
 var ExitStatus = ""
 
 const (
-	splashDelay      = 1 * time.Second
 	clusterRefresh   = 15 * time.Second
 	clusterRetryMax  = 2 * time.Minute
 	clusterInfoWidth = 50
@@ -64,16 +64,22 @@ type App struct {
 	showLogo      bool
 	showCrumbs    bool
 	header        *tview.Flex
-	infoWidth     int
-	logoWidth     int
+	// body is what takes the room between the header and the crumbs.
+	body tview.Primitive
+	// splashUp is true while the splash page is showing. Only the UI
+	// goroutine reads or writes it.
+	splashUp  bool
+	splash    *ui.Splash
+	infoWidth int
+	logoWidth int
 	fleetState
 	agentState
 }
 
-// NewApp returns a K9s app instance.
+// NewApp returns a Bosun app instance.
 func NewApp(cfg *config.Config) *App {
 	a := App{
-		App:           ui.NewApp(cfg, cfg.K9s.ActiveContextName()),
+		App:           ui.NewApp(cfg, cfg.Bosun.ActiveContextName()),
 		cmdHistory:    model.NewHistory(model.MaxHistory),
 		filterHistory: model.NewHistory(model.MaxHistory),
 		Content:       NewPageStack(),
@@ -81,6 +87,10 @@ func NewApp(cfg *config.Config) *App {
 	a.ReloadStyles()
 
 	a.Views()["statusIndicator"] = ui.NewStatusIndicator(a.App, a.Styles)
+	hd := ui.NewHeader(a.App, a.Styles, a.headerData)
+	hd.SetAccessFn(a.headerAccess)
+	hd.SetAnimations(func() bool { return a.Config.Bosun.HasAnimations() })
+	a.Views()["slimHeader"] = hd
 	a.Views()["clusterInfo"] = NewClusterInfo(&a)
 	a.OnWidth(a.fitHeader)
 	a.Flash().SetHumanizer(a.groupRowMsg)
@@ -146,10 +156,11 @@ func (a *App) Init(version string, _ int) error {
 		a.initFleet()
 		a.initFactory(ns)
 
-		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.K9s)
+		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.Bosun)
 		a.clusterModel.SetFleetSource(a.headerFleetView)
 		a.clusterModel.AddListener(a.clusterInfo())
 		a.clusterModel.AddListener(a.statusIndicator())
+		a.clusterModel.AddListener(a.slimHeader())
 		if a.Conn().ConnectionOK() {
 			go func() {
 				a.clusterModel.Refresh()
@@ -184,16 +195,23 @@ func (a *App) layout(ctx context.Context) {
 
 	main := tview.NewFlex().SetDirection(tview.FlexRow)
 	main.AddItem(a.statusIndicator(), 1, 1, false)
-	main.AddItem(a.bodyView(), 0, 10, true)
-	if !a.Config.K9s.IsCrumbsless() {
+	a.body = a.bodyView()
+	main.AddItem(a.body, 0, 10, true)
+	if !a.Config.Bosun.IsCrumbsless() {
 		main.AddItem(a.Crumbs(), 1, 1, false)
 	}
 	main.AddItem(flash, 1, 1, false)
 
 	a.Main.AddPage("main", main, true, false)
-	a.toggleHeader(!a.Config.K9s.IsHeadless(), !a.Config.K9s.IsLogoless())
-	if !a.Config.K9s.IsSplashless() {
-		a.Main.AddPage("splash", ui.NewSplash(a.Styles, a.version), true, true)
+	// Headless picks the form the app starts in, oneLine the compact one.
+	a.toggleHeader(!a.Config.Bosun.IsHeadless(), !a.Config.Bosun.IsLogoless())
+	if !a.Config.Bosun.IsSplashless() {
+		a.splash = ui.NewSplash(a.Styles, a.version)
+		if a.Config.Bosun.HasAnimations() {
+			a.splash.Animate()
+		}
+		a.Main.AddPage("splash", a.splash, true, true)
+		a.splashUp = true
 	}
 }
 
@@ -254,15 +272,19 @@ func (a *App) contextNames() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	contextNames := make([]string, 0, len(contexts))
-	for ctxName := range contexts {
-		contextNames = append(contextNames, ctxName)
-	}
 
-	return contextNames, nil
+	return slices.AppendSeq(make([]string, 0, len(contexts)), maps.Keys(contexts)), nil
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
+	if a.splashUp {
+		a.dismissSplash()
+		// Any key skips the splash and is not passed on, but quitting is never
+		// held back: a wrong context or a hang is when Ctrl-C is wanted.
+		if evt.Key() != tcell.KeyCtrlC {
+			return nil
+		}
+	}
 	if a.agentTyping(evt) {
 		return evt
 	}
@@ -277,6 +299,7 @@ func (a *App) bindKeys() {
 	a.AddActions(ui.NewKeyActionsFromMap(ui.KeyMap{
 		tcell.KeyCtrlE:     ui.NewSharedKeyAction("ToggleHeader", a.toggleHeaderCmd, false),
 		tcell.KeyCtrlG:     ui.NewSharedKeyAction("ToggleCrumbs", a.toggleCrumbsCmd, false),
+		contextsKey:        ui.NewSharedKeyAction("Unreachable First", a.contextsByReachCmd, false),
 		ui.KeyHelp:         ui.NewSharedKeyAction("Help", a.helpCmd, false),
 		ui.KeyLeftBracket:  ui.NewSharedKeyAction("Go Back", a.previousCommand, false),
 		ui.KeyRightBracket: ui.NewSharedKeyAction("Go Forward", a.nextCommand, false),
@@ -288,40 +311,64 @@ func (a *App) bindKeys() {
 	a.bindAgentKeys()
 }
 
-// ActiveView returns the currently active view.
-func (a *App) ActiveView() model.Component {
-	return a.Content.GetPrimitive("main").(model.Component)
-}
-
-func (a *App) toggleHeader(header, logo bool) {
-	a.showHeader, a.showLogo = header, logo
+// mainFlex is the column the header, the body, the crumbs and the flash are in.
+func (a *App) mainFlex() *tview.Flex {
 	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
 	if !ok {
 		slog.Error("Expecting flex view main panel. Exiting!")
 		os.Exit(1)
 	}
-	if a.showHeader {
-		flex.RemoveItemAtIndex(0)
-		flex.AddItemAtIndex(0, a.buildHeader(), ui.LogoArtHeight+1, 1, false)
-	} else {
-		flex.RemoveItemAtIndex(0)
-		flex.AddItemAtIndex(0, a.statusIndicator(), 1, 1, false)
+
+	return flex
+}
+
+// itemIndex is the place of p in flex, -1 if it is not there. The prompt makes
+// the places of the others change, so nothing is assumed of them but the header
+// being the first.
+func itemIndex(flex *tview.Flex, p tview.Primitive) int {
+	for i := 0; flex.ItemAt(i) != nil; i++ {
+		if flex.ItemAt(i) == p {
+			return i
+		}
 	}
+
+	return -1
+}
+
+// compactHeader is the header shown when the full one is not: the three lines,
+// or the one-line bar if the user wants that one.
+func (a *App) compactHeader() (header tview.Primitive, rows int) {
+	if a.Config.Bosun.IsOneLine() {
+		return a.statusIndicator(), 1
+	}
+
+	return a.slimHeader(), ui.HeaderLines
+}
+
+func (a *App) toggleHeader(header, logo bool) {
+	a.showHeader, a.showLogo = header, logo
+	flex := a.mainFlex()
+	p, h := a.compactHeader()
+	if a.showHeader {
+		p, h = a.buildHeader(), ui.LogoArtHeight+1
+	}
+	flex.RemoveItemAtIndex(0)
+	flex.AddItemAtIndex(0, p, h, 1, false)
+	// A flutter on a header that is gone has nowhere to show.
+	a.slimHeader().SetShown(p == a.slimHeader())
 }
 
 func (a *App) toggleCrumbs(flag bool) {
 	a.showCrumbs = flag
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
-	if !ok {
-		slog.Error("Expecting valid flex view main panel. Exiting!")
-		os.Exit(1)
-	}
-	if a.showCrumbs {
-		if _, ok := flex.ItemAt(2).(*ui.Crumbs); !ok {
-			flex.AddItemAtIndex(2, a.Crumbs(), 1, 1, false)
-		}
-	} else {
-		flex.RemoveItemAtIndex(2)
+	flex := a.mainFlex()
+	at := itemIndex(flex, a.Crumbs())
+	switch {
+	case a.showCrumbs && at < 0:
+		// The crumbs sit under the body, wherever the prompt has put it.
+		body := itemIndex(flex, a.body)
+		flex.AddItemAtIndex(body+1, a.Crumbs(), 1, 1, false)
+	case !a.showCrumbs && at >= 0:
+		flex.RemoveItemAtIndex(at)
 	}
 }
 
@@ -394,7 +441,7 @@ func (a *App) Resume() {
 		a.refreshWhenDialed(ctx)
 	}()
 
-	if a.Config.K9s.UI.Reactive {
+	if a.Config.Bosun.UI.Reactive {
 		if err := a.ConfigWatcher(ctx, a); err != nil {
 			slog.Warn("ConfigWatcher failed", slogs.Error, err)
 		}
@@ -417,12 +464,17 @@ func (a *App) clusterUpdater(ctx context.Context) {
 	}
 
 	bf := model.NewExpBackOff(ctx, clusterRefresh, clusterRetryMax)
+	retryDelay := func() time.Duration {
+		if d := bf.NextBackOff(); d != backoff.Stop {
+			return d
+		}
+
+		return clusterRetryMax
+	}
 	delay := clusterRefresh
 	if err := a.refreshCluster(ctx); err != nil {
 		slog.Warn("Cluster check failed. Will keep retrying", slogs.Error, err)
-		if delay = bf.NextBackOff(); delay == backoff.Stop {
-			delay = clusterRetryMax
-		}
+		delay = retryDelay()
 	}
 	for {
 		select {
@@ -432,9 +484,7 @@ func (a *App) clusterUpdater(ctx context.Context) {
 		case <-time.After(delay):
 			if err := a.refreshCluster(ctx); err != nil {
 				slog.Warn("Cluster check failed. Will keep retrying", slogs.Error, err)
-				if delay = bf.NextBackOff(); delay == backoff.Stop {
-					delay = clusterRetryMax
-				}
+				delay = retryDelay()
 			} else {
 				bf.Reset()
 				delay = clusterRefresh
@@ -461,12 +511,12 @@ func (a *App) refreshCluster(ctx context.Context) error {
 	c := a.Content.Top()
 	prev := sess.Health()
 	state := sess.Check()
-	maxConnRetry := a.Config.K9s.MaxConnRetry
+	maxConnRetry := a.Config.Bosun.MaxConnRetry
 	count := sess.Failures()
 
 	switch state {
-	case fleet.Ready:
-		if prev == fleet.Degraded || prev == fleet.Failed {
+	case fleet.Live:
+		if prev == fleet.Stale || prev == fleet.Offline {
 			slog.Info("K8s connectivity restored", slogs.State, prev.String())
 			a.Status(model.FlashInfo, "K8s connectivity OK")
 			a.Flash().Info("K8s connectivity restored")
@@ -485,7 +535,7 @@ func (a *App) refreshCluster(ctx context.Context) error {
 		if a.factory != nil {
 			a.factory.ValidatePortForwards()
 		}
-		if prev == fleet.Failed && a.multiCluster() {
+		if prev == fleet.Offline && a.multiCluster() {
 			// A session that was down at startup has no informers yet.
 			a.wg.Add(1)
 			go func() {
@@ -493,17 +543,17 @@ func (a *App) refreshCluster(ctx context.Context) error {
 				a.activateSession(sess)
 			}()
 		}
-	case fleet.Degraded, fleet.Failed:
+	case fleet.Stale, fleet.Offline:
 		// In multi-cluster mode, only stop the view and report unreachable if
 		// no other cluster in the fleet is Live.
 		if !a.multiCluster() || a.fleet.AnyLive() == nil {
-			if prev == fleet.Connecting || prev == fleet.Ready {
+			if prev == fleet.Connecting || prev == fleet.Live {
 				if c != nil {
 					c.Stop()
 				}
 			}
-			if state == fleet.Failed {
-				if prev != fleet.Failed {
+			if state == fleet.Offline {
+				if prev != fleet.Offline {
 					slog.Error("K8s cluster unreachable", slogs.Retry, count, slogs.MaxRetries, maxConnRetry)
 					a.Flash().Errf("K8s cluster unreachable after %d attempts. bosun will keep retrying", count)
 				}
@@ -566,7 +616,7 @@ func (a *App) initFactory(ns string) {
 	}
 }
 
-// BailOut exists the application.
+// BailOut exits the application.
 func (a *App) BailOut(exitCode int) {
 	defer func() {
 		if err := recover(); err != nil {
@@ -574,87 +624,94 @@ func (a *App) BailOut(exitCode int) {
 		}
 	}()
 
-	if err := nukeK9sShell(a); err != nil {
+	if err := nukeBosunShell(a); err != nil {
 		slog.Error("Unable to nuke bosun shell pod", slogs.Error, err)
 	}
 
+	a.slimHeader().Stop()
 	a.closeFleet()
 	a.factory.Terminate()
 	a.App.BailOut(exitCode)
+}
+
+// dismissSplash leaves the splash for the main page, once. It runs on the UI
+// goroutine, from a key or from the timer, whichever comes first.
+func (a *App) dismissSplash() {
+	if !a.splashUp && a.Main.HasPage("splash") {
+		return
+	}
+	a.splashUp = false
+	a.Main.SwitchToPage("main")
+	// if command bar is already active, focus it
+	if a.CmdBuff().IsActive() {
+		a.SetFocus(a.Prompt())
+	}
 }
 
 // Run starts the application loop.
 func (a *App) Run() error {
 	a.Resume()
 
-	go func() {
-		if !a.Config.K9s.IsSplashless() {
-			<-time.After(splashDelay)
-		}
-		a.QueueUpdateDraw(func() {
-			a.Main.SwitchToPage("main")
-			// if command bar is already active, focus it
-			if a.CmdBuff().IsActive() {
-				a.SetFocus(a.Prompt())
-			}
-		})
-	}()
+	stop := make(chan struct{})
+	defer close(stop)
+	go a.playSplash(stop)
 
 	if err := a.command.defaultCmd(true); err != nil {
 		return err
 	}
 	a.SetRunning(true)
-	if err := a.Application.Run(); err != nil {
-		return err
-	}
 
-	return nil
+	return a.Application.Run()
 }
 
 // Status reports a new app status for display.
 func (a *App) Status(l model.FlashLevel, msg string) {
-	a.QueueUpdateDraw(func() {
-		if a.showHeader {
-			a.setLogo(l, msg)
-		} else {
-			a.setIndicator(l, msg)
-		}
-	})
+	a.QueueUpdateDraw(func() { a.showStatus(l, msg) })
+}
+
+// showStatus shows a message where the header on screen has room for it: on the
+// logo, over the keys of the three lines, or on the bar. It runs on the UI
+// goroutine.
+func (a *App) showStatus(l model.FlashLevel, msg string) {
+	switch {
+	case a.showHeader:
+		setStatus(a.Logo(), l, msg)
+	case a.Config.Bosun.IsOneLine():
+		setStatus(a.statusIndicator(), l, msg)
+	default:
+		setStatus(a.slimHeader(), l, msg)
+	}
 }
 
 // ClearStatus reset logo back to normal.
 func (a *App) ClearStatus(flash bool) {
 	a.QueueUpdate(func() {
 		a.Logo().Reset()
+		a.slimHeader().Reset()
 		if flash {
 			a.Flash().Clear()
 		}
 	})
 }
 
-func (a *App) setLogo(l model.FlashLevel, msg string) {
-	switch l {
-	case model.FlashErr:
-		a.Logo().Err(msg)
-	case model.FlashWarn:
-		a.Logo().Warn(msg)
-	case model.FlashInfo:
-		a.Logo().Info(msg)
-	default:
-		a.Logo().Reset()
-	}
+// statusSink is what a header widget offers to show a message.
+type statusSink interface {
+	Err(string)
+	Warn(string)
+	Info(string)
+	Reset()
 }
 
-func (a *App) setIndicator(l model.FlashLevel, msg string) {
+func setStatus(w statusSink, l model.FlashLevel, msg string) {
 	switch l {
 	case model.FlashErr:
-		a.statusIndicator().Err(msg)
+		w.Err(msg)
 	case model.FlashWarn:
-		a.statusIndicator().Warn(msg)
+		w.Warn(msg)
 	case model.FlashInfo:
-		a.statusIndicator().Info(msg)
+		w.Info(msg)
 	default:
-		a.statusIndicator().Reset()
+		w.Reset()
 	}
 }
 
@@ -708,27 +765,8 @@ func (a *App) cowCmd(msg string) {
 	dialog.ShowError(&d, a.Content.Pages, msg)
 }
 
-func (a *App) dirCmd(path string, pushCmd bool) error {
-	slog.Debug("Exec Dir command", slogs.Path, path)
-	_, err := os.Stat(path)
-	if err != nil {
-		return err
-	}
-	if path == "." {
-		dir, err := os.Getwd()
-		if err == nil {
-			path = dir
-		}
-	}
-	if pushCmd {
-		a.cmdHistory.Push("dir " + path)
-	}
-
-	return a.inject(NewDir(path), true)
-}
-
 func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {
-	noExit := a.Config.K9s.NoExitOnCtrlC
+	noExit := a.Config.Bosun.NoExitOnCtrlC
 	if a.InCmdMode() {
 		if isBailoutEvt(evt) && noExit {
 			return nil

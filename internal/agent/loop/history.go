@@ -49,7 +49,38 @@ func isTurnStart(m *agent.Message) bool {
 	return true
 }
 
+// dropThinking removes the reasoning of the messages before end, and a message
+// that held nothing else. Models may refuse, or misread, reasoning that comes
+// back after something ahead of it changed.
+func dropThinking(msgs []agent.Message, end int) []agent.Message {
+	out := msgs[:0]
+	for i := range msgs {
+		if i < end {
+			msgs[i].Blocks = slices.DeleteFunc(msgs[i].Blocks, func(b agent.Block) bool { return b.Kind == agent.BlockOpaque })
+			if len(msgs[i].Blocks) == 0 {
+				continue
+			}
+		}
+		out = append(out, msgs[i])
+	}
+
+	return out
+}
+
+func lastTurnStart(msgs []agent.Message) int {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if isTurnStart(&msgs[i]) {
+			return i
+		}
+	}
+
+	return 0
+}
+
 // fit returns a copy of the history that fits the budget, as estimated.
+//
+// The reasoning of earlier turns is left out, as the system prompt changed
+// since, and all of it once anything is shortened.
 //
 // It first elides the oldest tool results, then drops whole old turns, then
 // elides the results of the latest turn but the last ones. A tool use and its
@@ -57,17 +88,14 @@ func isTurnStart(m *agent.Message) bool {
 // keeps its place.
 func fit(msgs []agent.Message, fixed, budget int) []agent.Message {
 	out := cloneMessages(msgs)
+	out = dropThinking(out, lastTurnStart(out))
 	over := func() bool { return fixed+tokensOf(out) > budget }
 	if !over() {
 		return out
 	}
 
-	lastTurn := 0
-	for i := range out {
-		if isTurnStart(&out[i]) {
-			lastTurn = i
-		}
-	}
+	out = dropThinking(out, len(out))
+	lastTurn := lastTurnStart(out)
 	calls := callIndex(out)
 	elide := func(from, to int) {
 		for i := from; i < to && over(); i++ {
@@ -127,6 +155,30 @@ func elideResult(r *agent.ToolResult, ref callRef) {
 		return
 	}
 	r.Text, r.Truncated = note, false
+}
+
+// stripProviderState removes provider-private reasoning blocks and tool-call
+// signatures from history when switching models, so the new model never sees
+// another model's opaque blocks or thought signatures.
+func stripProviderState(msgs []agent.Message) []agent.Message {
+	out := make([]agent.Message, 0, len(msgs))
+	for i := range msgs {
+		blocks := make([]agent.Block, 0, len(msgs[i].Blocks))
+		for j := range msgs[i].Blocks {
+			b := msgs[i].Blocks[j]
+			if b.Kind == agent.BlockOpaque {
+				continue
+			}
+			b.Raw, b.Provider = nil, ""
+			blocks = append(blocks, b)
+		}
+		if len(blocks) == 0 {
+			continue
+		}
+		out = append(out, agent.Message{Role: msgs[i].Role, Blocks: blocks})
+	}
+
+	return out
 }
 
 func cloneMessages(msgs []agent.Message) []agent.Message {

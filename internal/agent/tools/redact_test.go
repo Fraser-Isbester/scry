@@ -68,6 +68,23 @@ func TestSecretsAreRedacted(t *testing.T) {
 	assert.NotContains(t, res.Text, "hunter2")
 }
 
+func TestCopiedSecretsInAnnotationsAreDropped(t *testing.T) {
+	e := setup(t, nil, []string{"east"})
+	cm := fakecluster.NewObject("v1", "ConfigMap", "default", "copied")
+	cm.SetAnnotations(map[string]string{
+		"kubectl.kubernetes.io/last-applied-configuration": `{"apiVersion":"v1","kind":"\u0053ecret","data":{"pw":"` + b64("escaped-secret") + `"}}`,
+		"custom.example.com/backup":                        "apiVersion: v1\nkind: Secret\nstringData:\n  pw: custom-annot-secret\n",
+		"safe.example.com/note":                            "keep-me",
+	})
+	e.cl["east"].Add(cm)
+
+	res := e.call("get_resource", map[string]any{"cluster": "east", "resource": "configmaps", "name": "copied", "namespace": "default"})
+	require.False(t, res.IsError, res.Text)
+	assert.NotContains(t, res.Text, b64("escaped-secret"))
+	assert.NotContains(t, res.Text, "custom-annot-secret")
+	assert.Contains(t, res.Text, "keep-me")
+}
+
 func TestRevealShowsOrdinarySecrets(t *testing.T) {
 	e := setup(t, func(o *tools.Options) { o.RevealSecrets = true }, []string{"east"})
 	e.cl["east"].Add(secret("default", "db", map[string]string{"password": "hunter2"}))

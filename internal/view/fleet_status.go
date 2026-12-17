@@ -86,7 +86,7 @@ func (a *App) isReady(cluster string) bool {
 	}
 	s, ok := a.fleet.Get(fleet.ClusterName(cluster))
 
-	return ok && s.Health() == fleet.Ready
+	return ok && s.Health() == fleet.Live
 }
 
 // newFaults returns the statuses of a resource that just became a fault worth

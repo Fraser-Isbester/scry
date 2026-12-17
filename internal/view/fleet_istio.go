@@ -36,11 +36,11 @@ type meshState struct {
 
 // istioRootNS returns the namespace Istio is installed in.
 func (a *App) istioRootNS() string {
-	if a.Config == nil || a.Config.K9s == nil {
+	if a.Config == nil || a.Config.Bosun == nil {
 		return config.DefaultIstioRootNamespace
 	}
 
-	return a.Config.K9s.IstioRootNamespace()
+	return a.Config.Bosun.IstioRootNamespace()
 }
 
 // currentFactory returns the factory of the current context's cluster.
@@ -219,13 +219,7 @@ func (a *App) sharedFactory() *watch.Factory {
 // and the factory is read through its lock.
 func (a *App) meshMembers() []istio.Member {
 	sel := a.Config.FleetSelection()
-	display := func(ctx string) string {
-		if al := sel.Aliases[ctx]; al != "" {
-			return al
-		}
-
-		return ctx
-	}
+	display := func(ctx string) string { return aliasOr(sel.Aliases, ctx) }
 
 	var ss []*fleet.Session
 	if a.fleet != nil {
@@ -247,7 +241,7 @@ func (a *App) meshMembers() []istio.Member {
 		}
 
 		return []istio.Member{{
-			Name: ctx, Context: ctx, Display: display(ctx), Health: fleet.Ready.String(),
+			Name: ctx, Context: ctx, Display: display(ctx), Health: fleet.Live.String(),
 			Ready: true, Current: true, Factory: f,
 		}}
 	}
@@ -271,7 +265,7 @@ func (a *App) meshMembers() []istio.Member {
 			Display: display(s.Context()),
 			Health:  s.Health().String(),
 			Why:     strings.TrimPrefix(reasonOf(s), ": "),
-			Ready:   s.Health() == fleet.Ready && s.Factory() != nil,
+			Ready:   s.Health() == fleet.Live && s.Factory() != nil,
 			Current: s == current,
 		}
 		if s.Factory() != nil {
@@ -296,7 +290,7 @@ func (a *App) istioEnv() *istio.Env {
 func (a *App) flowEnv() *model.FlowEnv {
 	return &model.FlowEnv{
 		Members:  a.flowClusters,
-		Settings: a.Config.K9s.TrafficSettings(),
+		Settings: a.Config.Bosun.TrafficSettings(),
 	}
 }
 
@@ -306,7 +300,7 @@ func (a *App) flowClusters() []model.FlowCluster {
 	mm := a.meshMembers()
 	out := make([]model.FlowCluster, len(mm))
 	for i := range mm {
-		ref := flow.ClusterRef{Name: mm[i].Name, Display: mm[i].Display, Color: a.clusterColor(mm[i].Name)}
+		ref := flow.ClusterRef{Name: mm[i].Name, Display: mm[i].Display}
 		out[i] = newMeshFlowCluster(&mm[i], ref, a.istioRootNS(), &a.mesh.cache)
 	}
 

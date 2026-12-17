@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/fraser-isbester/bosun/internal/client/prom"
 	"github.com/xeipuuv/gojsonschema"
 )
 
@@ -54,10 +55,16 @@ type args struct {
 	Command        []string `json:"command"`
 	TimeoutSeconds int      `json:"timeoutSeconds"`
 
-	Query string `json:"query"`
-	Start string `json:"start"`
-	End   string `json:"end"`
-	Step  string `json:"step"`
+	Query      string `json:"query"`
+	Start      string `json:"start"`
+	End        string `json:"end"`
+	Step       string `json:"step"`
+	Profile    string `json:"profile"`
+	Engine     string `json:"engine"`
+	Model      string `json:"model"`
+	OnlyIssues bool   `json:"onlyIssues"`
+
+	Changes []changeArg `json:"changes"`
 }
 
 // tool is a tool of the registry.
@@ -73,11 +80,14 @@ type tool struct {
 	cross      bool
 	needsExec  bool
 	needsView  bool
+	batch      bool // takes a set of changes: see batchTool
 
 	// describe summarizes a call, from arguments that may be incomplete.
 	describe func(a *args) (verb, object string)
-	read     func(cc *callCtx) (*output, error)
-	plan     func(cc *callCtx) (*plan, error)
+	// audited is the object for the audit log, if it is not the same.
+	audited func(a *args) string
+	read    func(cc *callCtx) (*output, error)
+	plan    func(cc *callCtx) (*plan, error)
 
 	schema   json.RawMessage
 	compiled *gojsonschema.Schema
@@ -96,36 +106,62 @@ const (
 	argPatch     = "patch"
 	argCommand   = "command"
 	argType      = "type"
+	argFilter    = "filter"
+	argView      = "view"
 
 	keyMetadata = "metadata"
 	colName     = "NAME"
 )
 
+// Verbs the audit log shows for tools that name no kubectl verb of their own.
+const (
+	verbClusters = "clusters"
+	verbView     = "view"
+	verbPatch    = "patch"
+)
+
+// What a cluster-spanning tool names when it was given no cluster, and the
+// labels of the two metrics tools.
+const (
+	scopeAll               = "all"
+	labelGPUSummary        = "gpu summary"
+	labelInferenceMetrics  = "inference metrics"
+	errClusterNotConnected = "cluster is not connected"
+)
+
 // Tool names.
 const (
-	toolListClusters = "list_clusters"
-	toolListAPI      = "list_api_resources"
-	toolList         = "list_resources"
-	toolGet          = "get_resource"
-	toolDescribe     = "describe_resource"
-	toolLogs         = "get_logs"
-	toolEvents       = "list_events"
-	toolDrift        = "fleet_drift"
-	toolDriftDiff    = "drift_diff"
-	toolMesh         = "mesh_identity"
-	toolView         = "current_view"
-	toolPromQuery    = "prom_query"
-	toolFleetMetrics = "fleet_metrics"
-	toolApply        = "apply_manifest"
-	toolDelete       = "delete_resource"
-	toolScale        = "scale"
-	toolRestart      = "restart"
-	toolPatch        = "patch_resource"
-	toolLabel        = "label_resource"
-	toolAnnotate     = "annotate_resource"
-	toolExec         = "exec"
-	namespacedHint   = "Namespace. Required for namespaced resources; ignored for cluster-scoped ones."
-	resourceHint     = "Resource type: plural, singular, short name or kind, such as pods, deploy, sts or Deployment. " +
+	toolListClusters     = "list_clusters"
+	toolListAPI          = "list_api_resources"
+	toolList             = "list_resources"
+	toolGet              = "get_resource"
+	toolDescribe         = "describe_resource"
+	toolLogs             = "get_logs"
+	toolEvents           = "list_events"
+	toolDrift            = "fleet_drift"
+	toolDriftDiff        = "drift_diff"
+	toolMesh             = "mesh_identity"
+	toolView             = "current_view"
+	toolNavigate         = "navigate_view"
+	toolPromQuery        = "prom_query"
+	toolFleetMetrics     = "fleet_metrics"
+	toolCheckPerms       = "check_permissions"
+	toolGPUSummary       = "gpu_summary"
+	toolInferenceMetrics = "inference_metrics"
+	toolApply            = "apply_manifest"
+	toolDelete           = "delete_resource"
+	toolScale            = "scale"
+	toolRestart          = "restart"
+	toolPatch            = "patch_resource"
+	toolLabel            = "label_resource"
+	toolAnnotate         = "annotate_resource"
+	toolExec             = "exec"
+)
+
+// Hints and limits shared by several tools.
+const (
+	namespacedHint = "Namespace. Required for namespaced resources; ignored for cluster-scoped ones."
+	resourceHint   = "Resource type: plural, singular, short name or kind, such as pods, deploy, sts or Deployment. " +
 		"Use list_api_resources to see what the cluster serves."
 	maxLimit          = 500
 	defaultListLimit  = 100
@@ -134,6 +170,18 @@ const (
 	defaultExecSecond = 30
 	maxExecSecond     = 120
 )
+
+// scopeOf names the clusters a call is about, for the audit log.
+func scopeOf(a *args) string {
+	if a.Cluster != "" {
+		return a.Cluster
+	}
+	if len(a.Clusters) > 0 {
+		return strings.Join(a.Clusters, ", ")
+	}
+
+	return scopeAll
+}
 
 func withCluster(p props) props {
 	p[argCluster] = clusterProp
@@ -151,27 +199,27 @@ func readTools() []*tool {
 		{
 			name: toolListClusters,
 			desc: "List the clusters of this session: context name, alias, whether it is the current context, health, last error, whether it is read-only or writable, " +
-				"whether its changes are auto-approved, and the server version. Start here: every other tool needs a context name from this list.",
+				"whether its changes are auto-approved, and the server version. A change names one of these context names; a read needs one only to narrow to it.",
 			props:    props{},
-			describe: func(*args) (string, string) { return argClusters, "" },
+			describe: func(*args) (string, string) { return verbClusters, "" },
 			read:     readClusters,
 		},
 		{
 			name: toolListAPI,
-			desc: "List the resource types a cluster serves (name, short names, API version, namespaced, kind), optionally keeping those matching a text. " +
+			desc: "List the resource types the clusters serve (name, short names, API version, namespaced, kind), optionally keeping those matching a text. " +
 				"Use it to find custom resources and the exact resource name.",
-			required:   []string{argCluster},
-			props:      withCluster(props{"filter": sStr("Keep the resources whose name, short name, kind or group contains this text, case-insensitive.")}),
+			props:      withScope(props{argFilter: sStr("Keep the resources whose name, short name, kind or group contains this text, case-insensitive.")}),
 			describe:   func(a *args) (string, string) { return "api-resources", a.Filter },
 			clusterArg: true,
 			read:       readAPIResources,
 		},
 		{
 			name: toolList,
-			desc: "List the objects of a resource type in one cluster as a table, like kubectl get. Blank namespace lists all namespaces. " +
+			desc: "List the objects of a resource type as a table, like kubectl get, on every cluster of the fleet or the one named. Blank namespace lists all namespaces. " +
+				"To find where an object is, list its resource with fieldSelector metadata.name=<name> and no namespace. " +
 				"Results are capped: narrow with namespace, labelSelector or fieldSelector, or page with limit and continue.",
-			required: []string{argCluster, argResource},
-			props: withCluster(props{
+			required: []string{argResource},
+			props: withScope(props{
 				argResource:     sStr(resourceHint),
 				argNamespace:    sStr("Namespace to list. Blank lists all namespaces."),
 				"labelSelector": sStr("Label selector, such as app=api,tier!=db."),
@@ -181,19 +229,20 @@ func readTools() []*tool {
 			}),
 			describe: func(a *args) (string, string) {
 				if a.Namespace == "" {
-					return "list", a.Resource + " (all namespaces)"
+					return verbList, a.Resource + " (all namespaces)"
 				}
 
-				return "list", a.Resource + " in " + a.Namespace
+				return verbList, a.Resource + " in " + a.Namespace
 			},
 			clusterArg: true,
 			read:       readList,
 		},
 		{
-			name:     toolGet,
-			desc:     "Get one object of a cluster as YAML or JSON, like kubectl get -o yaml. Secret values are redacted. managedFields are left out unless asked for.",
-			required: []string{argCluster, argResource, argName},
-			props: withCluster(props{
+			name: toolGet,
+			desc: "Get one object as YAML or JSON, like kubectl get -o yaml, from every cluster where it is or the one named. " +
+				"Secret values are redacted. managedFields are left out unless asked for.",
+			required: []string{argResource, argName},
+			props: withScope(props{
 				argResource:   sStr(resourceHint),
 				argName:       sStr("Object name."),
 				argNamespace:  sStr(namespacedHint),
@@ -206,9 +255,9 @@ func readTools() []*tool {
 		},
 		{
 			name:     toolDescribe,
-			desc:     "Describe one object of a cluster, like kubectl describe: its state, conditions and recent events in a readable form.",
-			required: []string{argCluster, argResource, argName},
-			props: withCluster(props{
+			desc:     "Describe one object, like kubectl describe: its state, conditions and recent events in a readable form, on every cluster where it is or the one named.",
+			required: []string{argResource, argName},
+			props: withScope(props{
 				argResource:  sStr(resourceHint),
 				argName:      sStr("Object name."),
 				argNamespace: sStr(namespacedHint),
@@ -219,10 +268,10 @@ func readTools() []*tool {
 		},
 		{
 			name: toolLogs,
-			desc: "Read the logs of a pod of a cluster, like kubectl logs. Returns the last lines, capped in size. " +
+			desc: "Read the logs of a pod, like kubectl logs, on the cluster where it is. Returns the last lines, capped in size. " +
 				"Use grep to keep the matching lines, previous for a container that restarted.",
-			required: []string{argCluster, argNamespace, argPod},
-			props: withCluster(props{
+			required: []string{argNamespace, argPod},
+			props: withScope(props{
 				argNamespace:   sStr("Namespace of the pod."),
 				argPod:         sStr("Pod name."),
 				"container":    sStr("Container name. Required when the pod has several."),
@@ -243,10 +292,9 @@ func readTools() []*tool {
 			read:       readLogs,
 		},
 		{
-			name:     toolEvents,
-			desc:     "List the events of a cluster, oldest first, optionally for one namespace or one object. Warnings are what usually explains a failure.",
-			required: []string{argCluster},
-			props: withCluster(props{
+			name: toolEvents,
+			desc: "List the events of the clusters, or of the one named, oldest first, optionally for one namespace or one object. Warnings are what usually explains a failure.",
+			props: withScope(props{
 				argNamespace:   sStr("Namespace. Blank lists all namespaces."),
 				argKind:        sStr("Only events about objects of this kind, such as Pod."),
 				argName:        sStr("Only events about the object of this name."),
@@ -268,10 +316,9 @@ func readTools() []*tool {
 		{
 			name: toolDrift,
 			desc: "Compare the workloads (Deployments, StatefulSets, DaemonSets) of several clusters and list where they differ: images, replicas, readiness, revisions. " +
-				"Name the clusters to compare, at least two. Use drift_diff for the details of one workload.",
-			required: []string{argClusters},
+				"Compares every cluster of the fleet unless clusters names some. Use drift_diff for the details of one workload.",
 			props: props{
-				argClusters:   sStrs("Context names of the clusters to compare, at least two.", 2),
+				argClusters:   sStrs("Context names of the clusters to compare, at least two. Default: every cluster of the fleet.", 2),
 				argNamespace:  sStr("Namespace to compare. Blank compares all namespaces."),
 				"kinds":       sEnums("Workload kinds to compare. Default all three.", "Deployment", "StatefulSet", "DaemonSet"),
 				"onlyDrifted": sBool("Only list the workloads that differ. Default true."),
@@ -283,10 +330,10 @@ func readTools() []*tool {
 		},
 		{
 			name:     toolDriftDiff,
-			desc:     "Show how one workload differs between several clusters, as a diff of the pod templates.",
-			required: []string{argClusters, argKind, argNamespace, argName},
+			desc:     "Show how one workload differs between the clusters of the fleet, or those named, as a diff of the pod templates.",
+			required: []string{argKind, argNamespace, argName},
 			props: props{
-				argClusters:  sStrs("Context names of the clusters to compare, at least two.", 2),
+				argClusters:  sStrs("Context names of the clusters to compare, at least two. Default: every cluster of the fleet.", 2),
 				argKind:      sEnum("Workload kind.", "Deployment", "StatefulSet", "DaemonSet"),
 				argNamespace: sStr("Namespace of the workload."),
 				argName:      sStr("Workload name."),
@@ -297,10 +344,9 @@ func readTools() []*tool {
 		},
 		{
 			name: toolMesh,
-			desc: "Show how a cluster takes part in the Istio mesh: cluster ID, network, regions, revisions, version, " +
+			desc: "Show how each cluster, or the one named, takes part in the Istio mesh: cluster ID, network, regions, revisions, version, " +
 				"and the remote clusters it knows (IDs, API servers and secret names only).",
-			required:   []string{argCluster},
-			props:      withCluster(props{}),
+			props:      withScope(props{}),
 			describe:   func(*args) (string, string) { return "mesh", "" },
 			clusterArg: true,
 			read:       readMesh,
@@ -308,14 +354,14 @@ func readTools() []*tool {
 		{
 			name: toolPromQuery,
 			desc: "Run an instant or range PromQL query against one cluster or fan-out across multiple clusters. " +
-				`Pass "cluster" for one cluster, or "clusters" (e.g. ["*"] for all clusters). ` +
+				`Queries every cluster of the fleet unless "cluster" or "clusters" names some. ` +
 				"Omit start for an instant query; pass start (RFC3339 or relative duration like 1h) for a range query. " +
 				"Clusters without Prometheus configured or reachable are reported cleanly per cluster. " +
 				"A cluster on a metrics source shared with others refuses a query whose selectors lack its matchers, and names them.",
 			required: []string{"query"},
 			props: props{
 				argCluster:  sStr("Context name of one cluster to query. Omit when using clusters."),
-				argClusters: sStrs(`Context names of clusters to query, or ["*"] for all fleet clusters.`, 1),
+				argClusters: sStrs(`Context names of clusters to query, or ["*"] for all fleet clusters. Default: every cluster of the fleet.`, 1),
 				"query":     sStr("PromQL expression to evaluate."),
 				"start":     sStr("Range query start: RFC3339 timestamp or relative duration before end (e.g. 30m, 1h). Omit for an instant query."),
 				"end":       sStr("Range query end: RFC3339 timestamp or 'now'. Default now."),
@@ -341,15 +387,75 @@ func readTools() []*tool {
 				if len(a.Clusters) > 0 {
 					return "fleet metrics", strings.Join(a.Clusters, ", ")
 				}
-				return "fleet metrics", "all"
+				return "fleet metrics", scopeAll
 			},
 			read: readFleetMetrics,
 		},
 		{
-			name:      toolView,
-			desc:      "Say what the user is looking at in bosun: the resource view, namespace, filter, the selected row and the marked rows.",
+			name: toolCheckPerms,
+			desc: "Run a fast parallel RBAC and telemetry permission preflight across one or more clusters. " +
+				"Checks read, debug, remediate, and telemetry (PromQL/GMP) capabilities and groups identical results into a compact summary.",
+			props: props{
+				argClusters:  sStrs(`Optional context names of clusters to check, or ["*"] for all fleet clusters. Default ["*"].`, 1),
+				argNamespace: sStr("Optional namespace for namespaced RBAC checks. Blank checks cluster-wide."),
+				"profile":    sEnum("Capability profile to check. Default all.", scopeAll, "read", "debug", "remediate", "telemetry"),
+			},
+			describe: func(a *args) (string, string) {
+				p := a.Profile
+				if p == "" {
+					p = scopeAll
+				}
+				if len(a.Clusters) > 0 {
+					return "check permissions", p + " on " + strings.Join(a.Clusters, ", ")
+				}
+				return "check permissions", p + " on all"
+			},
+			read: readCheckPerms,
+		},
+		{
+			name: toolGPUSummary,
+			desc: "Summarize GPU and accelerator inventory, utilization, hardware faults (XID, ECC DBE, NVLink, thermal/power throttling), " +
+				"stragglers, and zombie GPUs across one cluster or multiple clusters, grouped by topology domain " +
+				"(NVL72/IMEX clique, GKE block, AWS UltraServer, rack, nodepool, or zone).",
+			props: props{
+				argCluster:   sStr("Context name of one cluster to inspect. Omit when using clusters."),
+				argClusters:  sStrs(`Context names of clusters to inspect, or ["*"] for all fleet clusters. Default ["*"].`, 1),
+				"onlyIssues": sBool("Only include topology domains and devices with hardware faults, stragglers, or zombie GPUs."),
+			},
+			describe: func(a *args) (string, string) {
+				return labelGPUSummary, scopeOf(a)
+			},
+			read: readGPUSummary,
+		},
+		{
+			name: toolInferenceMetrics,
+			desc: "Evaluate declarative LLM inference engine telemetry packs (vLLM, SGLang, TensorRT-LLM: KV-cache usage, waiting queue, " +
+				"preemptions, TTFT p99, ITL/TPOT p99, token throughput) across one cluster or multiple clusters. " +
+				`Pass engine "auto" to probe all built-in packs and return active engines. ` +
+				"Honors cluster isolation matchers on shared Prometheus/GMP sources and rejects stale answers.",
+			props: props{
+				"engine":     sEnum(`Inference engine pack to evaluate. Default "auto".`, "auto", prom.EngineVLLM, prom.EngineSGLang, prom.EngineTRTLLM),
+				argCluster:   sStr("Context name of one cluster to query. Omit when using clusters."),
+				argClusters:  sStrs(`Context names of clusters to query, or ["*"] for all fleet clusters. Default ["*"].`, 1),
+				argNamespace: sStr("Optional namespace label filter."),
+				"model":      sStr("Optional model name label filter."),
+				argLimit:     sInt("Maximum series to return per metric. Default 50.", 1, maxLimit),
+			},
+			describe: func(a *args) (string, string) {
+				eng := a.Engine
+				if eng == "" {
+					eng = "auto"
+				}
+				return labelInferenceMetrics, eng + " on " + scopeOf(a)
+			},
+			read: readInferenceMetrics,
+		},
+		{
+			name: toolView,
+			desc: "Say what the user is looking at in bosun: the resource view, namespace, filter, " +
+				"the selected row, marked rows, and any redacted visible excerpt (logs/YAML/describe).",
 			props:     props{},
-			describe:  func(*args) (string, string) { return "view", "" },
+			describe:  func(*args) (string, string) { return verbView, "" },
 			needsView: true,
 			read:      readView,
 		},

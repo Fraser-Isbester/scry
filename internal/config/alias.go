@@ -41,6 +41,7 @@ func NewAliases() *Aliases {
 	}
 }
 
+// AliasesFor returns the aliases that resolve to gvr.
 func (a *Aliases) AliasesFor(gvr *client.GVR) sets.Set[string] {
 	a.mx.RLock()
 	defer a.mx.RUnlock()
@@ -62,11 +63,7 @@ func (a *Aliases) ShortNames() ShortNames {
 
 	m := make(ShortNames, len(a.Alias))
 	for alias, gvr := range a.Alias {
-		if v, ok := m[gvr]; ok {
-			m[gvr] = append(v, alias)
-		} else {
-			m[gvr] = []string{alias}
-		}
+		m[gvr] = append(m[gvr], alias)
 	}
 
 	return m
@@ -77,11 +74,10 @@ func (a *Aliases) Clear() {
 	a.mx.Lock()
 	defer a.mx.Unlock()
 
-	for k := range a.Alias {
-		delete(a.Alias, k)
-	}
+	clear(a.Alias)
 }
 
+// Resolve maps the interpreter command to a GVR, if an alias matches.
 func (a *Aliases) Resolve(p *cmd.Interpreter) (*client.GVR, bool) {
 	gvr, ok := a.Get(p.Cmd())
 	if !ok {
@@ -128,7 +124,7 @@ func (a *Aliases) Define(gvr *client.GVR, aliases ...string) {
 	}
 }
 
-// Load K9s aliases.
+// Load Bosun aliases.
 func (a *Aliases) Load(path string) error {
 	a.loadDefaultAliases()
 	f, err := EnsureAliasesCfgFile()
@@ -186,7 +182,6 @@ func (a *Aliases) loadDefaultAliases() {
 	a.declare(client.QGVR, "q", "q!", "qa", "Q")
 	a.declare(client.AliGVR, "alias", "a")
 	a.declare(client.HmGVR, "charts", "chart", "hm")
-	a.declare(client.DirGVR, "dir", "d")
 	a.declare(client.CtGVR, "context", "ctx")
 	a.declare(client.FlGVR, "fleet")
 	a.declare(client.UsrGVR, "user", "usr")
@@ -198,6 +193,9 @@ func (a *Aliases) loadDefaultAliases() {
 	a.declare(client.TrafficGVR, "tf")
 	a.declare(client.FlowGVR, "inbound")
 	a.declare(client.GpuGVR, "gpus")
+	a.declare(client.WatchGVR, "watch")
+	a.declare(client.PermGVR, "perm", "permissions")
+	a.declare(client.AgentGVR, "agent-sessions")
 }
 
 // Save alias to disk.
@@ -209,7 +207,7 @@ func (a *Aliases) Save() error {
 	return a.saveAliases(AppAliasesFile)
 }
 
-// SaveAliases saves aliases to a given file.
+// saveAliases saves aliases to a given file.
 func (a *Aliases) saveAliases(path string) error {
 	if err := data.EnsureDirPath(path, data.DefaultDirMod); err != nil {
 		return err

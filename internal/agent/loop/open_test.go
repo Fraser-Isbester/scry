@@ -146,7 +146,7 @@ func TestOpenRunsTheFleetTools(t *testing.T) {
 		View: agenttest.ViewFunc(func(context.Context) (agent.ViewSnapshot, error) {
 			return agent.ViewSnapshot{Command: "pods", GVR: "v1/pods", Namespace: "default"}, nil
 		}),
-		AuditPath: cfg.AuditLog, Source: "panel",
+		Source: "panel",
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conv.Close() })
@@ -156,7 +156,7 @@ func TestOpenRunsTheFleetTools(t *testing.T) {
 	assert.Equal(t, "test-model", info.Model)
 	assert.False(t, info.WritesEnabled)
 	assert.Contains(t, info.Endpoint, "127.0.0.1")
-	assert.Equal(t, 13, info.Tools, "twelve reads and the view, no writes")
+	assert.Equal(t, 16, info.Tools, "fifteen reads and the view, no writes")
 
 	ended := make(chan agent.Event, 1)
 	conv.Subscribe(func(ev agent.Event) {
@@ -176,7 +176,7 @@ func TestOpenRunsTheFleetTools(t *testing.T) {
 	first := model.request(t, 0)
 	assert.Contains(t, first, "<bosun>")
 	assert.Contains(t, first, "west (alias prod-w): live, read-only")
-	assert.Contains(t, first, "east: live, current context")
+	assert.Contains(t, first, "east: live, current context (where the views are; not a default)")
 	assert.Contains(t, first, "the user is looking at: pods in namespace default")
 	assert.Contains(t, first, "what runs in prod-w?")
 	assert.NotContains(t, first, "scale", "no write tools were offered")
@@ -263,7 +263,7 @@ users:
 			Config: cfg, Fleet: currentFleet{f, "east"}, RootNS: ns,
 			ReadOnly: func(string) bool { return false },
 			Aliases:  func() map[string]string { return nil },
-			Approver: agenttest.Always(agent.Deny), AuditPath: cfg.AuditLog, Source: "panel",
+			Approver: agenttest.Always(agent.Deny), Source: "panel",
 		})
 		require.NoError(t, err)
 		defer func() { _ = conv.Close() }()
@@ -301,4 +301,50 @@ func (f currentFleet) Current() *fleet.Session {
 	s, _ := f.Get(f.current)
 
 	return s
+}
+
+func TestSystemPromptTerseOps(t *testing.T) {
+	p := loop.SystemPrompt("")
+	assert.Contains(t, p, "3-5 lines")
+	assert.Contains(t, p, "Lead with the answer")
+	assert.Contains(t, p, "No pleasantries")
+}
+
+type fakeNav struct {
+	got agent.NavTarget
+}
+
+func (f *fakeNav) Navigate(_ context.Context, target *agent.NavTarget) error {
+	f.got = *target
+	return nil
+}
+
+func TestOpenWiresNavigateView(t *testing.T) {
+	cfg := &config.Agent{ //nolint:gosec // test fixture env var name.
+		Provider: "anthropic", Model: "claude-test", BaseURL: "http://127.0.0.1:1",
+		APIKeyEnv: "BOSUN_TEST_NAV_KEY",
+		AuditLog:  filepath.Join(t.TempDir(), "audit.jsonl"),
+	}
+	t.Setenv("BOSUN_TEST_NAV_KEY", "test-key")
+
+	nav := &fakeNav{}
+	conv, err := loop.Open(context.Background(), agent.Deps{
+		Config:    cfg,
+		Navigator: nav,
+		Approver:  agenttest.Always(agent.Deny),
+		Source:    "panel",
+	})
+	require.NoError(t, err)
+	defer func() { _ = conv.Close() }()
+
+	// With Navigator set, navigate_view is included in the conversation's tool count.
+	convNoNav, err := loop.Open(context.Background(), agent.Deps{
+		Config:   cfg,
+		Approver: agenttest.Always(agent.Deny),
+		Source:   "panel",
+	})
+	require.NoError(t, err)
+	defer func() { _ = convNoNav.Close() }()
+
+	assert.Equal(t, convNoNav.Info().Tools+1, conv.Info().Tools)
 }

@@ -96,13 +96,11 @@ func (w *Workload) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	w.Stop()
 	defer w.Start()
-	{
-		msg := fmt.Sprintf("Delete %s %s?", w.GVR().R(), w.App().displayPath(selections[0]))
-		if len(selections) > 1 {
-			msg = fmt.Sprintf("Delete %d marked %s?", len(selections), w.GVR())
-		}
-		w.resourceDelete(selections, msg)
+	msg := fmt.Sprintf("Delete %s %s?", w.GVR().R(), w.App().displayPath(selections[0]))
+	if len(selections) > 1 {
+		msg = fmt.Sprintf("Delete %d marked %s?", len(selections), w.GVR())
 	}
+	w.resourceDelete(selections, msg)
 
 	return nil
 }

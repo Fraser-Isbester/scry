@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Vivendi Tinted skin for k9s
+# Modus Vivendi Tinted skin for bosun
 #
 # Dark theme with slightly warmer, tinted backgrounds.
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#fec43f"
 killColor: &kill "#b6a0ff"
 
 # Skin...
-k9s:
+bosun:
   body:
     fgColor: *foreground
     bgColor: *background

@@ -13,12 +13,12 @@ type FleetView struct {
 	// Grouped tells if the rows of the same object on several clusters are shown
 	// as one. It is on unless it says otherwise.
 	Grouped *bool `json:"grouped,omitempty" yaml:"grouped,omitempty"`
-	// Ungrouped names more resources than k9s does whose rows stay one per cluster.
+	// Ungrouped names more resources than bosun does whose rows stay one per cluster.
 	Ungrouped []string `json:"ungrouped,omitempty" yaml:"ungrouped,omitempty"`
 }
 
 // FleetGrouped tells if the tables of a fleet show a row per object.
-func (k *K9s) FleetGrouped() bool {
+func (k *Bosun) FleetGrouped() bool {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
@@ -26,8 +26,8 @@ func (k *K9s) FleetGrouped() bool {
 }
 
 // FleetUngrouped returns the resources whose rows stay one per cluster in a
-// fleet, besides those k9s leaves alone.
-func (k *K9s) FleetUngrouped() []string {
+// fleet, besides those bosun leaves alone.
+func (k *Bosun) FleetUngrouped() []string {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
@@ -42,12 +42,12 @@ func (k *K9s) FleetUngrouped() []string {
 // writes the config file. If it can't be written, the setting is kept for the
 // session all the same, and the error says so.
 func (c *Config) SetFleetGrouped(on bool) error {
-	c.K9s.mx.Lock()
-	if c.K9s.FleetView == nil {
-		c.K9s.FleetView = new(FleetView)
+	c.Bosun.mx.Lock()
+	if c.Bosun.FleetView == nil {
+		c.Bosun.FleetView = new(FleetView)
 	}
-	c.K9s.FleetView.Grouped = &on
-	c.K9s.mx.Unlock()
+	c.Bosun.FleetView.Grouped = &on
+	c.Bosun.mx.Unlock()
 
 	if err := c.SaveFile(AppConfigFile); err != nil {
 		return fmt.Errorf("unable to save the setting to %s: %w", AppConfigFile, err)

@@ -41,7 +41,7 @@ func (a *App) swapConnectionTo(name string, sel *config.FleetSelection) (*data.C
 	}
 	// The proxy is a per context setting: don't leak the previous context's one.
 	newCfg.SetProxy(nil)
-	proxy, err := a.Config.K9s.ContextProxy(name)
+	proxy, err := a.Config.Bosun.ContextProxy(name)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (a *App) swapConnectionTo(name string, sel *config.FleetSelection) (*data.C
 	if sel != nil {
 		fleetName = sel.Name
 	}
-	newCfg.SetMetricsSpec(a.Config.K9s.MetricsSpecFor(name, fleetName))
+	newCfg.SetMetricsSpec(a.Config.Bosun.MetricsSpecFor(name, fleetName))
 	newConn, err := client.NewConnection(newCfg, slog.Default())
 	if err != nil {
 		return nil, fmt.Errorf("unable to switch to context %q: %w", name, err)
@@ -79,10 +79,11 @@ func (a *App) swapConnectionTo(name string, sel *config.FleetSelection) (*data.C
 	a.setFactory(watch.NewFactory(newConn))
 	a.replaceFleet(oldFactory, newConn, name, sel)
 	if a.clusterModel == nil {
-		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.K9s)
+		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.Bosun)
 		a.clusterModel.SetFleetSource(a.headerFleetView)
 		a.clusterModel.AddListener(a.clusterInfo())
 		a.clusterModel.AddListener(a.statusIndicator())
+		a.clusterModel.AddListener(a.slimHeader())
 	} else {
 		a.clusterModel.Rebind(a.factory)
 	}

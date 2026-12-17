@@ -138,7 +138,7 @@ func (t *Traffic) diffCmd(evt *tcell.EventKey) *tcell.EventKey {
 		app.Flash().Err(err)
 		return nil
 	}
-	details := NewDetails(app, "Diff", path, contentYAML, true).Update(out)
+	details := NewDetails(app, "Diff", path, contentYAML).Update(out)
 	if err := app.inject(details, false); err != nil {
 		app.Flash().Err(err)
 	}

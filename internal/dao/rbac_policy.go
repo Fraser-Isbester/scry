@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/fraser-isbester/bosun/internal"
 	"github.com/fraser-isbester/bosun/internal/client"
@@ -85,7 +86,7 @@ func (p *Policy) loadClusterRoleBinding(kind, name string) (render.Policies, err
 
 	rows := make(render.Policies, 0, len(nn))
 	for i := range crs {
-		if !inList(nn, crs[i].Name) {
+		if !slices.Contains(nn, crs[i].Name) {
 			continue
 		}
 		rows = append(rows, parseRules(client.NotNamespaced, "CR:"+crs[i].Name, crs[i].Rules)...)

@@ -91,8 +91,8 @@ func MatchDetail(peers []Peer, raw *clientcmdapi.Config) (choices []Choice, unma
 		if ctx == nil {
 			continue
 		}
-		cl, ok := raw.Clusters[ctx.Cluster]
-		if !ok || cl == nil {
+		cl := raw.Clusters[ctx.Cluster]
+		if cl == nil {
 			continue
 		}
 		if srv, ok := NormalizeServer(cl.Server); ok {
@@ -103,7 +103,7 @@ func MatchDetail(peers []Peer, raw *clientcmdapi.Config) (choices []Choice, unma
 		slices.Sort(v)
 	}
 	curUser := ""
-	if c, ok := raw.Contexts[raw.CurrentContext]; ok && c != nil {
+	if c := raw.Contexts[raw.CurrentContext]; c != nil {
 		curUser = c.AuthInfo
 	}
 

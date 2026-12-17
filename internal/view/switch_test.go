@@ -103,7 +103,7 @@ func newSwitchApp(t *testing.T, server1, server2 string) (*App, *stubForwarder) 
 
 	app := NewApp(cfg)
 	app.factory = watch.NewFactory(conn)
-	app.clusterModel = model.NewClusterInfo(app.factory, "v", cfg.K9s)
+	app.clusterModel = model.NewClusterInfo(app.factory, "v", cfg.Bosun)
 	pf := &stubForwarder{id: "default/p1|c|8080:80"}
 	app.factory.AddForwarder(pf)
 
