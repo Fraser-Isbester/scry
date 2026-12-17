@@ -233,8 +233,9 @@ func (m *Meta) LoadResources(f Factory) error {
 	rank := make(map[string]int)
 	partial, err := loadPreferred(f, rm, rank)
 	if err != nil {
-		if len(prev) > 0 {
+		if slices.ContainsFunc(slices.Collect(maps.Values(prev)), IsK8sMeta) {
 			// Keep what was last known rather than forget the cluster's resources.
+			// Only discovered resources count: MetaFor seeds bosun's own.
 			return err
 		}
 		if !errors.Is(err, errNoConnection) {
