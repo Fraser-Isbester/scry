@@ -902,14 +902,15 @@ func (m *merger) merge(in []mergeIn, clusterPos int) (model1.Header, model1.Rows
 // cluster it names, and returns the plain path. Unqualified paths are left
 // alone. A group row has no cluster: it is refused, see client.GroupRowError.
 func routeToCluster(ctx context.Context, path string) (routed context.Context, plain string, err error) {
-	if client.IsGroupFQN(path) {
+	ref := client.ParseResourceRef(path)
+	if ref.IsGroup() {
 		// A row standing for several clusters has none to go to: never the current context.
-		return ctx, client.GroupPath(path), &client.GroupRowError{ID: path}
+		return ctx, ref.Path(), &client.GroupRowError{ID: path}
 	}
-	cluster, p := client.SplitClusterFQN(path)
-	if cluster == "" {
+	if !ref.IsQualified() {
 		return ctx, path, nil
 	}
+	cluster, p := ref.Cluster, ref.Path()
 	fl, ok := ctx.Value(internal.KeyFleet).(*fleet.Fleet)
 	if !ok || fl == nil {
 		return ctx, p, fmt.Errorf("no fleet to resolve cluster %q", cluster)

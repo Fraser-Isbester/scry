@@ -5,11 +5,9 @@ package client
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/user"
-	"path"
 	"regexp"
 	"strings"
 
@@ -73,17 +71,18 @@ func ClusterFQN(cluster, p string) string {
 		return p
 	}
 
-	return cluster + ClusterSep + p
+	return NewResourceRef(cluster, p).String()
 }
 
 // SplitClusterFQN splits a cluster qualified path. A path that is not
 // qualified yields a blank cluster.
 func SplitClusterFQN(p string) (cluster, rest string) {
-	if i := strings.Index(p, ClusterSep); i >= 0 {
-		return p[:i], p[i+len(ClusterSep):]
+	ref := ParseResourceRef(p)
+	if !ref.IsQualified() {
+		return "", p
 	}
 
-	return "", p
+	return ref.Cluster, ref.Path()
 }
 
 // GroupSep leads the ID of a row that stands for the same object on several
@@ -93,22 +92,23 @@ const GroupSep = "\x1e"
 // GroupFQN makes the ID of the row that stands for an object, given by its
 // ns/name path, on every cluster that has it.
 func GroupFQN(p string) string {
-	return GroupSep + p
+	return NewGroupRef(p).String()
 }
 
 // IsGroupFQN returns true if id is that of a row standing for several clusters.
 func IsGroupFQN(id string) bool {
-	return strings.HasPrefix(id, GroupSep)
+	return ParseResourceRef(id).IsGroup()
 }
 
 // SplitGroupFQN returns the ns/name path of a group ID. An ID that is not one
 // is returned as it is, and ok is false.
 func SplitGroupFQN(id string) (p string, ok bool) {
-	if !IsGroupFQN(id) {
+	ref := ParseResourceRef(id)
+	if !ref.IsGroup() {
 		return id, false
 	}
 
-	return id[len(GroupSep):], true
+	return ref.Path(), true
 }
 
 // PlainPath returns the ns/name path of a possibly cluster qualified ID. The ID
@@ -116,22 +116,26 @@ func SplitGroupFQN(id string) (p string, ok bool) {
 // what is made of it is never the path of one. Use GroupPath where the path of
 // a group is meant.
 func PlainPath(id string) string {
-	if IsGroupFQN(id) {
+	ref := ParseResourceRef(id)
+	if ref.IsGroup() {
 		return id
 	}
-	_, p := SplitClusterFQN(id)
+	if !ref.IsQualified() {
+		return id
+	}
 
-	return p
+	return ref.Path()
 }
 
 // GroupPath returns the ns/name path of the object a group ID stands for. A
 // plain or cluster qualified ID is treated as PlainPath does.
 func GroupPath(id string) string {
-	if p, ok := SplitGroupFQN(id); ok {
-		return p
+	ref := ParseResourceRef(id)
+	if !ref.IsGroup() && !ref.IsQualified() {
+		return id
 	}
 
-	return PlainPath(id)
+	return ref.Path()
 }
 
 // ErrGroupRow is what acting on a row that stands for several clusters yields:
@@ -196,30 +200,20 @@ func RejectGroup(id string) error {
 // or one qualified for the connection's own cluster, is accepted. Anything else,
 // including a qualified path with no connection to compare it to, is refused.
 func LocalPath(conn Connection, p string) (string, error) {
-	if err := RejectGroup(p); err != nil {
-		return p, err
-	}
-	i := strings.Index(p, ClusterSep)
-	if i < 0 {
+	ref := ParseResourceRef(p)
+	if !ref.IsGroup() && !ref.IsQualified() {
 		return p, nil
 	}
-	cluster, rest := p[:i], p[i+len(ClusterSep):]
-	if conn == nil {
-		return rest, fmt.Errorf("%w: %q is qualified for cluster %q but nothing is bound to a cluster", ErrWrongCluster, rest, cluster)
-	}
-	if bound := conn.ActiveContext(); bound != cluster {
-		return rest, fmt.Errorf("%w: %q is qualified for cluster %q but this is cluster %q", ErrWrongCluster, rest, cluster, bound)
-	}
 
-	return rest, nil
+	return ref.LocalPath(conn)
 }
 
 // Namespaced converts a resource path to namespace and resource name. A cluster
 // qualifier, if any, is ignored.
 func Namespaced(p string) (ns, name string) {
-	ns, name = path.Split(GroupPath(p))
+	ref := ParseResourceRef(p)
 
-	return strings.Trim(ns, "/"), name
+	return ref.Namespace, ref.Name
 }
 
 // FQN returns a fully qualified resource name.

@@ -4,8 +4,6 @@
 package dao
 
 import (
-	"strings"
-
 	"github.com/fraser-isbester/bosun/internal/client"
 )
 
@@ -17,10 +15,8 @@ var ErrWrongCluster = client.ErrWrongCluster
 // cluster and returns the unqualified path. The factory's cluster is the active
 // context of its connection.
 func LocalPath(f Factory, path string) (string, error) {
-	if err := client.RejectGroup(path); err != nil {
-		return path, err
-	}
-	if !strings.Contains(path, client.ClusterSep) {
+	ref := client.ParseResourceRef(path)
+	if !ref.IsGroup() && !ref.IsQualified() {
 		return path, nil
 	}
 	var conn client.Connection
@@ -28,7 +24,7 @@ func LocalPath(f Factory, path string) (string, error) {
 		conn = f.Client()
 	}
 
-	return client.LocalPath(conn, path)
+	return ref.LocalPath(conn)
 }
 
 // local checks a path against the cluster the resource is bound to.
