@@ -125,7 +125,7 @@ func (h *Harness) Golden(name string, timeout ...time.Duration) {
 
 	path := filepath.Join("testdata", name+".golden")
 	if UpdateGolden {
-		h.writeGolden(path)
+		h.writeGolden(path, timeout...)
 		return
 	}
 	raw, err := os.ReadFile(path)
@@ -150,16 +150,32 @@ func (h *Harness) Golden(name string, timeout ...time.Duration) {
 	h.t.Fatalf("e2e: screen differs from %s after %s (-want +got):\n%s", path, limit, lineDiff(want, got))
 }
 
-// writeGolden waits until the screen stops changing and saves it.
-func (h *Harness) writeGolden(path string) {
+// headerPending reports whether the header (the lines above the main view box)
+// still shows a cluster as pending (for example, metrics still loading).
+func headerPending(screen string) bool {
+	for _, line := range strings.Split(screen, "\n") {
+		if strings.HasPrefix(line, "┌") {
+			break
+		}
+		if strings.Contains(line, "pending") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// writeGolden waits until the header has no pending clusters and the screen
+// stops changing, then saves it.
+func (h *Harness) writeGolden(path string, timeout ...time.Duration) {
 	h.t.Helper()
 
 	var prev string
 	stable := 0
-	deadline := time.Now().Add(DefaultTimeout)
+	deadline := time.Now().Add(limitOf(timeout))
 	for stable < 6 {
 		cur := h.normalize(h.Screen())
-		if cur == prev {
+		if !headerPending(cur) && cur == prev {
 			stable++
 		} else {
 			prev, stable = cur, 0
