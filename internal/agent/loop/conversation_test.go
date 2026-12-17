@@ -621,7 +621,10 @@ func TestCloseRunsHook(t *testing.T) {
 func TestSystemPrompt(t *testing.T) {
 	def := loop.SystemPrompt("")
 	assert.Contains(t, def, "bosun")
-	assert.Contains(t, def, `"cluster" argument`)
+	assert.Contains(t, def, "The fleet is the scope, not one cluster", "the rule the tools are built on")
+	assert.Contains(t, def, "Do not ask which cluster")
+	assert.Contains(t, def, "different namespaces, or as different kinds, is different objects")
+	assert.NotContains(t, def, "never assume a default cluster")
 
 	custom := loop.SystemPrompt("  You are a terse SRE.  ")
 	assert.True(t, strings.HasPrefix(custom, "You are a terse SRE.\n\nRules:"))

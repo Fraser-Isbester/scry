@@ -112,6 +112,8 @@ type FireEvent struct {
 	Action   Action    `json:"action"`
 	Details  string    `json:"details,omitempty"`
 	At       time.Time `json:"at"`
+	// Cluster is the context the watch is on, blank for one on no cluster.
+	Cluster string `json:"cluster,omitempty"`
 }
 
 // K8sEvent represents a Kubernetes event observed by an informer or watcher.
@@ -646,6 +648,7 @@ func pollUntil(ctx context.Context, interval time.Duration, check func() bool, o
 }
 
 func (m *Manager) fire(e *entry, ev *FireEvent) {
+	ev.Cluster = e.spec.Cluster
 	m.mx.Lock()
 	_, active := m.watches[e.info.ID]
 	if active {

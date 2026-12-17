@@ -915,7 +915,7 @@ func (p *agentPanel) introRows(width int) []row {
 		out = append(out, row{})
 		line(nil, nil, th.dim, "Try:")
 		line(row{hang}, row{hang, hang}, th.dim, "“which pods are crash-looping?”")
-		line(row{hang}, row{hang, hang}, th.dim, "“scale api to 3 on the staging cluster”")
+		line(row{hang}, row{hang, hang}, th.dim, "“scale api to 3 wherever it runs”")
 	}
 
 	return out

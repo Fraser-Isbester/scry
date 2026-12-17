@@ -162,6 +162,9 @@ func readAPIResources(cc *callCtx) (*output, error) {
 	return &output{text: grid([]string{colName, "SHORTNAMES", "APIVERSION", "NAMESPACED", "KIND"}, rows), note: plural(len(rows), "resource")}, nil
 }
 
+// noResources is what a listing that matched nothing says.
+const noResources = "no resources found"
+
 // resourceClient returns the dynamic client of a resource in a namespace.
 func (cc *callCtx) resourceClient(k kubeResource, ns string) (dynamic.ResourceInterface, error) {
 	dial, err := cc.sess.Conn().DynDial()
@@ -224,7 +227,7 @@ func readList(cc *callCtx) (*output, error) {
 		rows = rows[:n]
 	}
 	if total == 0 {
-		return &output{text: "no resources found", note: "0 rows"}, nil
+		return &output{text: noResources, note: "0 rows"}, nil
 	}
 
 	text := grid(header, rows)

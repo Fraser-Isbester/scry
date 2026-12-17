@@ -113,6 +113,9 @@ func TestManager_K8sEventFiring(t *testing.T) {
 	if ev.Details != "Exit code 137" {
 		t.Fatalf("unexpected details: %q", ev.Details)
 	}
+	if ev.Cluster != "prod" || cbEvent.Cluster != "prod" {
+		t.Fatalf("a fired watch names its cluster, got ev=%q cb=%q", ev.Cluster, cbEvent.Cluster)
+	}
 	if mgr.Count() != 0 {
 		t.Fatalf("expected Count=0 after firing, got %d", mgr.Count())
 	}

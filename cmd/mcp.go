@@ -34,7 +34,9 @@ const (
 	keyWrites         = "writes"
 
 	mcpInstructions = "These tools read a fleet of Kubernetes clusters. " +
-		"Every cluster tool needs an explicit cluster, the name of a context: start with list_clusters. " +
+		"An object is its kind, namespace and name, and the same one on several clusters is one object in several places: " +
+		"a read that names no cluster reads every cluster of the fleet and says what each answered. " +
+		"A change names its cluster, the name of a context: list_clusters lists them. " +
 		"Results are capped and secrets are redacted."
 )
 
