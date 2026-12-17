@@ -150,6 +150,16 @@ func proxyFunc(address string) func(*http.Request) (*url.URL, error) {
 
 // Save saves the bosun config to disk.
 func (k *Bosun) Save(contextName, clusterName string, force bool) error {
+	k.mx.RLock()
+	cfg, of, unread := k.activeConfig, k.activeConfigOf, k.activeUnread
+	k.mx.RUnlock()
+	// Only a configuration read for this very context may be written to its
+	// file: one that failed to load must not be overwritten with defaults, and
+	// mid-switch the loaded one may still be another context's.
+	if cfg == nil || cfg.Context == nil || of != contextName || unread {
+		return fmt.Errorf("configuration of context %q is not loaded: not saving it", contextName)
+	}
+
 	path := filepath.Join(
 		AppContextsDir,
 		data.SanitizeContextSubpath(clusterName, contextName),
@@ -159,10 +169,10 @@ func (k *Bosun) Save(contextName, clusterName string, force bool) error {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) || force {
 		slog.Debug("[CONFIG] Saving context config to disk",
 			slogs.Path, path,
-			slogs.Cluster, k.getActiveConfig().Context.GetClusterName(),
-			slogs.Context, k.getActiveContextName(),
+			slogs.Cluster, cfg.Context.GetClusterName(),
+			slogs.Context, contextName,
 		)
-		return k.dir.Save(path, k.getActiveConfig())
+		return k.dir.Save(path, cfg)
 	}
 
 	return nil
