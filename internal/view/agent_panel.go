@@ -39,24 +39,30 @@ func agentStopHint() string { return tcell.KeyNames[agentStopKey] + " to stop" }
 
 // agentHost is what the panel needs from the application around it.
 type agentHost struct {
-	styles     *config.Styles
-	noIcons    bool
-	cluster    clusterTag
-	flash      func(level model.FlashLevel, msg string)
-	queue      func(f func()) // runs f on the UI goroutine, then redraws
-	leave      func()         // Esc: give the keyboard back to the views
-	hints      func()         // the hints of the panel changed
-	finished   func()         // a turn ended on its own: the answer is in
-	preset     func()         // Ctrl-O
-	auditPath  string
-	problem    string            // why there is no conversation
-	fix        string            // what to do about the problem
-	status     string            // what is being done to get a conversation
-	cycleMode  func()            // Shift-Tab: the next approval mode
-	newSession func()            // Ctrl-L: spawn a new concurrent session
-	slash      func(string) bool // /cmd in the input box; returns true if handled
-	slashCmds  []slashSpec       // what is hinted while a /cmd is typed
-	watchCount func() int        // active background watches
+	styles       *config.Styles
+	noIcons      bool
+	cluster      clusterTag
+	flash        func(level model.FlashLevel, msg string)
+	queue        func(f func()) // runs f on the UI goroutine, then redraws
+	leave        func()         // Esc: give the keyboard back to the views
+	hints        func()         // the hints of the panel changed
+	finished     func()         // a turn ended on its own: the answer is in
+	preset       func()         // Ctrl-O
+	auditPath    string
+	problem      string                 // why there is no conversation
+	fix          string                 // what to do about the problem
+	status       string                 // what is being done to get a conversation
+	cycleMode    func()                 // Shift-Tab: the next approval mode
+	newSession   func()                 // Ctrl-L: spawn a new concurrent session
+	closeSession func()                 // Ctrl-W: close the current session tab
+	onPrompt     func(prompt string)    // user submitted a prompt
+	onTurnEnd    func(agent.StopReason) // a turn ended (for unread/error tab state)
+	tabInfo      func() (int, string)   // 1-based tab index and summary for title bar
+	tabs         func() []agentTab      // all tabs, for inner strip when >= 2
+	selectTab    func(index int)        // click on inner strip tab
+	slash        func(string) bool      // /cmd in the input box; returns true if handled
+	slashCmds    []slashSpec            // what is hinted while a /cmd is typed
+	watchCount   func() int             // active background watches
 	// words fetches the names the input completes, and gives them to done on
 	// the UI goroutine. Nil completes none.
 	words     func(done func([]string))
@@ -89,6 +95,7 @@ type agentPanel struct {
 
 	busy            bool
 	stopping        bool
+	hasError        bool
 	expand          bool
 	usage           agent.Usage
 	tools           int
@@ -213,11 +220,15 @@ func (p *agentPanel) drain() {
 func (p *agentPanel) apply(ev *agent.Event) {
 	switch ev.Kind {
 	case agent.EventTurnStarted:
+		p.hasError = false
 		p.setBusy(true)
 	case agent.EventEntryAdded:
 		p.tr.Add(&ev.Entry)
 		if ev.Entry.Kind == agent.EntryTool {
 			p.tools++
+		}
+		if ev.Entry.Kind == agent.EntryNotice && ev.Entry.Level == agent.NoticeError {
+			p.hasError = true
 		}
 	case agent.EventTextAppended:
 		p.tr.Append(ev.EntryID, ev.Text)
@@ -226,7 +237,13 @@ func (p *agentPanel) apply(ev *agent.Event) {
 	case agent.EventTurnEnded:
 		p.usage.InputTokens += ev.Usage.InputTokens
 		p.usage.OutputTokens += ev.Usage.OutputTokens
+		if ev.Stop == agent.StopError {
+			p.hasError = true
+		}
 		p.setBusy(false)
+		if p.host.onTurnEnd != nil {
+			p.host.onTurnEnd(ev.Stop)
+		}
 		if ev.Stop == agent.StopCanceled {
 			p.host.flash(model.FlashInfo, "agent: stopped")
 		} else if p.host.finished != nil && len(p.queuedPrompts) == 0 {
@@ -240,6 +257,7 @@ func (p *agentPanel) apply(ev *agent.Event) {
 		p.tr.Reset()
 		p.usage, p.tools = agent.Usage{}, 0
 		p.queuedPrompts = nil
+		p.hasError = false
 		p.setBusy(false)
 	case agent.EventInfoChanged:
 		p.info = p.conv.Info()
@@ -375,7 +393,11 @@ func (p *agentPanel) submit(text string) {
 		p.in.Remember(text)
 		p.in.Clear()
 		p.tr.ScrollEnd()
+		p.hasError = false
 		p.setBusy(true)
+		if p.host.onPrompt != nil {
+			p.host.onPrompt(text)
+		}
 	case errors.Is(err, agent.ErrBusy):
 		p.host.flash(model.FlashWarn, "turn in progress — "+agentStopHint())
 	default:
@@ -466,6 +488,7 @@ func (p *agentPanel) Hints() model.MenuHints {
 		{Mnemonic: "Ctrl-T", Description: "Tool Details", Visible: true},
 		{Mnemonic: "Ctrl-O", Description: "Resize", Visible: true},
 		{Mnemonic: "Ctrl-L", Description: "New Chat", Visible: true},
+		{Mnemonic: "Ctrl-W", Description: "Close Tab", Visible: true},
 		{Mnemonic: "Shift-Tab", Description: "Approval Mode", Visible: true},
 		{Mnemonic: "Ctrl-X", Description: "Hide", Visible: true},
 	}...)
@@ -541,6 +564,10 @@ func (p *agentPanel) InputHandler() func(*tcell.EventKey, func(tview.Primitive))
 			} else if p.conv != nil {
 				p.conv.Reset()
 			}
+		case tcell.KeyCtrlW:
+			if p.host.closeSession != nil {
+				p.host.closeSession()
+			}
 		case tcell.KeyBacktab:
 			if p.host.cycleMode != nil {
 				p.host.cycleMode()
@@ -579,7 +606,7 @@ func (p *agentPanel) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, f
 
 // ------------------------------------------------------------------- draw
 
-// Draw draws the frame, the transcript, the status line and the input.
+// Draw draws the frame, optional multi-tab strip, transcript, status line and input.
 func (p *agentPanel) Draw(screen tcell.Screen) {
 	p.SetTitle(p.title())
 	p.in.placeholder = p.placeholder()
@@ -588,31 +615,83 @@ func (p *agentPanel) Draw(screen tcell.Screen) {
 	if w <= 0 || h <= 0 {
 		return
 	}
-	inH := min(p.in.Rows(w), max(h-2, 1))
+	stripH := 0
+	var stripTabs []agentTab
+	if p.host.tabs != nil {
+		if tt := p.host.tabs(); len(tt) >= 2 && h >= 6 {
+			stripTabs = tt
+			stripH = 2
+		}
+	}
+	if stripH > 0 {
+		p.drawTabStrip(screen, x, y, w, stripTabs)
+	}
+	contentY := y + stripH
+	contentH := h - stripH
+
+	inH := min(p.in.Rows(w), max(contentH-2, 1))
 	hiH := 0
 	if mm, _, _ := p.in.hints(); len(mm) > 0 {
-		hiH = min(len(mm), slashHintRows, max(h-inH-2, 0))
+		hiH = min(len(mm), slashHintRows, max(contentH-inH-2, 0))
 	}
 	apH := 0
-	if p.pendingApproval != nil && h-inH-hiH-1 >= 2 {
+	if p.pendingApproval != nil && contentH-inH-hiH-1 >= 2 {
 		apH = 2
 	}
-	trH := max(h-inH-hiH-1-apH, 0)
+	trH := max(contentH-inH-hiH-1-apH, 0)
 	if trH > 0 {
-		p.tr.SetRect(x, y, w, trH)
+		p.tr.SetRect(x, contentY, w, trH)
 		p.tr.Draw(screen)
 	}
 	if apH > 0 {
-		p.drawApprovalBanner(screen, x, y+trH, w)
+		p.drawApprovalBanner(screen, x, contentY+trH, w)
 	}
-	if h > inH {
-		p.drawStatus(screen, x, y+trH+apH, w)
+	if contentH > inH {
+		p.drawStatus(screen, x, contentY+trH+apH, w)
 	}
 	if hiH > 0 {
-		p.drawSlashHints(screen, x, y+h-inH-hiH, w, hiH)
+		p.drawSlashHints(screen, x, contentY+contentH-inH-hiH, w, hiH)
 	}
-	p.in.SetRect(x, y+h-inH, w, inH)
+	p.in.SetRect(x, contentY+contentH-inH, w, inH)
 	p.in.Draw(screen)
+}
+
+func (p *agentPanel) drawTabStrip(screen tcell.Screen, x, y, w int, tabs []agentTab) {
+	th := p.th
+	curX := x
+	for _, tab := range tabs {
+		if curX >= x+w {
+			break
+		}
+		glyph, gst := tabGlyphAndStyle(tab.State, tab.Spin, p.host.noIcons, p.host.styles)
+		label := tab.Summary
+		if label == "" {
+			label = "new"
+		}
+		if runewidth.StringWidth(label) > 10 {
+			label = runewidth.Truncate(label, 10, "…")
+		}
+		chip := fmt.Sprintf("[%d%s%s]", tab.Index, glyph, label)
+		st := gst
+		if tab.Active {
+			st = th.bold.Foreground(p.host.styles.Frame().Border.FocusColor.Color())
+		}
+		cw := runewidth.StringWidth(chip)
+		avail := x + w - curX
+		if cw > avail {
+			chip = runewidth.Truncate(chip, avail, "…")
+			cw = runewidth.StringWidth(chip)
+		}
+		printAt(screen, curX, y, cw, chip, st)
+		curX += cw + 1
+	}
+	rule := '─'
+	if p.host.noIcons {
+		rule = '-'
+	}
+	for i := range w {
+		screen.SetContent(x+i, y+1, rule, nil, th.dim)
+	}
 }
 
 func (p *agentPanel) drawApprovalBanner(screen tcell.Screen, x, y, w int) {
@@ -652,7 +731,18 @@ func (p *agentPanel) title() string {
 	hi := t.HighlightColor.String()
 	fg := t.FgColor.String()
 	var b strings.Builder
-	fmt.Fprintf(&b, " [%s::b]Agent[-::-]", fg)
+	tabIdx, tabSummary := 0, ""
+	if p.host.tabInfo != nil {
+		tabIdx, tabSummary = p.host.tabInfo()
+	}
+	if tabIdx > 0 {
+		fmt.Fprintf(&b, " [%s::b]Agent #%d[-::-]", fg, tabIdx)
+	} else {
+		fmt.Fprintf(&b, " [%s::b]Agent[-::-]", fg)
+	}
+	if tabSummary != "" {
+		fmt.Fprintf(&b, " [::d]·[-::-] %s", tview.Escape(ui.PlainText(tabSummary)))
+	}
 	if p.conv == nil {
 		b.WriteString(" ")
 

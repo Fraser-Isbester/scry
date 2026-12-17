@@ -60,6 +60,7 @@ type agentSplit struct {
 
 	content    tview.Primitive
 	panel      tview.Primitive
+	rail       *agentTabRail
 	shown      bool
 	preset     agentPreset
 	panelFocus bool
@@ -73,13 +74,20 @@ func newAgentSplit(content, panel tview.Primitive) *agentSplit {
 	return &agentSplit{Box: tview.NewBox(), content: content, panel: panel}
 }
 
+func (s *agentSplit) railCols(totalW int) int {
+	if s.rail != nil && totalW > tabRailCols+10 {
+		return tabRailCols
+	}
+	return 0
+}
+
 // takeover tells whether the panel covers the views right now.
 func (s *agentSplit) takeover() bool {
 	if !s.shown || s.panel == nil {
 		return false
 	}
 	_, _, w, _ := s.GetRect()
-	_, t := panelCols(w, s.preset)
+	_, t := panelCols(w-s.railCols(w), s.preset)
 
 	return t
 }
@@ -87,25 +95,33 @@ func (s *agentSplit) takeover() bool {
 // Draw sizes the two sides from the room there is, then draws them.
 func (s *agentSplit) Draw(screen tcell.Screen) {
 	x, y, w, h := s.GetRect()
+	rc := s.railCols(w)
+	bodyW := w - rc
+	paneX, paneW := x, bodyW
+
 	switch {
 	case !s.shown || s.panel == nil:
-		s.content.SetRect(x, y, w, h)
+		s.content.SetRect(x, y, bodyW, h)
 		s.content.Draw(screen)
 	case s.takeover():
-		s.panel.SetRect(x, y, w, h)
+		s.panel.SetRect(x, y, bodyW, h)
 		s.panel.Draw(screen)
 	default:
-		pw, _ := panelCols(w, s.preset)
-		s.content.SetRect(x, y, w-pw, h)
+		pw, _ := panelCols(bodyW, s.preset)
+		s.content.SetRect(x, y, bodyW-pw, h)
 		s.content.Draw(screen)
-		s.panel.SetRect(x+w-pw, y, pw, h)
+		paneX, paneW = x+bodyW-pw, pw
+		s.panel.SetRect(paneX, y, paneW, h)
 		s.panel.Draw(screen)
 		switch {
 		case s.panel.HasFocus():
-			s.markFocused(screen, x+w-pw, y, pw, h)
+			s.markFocused(screen, paneX, y, paneW, h)
 		case s.content.HasFocus():
-			s.markFocused(screen, x, y, w-pw, h)
+			s.markFocused(screen, x, y, bodyW-pw, h)
 		}
+	}
+	if rc > 0 {
+		s.rail.Draw(screen, paneX, y, paneW, h)
 	}
 }
 
@@ -189,6 +205,18 @@ func (s *agentSplit) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, f
 	return s.WrapMouseHandler(func(action tview.MouseAction, evt *tcell.EventMouse, setFocus func(tview.Primitive)) (bool, tview.Primitive) {
 		if !s.InRect(evt.Position()) {
 			return false, nil
+		}
+		x, y, w, h := s.GetRect()
+		if rc := s.railCols(w); rc > 0 {
+			bodyW := w - rc
+			paneX, paneW := x, bodyW
+			if s.shown && s.panel != nil && !s.takeover() {
+				pw, _ := panelCols(bodyW, s.preset)
+				paneX, paneW = x+bodyW-pw, pw
+			}
+			if s.rail.HandleMouse(action, evt, paneX, y, paneW, h) {
+				return true, nil
+			}
 		}
 		sides := []tview.Primitive{s.content}
 		if s.shown && s.panel != nil {

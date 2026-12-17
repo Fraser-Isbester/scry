@@ -70,12 +70,10 @@ func (a *Agents) closeCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	if err := app.closeAgentSession(id); err != nil {
-		app.Flash().Err(err)
-		return nil
-	}
-	app.Flash().Infof("Killed agent session %s", id)
-	a.Refresh()
+	app.confirmCloseAgentSession(id, func() {
+		app.Flash().Infof("Killed agent session %s", id)
+		a.Refresh()
+	})
 
 	return nil
 }
