@@ -1152,9 +1152,19 @@ func (a *App) applyNavTarget(target *agent.NavTarget) error {
 	return nil
 }
 
+func normalizeNavNamespace(ns string) string {
+	ns = strings.TrimSpace(ns)
+	switch strings.ToLower(ns) {
+	case client.NamespaceAll, client.ClusterScope, client.NotNamespaced, "all-namespaces":
+		return client.NamespaceAll
+	default:
+		return ns
+	}
+}
+
 func (a *App) applyNavView(target *agent.NavTarget) error {
 	viewName := strings.TrimSpace(target.View)
-	ns := strings.TrimSpace(target.Namespace)
+	ns := normalizeNavNamespace(target.Namespace)
 	flt := strings.TrimSpace(target.Filter)
 	cl := strings.TrimSpace(target.Cluster)
 	if viewName != "" {
@@ -1189,6 +1199,7 @@ func (a *App) applyNavView(target *agent.NavTarget) error {
 }
 
 func (a *App) applyNavNamespace(ns string) error {
+	ns = normalizeNavNamespace(ns)
 	if err := a.switchNS(ns); err != nil {
 		return err
 	}
