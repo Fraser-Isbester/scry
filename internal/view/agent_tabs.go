@@ -387,6 +387,7 @@ func (r *agentTabRail) HandleMouse(action tview.MouseAction, evt *tcell.EventMou
 	if !inRail {
 		if action == tview.MouseMove && r.hoverIdx != -1 {
 			r.hoverIdx = -1
+			return true
 		}
 		return false
 	}
@@ -408,7 +409,10 @@ func (r *agentTabRail) HandleMouse(action tview.MouseAction, evt *tcell.EventMou
 
 	switch action {
 	case tview.MouseMove:
-		r.hoverIdx = hitIdx
+		if r.hoverIdx != hitIdx {
+			r.hoverIdx = hitIdx
+			return true
+		}
 		return false
 	case tview.MouseLeftClick:
 		if hitIdx >= 0 && hitIdx < len(visible) {

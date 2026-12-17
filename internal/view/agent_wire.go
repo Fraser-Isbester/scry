@@ -136,6 +136,7 @@ func (a *App) bodyView() tview.Primitive {
 	rail.onClickTab = a.clickAgentTab
 	rail.onClickNew = a.newAgentSession
 	a.agentBody.rail = rail
+	a.EnableMouse(true)
 
 	return a.agentBody
 }
@@ -302,8 +303,11 @@ func (a *App) hideAgent() {
 }
 
 // restoreMouse puts mouse capture back to the configured setting once the
-// panel stops needing its own.
+// panel stops needing its own, unless the persistent tab rail is active.
 func (a *App) restoreMouse() {
+	if a.agentBody != nil && a.agentBody.rail != nil {
+		return
+	}
 	if a.Config != nil && a.Config.Bosun != nil {
 		a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
 	}
@@ -768,8 +772,7 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 	case len(args) == 0:
 		a.showAgent(true)
 	case args[0] == cmdNew && len(args) == 1:
-		a.closeAgent()
-		a.showAgent(true)
+		a.newAgentSession()
 	case args[0] == "use" && len(args) <= 2:
 		want := "?"
 		if len(args) == 2 {
@@ -1692,6 +1695,7 @@ func (a *App) refineAgentSummary(sess *agentSession, prompt string) {
 		return
 	}
 	sess.summaryGen = sess.PromptCount
+	gen := sess.summaryGen
 	cfg := sess.Config
 	if cfg == nil {
 		cfg, _ = a.agentConfig()
@@ -1720,7 +1724,7 @@ func (a *App) refineAgentSummary(sess *agentSession, prompt string) {
 		}
 		a.agentOnUI(func() {
 			for _, s := range a.agentSessions {
-				if s.ID == sessID {
+				if s.ID == sessID && s.summaryGen == gen {
 					s.Summary = summary
 					break
 				}
@@ -1767,6 +1771,11 @@ func (a *App) confirmCloseAgentSession(id string, onClosed func()) {
 			a.agentFlash(model.FlashErr, err.Error())
 			return
 		}
+		if a.agentPanel != nil && a.agentBody != nil && a.agentBody.shown {
+			a.focusAgent()
+		} else {
+			a.focusViews()
+		}
 		if onClosed != nil {
 			onClosed()
 		}
@@ -1781,11 +1790,6 @@ func (a *App) confirmCloseAgentSession(id string, onClosed func()) {
 	dialog.ShowConfirm(&d, a.Main, "Close Agent Tab", "An agent turn is still running. Close this tab?", func() {
 		confirmed = true
 		doClose()
-		if a.agentPanel != nil && a.agentBody != nil && a.agentBody.shown {
-			a.focusAgent()
-		} else {
-			a.focusViews()
-		}
 	}, func() {
 		if !confirmed {
 			a.restoreFocus(before)
