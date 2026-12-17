@@ -136,3 +136,15 @@ func TestIsScalableGVR(t *testing.T) {
 		})
 	}
 }
+
+// A cluster that cannot be reached yet must not stop bosun from starting:
+// the built-in resources MetaFor seeds are not a cluster's last known state.
+func TestLoadResourcesNoConnectionFirstLoad(t *testing.T) {
+	var f Factory
+	t.Cleanup(func() { ReleaseMeta(f) })
+
+	m := MetaFor(f)
+	require.NoError(t, m.LoadResources(f))
+	_, err := m.MetaFor(client.WkGVR)
+	require.NoError(t, err)
+}
