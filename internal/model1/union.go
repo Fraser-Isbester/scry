@@ -15,7 +15,9 @@ const ClusterRefColName = "CLUSTER-REF"
 // a header lacks is left blank by whoever fills the rows. Columns are matched
 // by name, the n-th column of a name in a header with the n-th of that name in
 // another. A column named CLUSTER is that of the resource itself, and is
-// renamed ClusterRefColName.
+// renamed ClusterRefColName. A column marked wide by any header is wide in the
+// union, so a layout that demotes legacy columns to wide-only wins regardless
+// of cluster order.
 //
 // AGE is kept the last column of the union when it is that of every header
 // having one, as columns only some headers have must not end up behind it.
@@ -39,6 +41,8 @@ func UnionHeaders(hh []Header) (union Header, dst [][]int) {
 				idx = len(union)
 				index[key] = idx
 				union = append(union, c)
+			} else if c.Wide {
+				union[idx].Wide = true
 			}
 			maps[k][i] = idx
 		}
