@@ -50,6 +50,9 @@ type Factory struct {
 	// reads holds the informers List read from, by resource and namespace:
 	// what was read of one that had not synced was not all of it.
 	reads map[readKey]informers.GenericInformer
+	// informers holds the informers already made, by resource and namespace,
+	// under mx: CachedInformer reads from it without an access check.
+	informers map[readKey]informers.GenericInformer
 	// stops counts terminations, under mx: a dial that one overtakes must not
 	// leave informers behind it.
 	stops uint64
@@ -137,6 +140,7 @@ func (f *Factory) Terminate() {
 	}
 	f.nsLRU = nil
 	clear(f.reads)
+	clear(f.informers)
 	clear(f.factories)
 	f.forwarders.DeleteAll()
 }
@@ -159,9 +163,18 @@ func (f *Factory) List(gvr *client.GVR, ns string, wait bool, lbls labels.Select
 	if client.IsAllNamespace(ns) {
 		ns = client.BlankNamespace
 	}
-	inf, err := f.readInformer(gvr, ns)
-	if err != nil {
-		return nil, err
+	var (
+		inf informers.GenericInformer
+		err error
+	)
+	if !wait {
+		inf = f.cachedReadInformer(gvr, ns)
+	}
+	if inf == nil {
+		inf, err = f.readInformer(gvr, ns)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Sampled before reading: a cache that syncs meanwhile has not been read
@@ -243,6 +256,48 @@ func (f *Factory) ReadState(gvr *client.GVR, ns string) (read any, synced bool) 
 	}
 
 	return inf, inf.Informer().HasSynced()
+}
+
+// CachedInformer returns the informer already made for ns and gvr, without an
+// access check or creating one. It reports false when none has been made yet.
+func (f *Factory) CachedInformer(ns string, gvr *client.GVR) (informers.GenericInformer, bool) {
+	if client.IsClusterWide(ns) || gvr == client.NsGVR {
+		ns = client.BlankNamespace
+	}
+	f.mx.RLock()
+	defer f.mx.RUnlock()
+	if inf, ok := f.informers[readKey{gvr: gvr.String(), ns: ns}]; ok {
+		return inf, true
+	}
+	if ns != client.BlankNamespace {
+		if inf, ok := f.informers[readKey{gvr: gvr.String(), ns: client.BlankNamespace}]; ok {
+			return inf, true
+		}
+	}
+	return nil, false
+}
+
+// cachedReadInformer returns an already-made informer for (gvr, ns) and notes
+// it as read, without an access check. Returns nil if none is cached.
+func (f *Factory) cachedReadInformer(gvr *client.GVR, ns string) informers.GenericInformer {
+	lookupNS := ns
+	if client.IsClusterWide(lookupNS) || gvr == client.NsGVR {
+		lookupNS = client.BlankNamespace
+	}
+	f.mx.Lock()
+	defer f.mx.Unlock()
+	inf, ok := f.informers[readKey{gvr: gvr.String(), ns: lookupNS}]
+	if !ok && lookupNS != client.BlankNamespace {
+		inf, ok = f.informers[readKey{gvr: gvr.String(), ns: client.BlankNamespace}]
+	}
+	if !ok {
+		return nil
+	}
+	if f.reads == nil {
+		f.reads = make(map[readKey]informers.GenericInformer)
+	}
+	f.reads[readKey{gvr: gvr.String(), ns: ns}] = inf
+	return inf
 }
 
 // HasSynced checks if given informer is up to date.
@@ -492,6 +547,14 @@ func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInfo
 
 	// One handler per informer counts what it sees, whoever else subscribes.
 	f.countChanges(countKey(ns, gvr), inf.Informer())
+	f.mx.Lock()
+	if f.factories[ns] == fact {
+		if f.informers == nil {
+			f.informers = make(map[readKey]informers.GenericInformer)
+		}
+		f.informers[readKey{gvr: gvr.String(), ns: ns}] = inf
+	}
+	f.mx.Unlock()
 	if stopCh != nil {
 		fact.Start(stopCh)
 	}
@@ -572,6 +635,11 @@ func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, cha
 			for k := range f.reads {
 				if k.ns == evict {
 					delete(f.reads, k)
+				}
+			}
+			for k := range f.informers {
+				if k.ns == evict {
+					delete(f.informers, k)
 				}
 			}
 			f.forgetCounted(evict)

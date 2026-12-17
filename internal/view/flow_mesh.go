@@ -21,6 +21,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/client-go/informers"
 )
 
 // factoryGen identifies the informers a subscription was made on.
@@ -41,6 +42,25 @@ type flowSubscriber interface {
 // flowSynced is what a factory tells of its caches.
 type flowSynced interface {
 	HasSynced(gvr *client.GVR, ns string) (bool, error)
+}
+
+// flowCache returns an already-made informer without an access check.
+type flowCache interface {
+	CachedInformer(ns string, gvr *client.GVR) (informers.GenericInformer, bool)
+}
+
+// cacheSynced reports whether the informer for (gvr, ns) is synced without an
+// access check when one is already cached, falling back to HasSynced otherwise.
+func cacheSynced(f any, gvr *client.GVR, ns string) (bool, error) {
+	if fc, ok := f.(flowCache); ok {
+		if inf, has := fc.CachedInformer(ns, gvr); has {
+			return inf.Informer().HasSynced(), nil
+		}
+	}
+	if s, ok := f.(flowSynced); ok {
+		return s.HasSynced(gvr, ns)
+	}
+	return true, nil
 }
 
 // meshFlowCluster is a member of the mesh as the flow model reads it: its pods
@@ -130,8 +150,8 @@ func wakeWhenSynced(s flowSynced, ns string, done <-chan struct{}, fn func()) {
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		pods, perr := s.HasSynced(client.PodGVR, ns)
-		svcs, serr := s.HasSynced(client.SvcGVR, ns)
+		pods, perr := cacheSynced(s, client.PodGVR, ns)
+		svcs, serr := cacheSynced(s, client.SvcGVR, ns)
 		if perr != nil || serr != nil {
 			return
 		}
@@ -155,15 +175,13 @@ func (c *meshFlowCluster) Membership(svc flow.ServiceRef) (pods []flow.PodInfo, 
 	if f == nil {
 		return nil, false, errors.New("not connected")
 	}
-	if s, has := f.(flowSynced); has {
-		for _, gvr := range []*client.GVR{client.SvcGVR, client.PodGVR} {
-			synced, herr := s.HasSynced(gvr, svc.Namespace)
-			if herr != nil {
-				return nil, false, fmt.Errorf("%s: %w", gvr.R(), herr)
-			}
-			if !synced {
-				return nil, false, nil
-			}
+	for _, gvr := range []*client.GVR{client.SvcGVR, client.PodGVR} {
+		synced, herr := cacheSynced(f, gvr, svc.Namespace)
+		if herr != nil {
+			return nil, false, fmt.Errorf("%s: %w", gvr.R(), herr)
+		}
+		if !synced {
+			return nil, false, nil
 		}
 	}
 
