@@ -158,8 +158,8 @@ func TestMetricsFlashFiresOncePerTransition(t *testing.T) {
 	ci.Init()
 	state := func(s client.MetricsState, err string) *model.FleetMeta {
 		return &model.FleetMeta{Members: []model.FleetMember{
-			{Name: "alpha", Health: fleet.Ready, Metrics: model.MetricsInfo{Known: true, Custom: true, Kind: client.PrometheusKind, State: s, Err: err, Source: "prometheus monitoring/http:prometheus:9090"}},
-			{Name: "beta", Health: fleet.Ready, Metrics: model.MetricsInfo{Known: true}},
+			{Name: "alpha", Health: fleet.Live, Metrics: model.MetricsInfo{Known: true, Custom: true, Kind: client.PrometheusKind, State: s, Err: err, Source: "prometheus monitoring/http:prometheus:9090"}},
+			{Name: "beta", Health: fleet.Live, Metrics: model.MetricsInfo{Known: true}},
 		}}
 	}
 	count := func() int { return len(e.flashes.matching("")) }
@@ -208,8 +208,8 @@ func TestMetricsFlashOfSeveralMembersIsOne(t *testing.T) {
 		return model.MetricsInfo{Known: true, Custom: true, Kind: client.PrometheusKind, State: s}
 	}
 	f := &model.FleetMeta{Members: []model.FleetMember{
-		{Name: "alpha", Health: fleet.Ready, Metrics: info(client.MetricsStale)},
-		{Name: "beta", Health: fleet.Ready, Metrics: info(client.MetricsFailed)},
+		{Name: "alpha", Health: fleet.Live, Metrics: info(client.MetricsStale)},
+		{Name: "beta", Health: fleet.Live, Metrics: info(client.MetricsFailed)},
 	}}
 	prev, curr := singleMeta()
 	curr.Fleet = f
@@ -286,8 +286,8 @@ func TestFleetHeaderMarksStaleFigures(t *testing.T) {
 	curr.Fleet = &model.FleetMeta{
 		Measured: 2,
 		Members: []model.FleetMember{
-			{Name: "alpha", Health: fleet.Ready, Metrics: model.MetricsInfo{Known: true, Custom: true, Kind: client.PrometheusKind, State: client.MetricsStale}},
-			{Name: "beta", Health: fleet.Ready, Metrics: model.MetricsInfo{Known: true}},
+			{Name: "alpha", Health: fleet.Live, Metrics: model.MetricsInfo{Known: true, Custom: true, Kind: client.PrometheusKind, State: client.MetricsStale}},
+			{Name: "beta", Health: fleet.Live, Metrics: model.MetricsInfo{Known: true}},
 		},
 	}
 
@@ -296,20 +296,20 @@ func TestFleetHeaderMarksStaleFigures(t *testing.T) {
 	got := texts(ci)
 	assert.Contains(t, got[3], "stale")
 	assert.Contains(t, got[4], "stale")
-	assert.Equal(t, "Metrics:|["+degradedColor+"::b]ms 1 · stale 1 (alpha)[-::-]", got[5])
+	assert.Equal(t, "Metrics:|["+metricsDegradedColor+"::b]ms 1 · stale 1 (alpha)[-::-]", got[5])
 }
 
 func TestMetricsSummary(t *testing.T) {
 	mem := func(name string, s client.MetricsState, unread bool) model.FleetMember {
-		return model.FleetMember{Name: name, Health: fleet.Ready, Metrics: model.MetricsInfo{Known: true, Custom: true, Kind: client.PrometheusKind, State: s, Unread: unread}}
+		return model.FleetMember{Name: name, Health: fleet.Live, Metrics: model.MetricsInfo{Known: true, Custom: true, Kind: client.PrometheusKind, State: s, Unread: unread}}
 	}
-	ms := model.FleetMember{Name: "m", Health: fleet.Ready, Metrics: model.MetricsInfo{Known: true}}
+	ms := model.FleetMember{Name: "m", Health: fleet.Live, Metrics: model.MetricsInfo{Known: true}}
 	uu := map[string]struct {
 		members []model.FleetMember
 		want    string
 	}{
 		"none":         {members: []model.FleetMember{ms, ms}, want: ""},
-		"unmeasured":   {members: []model.FleetMember{{Name: "x", Health: fleet.Failed}}, want: ""},
+		"unmeasured":   {members: []model.FleetMember{{Name: "x", Health: fleet.Offline}}, want: ""},
 		"all fine":     {members: []model.FleetMember{mem("a", client.MetricsOK, false), mem("b", client.MetricsOK, false), ms}, want: "prom 2 · ms 1"},
 		"one failed":   {members: []model.FleetMember{mem("a", client.MetricsOK, false), mem("c", client.MetricsFailed, true)}, want: "prom 1 · failed 1 (c)"},
 		"pending":      {members: []model.FleetMember{mem("a", client.MetricsOK, true)}, want: "pending 1 (a)"},

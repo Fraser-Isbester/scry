@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// PortCheck checks if port is free on host.
+// PortChecker checks if port is free on host.
 type PortChecker func(context.Context, PortTunnel) bool
 
 // PFAnns represents a collection of port forward annotations.
@@ -33,7 +33,7 @@ func (aa PFAnns) ToPortSpec(pp ContainerPortSpecs) (ports, localPorts string) {
 	return strings.Join(specs, ","), strings.Join(lps, ",")
 }
 
-func (aa PFAnns) ToTunnels(address string, _ ContainerPortSpecs, available PortChecker) (PortTunnels, error) {
+func (aa PFAnns) ToTunnels(address string, available PortChecker) (PortTunnels, error) {
 	pts := make(PortTunnels, 0, len(aa))
 	for _, a := range aa {
 		pt, err := a.ToTunnel(address)

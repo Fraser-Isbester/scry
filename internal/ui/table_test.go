@@ -110,7 +110,6 @@ func (*mockModel) Refresh(context.Context) error                       { return 
 func (*mockModel) ClusterWide() bool                                   { return false }
 func (*mockModel) GetNamespace() string                                { return "blee" }
 func (*mockModel) SetNamespace(string)                                 {}
-func (*mockModel) ToggleToast()                                        {}
 func (*mockModel) AddListener(model.TableListener)                     {}
 func (*mockModel) RemoveListener(model.TableListener)                  {}
 func (*mockModel) Watch(context.Context) error                         { return nil }

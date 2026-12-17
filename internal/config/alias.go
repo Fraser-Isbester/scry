@@ -41,6 +41,7 @@ func NewAliases() *Aliases {
 	}
 }
 
+// AliasesFor returns the aliases that resolve to gvr.
 func (a *Aliases) AliasesFor(gvr *client.GVR) sets.Set[string] {
 	a.mx.RLock()
 	defer a.mx.RUnlock()
@@ -62,11 +63,7 @@ func (a *Aliases) ShortNames() ShortNames {
 
 	m := make(ShortNames, len(a.Alias))
 	for alias, gvr := range a.Alias {
-		if v, ok := m[gvr]; ok {
-			m[gvr] = append(v, alias)
-		} else {
-			m[gvr] = []string{alias}
-		}
+		m[gvr] = append(m[gvr], alias)
 	}
 
 	return m
@@ -77,11 +74,10 @@ func (a *Aliases) Clear() {
 	a.mx.Lock()
 	defer a.mx.Unlock()
 
-	for k := range a.Alias {
-		delete(a.Alias, k)
-	}
+	clear(a.Alias)
 }
 
+// Resolve maps the interpreter command to a GVR, if an alias matches.
 func (a *Aliases) Resolve(p *cmd.Interpreter) (*client.GVR, bool) {
 	gvr, ok := a.Get(p.Cmd())
 	if !ok {
@@ -211,7 +207,7 @@ func (a *Aliases) Save() error {
 	return a.saveAliases(AppAliasesFile)
 }
 
-// SaveAliases saves aliases to a given file.
+// saveAliases saves aliases to a given file.
 func (a *Aliases) saveAliases(path string) error {
 	if err := data.EnsureDirPath(path, data.DefaultDirMod); err != nil {
 		return err

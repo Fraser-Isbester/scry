@@ -4,12 +4,9 @@
 package tools
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"regexp"
 	"strings"
 
@@ -110,19 +107,13 @@ func holdsSecretManifest(s string) bool {
 		return false
 	}
 	var jv any
-	if json.Unmarshal([]byte(trimmed), &jv) == nil {
-		if containsSecretKind(jv) {
-			return true
-		}
+	if json.Unmarshal([]byte(trimmed), &jv) == nil && containsSecretKind(jv) {
+		return true
 	}
-	dec := yaml.NewDecoder(bytes.NewReader([]byte(trimmed)))
+	dec := yaml.NewDecoder(strings.NewReader(trimmed))
 	for {
 		var doc any
-		err := dec.Decode(&doc)
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
+		if err := dec.Decode(&doc); err != nil {
 			break
 		}
 		if containsSecretKind(doc) {
@@ -200,17 +191,26 @@ func redactConfigMap(o *unstructured.Unstructured) {
 	_ = unstructured.SetNestedMap(o.Object, m, "data")
 }
 
+// redactCredentialString replaces a kubeconfig, else a private key, held by s.
+func redactCredentialString(s string) (string, bool) {
+	switch {
+	case looksLikeKubeconfig(s):
+		return fmt.Sprintf(redactedKubecfg, len(s)), true
+	case privateKey.MatchString(s):
+		return privateKey.ReplaceAllString(s, "<redacted: private key>"), true
+	}
+
+	return s, false
+}
+
 // scrubValues blanks kubeconfigs and private keys held by string values anywhere in an object.
 func scrubValues(v any) {
 	switch t := v.(type) {
 	case map[string]any:
 		for k, e := range t {
 			if s, ok := e.(string); ok {
-				switch {
-				case looksLikeKubeconfig(s):
-					t[k] = fmt.Sprintf(redactedKubecfg, len(s))
-				case privateKey.MatchString(s):
-					t[k] = privateKey.ReplaceAllString(s, "<redacted: private key>")
+				if r, ok := redactCredentialString(s); ok {
+					t[k] = r
 				}
 				continue
 			}
@@ -218,8 +218,10 @@ func scrubValues(v any) {
 		}
 	case []any:
 		for i, e := range t {
-			if s, ok := e.(string); ok && looksLikeKubeconfig(s) {
-				t[i] = fmt.Sprintf(redactedKubecfg, len(s))
+			if s, ok := e.(string); ok {
+				if r, ok := redactCredentialString(s); ok {
+					t[i] = r
+				}
 				continue
 			}
 			scrubValues(e)

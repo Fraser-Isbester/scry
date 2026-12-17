@@ -108,8 +108,8 @@ func (c *clusterView) alias() string {
 	return a
 }
 
-// TrafficRow is a service across the clusters of the fleet.
-type TrafficRow struct {
+// trafficRow is a service across the clusters of the fleet.
+type trafficRow struct {
 	Namespace, Name string
 	Clusters        string
 	Endpoints       string
@@ -133,14 +133,14 @@ type cells struct {
 }
 
 // Flagged returns true if something is off.
-func (r *TrafficRow) Flagged() bool { return len(r.Flags) > 0 }
+func (r *trafficRow) Flagged() bool { return len(r.Flags) > 0 }
 
 // FlagsText lists the flags.
-func (r *TrafficRow) FlagsText() string { return strings.Join(r.Flags, ",") }
+func (r *trafficRow) FlagsText() string { return strings.Join(r.Flags, ",") }
 
-// TrafficResult is the outcome of a computation.
-type TrafficResult struct {
-	Rows    []TrafficRow
+// trafficResult is the outcome of a computation.
+type trafficResult struct {
+	Rows    []trafficRow
 	Flagged int
 	Total   int
 }
@@ -286,10 +286,7 @@ func isEmpty(v any) bool {
 // Among them, the rules that name the service win, else the wildcard ones
 // that pin down the most of its host.
 func drsFor(c *clusterView, ns, name string) []*unstructured.Unstructured {
-	root := c.RootNS
-	if root == "" {
-		root = DefaultRootNS
-	}
+	root := rootOr(c.RootNS)
 	for _, owner := range []string{ns, root} {
 		var (
 			out  []*unstructured.Unstructured
@@ -531,9 +528,9 @@ func compactLocalities(ll []string) string {
 	return strings.Join(parts, "+")
 }
 
-// ComputeTraffic works out the traffic rows of the services of the clusters.
+// computeTraffic works out the traffic rows of the services of the clusters.
 // The rows that are flagged come first.
-func ComputeTraffic(cc []*clusterView) TrafficResult {
+func computeTraffic(cc []*clusterView) trafficResult {
 	keys := make(map[string]struct{})
 	for _, c := range cc {
 		for k := range c.Services {
@@ -541,14 +538,14 @@ func ComputeTraffic(cc []*clusterView) TrafficResult {
 		}
 	}
 
-	rows := make([]TrafficRow, 0, len(keys))
+	rows := make([]trafficRow, 0, len(keys))
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
 		rows = append(rows, rowOf(cc, k))
 	}
-	slices.SortStableFunc(rows, func(a, b TrafficRow) int {
+	slices.SortStableFunc(rows, func(a, b trafficRow) int {
 		return cmp.Compare(b2i(b.Flagged()), b2i(a.Flagged()))
 	})
-	res := TrafficResult{Rows: rows, Total: len(rows)}
+	res := trafficResult{Rows: rows, Total: len(rows)}
 	for i := range rows {
 		if rows[i].Flagged() {
 			res.Flagged++
@@ -567,7 +564,7 @@ func b2i(b bool) int {
 	return 0
 }
 
-func rowOf(cc []*clusterView, key string) TrafficRow {
+func rowOf(cc []*clusterView, key string) trafficRow {
 	ns, name, _ := strings.Cut(key, "/")
 	n := len(cc)
 	c := cells{
@@ -624,7 +621,7 @@ func rowOf(cc []*clusterView, key string) TrafficRow {
 	flags[FlagDRDrift] = len(drSigs) > 1
 	flags[FlagVSDrift] = len(vsSigs) > 1
 
-	row := TrafficRow{Namespace: ns, Name: name, cells: c}
+	row := trafficRow{Namespace: ns, Name: name, cells: c}
 	for _, f := range flagOrder {
 		if flags[f] {
 			row.Flags = append(row.Flags, f)
@@ -664,7 +661,7 @@ func gatewayMissing(cc []*clusterView, i int) bool {
 // format writes the cells of the rows. With few clusters each cell tells
 // every cluster, padded so the clusters line up from one row to the next;
 // with many, it sums them up.
-func format(rows []TrafficRow, clusters int) {
+func format(rows []trafficRow, clusters int) {
 	if clusters > maxSlots {
 		for i := range rows {
 			summarize(&rows[i])
@@ -673,15 +670,15 @@ func format(rows []TrafficRow, clusters int) {
 	}
 	cols := []struct {
 		get   func(*cells) []string
-		set   func(*TrafficRow, string)
+		set   func(*trafficRow, string)
 		right bool
 		agree bool
 	}{
-		{func(c *cells) []string { return c.clusters }, func(r *TrafficRow, s string) { r.Clusters = s }, false, false},
-		{func(c *cells) []string { return c.endpoints }, func(r *TrafficRow, s string) { r.Endpoints = s }, true, false},
-		{func(c *cells) []string { return c.localities }, func(r *TrafficRow, s string) { r.Localities = s }, false, false},
-		{func(c *cells) []string { return c.failover }, func(r *TrafficRow, s string) { r.Failover = s }, false, true},
-		{func(c *cells) []string { return c.vs }, func(r *TrafficRow, s string) { r.VS = s }, true, true},
+		{func(c *cells) []string { return c.clusters }, func(r *trafficRow, s string) { r.Clusters = s }, false, false},
+		{func(c *cells) []string { return c.endpoints }, func(r *trafficRow, s string) { r.Endpoints = s }, true, false},
+		{func(c *cells) []string { return c.localities }, func(r *trafficRow, s string) { r.Localities = s }, false, false},
+		{func(c *cells) []string { return c.failover }, func(r *trafficRow, s string) { r.Failover = s }, false, true},
+		{func(c *cells) []string { return c.vs }, func(r *trafficRow, s string) { r.VS = s }, true, true},
 	}
 	for _, col := range cols {
 		// What is told per cluster is padded to the widest of its column.
@@ -734,7 +731,7 @@ func agreed(slots []string, held []bool) string {
 }
 
 // summarize sums up the cells of a row for a fleet too big to tell apart.
-func summarize(r *TrafficRow) {
+func summarize(r *trafficRow) {
 	c := &r.cells
 	var (
 		held, up, ready, total int

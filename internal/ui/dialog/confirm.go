@@ -13,6 +13,7 @@ const dialogKey = "dialog"
 
 type confirmFunc func()
 
+// ShowConfirmAck pops a confirmation that is acknowledged by typing acceptStr.
 func ShowConfirmAck(app *ui.App, pages *ui.Pages, acceptStr string, override bool, title, msg string, ack confirmFunc, cancel cancelFunc) {
 	styles := app.Styles.Dialog()
 

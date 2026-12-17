@@ -56,16 +56,6 @@ func ParseRowKey(id string) RowKey {
 	return SingleRowKey(cluster, ns, name)
 }
 
-// GroupKey returns the cross-cluster object Key (namespace + name).
-func (k RowKey) GroupKey() Key {
-	return Key{NS: k.NS, Name: k.Name}
-}
-
-// IsGroup reports whether this key represents a grouped row.
-func (k RowKey) IsGroup() bool {
-	return k.Kind == RowKindGroup
-}
-
 // FQN returns the plain namespace/name (or name) path without cluster or group prefix.
 func (k RowKey) FQN() string {
 	return client.FQN(k.NS, k.Name)

@@ -19,10 +19,9 @@ import (
 	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
-func computeFilename(dumpPath, ns, title, path string) (string, error) {
+func computeFilename(dir, ns, title, path string) (string, error) {
 	now := time.Now().UnixNano()
 
-	dir := dumpPath
 	if err := ensureDir(dir); err != nil {
 		return "", err
 	}

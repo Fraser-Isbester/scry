@@ -88,7 +88,7 @@ const (
 // headerPalette holds the colors of the skin as tags.
 type headerPalette struct {
 	fg, muted, key, label, section string
-	cpu, mem, logo, meter          string
+	cpu, mem, meter                string
 	good, warn, bad, info          string
 }
 
@@ -104,7 +104,6 @@ func newHeaderPalette(s *config.Styles) headerPalette {
 		section: s.Bosun.Info.SectionColor.String(),
 		cpu:     s.Bosun.Info.CPUColor.String(),
 		mem:     s.Bosun.Info.MEMColor.String(),
-		logo:    s.Body().LogoColor.String(),
 		meter:   st.HighlightColor.String(),
 		good:    st.NewColor.String(),
 		warn:    st.PendingColor.String(),
@@ -503,22 +502,23 @@ func line3(p *headerPalette, d *HeaderData) []cand {
 	}
 	tail = append(tail, keyText(p, HeaderKey{Key: "<ctrl-e>", Label: "more"}))
 
+	keysLine := func(n int) string {
+		parts := make([]string, 0, n+2)
+		for _, k := range d.Keys[:n] {
+			parts = append(parts, keyText(p, k))
+		}
+
+		return strings.Join(append(parts, tail...), "  ")
+	}
+
 	var cc []cand
 	// Keys go from the right; "more" stays.
 	for n := len(d.Keys); n >= 0; n-- {
-		parts := make([]string, 0, n+2)
-		for _, k := range d.Keys[:n] {
-			parts = append(parts, keyText(p, k))
-		}
-		cc = append(cc, cand{l: strings.Join(append(parts, tail...), "  "), r: agent, cut: n < len(d.Keys)})
+		cc = append(cc, cand{l: keysLine(n), r: agent, cut: n < len(d.Keys)})
 	}
 	// Without room for the agent's state, its phase is told by the keys alone.
 	for n := len(d.Keys); n >= 0; n-- {
-		parts := make([]string, 0, n+2)
-		for _, k := range d.Keys[:n] {
-			parts = append(parts, keyText(p, k))
-		}
-		cc = append(cc, cand{l: strings.Join(append(parts, tail...), "  "), cut: true})
+		cc = append(cc, cand{l: keysLine(n), cut: true})
 	}
 	// Last of all, "ask agent" goes and "more" stays.
 	return append(cc, cand{l: keyText(p, HeaderKey{Key: "<ctrl-e>", Label: "more"}), cut: true})

@@ -7,13 +7,13 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
 	"github.com/fraser-isbester/bosun/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -138,14 +138,12 @@ func TestAliasesLoadFileInvalidYAML(t *testing.T) {
 }
 
 func TestAliasesSave(t *testing.T) {
-	require.NoError(t, data.EnsureFullPath("/tmp/test-aliases", data.DefaultDirMod))
-	defer require.NoError(t, os.RemoveAll("/tmp/test-aliases"))
-
-	config.AppAliasesFile = "/tmp/test-aliases/aliases.yaml"
+	old := config.AppAliasesFile
+	t.Cleanup(func() { config.AppAliasesFile = old })
+	config.AppAliasesFile = filepath.Join(t.TempDir(), "aliases.yaml")
 	a := testAliases()
 	c := len(a.Alias)
 
-	assert.Len(t, a.Alias, c)
 	require.NoError(t, a.Save())
 	require.NoError(t, a.LoadFile(config.AppAliasesFile))
 	assert.Len(t, a.Alias, c)

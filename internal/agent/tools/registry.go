@@ -366,13 +366,19 @@ type output struct {
 	note string
 }
 
+// baseRecord is the audit record every path starts from. The caller passes the
+// time, so that no path reads the clock more often than it did.
+func (r *Registry) baseRecord(at time.Time, tool string, args []byte) *Record {
+	return &Record{At: at, Source: r.sourceName(), Session: r.session, Tool: tool, Decision: DecisionNA, ArgsDigest: digest(args)}
+}
+
 // Call implements agent.ToolSet. It never panics: failures are results.
 func (r *Registry) Call(ctx context.Context, c agent.ToolCall) (res agent.ToolResult) {
 	if r.Stages(c) {
 		return r.Settle([]agent.Staged{r.Stage(ctx, c)})[0]
 	}
 	start := r.o.Now()
-	rec := &Record{At: start, Source: r.sourceName(), Session: r.session, Tool: c.Name, Decision: DecisionNA, ArgsDigest: digest(c.Args)}
+	rec := r.baseRecord(start, c.Name, c.Args)
 	defer func() {
 		if p := recover(); p != nil {
 			res = agent.ToolResult{Text: fmt.Sprintf("internal error in %s: %v", c.Name, p), IsError: true}
@@ -435,11 +441,7 @@ func (r *Registry) read(t *tool, cc *callCtx, rec *Record) agent.ToolResult {
 	if err != nil {
 		return r.failure(cc, err)
 	}
-	text := out.text
-	for _, n := range cc.notes {
-		text += "\nnote: " + n
-	}
-	res := r.result(text)
+	res := r.result(withNotes(out.text, "\nnote: ", cc.notes))
 	agent.Report(cc.ctx, agent.ToolDone, out.note)
 	rec.Outcome = OutcomeOK
 
@@ -455,11 +457,8 @@ func (*Registry) failure(cc *callCtx, err error) agent.ToolResult {
 	if cc.sess != nil && !strings.Contains(msg, cc.sess.Context()) {
 		msg = fmt.Sprintf("cluster %q: %s", cc.sess.Context(), msg)
 	}
-	for _, n := range cc.notes {
-		msg += "\nnote: " + n
-	}
 
-	return errResult(scrubText(msg))
+	return errResult(scrubText(withNotes(msg, "\nnote: ", cc.notes)))
 }
 
 // result redacts and caps text.

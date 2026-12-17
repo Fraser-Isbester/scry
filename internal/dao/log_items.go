@@ -5,7 +5,6 @@ package dao
 
 import (
 	"bytes"
-	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -153,14 +152,6 @@ func (l *LogItems) Render(index int, showTime bool, ll [][]byte) {
 		bb := bytes.NewBuffer(make([]byte, 0, item.Size()))
 		item.Render(l.podColorFor(item.ID()), showTime, bb)
 		ll[i] = bb.Bytes()
-	}
-}
-
-// DumpDebug for debugging.
-func (l *LogItems) DumpDebug(m string) {
-	fmt.Println(m + strings.Repeat("-", 50))
-	for i, line := range l.items {
-		fmt.Println(i, string(line.Bytes))
 	}
 }
 

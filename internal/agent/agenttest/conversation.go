@@ -479,3 +479,24 @@ func cloneEntry(e agent.Entry) agent.Entry {
 
 	return e
 }
+
+func (c *Conversation) ask(ctx context.Context, a *agent.Approval) (agent.Decision, error) {
+	c.mx.Lock()
+	ap := c.approver
+	c.mx.Unlock()
+	if ap == nil {
+		return agent.ApproveOnce, nil
+	}
+
+	return ap.Approve(ctx, a)
+}
+
+func (c *Conversation) newID() int {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	id := c.nextID
+	c.nextID++
+
+	return id
+}

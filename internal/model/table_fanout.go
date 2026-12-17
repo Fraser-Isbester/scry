@@ -592,7 +592,7 @@ func (t *Table) fetchCluster(
 	ctx context.Context, s *fleet.Session, cr *clusterRender, includeObj bool, vs *config.ViewSetting, ns string, timeout time.Duration,
 ) fetched {
 	factory := s.Factory()
-	if s.Health() != fleet.Ready || factory == nil {
+	if s.Health() != fleet.Live || factory == nil {
 		err := s.Err()
 		if err == nil {
 			err = errNotReady

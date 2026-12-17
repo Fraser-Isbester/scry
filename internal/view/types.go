@@ -14,14 +14,11 @@ import (
 )
 
 const (
-	ageCol      = "AGE"
-	nameCol     = "NAME"
-	statusCol   = "STATUS"
-	cpuCol      = "CPU"
-	memCol      = "MEM"
-	uptodateCol = "UP-TO-DATE"
-	readyCol    = "READY"
-	availCol    = "AVAILABLE"
+	ageCol    = "AGE"
+	nameCol   = "NAME"
+	statusCol = "STATUS"
+	cpuCol    = "CPU"
+	memCol    = "MEM"
 )
 
 type (
@@ -29,9 +26,6 @@ type (
 	// cluster the selected row belongs to can't be resolved: an environment
 	// never mixes the identity of one cluster with the row of another.
 	EnvFunc func() (Env, error)
-
-	// BoostActionsFunc extends viewer keyboard actions.
-	BoostActionsFunc func(ui.KeyActions)
 
 	// EnterFunc represents an enter key action.
 	EnterFunc func(app *App, model ui.Tabular, gvr *client.GVR, path string)
@@ -45,18 +39,6 @@ type (
 	// BindKeysFunc adds new menu actions.
 	BindKeysFunc func(*ui.KeyActions)
 )
-
-// ActionExtender enhances a given viewer by adding new menu actions.
-type ActionExtender interface {
-	// BindKeys injects new menu actions.
-	BindKeys(ResourceViewer)
-}
-
-// Hinter represents a view that can produce menu hints.
-type Hinter interface {
-	// Hints returns a collection of hints.
-	Hints() model.MenuHints
-}
 
 // Viewer represents a component viewer.
 type Viewer interface {
@@ -108,31 +90,6 @@ type ResourceViewer interface {
 
 	// SetCommand sets the current command.
 	SetCommand(*cmd.Interpreter)
-}
-
-// LogViewer represents a log viewer.
-type LogViewer interface {
-	ResourceViewer
-
-	ShowLogs(prev bool)
-}
-
-// RestartableViewer represents a viewer with restartable resources.
-type RestartableViewer interface {
-	LogViewer
-}
-
-// ScalableViewer represents a viewer with scalable resources.
-type ScalableViewer interface {
-	LogViewer
-}
-
-// SubjectViewer represents a policy viewer.
-type SubjectViewer interface {
-	ResourceViewer
-
-	// SetSubject sets the active subject.
-	SetSubject(s string)
 }
 
 // ViewerFunc returns a viewer matching a given gvr.

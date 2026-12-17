@@ -96,9 +96,8 @@ func padMask(m mask, line string) string {
 		}
 		b.WriteString(line[last:start])
 		span := len([]rune(line[start:end]))
-		tok := m.with
-		b.WriteString(tok)
-		if pad := span - len([]rune(tok)); pad > 0 {
+		b.WriteString(m.with)
+		if pad := span - len([]rune(m.with)); pad > 0 {
 			b.WriteString(strings.Repeat(" ", pad))
 		} else if end < len(line) {
 			b.WriteString(" ")
@@ -112,30 +111,9 @@ func padMask(m mask, line string) string {
 
 func (h *Harness) normalize(screen string) string {
 	screen = strings.ReplaceAll(screen, h.Dir, "/tmp/~")
-	for _, d := range []string{filepath.Dir(h.Lab.Kubeconfig)} {
-		screen = strings.ReplaceAll(screen, d, "/tmp/~")
-	}
+	screen = strings.ReplaceAll(screen, filepath.Dir(h.Lab.Kubeconfig), "/tmp/~")
 
-	screen = Normalize(screen)
-	if len(h.extra) == 0 {
-		return screen
-	}
-	lines := strings.Split(screen, "\n")
-	for i, l := range lines {
-		for _, m := range h.extra {
-			l = padMask(m, l)
-		}
-		lines[i] = strings.TrimRight(l, " ")
-	}
-
-	return strings.Join(lines, "\n")
-}
-
-// Mask makes goldens of this harness replace what matches re by with, keeping
-// the columns that follow in place, as the masks of Normalize do. It is for the
-// figures of a screen that are measured by the clock and so never the same twice.
-func (h *Harness) Mask(re, with string) {
-	h.extra = append(h.extra, mask{regexp.MustCompile(re), with})
+	return Normalize(screen)
 }
 
 // Golden compares the normalised screen with testdata/<name>.golden. It keeps

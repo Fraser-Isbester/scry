@@ -4,6 +4,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -54,13 +55,7 @@ func (*WatchTools) Describe(c agent.ToolCall) agent.Action {
 		obj := a.Label
 		if obj == "" {
 			obj = a.Kind
-			if a.Reason != "" {
-				obj += " " + a.Reason
-			} else if a.Condition != "" {
-				obj += " " + a.Condition
-			} else if a.Expr != "" {
-				obj += " " + a.Expr
-			}
+			obj += " " + cmp.Or(a.Reason, a.Condition, a.Expr)
 		}
 		return agent.Action{Verb: "watch", Object: strings.TrimSpace(obj), Cluster: a.Cluster}
 	case toolListWatches:
@@ -77,7 +72,7 @@ func (*WatchTools) Describe(c agent.ToolCall) agent.Action {
 // Call implements agent.ToolSet.
 func (w *WatchTools) Call(_ context.Context, c agent.ToolCall) agent.ToolResult {
 	if w.mgr == nil {
-		return agent.ToolResult{CallID: c.ID, Text: "watch manager is not configured", IsError: true}
+		return callError(c.ID, "watch manager is not configured")
 	}
 
 	switch c.Name {
@@ -88,7 +83,7 @@ func (w *WatchTools) Call(_ context.Context, c agent.ToolCall) agent.ToolResult 
 	case toolCancelWatch:
 		return w.callCancelWatch(c)
 	default:
-		return agent.ToolResult{CallID: c.ID, Text: fmt.Sprintf("unknown watch tool %q", c.Name), IsError: true}
+		return callError(c.ID, fmt.Sprintf("unknown watch tool %q", c.Name))
 	}
 }
 
@@ -115,28 +110,42 @@ type cancelWatchArgs struct {
 	ID string `json:"id"`
 }
 
+// callError is a result that says why a call failed.
+func callError(id, text string) agent.ToolResult {
+	return agent.ToolResult{CallID: id, Text: text, IsError: true}
+}
+
+// parseOptDuration reads a duration argument. A blank one is zero, which the
+// watch manager takes as its default.
+func parseOptDuration(name, s string) (time.Duration, error) {
+	if s == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("invalid %s duration: %w", name, err)
+	}
+
+	return d, nil
+}
+
 func (w *WatchTools) callWatchCondition(c agent.ToolCall) agent.ToolResult {
 	var a watchConditionArgs
 	if err := json.Unmarshal(c.Args, &a); err != nil {
-		return agent.ToolResult{CallID: c.ID, Text: "invalid arguments: " + err.Error(), IsError: true}
+		return callError(c.ID, "invalid arguments: "+err.Error())
 	}
 
-	var forDur, intervalDur, timeoutDur time.Duration
-	var err error
-	if a.For != "" {
-		if forDur, err = time.ParseDuration(a.For); err != nil {
-			return agent.ToolResult{CallID: c.ID, Text: "invalid for duration: " + err.Error(), IsError: true}
-		}
+	forDur, err := parseOptDuration("for", a.For)
+	if err != nil {
+		return callError(c.ID, err.Error())
 	}
-	if a.Interval != "" {
-		if intervalDur, err = time.ParseDuration(a.Interval); err != nil {
-			return agent.ToolResult{CallID: c.ID, Text: "invalid interval duration: " + err.Error(), IsError: true}
-		}
+	intervalDur, err := parseOptDuration("interval", a.Interval)
+	if err != nil {
+		return callError(c.ID, err.Error())
 	}
-	if a.Timeout != "" {
-		if timeoutDur, err = time.ParseDuration(a.Timeout); err != nil {
-			return agent.ToolResult{CallID: c.ID, Text: "invalid timeout duration: " + err.Error(), IsError: true}
-		}
+	timeoutDur, err := parseOptDuration("timeout", a.Timeout)
+	if err != nil {
+		return callError(c.ID, err.Error())
 	}
 
 	spec := watch.Spec{
@@ -160,7 +169,7 @@ func (w *WatchTools) callWatchCondition(c agent.ToolCall) agent.ToolResult {
 
 	id, err := w.mgr.Add(&spec)
 	if err != nil {
-		return agent.ToolResult{CallID: c.ID, Text: err.Error(), IsError: true}
+		return callError(c.ID, err.Error())
 	}
 
 	out, _ := json.Marshal(map[string]any{
@@ -184,10 +193,10 @@ func (w *WatchTools) callListWatches(c agent.ToolCall) agent.ToolResult {
 func (w *WatchTools) callCancelWatch(c agent.ToolCall) agent.ToolResult {
 	var a cancelWatchArgs
 	if err := json.Unmarshal(c.Args, &a); err != nil {
-		return agent.ToolResult{CallID: c.ID, Text: "invalid arguments: " + err.Error(), IsError: true}
+		return callError(c.ID, "invalid arguments: "+err.Error())
 	}
 	if strings.TrimSpace(a.ID) == "" {
-		return agent.ToolResult{CallID: c.ID, Text: "id is required", IsError: true}
+		return callError(c.ID, "id is required")
 	}
 	canceled := w.mgr.Cancel(a.ID)
 	out, _ := json.Marshal(map[string]any{

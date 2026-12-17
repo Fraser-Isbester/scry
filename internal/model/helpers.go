@@ -15,7 +15,6 @@ import (
 	"github.com/fraser-isbester/bosun/internal/dao"
 	"github.com/fraser-isbester/bosun/internal/render"
 	"github.com/sahilm/fuzzy"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func getMeta(ctx context.Context, gvr *client.GVR) (ResourceMeta, error) {
@@ -42,19 +41,6 @@ func resourceMeta(gvr *client.GVR) ResourceMeta {
 	}
 
 	return meta
-}
-
-// MetaFQN returns a fully qualified resource name.
-func MetaFQN(m *metav1.ObjectMeta) string {
-	return FQN(m.Namespace, m.Name)
-}
-
-// FQN returns a fully qualified resource name.
-func FQN(ns, n string) string {
-	if ns == "" {
-		return n
-	}
-	return ns + "/" + n
 }
 
 // NewExpBackOff returns a new exponential backoff timer.

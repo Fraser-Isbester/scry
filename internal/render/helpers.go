@@ -5,7 +5,8 @@ package render
 
 import (
 	"log/slog"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +24,6 @@ import (
 )
 
 // ExtractImages returns a collection of container images.
-// !!BOZO!! If this has any legs?? enable scans on other container types.
 func ExtractImages(spec *v1.PodSpec) []string {
 	ii := make([]string, 0, len(spec.Containers))
 	for i := range spec.Containers {
@@ -35,18 +35,6 @@ func ExtractImages(spec *v1.PodSpec) []string {
 
 func computeVulScore(_ string, _ map[string]string, _ *v1.PodSpec) string {
 	return NAValue
-}
-
-func runesToNum(rr []rune) int64 {
-	var r int64
-	var m int64 = 1
-	for i := len(rr) - 1; i >= 0; i-- {
-		v := int64(rr[i] - '0')
-		r += v * m
-		m *= 10
-	}
-
-	return r
 }
 
 // AsThousands prints a number with thousand separator.
@@ -73,17 +61,7 @@ func asSelector(s *metav1.LabelSelector) string {
 	return sel.String()
 }
 
-// ToSelector flattens a map selector to a string selector.
-func toSelector(m map[string]string) string {
-	s := make([]string, 0, len(m))
-	for k, v := range m {
-		s = append(s, k+"="+v)
-	}
-
-	return strings.Join(s, ",")
-}
-
-// Blank checks if a collection is empty or all values are blank.
+// blank checks if a collection is empty or all values are blank.
 func blank(ss []string) bool {
 	for _, s := range ss {
 		if s != "" {
@@ -94,7 +72,7 @@ func blank(ss []string) bool {
 	return true
 }
 
-// Join a slice of strings, skipping blanks.
+// join a slice of strings, skipping blanks.
 func join(ss []string, sep string) string {
 	switch len(ss) {
 	case 0:
@@ -113,25 +91,7 @@ func join(ss []string, sep string) string {
 		return ""
 	}
 
-	n := len(sep) * (len(b) - 1)
-	for i := range b {
-		n += len(ss[i])
-	}
-
-	var buff strings.Builder
-	buff.Grow(n)
-	buff.WriteString(b[0])
-	for _, s := range b[1:] {
-		buff.WriteString(sep)
-		buff.WriteString(s)
-	}
-
-	return buff.String()
-}
-
-// AsPerc prints a number as percentage with parens.
-func AsPerc(p string) string {
-	return "(" + p + ")"
+	return strings.Join(b, sep)
 }
 
 // PrintPerc prints a number as percentage.
@@ -170,12 +130,7 @@ func check(s, sub string) string {
 const trueStr = "true"
 
 func boolToStr(b bool) string {
-	switch b {
-	case true:
-		return trueStr
-	default:
-		return falseStr
-	}
+	return strconv.FormatBool(b)
 }
 
 // ToAge converts time to human duration.
@@ -215,21 +170,13 @@ func mapToStr(m map[string]string) string {
 		return ""
 	}
 
-	kk := make([]string, 0, len(m))
-	for k := range m {
-		kk = append(kk, k)
-	}
-	sort.Strings(kk)
-
-	bb := make([]byte, 0, 100)
-	for i, k := range kk {
-		bb = append(bb, k+"="+m[k]...)
-		if i < len(kk)-1 {
-			bb = append(bb, ',')
-		}
+	kk := slices.Sorted(maps.Keys(m))
+	parts := make([]string, 0, len(kk))
+	for _, k := range kk {
+		parts = append(parts, k+"="+m[k])
 	}
 
-	return string(bb)
+	return strings.Join(parts, ",")
 }
 
 func toMu(v int64) string {

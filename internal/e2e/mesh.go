@@ -13,11 +13,10 @@ import (
 )
 
 const (
-	istioNS     = "istio-system"
-	keyNetwork  = "topology.istio.io/network"
-	keyRegion   = "topology.kubernetes.io/region"
-	keyZone     = "topology.kubernetes.io/zone"
-	keyNetworks = "networking.istio.io/v1"
+	istioNS    = "istio-system"
+	keyNetwork = "topology.istio.io/network"
+	keyRegion  = "topology.kubernetes.io/region"
+	keyZone    = "topology.kubernetes.io/zone"
 )
 
 var discoveryV1 = schema.GroupVersion{Group: "discovery.k8s.io", Version: "v1"}
@@ -26,24 +25,17 @@ var discoveryV1 = schema.GroupVersion{Group: "discovery.k8s.io", Version: "v1"}
 type MeshOptions struct {
 	// Region and Zone label the nodes.
 	Region, Zone string
-	// Revision is the istiod revision, "default" if blank.
-	Revision string
-	// NoEastWest leaves the cluster without an east-west gateway.
-	NoEastWest bool
 }
 
 // SeedMesh makes a cluster a member of an Istio mesh: the root namespace on
 // its own network, an istiod that knows the cluster's ID, nodes in a region,
 // the networking CRDs and an east-west gateway with one ready endpoint.
 func SeedMesh(name string, c *fakecluster.Cluster, o MeshOptions) {
-	if o.Revision == "" {
-		o.Revision = "default"
-	}
 	ns := fakecluster.NewObject("v1", "Namespace", "", istioNS)
 	ns.SetLabels(map[string]string{keyNetwork: "net-" + name})
 
 	d := fakecluster.NewObject("apps/v1", "Deployment", istioNS, "istiod")
-	d.SetLabels(map[string]string{keyApp: "istiod", "istio.io/rev": o.Revision})
+	d.SetLabels(map[string]string{keyApp: "istiod", "istio.io/rev": "default"})
 	d.Object["spec"] = map[string]any{"template": map[string]any{"spec": map[string]any{
 		keyContainers: []any{map[string]any{
 			keyName: "discovery", keyImage: "docker.io/istio/pilot:1.22.3",
@@ -57,12 +49,10 @@ func SeedMesh(name string, c *fakecluster.Cluster, o MeshOptions) {
 	c.AddResource(metav1.APIResource{Name: "endpointslices", Kind: "EndpointSlice", Namespaced: true}, discoveryV1)
 	c.AddCRD("networking.istio.io", "v1", "destinationrules", "DestinationRule", true)
 	c.AddCRD("networking.istio.io", "v1", "virtualservices", "VirtualService", true)
-	if !o.NoEastWest {
-		gw := fakecluster.NewObject("v1", "Service", istioNS, "istio-eastwestgateway")
-		gw.SetLabels(map[string]string{"istio": "eastwestgateway"})
-		gw.Object["status"] = map[string]any{"loadBalancer": map[string]any{"ingress": []any{map[string]any{"ip": "192.0.2.10"}}}}
-		c.Add(gw, endpointSlice(istioNS, "istio-eastwestgateway", true))
-	}
+	gw := fakecluster.NewObject("v1", "Service", istioNS, "istio-eastwestgateway")
+	gw.SetLabels(map[string]string{"istio": "eastwestgateway"})
+	gw.Object["status"] = map[string]any{"loadBalancer": map[string]any{"ingress": []any{map[string]any{"ip": "192.0.2.10"}}}}
+	c.Add(gw, endpointSlice(istioNS, "istio-eastwestgateway", true))
 }
 
 func meshNode(name, region, zone string) *unstructured.Unstructured {
@@ -101,7 +91,7 @@ func SeedDestinationRule(c *fakecluster.Cluster, ns, name, host string, locality
 	if outlier {
 		tp["outlierDetection"] = map[string]any{"consecutive5xxErrors": int64(5)}
 	}
-	r := fakecluster.NewObject(keyNetworks, "DestinationRule", ns, name)
+	r := fakecluster.NewObject("networking.istio.io/v1", "DestinationRule", ns, name)
 	r.Object["spec"] = map[string]any{"host": host, "trafficPolicy": tp}
 	c.Add(r)
 }

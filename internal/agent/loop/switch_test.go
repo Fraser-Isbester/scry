@@ -18,40 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type switchAuto struct {
-	trusted map[string]bool
-	mode    agent.Mode
-	writes  int
-}
-
-func (f *switchAuto) SetAutoApprove(ctx string, on bool) error {
-	if f.trusted == nil {
-		f.trusted = map[string]bool{}
-	}
-	if on {
-		f.trusted[ctx] = true
-	} else {
-		delete(f.trusted, ctx)
-	}
-
-	return nil
-}
-
-func (f *switchAuto) AutoApproved() []string {
-	var out []string
-	for k := range f.trusted {
-		out = append(out, k)
-	}
-
-	return out
-}
-
-func (f *switchAuto) SetMode(m agent.Mode) error { f.mode = m; return nil }
-func (f *switchAuto) Mode() agent.Mode           { return f.mode }
-func (*switchAuto) Settle([]agent.Staged) []agent.ToolResult {
-	return nil
-}
-
 type namedProvider struct {
 	*agenttest.Provider
 	name  string
@@ -72,7 +38,7 @@ func TestSetModelIdleKeepsHistoryAndState(t *testing.T) {
 		name:     config.AgentProviderOpenAI,
 		model:    "model-b",
 	}
-	auto := &switchAuto{writes: 3}
+	auto := &fakeAuto{}
 	var switchedTo string
 	c, r := newConv(t, p1, toolSet(nil), func(o *loop.Options) {
 		o.Auto = auto
@@ -102,7 +68,6 @@ func TestSetModelIdleKeepsHistoryAndState(t *testing.T) {
 	assert.Equal(t, "api.openai.com", info.Endpoint)
 	assert.Equal(t, []string{"prod"}, info.AutoApproved)
 	assert.Equal(t, agent.ModeAuto, info.Mode)
-	assert.Equal(t, 3, auto.writes, "used-up budget is preserved")
 
 	require.NoError(t, c.Submit("second question"))
 	r.waitEnd(t)

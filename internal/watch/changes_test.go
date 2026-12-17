@@ -60,8 +60,8 @@ func TestChangesCountedOnce(t *testing.T) {
 	clock.Store(3_000_000)
 	f.now = func() time.Time { return time.Unix(clock.Load(), 0) }
 
-	var a, b, c keys
-	for _, k := range []*keys{&a, &b, &c} {
+	var a, b, c collector[string]
+	for _, k := range []*collector[string]{&a, &b, &c} {
 		cancel, err := f.Subscribe(client.RsGVR, "ns1", k.add)
 		require.NoError(t, err)
 		t.Cleanup(cancel)

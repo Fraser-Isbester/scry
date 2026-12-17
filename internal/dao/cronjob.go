@@ -7,11 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/slogs"
 	batchv1 "k8s.io/api/batch/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -102,36 +100,6 @@ func (c *CronJob) Run(path string) error {
 	return err
 }
 
-// ScanSA scans for serviceaccount refs.
-func (c *CronJob) ScanSA(_ context.Context, fqn string, wait bool) (Refs, error) {
-	fqn, err := c.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := c.getFactory().List(c.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var cj batchv1.CronJob
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &cj)
-		if err != nil {
-			return nil, errors.New("expecting CronJob resource")
-		}
-		if serviceAccountMatches(cj.Spec.JobTemplate.Spec.Template.Spec.ServiceAccountName, n) {
-			refs = append(refs, Ref{
-				GVR: c.GVR(),
-				FQN: client.FQN(cj.Namespace, cj.Name),
-			})
-		}
-	}
-
-	return refs, nil
-}
-
 // GetInstance fetch a matching cronjob.
 func (c *CronJob) GetInstance(fqn string) (*batchv1.CronJob, error) {
 	o, err := c.getFactory().Get(c.gvr, fqn, true, labels.Everything())
@@ -181,62 +149,4 @@ func (c *CronJob) ToggleSuspend(ctx context.Context, path string) error {
 	_, err = dial.BatchV1().CronJobs(ns).Update(ctx, cj, metav1.UpdateOptions{})
 
 	return err
-}
-
-// Scan scans for cluster resource refs.
-func (c *CronJob) Scan(_ context.Context, gvr *client.GVR, fqn string, wait bool) (Refs, error) {
-	fqn, err := c.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := c.getFactory().List(c.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var cj batchv1.CronJob
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &cj)
-		if err != nil {
-			return nil, errors.New("expecting CronJob resource")
-		}
-		switch gvr {
-		case client.CmGVR:
-			if !hasConfigMap(&cj.Spec.JobTemplate.Spec.Template.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: c.GVR(),
-				FQN: client.FQN(cj.Namespace, cj.Name),
-			})
-		case client.SecGVR:
-			found, err := hasSecret(c.Factory, &cj.Spec.JobTemplate.Spec.Template.Spec, cj.Namespace, n, wait)
-			if err != nil {
-				slog.Warn("Failed to locate secret",
-					slogs.FQN, fqn,
-					slogs.Error, err,
-				)
-				continue
-			}
-			if !found {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: c.GVR(),
-				FQN: client.FQN(cj.Namespace, cj.Name),
-			})
-		case client.PcGVR:
-			if !hasPC(&cj.Spec.JobTemplate.Spec.Template.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: c.GVR(),
-				FQN: client.FQN(cj.Namespace, cj.Name),
-			})
-		}
-	}
-
-	return refs, nil
 }

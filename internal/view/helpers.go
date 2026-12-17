@@ -33,7 +33,7 @@ func isBailoutEvt(evt *tcell.EventKey) bool {
 }
 
 func aliases(m *v1.APIResource, aa sets.Set[string]) sets.Set[string] {
-	ss := sets.New(aa.UnsortedList()...)
+	ss := aa.Clone()
 	ss.Insert(m.Name)
 	ss.Insert(m.ShortNames...)
 	if m.SingularName != "" {
@@ -59,15 +59,6 @@ func cpCmd(flash *model.Flash, v *tview.TextView) func(*tcell.EventKey) *tcell.E
 
 		return nil
 	}
-}
-
-func parsePFAnn(s string) (port, lport string, ok bool) {
-	tokens := strings.Split(s, ":")
-	if len(tokens) != 2 {
-		return
-	}
-
-	return tokens[0], tokens[1], true
 }
 
 func k8sEnv(c *client.Config) Env {
@@ -164,17 +155,17 @@ func showReplicasets(app *App, path string, labelSel labels.Selector, fieldSel s
 
 // podsViewFor returns the pods that hang off a resource. The view is pinned to
 // the cluster of the resource and carries its plain path.
-func podsViewFor(app *App, path string, labelSel labels.Selector, fieldSel string) ResourceViewer {
+func podsViewFor(path string, labelSel labels.Selector, fieldSel string) ResourceViewer {
 	cluster, plain := clusterOf(path)
 	v := NewPod(client.PodGVR)
-	v.SetContextFn(pinned(cluster, podCtx(app, plain, fieldSel)))
+	v.SetContextFn(pinned(cluster, podCtx(plain, fieldSel)))
 	v.SetLabelSelector(labelSel, true)
 
 	return v
 }
 
 func showPods(app *App, path string, labelSel labels.Selector, fieldSel string) {
-	v := podsViewFor(app, path, labelSel, fieldSel)
+	v := podsViewFor(path, labelSel, fieldSel)
 
 	ownNamespaceOf(v, path)
 	if err := app.inject(v, false); err != nil {
@@ -182,7 +173,7 @@ func showPods(app *App, path string, labelSel labels.Selector, fieldSel string) 
 	}
 }
 
-func podCtx(_ *App, path, fieldSel string) ContextFunc {
+func podCtx(path, fieldSel string) ContextFunc {
 	return func(ctx context.Context) context.Context {
 		ctx = context.WithValue(ctx, internal.KeyPath, path)
 		return context.WithValue(ctx, internal.KeyFields, fieldSel)
@@ -198,7 +189,7 @@ func extractApp(ctx context.Context) (*App, error) {
 	return app, nil
 }
 
-// AsKey maps a string representation of a key to a tcell key.
+// asKey maps a string representation of a key to a tcell key.
 func asKey(key string) (tcell.Key, error) {
 	for k, v := range tcell.KeyNames {
 		if key == v {
@@ -209,28 +200,9 @@ func asKey(key string) (tcell.Key, error) {
 	return 0, fmt.Errorf("invalid key specified: %q", key)
 }
 
-// FwFQN returns a fully qualified ns/name:container id.
+// fwFQN returns the port-forward key of a pod and container.
 func fwFQN(po, co string) string {
 	return po + "|" + co
-}
-
-func isTCPPort(p string) bool {
-	return !strings.Contains(p, "UDP")
-}
-
-// ContainerID computes container ID based on ns/po/co.
-func containerID(path, co string) string {
-	ns, n := client.Namespaced(path)
-	po := strings.Split(n, "-")[0]
-
-	return ns + "/" + po + ":" + co
-}
-
-func fqn(ns, n string) string {
-	if ns == "" {
-		return n
-	}
-	return ns + "/" + n
 }
 
 func decorateCpuMemHeaderRows(app *App, data *model1.TableData) {

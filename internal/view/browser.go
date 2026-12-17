@@ -48,7 +48,7 @@ type Browser struct {
 	contextFn     ContextFunc
 	cancelFn      context.CancelFunc
 	mx            sync.RWMutex
-	updating      bool
+	updating      atomic.Bool
 	frames        latest[tableFrame]
 	pend          pending
 	actionsLoaded atomic.Bool
@@ -67,16 +67,21 @@ func NewBrowser(gvr *client.GVR) ResourceViewer {
 	}
 }
 
-func (b *Browser) setUpdating(f bool) {
-	b.mx.Lock()
-	defer b.mx.Unlock()
-	b.updating = f
+// paint runs fn unless a paint is already in progress.
+func (b *Browser) paint(fn func()) {
+	if !b.updating.CompareAndSwap(false, true) {
+		return
+	}
+	defer b.updating.Store(false)
+	fn()
 }
 
-func (b *Browser) getUpdating() bool {
+// started tells whether the browser has a running update context.
+func (b *Browser) started() bool {
 	b.mx.RLock()
 	defer b.mx.RUnlock()
-	return b.updating
+
+	return b.cancelFn != nil
 }
 
 // quietNextView holds back the "Viewing" flash of the next first paint.
@@ -341,15 +346,12 @@ func (b *Browser) BufferActive(state bool, _ model.BufferKind) {
 	b.gfit.invalidate()
 	b.Decorate(mdata, b.hasMetrics())
 	b.app.QueueUpdateDraw(func() {
-		if b.getUpdating() {
-			return
-		}
-		b.setUpdating(true)
-		defer b.setUpdating(false)
-		b.ShowData(mdata, model.TableChange{Reset: true})
-		if b.GetRowCount() > 1 {
-			b.App().filterHistory.Push(b.CmdBuff().GetText())
-		}
+		b.paint(func() {
+			b.ShowData(mdata, model.TableChange{Reset: true})
+			if b.GetRowCount() > 1 {
+				b.App().filterHistory.Push(b.CmdBuff().GetText())
+			}
+		})
 	})
 }
 
@@ -438,12 +440,7 @@ func (b *Browser) Aliases() sets.Set[string] {
 
 // TableNoData notifies view no data is available.
 func (b *Browser) TableNoData(mdata *model1.TableData) {
-	var cancel context.CancelFunc
-	b.mx.RLock()
-	cancel = b.cancelFn
-	b.mx.RUnlock()
-
-	if !b.app.ConOK() || cancel == nil || !b.app.IsRunning() {
+	if !b.app.ConOK() || !b.started() || !b.app.IsRunning() {
 		return
 	}
 	// Skip warning on first view (likely during initialization)
@@ -481,11 +478,7 @@ func (b *Browser) TableNoData(mdata *model1.TableData) {
 // longer be had. What it shows is not held back while the cluster is down or
 // the table is still loading, or the rows it shows would pass for current.
 func (b *Browser) TableEmptied(mdata *model1.TableData) {
-	b.mx.RLock()
-	cancel := b.cancelFn
-	b.mx.RUnlock()
-
-	if cancel == nil || !b.app.IsRunning() {
+	if !b.started() || !b.app.IsRunning() {
 		b.pend.note(model.TableChange{Reset: true})
 		return
 	}
@@ -502,12 +495,7 @@ func (b *Browser) TableDataChanged(mdata *model1.TableData) {
 
 // TableDataDelta notifies view new data is available, and what changed in it.
 func (b *Browser) TableDataDelta(mdata *model1.TableData, chg model.TableChange) {
-	var cancel context.CancelFunc
-	b.mx.RLock()
-	cancel = b.cancelFn
-	b.mx.RUnlock()
-
-	if cancel == nil || !b.app.IsRunning() {
+	if !b.started() || !b.app.IsRunning() {
 		// What is missed is not told again: show it all next time.
 		b.pend.note(model.TableChange{Reset: true})
 		return
@@ -523,32 +511,28 @@ func (b *Browser) TableDataDelta(mdata *model1.TableData, chg model.TableChange)
 
 // showFrame paints a frame. It runs on the UI goroutine.
 func (b *Browser) showFrame(f *tableFrame) {
-	if b.getUpdating() {
-		return
-	}
-	b.setUpdating(true)
-	defer b.setUpdating(false)
-
-	if f.noData {
-		if b.GetColumnCount() == 0 {
-			switch {
-			case b.GVR() == client.FlGVR:
-				b.app.Flash().Warn("No fleets saved: make one with :fleet save <name>")
-			case client.IsClusterScoped(b.GetNamespace()):
-				b.app.Flash().Warnf("No resources found for %s", b.GVR())
-			default:
-				b.app.Flash().Warnf("No resources found for %s in %q namespace", b.GVR(), client.PrintNamespace(b.GetNamespace()))
+	b.paint(func() {
+		if f.noData {
+			if b.GetColumnCount() == 0 {
+				switch {
+				case b.GVR() == client.FlGVR:
+					b.app.Flash().Warn("No fleets saved: make one with :fleet save <name>")
+				case client.IsClusterScoped(b.GetNamespace()):
+					b.app.Flash().Warnf("No resources found for %s", b.GVR())
+				default:
+					b.app.Flash().Warnf("No resources found for %s in %q namespace", b.GVR(), client.PrintNamespace(b.GetNamespace()))
+				}
+			}
+		} else if quiet := b.quiet.Swap(false); b.GetColumnCount() == 0 && !quiet {
+			if client.IsClusterScoped(b.GetNamespace()) {
+				b.app.Flash().Infof("Viewing %s...", b.GVR())
+			} else {
+				b.app.Flash().Infof("Viewing %s in namespace %s", b.GVR(), client.PrintNamespace(b.GetNamespace()))
 			}
 		}
-	} else if quiet := b.quiet.Swap(false); b.GetColumnCount() == 0 && !quiet {
-		if client.IsClusterScoped(b.GetNamespace()) {
-			b.app.Flash().Infof("Viewing %s...", b.GVR())
-		} else {
-			b.app.Flash().Infof("Viewing %s in namespace %s", b.GVR(), client.PrintNamespace(b.GetNamespace()))
-		}
-	}
-	b.refreshActions()
-	b.ShowData(f.mdata, b.pend.take())
+		b.refreshActions()
+		b.ShowData(f.mdata, b.pend.take())
+	})
 }
 
 // TableLoadFailed notifies view something went south.
@@ -669,7 +653,6 @@ func (b *Browser) enterCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	// Check for custom jump rules first
 	if rule, ok := b.App().CustomJumps().GetRule(b.GVR()); ok {
 		if err := customJump(b.app, b.GVR(), path, rule); err != nil {
 			b.app.Flash().Errf("Custom jump failed: %s", err)
@@ -677,7 +660,6 @@ func (b *Browser) enterCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	// Fall back to default behavior
 	f := describeResource
 	if b.enterFn != nil {
 		f = b.enterFn
@@ -721,23 +703,21 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	b.Stop()
 	defer b.Start()
-	{
-		msg := fmt.Sprintf("Delete %s %s?", b.GVR().R(), b.app.displayPath(selections[0]))
-		if len(selections) > 1 {
-			msg = fmt.Sprintf("Delete %d marked %s?", len(selections), b.GVR())
-			if n := len(b.app.groupByCluster(selections)); n > 1 {
-				msg += fmt.Sprintf(" (across %d clusters)", n)
-			}
-			if hidden := b.countHiddenMarks(selections); hidden > 0 {
-				msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
-			}
+	msg := fmt.Sprintf("Delete %s %s?", b.GVR().R(), b.app.displayPath(selections[0]))
+	if len(selections) > 1 {
+		msg = fmt.Sprintf("Delete %d marked %s?", len(selections), b.GVR())
+		if n := len(b.app.groupByCluster(selections)); n > 1 {
+			msg += fmt.Sprintf(" (across %d clusters)", n)
 		}
-		if !dao.IsK8sMeta(b.meta) {
-			b.simpleDelete(selections, msg)
-			return nil
+		if hidden := b.countHiddenMarks(selections); hidden > 0 {
+			msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
 		}
-		b.resourceDelete(selections, msg)
 	}
+	if !dao.IsK8sMeta(b.meta) {
+		b.simpleDelete(selections, msg)
+		return nil
+	}
+	b.resourceDelete(selections, msg)
 
 	return nil
 }
@@ -990,9 +970,7 @@ func (b *Browser) namespaceActions(aa *ui.KeyActions) {
 		return ui.NewKeyActionWithOpts(d, f, ui.ActionOpts{Visible: visible, Groups: ui.GroupPass})
 	}
 	aa.Add(ui.KeyN, onGroups("Copy Namespace", b.cpNsCmd, false))
-	if b.meta.Namespaced {
-		aa.Add(ui.KeyW, onGroups("Warp To Namespace", b.nsWarpCmd, true))
-	}
+	aa.Add(ui.KeyW, onGroups("Warp To Namespace", b.nsWarpCmd, true))
 
 	b.namespaces = make(map[int]string, data.MaxFavoritesNS)
 	var index int

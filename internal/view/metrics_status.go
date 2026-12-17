@@ -28,7 +28,7 @@ func (*ClusterInfo) withSource(perc string, i *model.MetricsInfo) string {
 	case i.State == client.MetricsOK:
 		return fmt.Sprintf("%s [::d]·%s[-::-]", perc, short)
 	default:
-		return fmt.Sprintf("%s [%s::b]·%s[-::-]", perc, degradedColor, short)
+		return fmt.Sprintf("%s [%s::b]·%s[-::-]", perc, metricsDegradedColor, short)
 	}
 }
 
@@ -153,7 +153,7 @@ func (*ClusterInfo) metricsRow(f *model.FleetMeta, summary string) string {
 	case client.MetricsFailed:
 		return fmt.Sprintf("[%s::b]%s[-::-]", failedColor, summary)
 	case client.MetricsStale, client.MetricsFallback:
-		return fmt.Sprintf("[%s::b]%s[-::-]", degradedColor, summary)
+		return fmt.Sprintf("[%s::b]%s[-::-]", metricsDegradedColor, summary)
 	default:
 		return summary
 	}

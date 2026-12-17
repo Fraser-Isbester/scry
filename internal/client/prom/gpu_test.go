@@ -17,13 +17,9 @@ func TestGPUQueriesGolden(t *testing.T) {
 	w := 10 * time.Minute
 
 	const wantAll = `DCGM_FI_DEV_GPU_UTIL|DCGM_FI_DEV_FB_USED|DCGM_FI_DEV_FB_FREE|DCGM_FI_DEV_GPU_TEMP|DCGM_FI_DEV_POWER_USAGE|DCGM_FI_DEV_XID_ERRORS|DCGM_FI_DEV_ECC_DBE_VOL_TOTAL|DCGM_FI_DEV_NVLINK_REPLAY_ERROR_COUNT|DCGM_FI_DEV_NVLINK_CRC_FLIT_ERROR_COUNT_TOTAL|DCGM_FI_DEV_POWER_VIOLATION|DCGM_FI_DEV_THERMAL_VIOLATION|DCGM_FI_PROF_SM_ACTIVE|DCGM_FI_PROF_PIPE_TENSOR_ACTIVE|DCGM_FI_PROF_DRAM_ACTIVE|DCGM_FI_PROF_NVLINK_RX_BYTES|DCGM_FI_PROF_NVLINK_TX_BYTES|DCGM_FI_PROF_PCIE_RX_BYTES|DCGM_FI_PROF_PCIE_TX_BYTES`
-	const wantFaults = `DCGM_FI_DEV_XID_ERRORS|DCGM_FI_DEV_ECC_DBE_VOL_TOTAL|DCGM_FI_DEV_NVLINK_REPLAY_ERROR_COUNT|DCGM_FI_DEV_NVLINK_CRC_FLIT_ERROR_COUNT_TOTAL|DCGM_FI_DEV_POWER_VIOLATION|DCGM_FI_DEV_THERMAL_VIOLATION`
 
 	assert.Equal(t, `{__name__=~"`+wantAll+`"}`, prom.GPUCurrent(m, ""))
 	assert.Equal(t, `{__name__=~"`+wantAll+`",cluster="a"}`, prom.GPUCurrent(m, `cluster="a"`))
-	assert.Equal(t, `{__name__=~"`+wantFaults+`"}`, prom.GPUFaults(m, ""))
-	assert.Equal(t, `{__name__=~"`+wantFaults+`",cluster="a"}`, prom.GPUFaults(m, `cluster="a"`))
-	assert.Empty(t, prom.GPUFaults(prom.GPUMetrics{}, ""))
 	assert.Equal(t, `timestamp(DCGM_FI_DEV_GPU_UTIL)`, prom.GPUSampleTime(m, ""))
 	assert.Equal(t, `timestamp(DCGM_FI_DEV_GPU_UTIL{cluster="a"})`, prom.GPUSampleTime(m, `cluster="a"`))
 	assert.Equal(t, `max_over_time(DCGM_FI_DEV_GPU_UTIL[10m])`, prom.GPUWindowMax(m, "", w))

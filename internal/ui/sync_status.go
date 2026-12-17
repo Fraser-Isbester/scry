@@ -53,16 +53,7 @@ func (t *Table) SyncStatus() SyncStatus {
 		return p.SyncStatus()
 	}
 	if p, ok := t.GetModel().(interface{ SyncStatus() model.SyncStatus }); ok {
-		ms := p.SyncStatus()
-		return SyncStatus{
-			TotalClusters:   ms.TotalClusters,
-			LiveClusters:    ms.LiveClusters,
-			SyncingClusters: ms.SyncingClusters,
-			StaleClusters:   ms.StaleClusters,
-			OfflineClusters: ms.OfflineClusters,
-			LastDeltaAt:     ms.LastDeltaAt,
-			Syncing:         ms.Syncing,
-		}
+		return SyncStatus(p.SyncStatus())
 	}
 
 	return s
@@ -138,15 +129,9 @@ func formatPaintAge(raw string, now time.Time) (string, bool) {
 	}
 	ts, err := time.Parse(time.RFC3339, raw)
 	if err != nil {
-		ts, err = time.Parse(time.RFC3339Nano, raw)
-		if err != nil {
-			return raw, false
-		}
+		return raw, false
 	}
-	d := now.Sub(ts)
-	if d < 0 {
-		d = 0
-	}
+	d := max(now.Sub(ts), 0)
 
 	return duration.HumanDuration(d), true
 }

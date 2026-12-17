@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
@@ -134,7 +135,7 @@ func oaiMessagesOf(m *agent.Message, isGemini bool) []oaiMessage {
 			text = append(text, b.Text)
 		case agent.BlockToolUse:
 			args := string(b.Call.Args)
-			if !json.Valid(b.Call.Args) || len(b.Call.Args) == 0 {
+			if !json.Valid(b.Call.Args) {
 				args = "{}"
 			}
 			tc := oaiToolCall{ID: b.Call.ID, Type: "function"}
@@ -154,7 +155,7 @@ func oaiMessagesOf(m *agent.Message, isGemini bool) []oaiMessage {
 	joined := strings.Join(text, "\n")
 	switch {
 	case m.Role == agent.RoleAssistant:
-		if isGemini && len(calls) > 0 && !hasExtraContent(calls) {
+		if isGemini && len(calls) > 0 && !slices.ContainsFunc(calls, func(c oaiToolCall) bool { return len(c.ExtraContent) > 0 }) {
 			calls[0].ExtraContent = skipThoughtSignature
 		}
 		am := oaiMessage{Role: "assistant", ToolCalls: calls}
@@ -344,19 +345,15 @@ func (s *oaiStream) done() []agent.StreamEvent {
 	if s.text.Len() > 0 {
 		m.Blocks = append(m.Blocks, agent.Block{Kind: agent.BlockText, Text: s.text.String()})
 	}
-	for i, c := range s.calls {
+	for _, c := range s.calls {
 		if c.name == "" {
 			continue
-		}
-		id := c.id
-		if id == "" {
-			id = fmt.Sprintf("call_%d", i)
 		}
 		args := json.RawMessage(strings.TrimSpace(c.args.String()))
 		if len(args) == 0 {
 			args = emptyInput
 		}
-		b := agent.Block{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: id, Name: c.name, Args: args}}
+		b := agent.Block{Kind: agent.BlockToolUse, Call: agent.ToolCall{ID: c.id, Name: c.name, Args: args}}
 		if len(c.extra) > 0 {
 			b.Raw, b.Provider = c.extra, config.AgentProviderOpenAI
 		}
@@ -364,7 +361,7 @@ func (s *oaiStream) done() []agent.StreamEvent {
 	}
 	stop := agent.StopEnd
 	switch {
-	case hasToolUse(&m):
+	case slices.ContainsFunc(m.Blocks, func(b agent.Block) bool { return b.Kind == agent.BlockToolUse }):
 		stop = agent.StopToolUse
 	case s.finish == "length":
 		stop = agent.StopMaxTokens
@@ -373,24 +370,4 @@ func (s *oaiStream) done() []agent.StreamEvent {
 	}
 
 	return []agent.StreamEvent{{Kind: agent.StreamDone, Message: m, Stop: stop, Usage: s.usage}}
-}
-
-func hasToolUse(m *agent.Message) bool {
-	for i := range m.Blocks {
-		if m.Blocks[i].Kind == agent.BlockToolUse {
-			return true
-		}
-	}
-
-	return false
-}
-
-func hasExtraContent(calls []oaiToolCall) bool {
-	for i := range calls {
-		if len(calls[i].ExtraContent) > 0 {
-			return true
-		}
-	}
-
-	return false
 }

@@ -66,9 +66,6 @@ var (
 
 	// MonitorAccess monitors a collection of resources.
 	MonitorAccess = []string{ListVerb, WatchVerb}
-
-	// ReadAllAccess represents an all read access to a resource.
-	ReadAllAccess = []string{GetVerb, ListVerb, WatchVerb}
 )
 
 // ContainersMetrics tracks containers metrics.
@@ -134,14 +131,11 @@ type Connection interface {
 
 	// ActiveNamespace returns the current namespace.
 	ActiveNamespace() string
-
-	// IsActiveNamespace checks if given ns is active.
-	IsActiveNamespace(string) bool
 }
 
 // CurrentMetrics tracks current cpu/mem.
 type CurrentMetrics struct {
-	CurrentCPU, CurrentMEM, CurrentEphemeral int64
+	CurrentCPU, CurrentMEM int64
 }
 
 // PodMetrics represent an aggregation of all pod containers metrics.
@@ -151,9 +145,9 @@ type PodMetrics CurrentMetrics
 type NodeMetrics struct {
 	CurrentMetrics
 
-	AllocatableCPU, AllocatableMEM, AllocatableEphemeral int64
-	AvailableCPU, AvailableMEM, AvailableEphemeral       int64
-	TotalCPU, TotalMEM, TotalEphemeral                   int64
+	AllocatableCPU, AllocatableMEM int64
+	AvailableCPU, AvailableMEM     int64
+	TotalCPU, TotalMEM             int64
 }
 
 // ClusterMetrics summarizes total node metrics as percentages.

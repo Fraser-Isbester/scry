@@ -23,7 +23,7 @@ func bindMetrics(conn client.Connection, spec *client.MetricsSpec) {
 		return
 	}
 	cfg := conn.Config()
-	if cur := cfg.MetricsSpec(); cur == spec || (cur != nil && spec != nil && reflect.DeepEqual(cur, spec)) {
+	if reflect.DeepEqual(cfg.MetricsSpec(), spec) {
 		return
 	}
 	cfg.SetMetricsSpec(spec)

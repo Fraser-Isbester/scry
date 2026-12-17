@@ -25,7 +25,6 @@ func ComputeMaxColumns(pads MaxyPad, sortColName string, t *model1.TableData) {
 		}
 	}
 
-	var row int
 	t.RowsRange(func(_ int, re model1.RowEvent) bool {
 		for index, field := range re.Row.Fields {
 			width := len(field) + colPadding
@@ -33,7 +32,6 @@ func ComputeMaxColumns(pads MaxyPad, sortColName string, t *model1.TableData) {
 				pads[index] = width
 			}
 		}
-		row++
 		return true
 	})
 }

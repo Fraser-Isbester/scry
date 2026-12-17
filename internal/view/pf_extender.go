@@ -18,9 +18,6 @@ import (
 	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/watch"
 	v1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/portforward"
 )
 
@@ -189,15 +186,12 @@ func (p *PortForwardExtender) fetchPodName(r *rowRef) (string, error) {
 func (p *PortForwardExtender) portForwardContext(path string) ContextFunc {
 	return func(ctx context.Context) context.Context {
 		if bc := p.App().BenchFile; bc != "" {
-			ctx = context.WithValue(ctx, internal.KeyBenchCfg, p.App().BenchFile)
+			ctx = context.WithValue(ctx, internal.KeyBenchCfg, bc)
 		}
 
 		return context.WithValue(ctx, internal.KeyPath, path)
 	}
 }
-
-// ----------------------------------------------------------------------------
-// Helpers...
 
 func ensurePodPortFwdAllowed(factory dao.Factory, podName string) error {
 	pod, err := fetchPod(factory, podName)
@@ -278,17 +272,20 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 	if err != nil {
 		return err
 	}
-	mm, anns, err := fetchPodPorts(f, plain)
+	slog.Debug("Fetching ports on pod", slogs.FQN, plain)
+	pod, err := fetchPod(f, plain)
 	if err != nil {
 		return err
 	}
-	ports := make(port.ContainerPortSpecs, 0, len(mm))
-	for co, pp := range mm {
-		for _, p := range pp {
+	anns := pod.Annotations
+	ports := make(port.ContainerPortSpecs, 0, len(pod.Spec.Containers))
+	for i := range pod.Spec.Containers {
+		co := &pod.Spec.Containers[i]
+		for _, p := range co.Ports {
 			if p.Protocol != v1.ProtocolTCP {
 				continue
 			}
-			ports = append(ports, port.NewPortSpec(co, p.Name, p.ContainerPort))
+			ports = append(ports, port.NewPortSpec(co.Name, p.Name, p.ContainerPort))
 		}
 	}
 	if spec, ok := anns[port.BosunAutoPortForwardsKey]; ok {
@@ -297,7 +294,7 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 			return err
 		}
 
-		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, ports, port.IsPortFree)
+		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, port.IsPortFree)
 		if err != nil {
 			return err
 		}
@@ -307,25 +304,4 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 	ShowPortForwards(v, path, ports, anns, cb)
 
 	return nil
-}
-
-func fetchPodPorts(f *watch.Factory, path string) (ports map[string][]v1.ContainerPort, anns map[string]string, err error) {
-	slog.Debug("Fetching ports on pod", slogs.FQN, path)
-	o, err := f.Get(client.PodGVR, path, true, labels.Everything())
-	if err != nil {
-		return nil, nil, err
-	}
-
-	var pod v1.Pod
-	err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &pod)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	pp := make(map[string][]v1.ContainerPort, len(pod.Spec.Containers))
-	for i := range pod.Spec.Containers {
-		pp[pod.Spec.Containers[i].Name] = pod.Spec.Containers[i].Ports
-	}
-
-	return pp, pod.Annotations, nil
 }

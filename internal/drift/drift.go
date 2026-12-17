@@ -81,8 +81,8 @@ func (r *Row) Drifted() bool { return len(r.Classes) > 0 }
 // Has returns true if the class of drift is reported.
 func (r *Row) Has(class string) bool { return slices.Contains(r.Classes, class) }
 
-// PresentCount returns how many clusters hold the workload.
-func (r *Row) PresentCount() int {
+// presentCount returns how many clusters hold the workload.
+func (r *Row) presentCount() int {
 	var n int
 	for _, p := range r.Present {
 		if p {
@@ -95,7 +95,7 @@ func (r *Row) PresentCount() int {
 
 // ClustersText is the number of clusters holding the workload, out of all.
 func (r *Row) ClustersText() string {
-	return fmt.Sprintf("%d/%d", r.PresentCount(), len(r.Clusters))
+	return fmt.Sprintf("%d/%d", r.presentCount(), len(r.Clusters))
 }
 
 // ImagesText tells if the clusters run the same images.

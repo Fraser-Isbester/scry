@@ -23,9 +23,6 @@ const (
 	Magenta                     // 35
 	Cyan                        // 36
 	LightGray                   // 37
-	DarkGray  = 90
-
-	Bold = 1
 )
 
 // Colorize returns an ASCII colored string based on given color.
@@ -36,8 +33,8 @@ func Colorize(s string, c Paint) string {
 	return fmt.Sprintf(colorFmt, c, s)
 }
 
-// ANSIColorize colors a string.
-func ANSIColorize(text string, color int) string {
+// ansiColorize colors a string.
+func ansiColorize(text string, color int) string {
 	return "\033[38;5;" + strconv.Itoa(color) + "m" + text + "\033[0m"
 }
 
@@ -58,7 +55,8 @@ func Highlight(bb []byte, ii []int, c int) []byte {
 	// Process each byte
 	for i := 0; i < len(bb); i++ {
 		if highlightMap[i] {
-			// Check if this is the start of a UTF-8 character
+			// A highlighted continuation byte is dropped: its character was
+			// already written with the byte that started it.
 			if (bb[i] & 0xC0) != 0x80 {
 				// This is the start of a character, find the end
 				charStart := i
@@ -68,16 +66,14 @@ func Highlight(bb []byte, ii []int, c int) []byte {
 				}
 				// Colorize the entire character
 				char := string(bb[charStart:charEnd])
-				colored := ANSIColorize(char, c)
-				result = append(result, []byte(colored)...)
+				colored := ansiColorize(char, c)
+				result = append(result, colored...)
 				i = charEnd - 1 // Skip the rest of the character bytes
-			} else {
-				// This is a continuation byte, skip it (already handled)
-				continue
 			}
-		} else {
-			result = append(result, bb[i])
+
+			continue
 		}
+		result = append(result, bb[i])
 	}
 
 	return result

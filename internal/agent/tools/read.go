@@ -78,14 +78,14 @@ func readClusters(cc *callCtx) (*output, error) {
 			Current:  current != nil && current.Name() == s.Name(),
 			Health:   s.Health().String(),
 			ReadOnly: ro,
-			Writable: r.o.Writes && !ro && r.writable(s.Context()) == nil && s.Health() == fleet.Ready,
+			Writable: r.o.Writes && !ro && r.writable(s.Context()) == nil && s.Health() == fleet.Live,
 		}
-		if err := s.Err(); err != nil && s.Health() != fleet.Ready {
+		if err := s.Err(); err != nil && s.Health() != fleet.Live {
 			info.Error = limit(scrubText(err.Error()), maxAuditError)
 		}
 		info.AutoApproved = info.Writable && (r.Mode() == agent.ModeSkip || r.isAuto(s.Context()))
 		infos[i] = info
-		if s.Health() == fleet.Ready || s.Health() == fleet.Degraded {
+		if s.Health() == fleet.Live || s.Health() == fleet.Stale {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -203,18 +203,12 @@ type tableDoc struct {
 }
 
 func readList(cc *callCtx) (*output, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, "list")
+	k, err := cc.resource("list")
 	if err != nil {
 		return nil, err
 	}
-	ns := cc.a.Namespace
-	if !k.meta.Namespaced {
-		ns = ""
-	}
-	n := cc.a.Limit
-	if n < 1 {
-		n = defaultListLimit
-	}
+	ns := cc.nsOf(k)
+	n := limitOr(cc.a.Limit, defaultListLimit)
 
 	raw, err := cc.table(k, ns, n)
 	if err != nil {
@@ -242,6 +236,28 @@ func readList(cc *callCtx) (*output, error) {
 	}
 
 	return &output{text: text, note: plural(len(rows), "row")}, nil
+}
+
+// target finds the resource a call names and its client.
+func (cc *callCtx) target(verbs ...string) (kubeResource, dynamic.ResourceInterface, error) {
+	k, err := cc.resource(verbs...)
+	if err != nil {
+		return k, nil, err
+	}
+	if nerr := needNamespace(k, cc.a.Namespace); nerr != nil {
+		return k, nil, nerr
+	}
+	ri, err := cc.resourceClient(k, cc.a.Namespace)
+
+	return k, ri, err
+}
+
+func (cc *callCtx) nsOf(k kubeResource) string {
+	if !k.meta.Namespaced {
+		return ""
+	}
+
+	return cc.a.Namespace
 }
 
 // table asks the cluster for a Table of a resource.
@@ -339,14 +355,7 @@ func age(t time.Time) string {
 }
 
 func readGet(cc *callCtx) (*output, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, "get")
-	if err != nil {
-		return nil, err
-	}
-	if nerr := needNamespace(k, cc.a.Namespace); nerr != nil {
-		return nil, nerr
-	}
-	ri, err := cc.resourceClient(k, cc.a.Namespace)
+	_, ri, err := cc.target("get")
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +373,7 @@ func readGet(cc *callCtx) (*output, error) {
 }
 
 func readDescribe(cc *callCtx) (*output, error) {
-	k, err := findResource(cc.sess, cc.a.Resource, "get")
+	k, err := cc.resource("get")
 	if err != nil {
 		return nil, err
 	}
@@ -495,10 +504,7 @@ func readEvents(cc *callCtx) (*output, error) {
 		evs = append(evs, event{at: at, ns: o.GetNamespace(), typ: typ, reason: reason, object: strings.ToLower(kind) + "/" + name, message: cell(msg), count: count})
 	}
 	slices.SortStableFunc(evs, func(x, y event) int { return x.at.Compare(y.at) })
-	n := a.Limit
-	if n < 1 {
-		n = defaultListLimit
-	}
+	n := limitOr(a.Limit, defaultListLimit)
 	skipped := 0
 	if len(evs) > n {
 		skipped = len(evs) - n
@@ -602,10 +608,7 @@ func readDrift(cc *callCtx) (*output, error) {
 	}
 	drifted, total, failed := stats.Snapshot()
 
-	n := cc.a.Limit
-	if n < 1 {
-		n = defaultListLimit
-	}
+	n := limitOr(cc.a.Limit, defaultListLimit)
 	rows := make([][]string, 0, len(oo))
 	for _, o := range oo {
 		if e, ok := o.(*render.DriftEntry); ok {
@@ -670,10 +673,9 @@ func readMesh(cc *callCtx) (*output, error) {
 	}
 
 	ps, err := istio.ListPeers(cc.ctx, cc.sess.Factory(), cc.r.o.RootNS)
-	switch {
-	case err != nil:
+	if err != nil {
 		fmt.Fprintf(&b, "peers: %v\n", err)
-	default:
+	} else {
 		rows := make([][]string, 0, len(ps.Peers))
 		for _, p := range ps.Peers {
 			rows = append(rows, []string{p.ClusterID, p.Server, p.SecretName})

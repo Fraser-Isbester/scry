@@ -283,14 +283,28 @@ func (h *Header) Draw(screen tcell.Screen) {
 	}
 }
 
+// statusColor reads the skin under the lock, as StylesChanged swaps it.
+func (h *Header) statusColor(pick func(config.Status) config.Color) string {
+	h.mx.RLock()
+	defer h.mx.RUnlock()
+
+	return pick(h.styles.Frame().Status).String()
+}
+
 // Err shows an error over the keys for a while.
-func (h *Header) Err(msg string) { h.say(msg, h.styles.Frame().Status.ErrorColor.String()) }
+func (h *Header) Err(msg string) {
+	h.say(msg, h.statusColor(func(s config.Status) config.Color { return s.ErrorColor }))
+}
 
 // Warn shows a warning over the keys for a while.
-func (h *Header) Warn(msg string) { h.say(msg, h.styles.Frame().Status.PendingColor.String()) }
+func (h *Header) Warn(msg string) {
+	h.say(msg, h.statusColor(func(s config.Status) config.Color { return s.PendingColor }))
+}
 
 // Info shows a note over the keys for a while.
-func (h *Header) Info(msg string) { h.say(msg, h.styles.Frame().Status.NewColor.String()) }
+func (h *Header) Info(msg string) {
+	h.say(msg, h.statusColor(func(s config.Status) config.Color { return s.NewColor }))
+}
 
 // Reset takes the message away.
 func (h *Header) Reset() {

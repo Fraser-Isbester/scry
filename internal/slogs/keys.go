@@ -22,9 +22,6 @@ const (
 	// GVR tracks a group version resource logger key.
 	GVR = "gvr"
 
-	// AuthorSpec tracks an author spec logger key.
-	AuthSpec = "auth-spec"
-
 	// AuthStatus tracks an auth status logger key.
 	AuthStatus = "auth-status"
 
@@ -49,9 +46,6 @@ const (
 	// View tracks a view logger key.
 	View = "view"
 
-	// GOR tracks a gor logger key.
-	GOR = "gor"
-
 	// Shortcut tracks a shortcut logger key.
 	Shortcut = "shortcut"
 
@@ -64,14 +58,8 @@ const (
 	// CmdHist tracks a command history logger key.
 	CmdHist = "cmd-hist"
 
-	// Image tracks an image logger key.
-	Image = "image"
-
 	// FQN tracks a fully qualified name logger key.
 	FQN = "fqn"
-
-	// ConfigName tracks a config name logger key.
-	ConfigName = "config-name"
 
 	// CompName tracks a component name logger key.
 	CompName = "comp-name"
@@ -88,14 +76,14 @@ const (
 	// Container tracks a container logger key.
 	Container = "container"
 
-	// Options tracks an options logger key.
-	Options = "options"
-
 	// Count tracks a count logger key.
 	Count = "count"
 
 	// MaxRetries tracks a max retries logger key.
 	MaxRetries = "max-retries"
+
+	// Synced tracks a cache sync state logger key.
+	Synced = "synced"
 
 	// Retry tracks a retry logger key.
 	Retry = "retry"
@@ -145,9 +133,6 @@ const (
 	// Max tracks a max logger key.
 	Max = "max"
 
-	// Elapsed tracks an elapsed logger key.
-	Elapsed = "elapsed"
-
 	// Log tracks a log logger key.
 	Log = "log"
 
@@ -166,9 +151,6 @@ const (
 	// ColName tracks a column name logger key.
 	ColName = "col-name"
 
-	// URL tracks a URL logger key.
-	URL = "url"
-
 	// Attr tracks an attribute logger key.
 	Attr = "attr"
 
@@ -184,9 +166,6 @@ const (
 	// Sig tracks a signal logger key.
 	Sig = "signal"
 
-	// Bin tracks a binary logger key.
-	Bin = "binary"
-
 	// Args tracks an arguments logger key.
 	Args = "args"
 
@@ -201,15 +180,6 @@ const (
 
 	// PFTunnel tracks a port forward tunnel logger key.
 	PFTunnel = "port-fwd-tunnel"
-
-	// Config tracks a config logger key.
-	Config = "config"
-
-	// ResKind tracks a resource kind logger key.
-	ResKind = "res-kind"
-
-	// ResGrpVersion tracks a resource group version logger key.
-	ResGrpVersion = "res-grp-version"
 
 	// ID tracks an id logger key.
 	ID = "id"
@@ -242,7 +212,4 @@ const (
 
 	// Server tracks an external tool server logger key.
 	Server = "server"
-
-	// Decision tracks an approval decision logger key.
-	Decision = "decision"
 )

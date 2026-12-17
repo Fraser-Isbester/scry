@@ -296,10 +296,10 @@ func cluster(name string, ready, total int, rules ...*unstructured.Unstructured)
 	return c
 }
 
-func only(t *testing.T, cc ...*clusterView) TrafficRow {
+func only(t *testing.T, cc ...*clusterView) trafficRow {
 	t.Helper()
 
-	res := ComputeTraffic(cc)
+	res := computeTraffic(cc)
 	require.Len(t, res.Rows, 1)
 
 	return res.Rows[0]
@@ -428,7 +428,7 @@ func TestComputeTrafficSortsFlaggedFirst(t *testing.T) {
 	}
 	b.Services["shop/zed"].Ready = 0
 
-	res := ComputeTraffic([]*clusterView{a, b})
+	res := computeTraffic([]*clusterView{a, b})
 
 	require.Len(t, res.Rows, 3)
 	assert.Equal(t, "zed", res.Rows[0].Name, "flagged first")
@@ -442,10 +442,10 @@ func TestFormatAlignsClusters(t *testing.T) {
 	a.Services["shop/db"] = &serviceView{Namespace: "shop", Name: "db", Ready: 3, Total: 3}
 	b.Services["shop/db"] = &serviceView{Namespace: "shop", Name: "db", Ready: 1, Total: 1}
 
-	res := ComputeTraffic([]*clusterView{a, b, c})
+	res := computeTraffic([]*clusterView{a, b, c})
 
 	require.Len(t, res.Rows, 2)
-	byName := map[string]TrafficRow{}
+	byName := map[string]trafficRow{}
 	for _, r := range res.Rows {
 		byName[r.Name] = r
 	}

@@ -299,7 +299,7 @@ func TestFleetStaleThenFailedWithInformers(t *testing.T) {
 			s.Check()
 		}
 	}
-	require.NotEqual(t, fleet.Ready, e.fl.Sessions()[1].Health())
+	require.NotEqual(t, fleet.Live, e.fl.Sessions()[1].Health())
 	eventually(t, func() bool { return status(t, ta, "west").State == model.ClusterStale }, "west stale")
 	assert.True(t, l.has(client.ClusterFQN("west", "default/b")))
 	eventually(t, func() bool { return status(t, ta, "west").State == model.ClusterFailed }, "west failed")

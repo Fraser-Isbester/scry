@@ -7,12 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"github.com/fraser-isbester/bosun/internal"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/slogs"
 	batchv1 "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -111,92 +109,4 @@ func (j *Job) GetInstance(fqn string) (*batchv1.Job, error) {
 	}
 
 	return &job, nil
-}
-
-// ScanSA scans for serviceaccount refs.
-func (j *Job) ScanSA(_ context.Context, fqn string, wait bool) (Refs, error) {
-	fqn, err := j.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := j.getFactory().List(j.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var job batchv1.Job
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &job)
-		if err != nil {
-			return nil, errors.New("expecting Job resource")
-		}
-		if serviceAccountMatches(job.Spec.Template.Spec.ServiceAccountName, n) {
-			refs = append(refs, Ref{
-				GVR: j.GVR(),
-				FQN: client.FQN(job.Namespace, job.Name),
-			})
-		}
-	}
-
-	return refs, nil
-}
-
-// Scan scans for resource references.
-func (j *Job) Scan(_ context.Context, gvr *client.GVR, fqn string, wait bool) (Refs, error) {
-	fqn, err := j.local(fqn)
-	if err != nil {
-		return nil, err
-	}
-	ns, n := client.Namespaced(fqn)
-	oo, err := j.getFactory().List(j.gvr, ns, wait, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
-
-	refs := make(Refs, 0, len(oo))
-	for _, o := range oo {
-		var job batchv1.Job
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &job)
-		if err != nil {
-			return nil, errors.New("expecting Job resource")
-		}
-		switch gvr {
-		case client.CmGVR:
-			if !hasConfigMap(&job.Spec.Template.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: j.GVR(),
-				FQN: client.FQN(job.Namespace, job.Name),
-			})
-		case client.SecGVR:
-			found, err := hasSecret(j.Factory, &job.Spec.Template.Spec, job.Namespace, n, wait)
-			if err != nil {
-				slog.Warn("Locate secret failed",
-					slogs.FQN, fqn,
-					slogs.Error, err,
-				)
-				continue
-			}
-			if !found {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: j.GVR(),
-				FQN: client.FQN(job.Namespace, job.Name),
-			})
-		case client.PcGVR:
-			if !hasPC(&job.Spec.Template.Spec, n) {
-				continue
-			}
-			refs = append(refs, Ref{
-				GVR: j.GVR(),
-				FQN: client.FQN(job.Namespace, job.Name),
-			})
-		}
-	}
-
-	return refs, nil
 }

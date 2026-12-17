@@ -9,8 +9,10 @@ import (
 	"github.com/fraser-isbester/bosun/internal/ui"
 )
 
+// SelectAction is called with the index of the option chosen.
 type SelectAction func(index int)
 
+// ShowSelection pops a dialog to pick one of options.
 func ShowSelection(styles *config.Dialog, pages *ui.Pages, title string, options []string, action SelectAction) {
 	list := tview.NewList()
 	list.ShowSecondaryText(false)

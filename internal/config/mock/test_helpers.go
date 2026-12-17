@@ -98,15 +98,6 @@ func NewMockKubeSettings(f *genericclioptions.ConfigFlags) mockKubeSettings {
 		},
 	}
 }
-func (m mockKubeSettings) CurrentContextName() (string, error) {
-	return *m.flags.Context, nil
-}
-func (m mockKubeSettings) CurrentClusterName() (string, error) {
-	return *m.flags.ClusterName, nil
-}
-func (mockKubeSettings) CurrentNamespaceName() (string, error) {
-	return "default", nil
-}
 func (m mockKubeSettings) GetContext(s string) (*api.Context, error) {
 	ct, ok := m.cts[s]
 	if !ok {
@@ -117,26 +108,13 @@ func (m mockKubeSettings) GetContext(s string) (*api.Context, error) {
 func (m mockKubeSettings) CurrentContext() (*api.Context, error) {
 	return m.GetContext(*m.flags.Context)
 }
-func (m mockKubeSettings) ContextNames() (map[string]struct{}, error) {
-	mm := make(map[string]struct{}, len(m.cts))
-	for k := range m.cts {
-		mm[k] = struct{}{}
-	}
-
-	return mm, nil
-}
 
 func (mockKubeSettings) SetProxy(func(*http.Request) (*url.URL, error)) {}
 
-type mockConnection struct {
-	ct string
-}
+type mockConnection struct{}
 
 func NewMockConnection() mockConnection {
 	return mockConnection{}
-}
-func NewMockConnectionWithContext(ct string) mockConnection {
-	return mockConnection{ct: ct}
 }
 
 func (mockConnection) CanI(string, *client.GVR, string, []string) (bool, error) {
@@ -181,12 +159,9 @@ func (mockConnection) ServerVersion() (*version.Info, error) {
 func (mockConnection) CheckConnectivity() bool {
 	return false
 }
-func (m mockConnection) ActiveContext() string {
-	return m.ct
+func (mockConnection) ActiveContext() string {
+	return ""
 }
 func (mockConnection) ActiveNamespace() string {
 	return ""
-}
-func (mockConnection) IsActiveNamespace(string) bool {
-	return false
 }

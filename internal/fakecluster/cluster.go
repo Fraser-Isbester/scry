@@ -12,6 +12,7 @@ package fakecluster
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -51,17 +52,16 @@ type Cluster struct {
 	name string
 	srv  *httptest.Server
 
-	mx         sync.Mutex
-	rv         int64
-	uid        int64
-	reachable  bool
-	hook       func(Request) // see OnRequest
-	latency    time.Duration
-	denied     map[string]struct{}
-	forbidden  map[string]struct{}
-	proxies    map[string]http.Handler
-	podProxies map[string]http.Handler
-	reqs       []Request
+	mx        sync.Mutex
+	rv        int64
+	uid       int64
+	reachable bool
+	hook      func(Request) // see OnRequest
+	latency   time.Duration
+	denied    map[string]struct{}
+	forbidden map[string]struct{}
+	proxies   map[string]http.Handler
+	reqs      []Request
 
 	// groups lists group versions in registration order, the first version
 	// registered for a group being its preferred one.
@@ -155,14 +155,6 @@ func (c *Cluster) Deny(verb, resource string) {
 	c.denied[verb+"/"+resource] = struct{}{}
 }
 
-// Allow undoes a previous Deny.
-func (c *Cluster) Allow(verb, resource string) {
-	c.mx.Lock()
-	defer c.mx.Unlock()
-
-	delete(c.denied, verb+"/"+resource)
-}
-
 // Forbid makes reads of resource answer 403 Forbidden, as a cluster does to
 // a user that is not allowed to list it. Unlike Deny, which only changes what
 // access reviews say, requests are refused.
@@ -188,7 +180,7 @@ func (c *Cluster) RequestCount(prefix string) int {
 
 	var n int
 	for _, r := range c.reqs {
-		if len(r.Path) >= len(prefix) && r.Path[:len(prefix)] == prefix {
+		if strings.HasPrefix(r.Path, prefix) {
 			n++
 		}
 	}
@@ -220,7 +212,7 @@ func (c *Cluster) addResourceLocked(res *metav1.APIResource, gv schema.GroupVers
 		res.Verbs = allVerbs
 	}
 	if res.SingularName == "" {
-		res.SingularName = lower(res.Kind)
+		res.SingularName = strings.ToLower(res.Kind)
 	}
 	if _, ok := c.resources[gv]; !ok {
 		c.groups = append(c.groups, gv)

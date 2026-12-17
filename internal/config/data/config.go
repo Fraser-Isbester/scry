@@ -4,12 +4,9 @@
 package data
 
 import (
-	"fmt"
-	"io"
 	"sync"
 
 	"github.com/fraser-isbester/bosun/internal/client"
-	"gopkg.in/yaml.v3"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 
@@ -57,11 +54,4 @@ func (c *Config) Validate(conn client.Connection, contextName, clusterName strin
 		c.Context = NewContext()
 	}
 	c.Context.Validate(conn, contextName, clusterName)
-}
-
-// Dump used for debugging.
-func (c *Config) Dump(w io.Writer) {
-	bb, _ := yaml.Marshal(&c)
-
-	_, _ = fmt.Fprintf(w, "%s\n", string(bb))
 }

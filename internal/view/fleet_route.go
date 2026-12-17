@@ -93,7 +93,7 @@ func (a *App) resolve(path string) (*fleet.Session, string, error) {
 	}
 	// Single cluster mode keeps going on a cluster that fails its checks: it
 	// is the only one there is. With several, don't act on one that is down.
-	if a.multiCluster() && s.Health() == fleet.Failed {
+	if a.multiCluster() && s.Health() == fleet.Offline {
 		return s, plain, fmt.Errorf("cluster %q is unreachable%s", s.Name(), reasonOf(s))
 	}
 
@@ -273,12 +273,9 @@ func (a *App) mutate(action, path string) (rowRef, error) {
 
 // dangerousErr refuses a plugin that is flagged dangerous on a read-only row.
 func (a *App) dangerousErr(action, path string) error {
-	r, err := a.ref(path)
-	if err != nil {
-		return err
-	}
+	_, err := a.mutate(action, path)
 
-	return a.readOnlyErr(action, r.Context)
+	return err
 }
 
 // pathGroup is the paths of a selection that live on the same cluster.

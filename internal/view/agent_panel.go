@@ -55,6 +55,7 @@ type agentHost struct {
 	cycleMode  func()            // Shift-Tab: the next approval mode
 	newSession func()            // Ctrl-L: spawn a new concurrent session
 	slash      func(string) bool // /cmd in the input box; returns true if handled
+	slashCmds  []slashSpec       // what is hinted while a /cmd is typed
 	watchCount func() int        // active background watches
 	tickEvery  time.Duration
 }
@@ -101,6 +102,9 @@ func newAgentPanel(h *agentHost, conv agent.Conversation) *agentPanel {
 	p.tr = newAgentTranscript(p.th, h.noIcons, h.cluster)
 	p.in = newAgentInput(p.th, h.noIcons)
 	p.in.submit = p.submit
+	if h.slash != nil {
+		p.in.slash = h.slashCmds
+	}
 	p.tr.intro = p.introRows
 	p.SetBorder(true).SetBorderPadding(0, 0, 1, 1)
 	p.applyStyles(h.styles)
@@ -578,11 +582,15 @@ func (p *agentPanel) Draw(screen tcell.Screen) {
 		return
 	}
 	inH := min(p.in.Rows(w), max(h-2, 1))
+	hiH := 0
+	if mm, _, _ := p.in.hints(); len(mm) > 0 {
+		hiH = min(len(mm), slashHintRows, max(h-inH-2, 0))
+	}
 	apH := 0
-	if p.pendingApproval != nil && h-inH-1 >= 2 {
+	if p.pendingApproval != nil && h-inH-hiH-1 >= 2 {
 		apH = 2
 	}
-	trH := max(h-inH-1-apH, 0)
+	trH := max(h-inH-hiH-1-apH, 0)
 	if trH > 0 {
 		p.tr.SetRect(x, y, w, trH)
 		p.tr.Draw(screen)
@@ -592,6 +600,9 @@ func (p *agentPanel) Draw(screen tcell.Screen) {
 	}
 	if h > inH {
 		p.drawStatus(screen, x, y+trH+apH, w)
+	}
+	if hiH > 0 {
+		p.drawSlashHints(screen, x, y+h-inH-hiH, w, hiH)
 	}
 	p.in.SetRect(x, y+h-inH, w, inH)
 	p.in.Draw(screen)

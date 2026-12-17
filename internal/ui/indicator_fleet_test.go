@@ -26,17 +26,17 @@ func TestIdentity(t *testing.T) {
 	s := NewStatusIndicator(NewApp(mock.NewMockConfig(t), ""), styles)
 
 	failedMembers := []model.FleetMember{
-		{Name: "a", Health: fleet.Ready},
-		{Name: "b", Health: fleet.Failed},
-		{Name: "c", Health: fleet.Ready},
+		{Name: "a", Health: fleet.Live},
+		{Name: "b", Health: fleet.Offline},
+		{Name: "c", Health: fleet.Live},
 	}
 	degradedMembers := []model.FleetMember{
-		{Name: "a", Health: fleet.Ready},
-		{Name: "b", Health: fleet.Degraded},
+		{Name: "a", Health: fleet.Live},
+		{Name: "b", Health: fleet.Stale},
 	}
 	readyMembers := []model.FleetMember{
-		{Name: "a", Health: fleet.Ready},
-		{Name: "b", Health: fleet.Ready},
+		{Name: "a", Health: fleet.Live},
+		{Name: "b", Health: fleet.Live},
 	}
 
 	uu := map[string]struct {
@@ -110,9 +110,9 @@ func TestTelemetryQualifiers(t *testing.T) {
 			Mem: 40,
 			Fleet: &model.FleetMeta{
 				Members: []model.FleetMember{
-					{Name: "a", Health: fleet.Ready},
-					{Name: "b", Health: fleet.Ready},
-					{Name: "c", Health: fleet.Ready},
+					{Name: "a", Health: fleet.Live},
+					{Name: "b", Health: fleet.Live},
+					{Name: "c", Health: fleet.Live},
 				},
 				Measured: 2,
 				Late:     1,

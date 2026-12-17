@@ -31,6 +31,7 @@ const (
 	resNodes        = "nodes"
 	resJobs         = "jobs"
 	resCronJobs     = "cronjobs"
+	resServices     = "services"
 )
 
 var coreEvGVR = client.NewGVR("v1/events")
@@ -95,21 +96,22 @@ func (s *fleetK8sEventSource) Subscribe(ctx context.Context, spec *Spec) (<-chan
 		}
 	}
 
-	ns := spec.Namespace
-	if ns == "" {
-		ns = client.NamespaceAll
+	ns := namespaceOrAll(spec.Namespace)
+
+	cancelAll := func() {
+		for _, cancel := range cancels {
+			cancel()
+		}
 	}
 
 	subscribed := 0
 	for _, sess := range sessions {
 		if err := ctx.Err(); err != nil {
-			for _, cancel := range cancels {
-				cancel()
-			}
+			cancelAll()
 			close(out)
 			return out, err
 		}
-		if sess == nil || sess.Health() == fleet.Failed {
+		if sess == nil || sess.Health() == fleet.Offline {
 			continue
 		}
 		fac := sess.Factory()
@@ -119,23 +121,17 @@ func (s *fleetK8sEventSource) Subscribe(ctx context.Context, spec *Spec) (<-chan
 		clusterName := sess.Context()
 
 		// Subscribe to Kubernetes Events (events.k8s.io/v1, falling back to core v1/events).
-		evCancel, err := fac.SubscribeEvents(client.EvGVR, ns, func(oe bosunwatch.ObjectEvent) {
+		onEvent := func(oe bosunwatch.ObjectEvent) {
 			if oe.Type == bosunwatch.EventDelete {
 				return
 			}
 			if kev, ok := extractK8sEvent(clusterName, oe.Object); ok {
 				send(kev)
 			}
-		})
+		}
+		evCancel, err := fac.SubscribeEvents(client.EvGVR, ns, onEvent)
 		if err != nil {
-			evCancel, err = fac.SubscribeEvents(coreEvGVR, ns, func(oe bosunwatch.ObjectEvent) {
-				if oe.Type == bosunwatch.EventDelete {
-					return
-				}
-				if kev, ok := extractK8sEvent(clusterName, oe.Object); ok {
-					send(kev)
-				}
-			})
+			evCancel, err = fac.SubscribeEvents(coreEvGVR, ns, onEvent)
 		}
 		if err == nil && evCancel != nil {
 			cancels = append(cancels, evCancel)
@@ -180,9 +176,7 @@ func (s *fleetK8sEventSource) Subscribe(ctx context.Context, spec *Spec) (<-chan
 
 	go func() {
 		<-ctx.Done()
-		for _, cancel := range cancels {
-			cancel()
-		}
+		cancelAll()
 		mu.Lock()
 		closed = true
 		close(out)
@@ -206,13 +200,7 @@ func extractK8sEvent(cluster string, obj runtime.Object) (K8sEvent, bool) {
 		if ns == "" {
 			ns = e.Namespace
 		}
-		at := e.EventTime.Time
-		if at.IsZero() {
-			at = e.CreationTimestamp.Time
-		}
-		if at.IsZero() {
-			at = time.Now()
-		}
+		at := firstTime(e.EventTime.Time, e.CreationTimestamp.Time)
 		return K8sEvent{
 			Cluster:   cluster,
 			Namespace: ns,
@@ -231,16 +219,7 @@ func extractK8sEvent(cluster string, obj runtime.Object) (K8sEvent, bool) {
 		if ns == "" {
 			ns = e.Namespace
 		}
-		at := e.LastTimestamp.Time
-		if at.IsZero() {
-			at = e.EventTime.Time
-		}
-		if at.IsZero() {
-			at = e.CreationTimestamp.Time
-		}
-		if at.IsZero() {
-			at = time.Now()
-		}
+		at := firstTime(e.LastTimestamp.Time, e.EventTime.Time, e.CreationTimestamp.Time)
 		return K8sEvent{
 			Cluster:   cluster,
 			Namespace: ns,
@@ -272,10 +251,7 @@ func extractK8sEvent(cluster string, obj runtime.Object) (K8sEvent, bool) {
 		if ns == "" {
 			ns = e.GetNamespace()
 		}
-		at := e.GetCreationTimestamp().Time
-		if at.IsZero() {
-			at = time.Now()
-		}
+		at := firstTime(e.GetCreationTimestamp().Time)
 		return K8sEvent{
 			Cluster:   cluster,
 			Namespace: ns,
@@ -290,8 +266,19 @@ func extractK8sEvent(cluster string, obj runtime.Object) (K8sEvent, bool) {
 	return K8sEvent{}, false
 }
 
+// firstTime returns the first non-zero timestamp, or now when all are zero.
+func firstTime(ts ...time.Time) time.Time {
+	for _, t := range ts {
+		if !t.IsZero() {
+			return t
+		}
+	}
+	return time.Now()
+}
+
 func normalizeKindToResource(kind string) string {
-	switch strings.ToLower(strings.TrimSpace(kind)) {
+	k := strings.ToLower(strings.TrimSpace(kind))
+	switch k {
 	case "pod", resPods:
 		return resPods
 	case "deployment", resDeployments:
@@ -308,11 +295,18 @@ func normalizeKindToResource(kind string) string {
 		return resJobs
 	case "cronjob", resCronJobs:
 		return resCronJobs
-	case "service", "services":
-		return "services"
+	case "service", resServices:
+		return resServices
 	default:
-		return strings.ToLower(strings.TrimSpace(kind))
+		return k
 	}
+}
+
+func namespaceOrAll(ns string) string {
+	if ns == "" {
+		return client.NamespaceAll
+	}
+	return ns
 }
 
 func splitKey(key string) (ns, name string) {
@@ -362,7 +356,7 @@ func (c *fleetK8sConditionChecker) CheckCondition(ctx context.Context, spec *Spe
 		if err := ctx.Err(); err != nil {
 			return false, "", err
 		}
-		if sess == nil || sess.Health() == fleet.Failed {
+		if sess == nil || sess.Health() == fleet.Offline {
 			continue
 		}
 		fac := sess.Factory()
@@ -388,10 +382,7 @@ func (c *fleetK8sConditionChecker) CheckCondition(ctx context.Context, spec *Spe
 			continue
 		}
 
-		ns := spec.Namespace
-		if ns == "" {
-			ns = client.NamespaceAll
-		}
+		ns := namespaceOrAll(spec.Namespace)
 		objs, err := fac.List(gvr, ns, false, labels.Everything())
 		if err != nil {
 			lastErr = err
@@ -575,7 +566,7 @@ func (p *fleetPromEvaluator) EvalScalar(ctx context.Context, cluster, expr strin
 	var lastErr error
 
 	for _, sess := range sessions {
-		if sess == nil || sess.Health() == fleet.Failed || sess.Conn() == nil {
+		if sess == nil || sess.Health() == fleet.Offline || sess.Conn() == nil {
 			continue
 		}
 		queried++

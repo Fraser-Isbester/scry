@@ -26,11 +26,8 @@ func (a *App) clusterLabel(cluster string) string {
 	if cluster == "" {
 		cluster = a.currentName()
 	}
-	if alias := a.Config.FleetSelection().Aliases[cluster]; alias != "" {
-		return alias
-	}
 
-	return cluster
+	return aliasOr(a.Config.FleetSelection().Aliases, cluster)
 }
 
 // clusterColor returns the color a cluster is shown in, as a tview color. It is
@@ -40,11 +37,15 @@ func (a *App) clusterColor(cluster string) string {
 		cluster = a.currentName()
 	}
 	c := a.Config.FleetSelection().Colors[cluster]
-	if c == "" || config.NewColor(c).Color() == tcell.ColorDefault {
+	if c == "" {
+		return ""
+	}
+	col := config.NewColor(c)
+	if col.Color() == tcell.ColorDefault {
 		return ""
 	}
 
-	return config.NewColor(c).String()
+	return col.String()
 }
 
 // errSource is the source of a row whose logs can't be read: it tells why.
@@ -118,15 +119,10 @@ func (l *LogsExtender) tailFleet(prev bool) func(*tcell.EventKey) *tcell.EventKe
 	}
 }
 
-// newFleetLog returns a log viewer that tails a resource, by its plain path,
-// in every ready cluster. A cluster that does not have the resource is left
-// out, and says so. A cluster that can't be read is reported by a line of the
-// log, and does not fail the others.
-func (l *LogsExtender) newFleetLog(plain string) (*Log, error) {
-	return l.newFleetLogOf(plain, false)
-}
-
-// newFleetLogOf is newFleetLog, of the previous logs if prev.
+// newFleetLogOf returns a log viewer that tails a resource, by its plain path,
+// in every ready cluster, of the previous logs if prev. A cluster that does not
+// have the resource is left out, and says so. A cluster that can't be read is
+// reported by a line of the log, and does not fail the others.
 func (l *LogsExtender) newFleetLogOf(plain string, prev bool) (*Log, error) {
 	app := l.App()
 	sessions := app.fleet.Sessions()
@@ -139,13 +135,19 @@ func (l *LogsExtender) newFleetLogOf(plain string, prev bool) (*Log, error) {
 		tailed  bool
 		missing bool
 	}
+	skipped := func(name string) logEntry {
+		return logEntry{
+			src:     app.infoSource(name, plain, fmt.Sprintf("%s not found, skipped", plain)),
+			missing: true,
+		}
+	}
 
 	summary := fleet.NewCollector[logEntry](0, 0).Collect(
 		context.Background(),
 		sessions,
 		func(_ context.Context, s *fleet.Session) (logEntry, error) {
 			name := string(s.Name())
-			if s.Health() != fleet.Ready {
+			if s.Health() != fleet.Live {
 				msg := "not ready, skipped"
 				if err := s.Err(); err != nil {
 					msg += ": " + shorten(err.Error())
@@ -156,10 +158,7 @@ func (l *LogsExtender) newFleetLogOf(plain string, prev bool) (*Log, error) {
 			if l.optionsFn == nil && l.GVR() == client.SvcGVR {
 				if _, err := s.Factory().Get(client.SvcGVR, plain, true, labels.Everything()); err != nil {
 					if isNotFound(err) {
-						return logEntry{
-							src:     app.infoSource(name, plain, fmt.Sprintf("%s not found, skipped", plain)),
-							missing: true,
-						}, nil
+						return skipped(name), nil
 					}
 
 					return logEntry{src: app.errSource(name, plain, err)}, nil
@@ -170,10 +169,7 @@ func (l *LogsExtender) newFleetLogOf(plain string, prev bool) (*Log, error) {
 			case err == nil:
 				return logEntry{src: src, tailed: true}, nil
 			case isNotFound(err):
-				return logEntry{
-					src:     app.infoSource(name, plain, fmt.Sprintf("%s not found, skipped", plain)),
-					missing: true,
-				}, nil
+				return skipped(name), nil
 			default:
 				return logEntry{src: app.errSource(ref.Cluster, ref.Path, err)}, nil
 			}

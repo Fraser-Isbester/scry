@@ -18,7 +18,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// Synchronizer manages ui event queue.
+// synchronizer manages ui event queue.
 type synchronizer interface {
 	Flash() *model.Flash
 	Logo() *Logo
@@ -37,6 +37,7 @@ type Configurator struct {
 	skinFile    string
 }
 
+// CustomView returns the custom views configuration.
 func (c *Configurator) CustomView() *config.CustomView {
 	if c.customView == nil {
 		c.customView = config.NewCustomView()
@@ -246,39 +247,35 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 }
 
 func (c *Configurator) activeSkin() (string, bool) {
-	var skin string
 	if c.Config == nil || c.Config.Bosun == nil {
-		return skin, false
+		return "", false
 	}
 
-	if env_skin := os.Getenv("BOSUN_SKIN"); env_skin != "" {
-		if _, err := os.Stat(config.SkinFileFromName(env_skin)); err == nil {
-			skin = env_skin
-			slog.Debug("Loading env skin", slogs.Skin, skin)
-			return skin, true
+	if envSkin := os.Getenv("BOSUN_SKIN"); envSkin != "" {
+		if _, err := os.Stat(config.SkinFileFromName(envSkin)); err == nil {
+			slog.Debug("Loading env skin", slogs.Skin, envSkin)
+			return envSkin, true
 		}
 	}
 
 	if ct, err := c.Config.Bosun.ActiveContext(); err == nil && ct.Skin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(ct.Skin)); err == nil {
-			skin = ct.Skin
 			slog.Debug("Loading context skin",
-				slogs.Skin, skin,
+				slogs.Skin, ct.Skin,
 				slogs.Context, c.Config.Bosun.ActiveContextName(),
 			)
-			return skin, true
+			return ct.Skin, true
 		}
 	}
 
 	if sk := c.Config.Bosun.UI.Skin; sk != "" {
 		if _, err := os.Stat(config.SkinFileFromName(sk)); err == nil {
-			skin = sk
-			slog.Debug("Loading global skin", slogs.Skin, skin)
-			return skin, true
+			slog.Debug("Loading global skin", slogs.Skin, sk)
+			return sk, true
 		}
 	}
 
-	return skin, skin != ""
+	return "", false
 }
 
 func (c *Configurator) activeConfig() (cluster, contxt string, ok bool) {
@@ -308,10 +305,10 @@ func (c *Configurator) RefreshStyles(s synchronizer) {
 	if c.Styles == nil {
 		c.Styles = config.NewStyles()
 	}
-	c.loadSkinFile(s)
+	c.loadSkinFile()
 }
 
-func (c *Configurator) loadSkinFile(synchronizer) {
+func (c *Configurator) loadSkinFile() {
 	invert := c.Config.Bosun.IsInvert()
 	skin, ok := c.activeSkin()
 	if !ok {
@@ -323,24 +320,24 @@ func (c *Configurator) loadSkinFile(synchronizer) {
 	skinFile := config.SkinFileFromName(skin)
 	slog.Debug("Loading skin file", slogs.Skin, skinFile)
 	c.Styles.Reset(invert)
-	if err := c.Styles.Load(skinFile, invert); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			slog.Warn("Skin file not found in skins dir",
-				slogs.Skin, filepath.Base(skinFile),
-				slogs.Dir, config.AppSkinsDir,
-				slogs.Error, err,
-			)
-			c.updateStyles("", invert)
-		} else {
-			slog.Error("Failed to parse skin file",
-				slogs.Path, filepath.Base(skinFile),
-				slogs.Error, err,
-			)
-			c.updateStyles(skinFile, invert)
-		}
-	} else {
-		c.updateStyles(skinFile, invert)
+	err := c.Styles.Load(skinFile, invert)
+	if errors.Is(err, os.ErrNotExist) {
+		slog.Warn("Skin file not found in skins dir",
+			slogs.Skin, filepath.Base(skinFile),
+			slogs.Dir, config.AppSkinsDir,
+			slogs.Error, err,
+		)
+		c.updateStyles("", invert)
+
+		return
 	}
+	if err != nil {
+		slog.Error("Failed to parse skin file",
+			slogs.Path, filepath.Base(skinFile),
+			slogs.Error, err,
+		)
+	}
+	c.updateStyles(skinFile, invert)
 }
 
 func (c *Configurator) updateStyles(f string, invert bool) {

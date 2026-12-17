@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
@@ -165,7 +166,7 @@ func TestApprovalIsCanceledWithTheCall(t *testing.T) {
 	started := make(chan struct{})
 	e.reg = tools.New(&tools.Options{
 		Fleet: e.agentFleet(), Writes: true, Auditor: e.audit,
-		Approver: approverFn(func(ctx context.Context, _ *agent.Approval) (agent.Decision, error) {
+		Approver: agenttest.ApproverFunc(func(ctx context.Context, _ *agent.Approval) (agent.Decision, error) {
 			close(started)
 			<-ctx.Done()
 
@@ -184,12 +185,6 @@ func TestApprovalIsCanceledWithTheCall(t *testing.T) {
 	assert.Equal(t, "canceled", res.Text)
 	assert.Equal(t, tools.OutcomeCanceled, e.audit.last().Outcome)
 	assert.Equal(t, int64(2), e.liveReplicas("east"))
-}
-
-type approverFn func(ctx context.Context, a *agent.Approval) (agent.Decision, error)
-
-func (f approverFn) Approve(ctx context.Context, a *agent.Approval) (agent.Decision, error) {
-	return f(ctx, a)
 }
 
 func TestDryRunFailureStopsBeforeApproval(t *testing.T) {
@@ -382,7 +377,7 @@ func TestDegradedClusterRefusesWrites(t *testing.T) {
 	s, _ := e.fleet.Get("west")
 	e.cl["west"].SetReachable(false)
 	s.Check()
-	require.Equal(t, fleet.Degraded, s.Health())
+	require.Equal(t, fleet.Stale, s.Health())
 
 	res := e.call("scale", map[string]any{"cluster": "west", "resource": "deploy", "name": "api", "namespace": "default", "replicas": 9})
 	assert.True(t, res.IsError)
@@ -502,7 +497,7 @@ func TestApprovalsAreOneAtATime(t *testing.T) {
 	)
 	e.reg = tools.New(&tools.Options{
 		Fleet: e.agentFleet(), Writes: true, Auditor: e.audit,
-		Approver: approverFn(func(context.Context, *agent.Approval) (agent.Decision, error) {
+		Approver: agenttest.ApproverFunc(func(context.Context, *agent.Approval) (agent.Decision, error) {
 			mx.Lock()
 			inside++
 			maximum = max(maximum, inside)

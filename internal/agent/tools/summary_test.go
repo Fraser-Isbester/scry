@@ -5,6 +5,7 @@ package tools_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
@@ -22,7 +23,7 @@ func TestASummaryHoldsNoValues(t *testing.T) {
 	copied := `{"apiVersion":"v1","kind":"Secret","metadata":{"name":"db"},"data":{"password":"` + b64(newValue) + `"}}`
 	for _, kind := range []string{"secrets", "configmaps"} {
 		for _, reveal := range []bool{false, true} {
-			t.Run(kind, func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s-reveal=%t", kind, reveal), func(t *testing.T) {
 				g := saying(tools.Verdict{}, nil)
 				e := modeEnv(t, agent.ModeAuto, g, func(o *tools.Options) { o.RevealSecrets = reveal })
 				e.cl["east"].Add(opaque())

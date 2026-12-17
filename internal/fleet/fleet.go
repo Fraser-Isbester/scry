@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -636,6 +637,11 @@ func (f *Fleet) Sessions() []*Session {
 	f.mx.RLock()
 	defer f.mx.RUnlock()
 
+	return f.sessionsLocked()
+}
+
+// sessionsLocked lists the sessions in insertion order. The caller holds f.mx.
+func (f *Fleet) sessionsLocked() []*Session {
 	ss := make([]*Session, 0, len(f.order))
 	for _, n := range f.order {
 		ss = append(ss, f.sessions[n])
@@ -696,12 +702,7 @@ func (f *Fleet) Skipped() map[string]string {
 	f.mx.RLock()
 	defer f.mx.RUnlock()
 
-	out := make(map[string]string, len(f.skipped))
-	for k, v := range f.skipped {
-		out[k] = v
-	}
-
-	return out
+	return maps.Clone(f.skipped)
 }
 
 // AnyLive returns any currently Live session (in insertion order), or nil if
@@ -764,10 +765,7 @@ func (f *Fleet) Meta() *dao.Meta {
 // background dial workers to exit. The fleet can't be used afterwards.
 func (f *Fleet) Close() {
 	f.mx.Lock()
-	ss := make([]*Session, 0, len(f.order))
-	for _, n := range f.order {
-		ss = append(ss, f.sessions[n])
-	}
+	ss := f.sessionsLocked()
 	f.order, f.sessions, f.servers, f.closed = nil, make(map[ClusterName]*Session), make(map[string]ClusterName), true
 	f.mx.Unlock()
 

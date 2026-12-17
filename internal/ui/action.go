@@ -5,6 +5,7 @@ package ui
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 
@@ -121,17 +122,10 @@ func (a *KeyActions) Len() int {
 	return len(a.actions)
 }
 
-// Reset clears out actions.
-func (a *KeyActions) Reset(aa *KeyActions) {
-	a.Clear()
-	a.Merge(aa)
-}
-
 // Range ranges over all actions and triggers a given function.
 func (a *KeyActions) Range(f RangeFn) {
-	var km KeyMap
 	a.mx.RLock()
-	km = a.actions
+	km := maps.Clone(a.actions)
 	a.mx.RUnlock()
 
 	for k, v := range km {
@@ -172,9 +166,7 @@ func (a *KeyActions) Clear() {
 	a.mx.Lock()
 	defer a.mx.Unlock()
 
-	for k := range a.actions {
-		delete(a.actions, k)
-	}
+	clear(a.actions)
 }
 
 // ClearDanger remove all dangerous actions.
@@ -186,16 +178,6 @@ func (a *KeyActions) ClearDanger() {
 		if v.Opts.Dangerous {
 			delete(a.actions, k)
 		}
-	}
-}
-
-// Set replace actions with new ones.
-func (a *KeyActions) Set(aa *KeyActions) {
-	a.mx.Lock()
-	defer a.mx.Unlock()
-
-	for k, v := range aa.actions {
-		a.actions[k] = v
 	}
 }
 
