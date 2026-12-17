@@ -49,14 +49,19 @@ func (s *ScaleExtender) bindKeys(aa *ui.KeyActions) {
 			ui.ActionOpts{
 				Visible:   true,
 				Dangerous: true,
+				Groups:    ui.GroupFleet,
 			},
 		))
 	}
 }
 
 func (s *ScaleExtender) scaleCmd(*tcell.EventKey) *tcell.EventKey {
-	paths := s.GetTable().GetSelectedItems()
-	if len(paths) == 0 {
+	orig := s.GetTable().GetSelectedItems()
+	if len(orig) == 0 {
+		return nil
+	}
+	paths, clusters, ok := s.App().expandGroupSelections(s.GetTable().GetModel(), orig)
+	if !ok {
 		return nil
 	}
 	if s.App().refuseReadOnly("scale", paths...) {
@@ -65,22 +70,27 @@ func (s *ScaleExtender) scaleCmd(*tcell.EventKey) *tcell.EventKey {
 
 	s.Stop()
 	defer s.Start()
-	s.showScaleDialog(paths)
+	var msg string
+	switch {
+	case len(clusters) > 0:
+		msg = groupConfirmMsg("Scale", singularize(s.GVR().R()), orig, paths, clusters)
+	case len(paths) > 1:
+		msg = fmt.Sprintf("Scale [%d] %s?", len(paths), s.GVR().R())
+	default:
+		msg = fmt.Sprintf("Scale %s %s?", singularize(s.GVR().R()), s.App().displayPath(paths[0]))
+	}
+	s.showScaleDialog(paths, msg)
 
 	return nil
 }
 
-func (s *ScaleExtender) showScaleDialog(paths []string) {
+func (s *ScaleExtender) showScaleDialog(paths []string, msg string) {
 	form, err := s.makeScaleForm(paths)
 	if err != nil {
 		s.App().Flash().Err(err)
 		return
 	}
 	confirm := tview.NewModalForm("<Scale>", form)
-	msg := fmt.Sprintf("Scale %s %s?", singularize(s.GVR().R()), s.App().displayPath(paths[0]))
-	if len(paths) > 1 {
-		msg = fmt.Sprintf("Scale [%d] %s?", len(paths), s.GVR().R())
-	}
 	confirm.SetText(msg)
 	confirm.SetDoneFunc(func(int, string) {
 		s.dismissDialog()
@@ -134,7 +144,7 @@ func (s *ScaleExtender) replicasFromScaleSubresource(sel string) (string, error)
 }
 
 func (s *ScaleExtender) makeScaleForm(fqns []string) (*tview.Form, error) {
-	factor := "0"
+	factor := ""
 	if len(fqns) == 1 {
 		// If the CRD resource supports scaling, then first try to
 		// read the replicas directly from the CRD.
@@ -147,7 +157,7 @@ func (s *ScaleExtender) makeScaleForm(fqns []string) (*tview.Form, error) {
 
 		// For built-in resources or cases where we can't get the replicas from the CRD, we can
 		// only try to get the number of copies from the READY field.
-		if factor == "0" {
+		if factor == "" {
 			replicas, err := s.replicasFromReady()
 			if err != nil {
 				return nil, err

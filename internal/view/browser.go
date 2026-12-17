@@ -690,9 +690,13 @@ func (b *Browser) refreshCmd(*tcell.EventKey) *tcell.EventKey {
 }
 
 func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
-	selections := b.GetSelectedItems()
-	if len(selections) == 0 {
+	orig := b.GetSelectedItems()
+	if len(orig) == 0 {
 		return evt
+	}
+	selections, clusters, groupMembers, ok := b.app.expandGroupSelectionsWithMap(b.GetModel(), orig)
+	if !ok {
+		return nil
 	}
 	if b.app.refuseReadOnly("delete", selections...) {
 		return nil
@@ -700,8 +704,14 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	b.Stop()
 	defer b.Start()
-	msg := fmt.Sprintf("Delete %s %s?", b.GVR().R(), b.app.displayPath(selections[0]))
-	if len(selections) > 1 {
+	var msg string
+	switch {
+	case len(clusters) > 0:
+		msg = groupConfirmMsg("Delete", singularize(b.GVR().R()), orig, selections, clusters)
+		if hidden := b.countHiddenMarks(orig); hidden > 0 {
+			msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
+		}
+	case len(selections) > 1:
 		msg = fmt.Sprintf("Delete %d marked %s?", len(selections), b.GVR())
 		if n := len(b.app.groupByCluster(selections)); n > 1 {
 			msg += fmt.Sprintf(" (across %d clusters)", n)
@@ -709,13 +719,15 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 		if hidden := b.countHiddenMarks(selections); hidden > 0 {
 			msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
 		}
+	default:
+		msg = fmt.Sprintf("Delete %s %s?", b.GVR().R(), b.app.displayPath(selections[0]))
 	}
 	msg = b.app.appendDegradedWarning(msg, selections...)
 	if !dao.IsK8sMeta(b.meta) {
-		b.simpleDelete(selections, msg)
+		b.simpleDelete(selections, groupMembers, msg)
 		return nil
 	}
-	b.resourceDelete(selections, msg)
+	b.resourceDelete(selections, groupMembers, msg)
 
 	return nil
 }
@@ -937,6 +949,7 @@ func (b *Browser) refreshActions() {
 					ui.ActionOpts{
 						Visible:   true,
 						Dangerous: true,
+						Groups:    ui.GroupFleet,
 					}))
 			}
 		} else {
@@ -1009,13 +1022,13 @@ func (b *Browser) namespaceActions(aa *ui.KeyActions) {
 	}
 }
 
-func (b *Browser) simpleDelete(selections []string, msg string) {
+func (b *Browser) simpleDelete(selections []string, groupMembers map[string][]string, msg string) {
 	d := b.app.Styles.Dialog()
 	dialog.ShowConfirm(&d, b.app.Content.Pages, "Confirm Delete", msg, func() {
 		if dao.FleetScope(b.GVR()) != dao.PrimaryOnly {
 			// What a cluster holds is deleted through the cluster that holds it.
 			b.ShowDeleted()
-			if errs := b.deleteRows(selections, nil, dao.DefaultGrace); len(errs) > 0 {
+			if errs := b.deleteRowsWithGroups(selections, groupMembers, nil, dao.DefaultGrace); len(errs) > 0 {
 				b.app.Flash().Errf("Delete failed with `%s", joinErrs(errs))
 			}
 			b.refresh()
@@ -1052,6 +1065,10 @@ func (b *Browser) simpleDelete(selections []string, msg string) {
 // deleteRows deletes rows, each on the cluster it lives on. A cluster that
 // fails, or may not be written to, is reported while the others carry on.
 func (b *Browser) deleteRows(selections []string, propagation *metav1.DeletionPropagation, grace dao.Grace) []error {
+	return b.deleteRowsWithGroups(selections, nil, propagation, grace)
+}
+
+func (b *Browser) deleteRowsWithGroups(selections []string, groupMembers map[string][]string, propagation *metav1.DeletionPropagation, grace dao.Grace) []error {
 	done, errs := b.app.perRow("delete", selections, func(r rowRef, sel string) error {
 		if err := b.GetModel().Delete(b.defaultContext(), sel, propagation, grace); err != nil {
 			return err
@@ -1060,14 +1077,28 @@ func (b *Browser) deleteRows(selections []string, propagation *metav1.DeletionPr
 		return r.Factory.DeleteForwarder(r.Path)
 	})
 	// What failed stays marked: it is still there to retry.
+	doneSet := make(map[string]struct{}, len(done))
 	for _, sel := range done {
+		doneSet[sel] = struct{}{}
 		b.GetTable().DeleteMark(sel)
+	}
+	for groupID, members := range groupMembers {
+		allDone := len(members) > 0
+		for _, m := range members {
+			if _, ok := doneSet[m]; !ok {
+				allDone = false
+				break
+			}
+		}
+		if allDone {
+			b.GetTable().DeleteMark(groupID)
+		}
 	}
 
 	return errs
 }
 
-func (b *Browser) resourceDelete(selections []string, msg string) {
+func (b *Browser) resourceDelete(selections []string, groupMembers map[string][]string, msg string) {
 	okFn := func(propagation *metav1.DeletionPropagation, force bool) {
 		b.ShowDeleted()
 		if len(selections) > 1 {
@@ -1079,7 +1110,7 @@ func (b *Browser) resourceDelete(selections []string, msg string) {
 		if force {
 			grace = dao.ForceGrace
 		}
-		errs := b.deleteRows(selections, propagation, grace)
+		errs := b.deleteRowsWithGroups(selections, groupMembers, propagation, grace)
 		if len(errs) > 0 {
 			b.app.Flash().Errf("Delete failed with `%s", joinErrs(errs))
 		}
