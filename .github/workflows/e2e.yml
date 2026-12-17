@@ -3,6 +3,12 @@ name: Bosun End-to-End
 on:
   workflow_dispatch:
   pull_request:
+    # The release pull request changes only these, and is pushed by
+    # release-please's token: GitHub holds such runs for an approval nobody
+    # gives, and marks them failed when the pull request merges.
+    paths-ignore:
+      - CHANGELOG.md
+      - .release-please-manifest.json
 jobs:
   e2e:
     runs-on: ubuntu-latest
