@@ -68,7 +68,7 @@ func (e *Env) rootNS() string {
 	return rootOr(e.RootNS)
 }
 
-// collectMembers fans out fn across members using fleet.Collector with bounded
+// collectMembers fans out fn across members using fleet.Each with bounded
 // concurrency and per-cluster timeouts, preserving member order.
 func collectMembers[T any](
 	ctx context.Context,
@@ -76,17 +76,30 @@ func collectMembers[T any](
 	members []Member,
 	fn func(context.Context, *Member) (T, error),
 ) fleet.CollectSummary[T] {
-	sessions := make([]*fleet.Session, len(members))
-	bySession := make(map[*fleet.Session]*Member, len(members))
-	for i := range members {
-		s := new(fleet.Session)
-		sessions[i] = s
-		bySession[s] = &members[i]
+	raw := fleet.Each(ctx, members, fleet.EachOptions{Timeout: timeout}, func(cctx context.Context, m Member) (T, error) {
+		return fn(cctx, &m)
+	})
+
+	results := make([]fleet.CollectResult[T], len(raw))
+	var failures []fleet.CollectResult[T]
+	for i, r := range raw {
+		cr := fleet.CollectResult[T]{
+			Cluster:  fleet.ClusterName(r.Member.Name),
+			Value:    r.Value,
+			Err:      r.Err,
+			TimedOut: r.TimedOut,
+			Duration: r.Duration,
+		}
+		results[i] = cr
+		if cr.Err != nil {
+			failures = append(failures, cr)
+		}
 	}
 
-	return fleet.NewCollector[T](0, timeout).Collect(ctx, sessions, func(cctx context.Context, s *fleet.Session) (T, error) {
-		return fn(cctx, bySession[s])
-	})
+	return fleet.CollectSummary[T]{
+		Results:  results,
+		Failures: failures,
+	}
 }
 
 // WithEnv adds the env to a model context.

@@ -43,20 +43,13 @@ func (*Devices) List(ctx context.Context, _ string) ([]runtime.Object, error) {
 	opts := optsFrom(ctx)
 	members := env.Members()
 
-	sessions := make([]*fleet.Session, len(members))
-	bySession := make(map[*fleet.Session]*Member, len(members))
-	for i := range members {
-		s := new(fleet.Session)
-		sessions[i] = s
-		bySession[s] = &members[i]
-	}
-	summary := fleet.NewCollector[Inventory](0, env.timeout()).Collect(ctx, sessions, func(cctx context.Context, s *fleet.Session) (Inventory, error) {
-		inv := env.Collect(cctx, bySession[s])
+	results := fleet.Each(ctx, members, fleet.EachOptions{Timeout: env.timeout()}, func(cctx context.Context, m Member) (Inventory, error) {
+		inv := env.Collect(cctx, &m)
 		return inv, inv.Err
 	})
 
-	invs := make([]Inventory, len(summary.Results))
-	for i, r := range summary.Results {
+	invs := make([]Inventory, len(results))
+	for i, r := range results {
 		inv := r.Value
 		if r.Err != nil && inv.Name == "" {
 			m := &members[i]
