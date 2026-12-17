@@ -128,7 +128,7 @@ func (b *Browser) Init(ctx context.Context) error {
 	b.SetReadOnly(b.app.Config.IsReadOnly())
 	b.SetNoIcon(b.app.Config.Bosun.UI.NoIcons)
 	b.SetFullGVR(b.app.Config.Bosun.UI.UseFullGVRTitle)
-	if slices.Contains(singleClusterGVRs, b.GVR()) {
+	if dao.FleetScope(b.GVR()) == dao.PerCluster {
 		b.SetClusterTag(b.clusterTag)
 	}
 	b.SetClusterAliases(b.app.Config.FleetSelection().Aliases)
@@ -233,10 +233,7 @@ func (b *Browser) clusterTag() string {
 // pinTo pins the view to a cluster: the table lists that cluster only, and
 // the rows it hands out carry the cluster.
 func (b *Browser) pinTo(cluster string) {
-	b.mx.RLock()
-	meta := b.meta
-	b.mx.RUnlock()
-	b.setPin(cluster, meta == nil || dao.IsK8sMeta(meta) || dao.IsFleetWide(b.GVR()))
+	b.setPin(cluster, dao.FleetScope(b.GVR()) != dao.PrimaryOnly)
 }
 
 // Start initializes browser updates.
@@ -713,6 +710,7 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 			msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
 		}
 	}
+	msg = b.app.appendDegradedWarning(msg, selections...)
 	if !dao.IsK8sMeta(b.meta) {
 		b.simpleDelete(selections, msg)
 		return nil
@@ -1014,7 +1012,7 @@ func (b *Browser) namespaceActions(aa *ui.KeyActions) {
 func (b *Browser) simpleDelete(selections []string, msg string) {
 	d := b.app.Styles.Dialog()
 	dialog.ShowConfirm(&d, b.app.Content.Pages, "Confirm Delete", msg, func() {
-		if dao.IsFleetWide(b.GVR()) {
+		if dao.FleetScope(b.GVR()) != dao.PrimaryOnly {
 			// What a cluster holds is deleted through the cluster that holds it.
 			b.ShowDeleted()
 			if errs := b.deleteRows(selections, nil, dao.DefaultGrace); len(errs) > 0 {

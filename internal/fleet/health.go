@@ -25,6 +25,8 @@ const (
 	Offline
 )
 
+const unknownState = "unknown"
+
 // String returns a human-readable state name.
 func (h Health) String() string {
 	switch h {
@@ -39,7 +41,7 @@ func (h Health) String() string {
 	case Offline:
 		return "offline"
 	default:
-		return "unknown"
+		return unknownState
 	}
 }
 
@@ -75,7 +77,7 @@ func (k EventKind) String() string {
 	case EventRemoved:
 		return "removed"
 	default:
-		return "unknown"
+		return unknownState
 	}
 }
 

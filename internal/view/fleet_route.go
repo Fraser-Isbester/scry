@@ -77,24 +77,28 @@ func (a *App) resolve(path string) (*fleet.Session, string, error) {
 		return nil, plain, errNoSession
 	}
 
-	var s *fleet.Session
+	var (
+		s   *fleet.Session
+		res fleet.UsabilityResult
+	)
 	if cluster == "" {
 		if s = a.currentSession(); s == nil {
 			return nil, plain, errNoSession
 		}
+		res = s.Usable(fleet.PurposeRead)
 	} else {
-		var ok bool
-		if s, ok = a.fleet.Get(fleet.ClusterName(cluster)); !ok {
-			return nil, plain, fmt.Errorf("unknown cluster %q", cluster)
+		s, res = a.fleet.Resolve(fleet.ClusterName(cluster), fleet.PurposeRead)
+		if s == nil {
+			return nil, plain, errors.New(res.Reason)
 		}
 	}
 	if s.Conn() == nil || s.Factory() == nil {
-		return s, plain, fmt.Errorf("cluster %q is not connected%s", s.Name(), reasonOf(s))
+		return s, plain, errors.New(res.Reason)
 	}
 	// Single cluster mode keeps going on a cluster that fails its checks: it
 	// is the only one there is. With several, don't act on one that is down.
-	if a.multiCluster() && s.Health() == fleet.Offline {
-		return s, plain, fmt.Errorf("cluster %q is unreachable%s", s.Name(), reasonOf(s))
+	if a.multiCluster() && res.Refused() {
+		return s, plain, errors.New(res.Reason)
 	}
 
 	return s, plain, nil
@@ -258,6 +262,46 @@ func (a *App) refuseReadOnly(action string, paths ...string) bool {
 	}
 
 	return err != nil
+}
+
+// staleWriteWarnings returns the degraded-cluster warning reasons for every
+// cluster touched by paths whose session reports UsableWarn for writes.
+func (a *App) staleWriteWarnings(paths ...string) []string {
+	var warnings []string
+	for _, g := range a.groupByCluster(paths) {
+		if g.err != nil || g.ref.Session == nil {
+			continue
+		}
+		if res := g.ref.Session.Usable(fleet.PurposeWrite); res.Warn() {
+			warnings = append(warnings, res.Reason)
+		}
+	}
+
+	return warnings
+}
+
+// appendDegradedWarning appends degraded-cluster warnings to a confirmation
+// dialog message when any target cluster is stale/degraded.
+func (a *App) appendDegradedWarning(msg string, paths ...string) string {
+	warnings := a.staleWriteWarnings(paths...)
+	if len(warnings) == 0 {
+		return msg
+	}
+
+	return msg + "\n\nWarning: " + strings.Join(warnings, "; ")
+}
+
+// confirmDegradedWrite runs ok immediately when all target clusters are healthy,
+// or shows a confirmation dialog naming the degraded cluster(s) and reason(s)
+// before running ok.
+func (a *App) confirmDegradedWrite(action string, paths []string, ok func()) {
+	warnings := a.staleWriteWarnings(paths...)
+	if len(warnings) == 0 {
+		ok()
+		return
+	}
+	msg := fmt.Sprintf("Proceed with %s?\n\nWarning: %s", action, strings.Join(warnings, "; "))
+	a.confirm("Degraded Cluster Warning", msg, ok)
 }
 
 // mutate resolves a row for an action that changes the cluster, and makes sure
@@ -559,10 +603,4 @@ func (a *App) currentTag() string {
 	}
 
 	return a.clusterLabel("")
-}
-
-// singleClusterGVRs are the views that show the current context's cluster only.
-var singleClusterGVRs = []*client.GVR{
-	client.HmhGVR, client.WkGVR,
-	client.PolGVR,
 }
