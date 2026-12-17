@@ -96,12 +96,10 @@ func (l *Log) SetFilter(s string, wipe bool) {
 	if s == "" {
 		l.logs.cmdBuff.Reset()
 		l.logs.cmdBuff.SetActive(false)
-		l.model.Filter("")
 		return
 	}
 	l.logs.cmdBuff.SetText(s, "", wipe)
 	l.logs.cmdBuff.SetActive(false)
-	l.model.Filter(s)
 }
 func (*Log) SetLabelSelector(labels.Selector, bool) {}
 

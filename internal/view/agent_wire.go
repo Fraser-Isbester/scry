@@ -1142,14 +1142,8 @@ func (a *App) applyNavNamespace(ns string) error {
 	if err := a.switchNS(ns); err != nil {
 		return err
 	}
-	if b, ok := a.Content.Top().(*Browser); ok {
-		b.mx.Lock()
-		b.hasOwnNS = false
-		b.mx.Unlock()
-		b.setNamespace(ns)
-		b.refresh()
-		b.UpdateTitle()
-		b.SelectRow(1, 0, true)
+	if rv, ok := a.Content.Top().(ResourceViewer); ok {
+		rv.SwitchNamespace(ns)
 	}
 
 	return nil
