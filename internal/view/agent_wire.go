@@ -6,6 +6,7 @@ package view
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 
@@ -871,6 +872,7 @@ func agentSlashCmds() []agentSlash {
 			a.agentPanel.submit("Run this PromQL query and summarize the results: " + rest)
 		}},
 		{slashSpec{"watches", "", "list the active watches"}, func(a *App, _ string) { a.agentWatchesCmd() }},
+		{slashSpec{"report-bug", "[note]", "draft a redacted bug report and file a GitHub issue"}, func(a *App, rest string) { a.agentReportBugCmd(rest) }},
 		{slashSpec{"help", "", "list the slash commands"}, func(a *App, _ string) { a.agentHelpCmd() }},
 	}
 }
@@ -937,6 +939,37 @@ func (a *App) agentSlashCmd(line string) bool {
 	a.agentFlash(model.FlashErr, "unknown slash command: /"+cmdName+" — /help lists them")
 
 	return true
+}
+
+// agentReportBugCmd asks the active agent conversation to draft a redacted bug
+// report and file it via the report_bug tool.
+func (a *App) agentReportBugCmd(note string) {
+	if a.agentPanel == nil || a.agentPanel.Conversation() == nil {
+		a.agentFlash(model.FlashErr, "agent: no active conversation")
+
+		return
+	}
+	a.agentPanel.submit(buildReportBugPrompt(note, a.version))
+}
+
+func buildReportBugPrompt(note, version string) string {
+	ver := strings.TrimSpace(version)
+	if ver == "" {
+		ver = "unknown"
+	}
+	var b strings.Builder
+	b.WriteString("The user ran /report-bug")
+	if n := strings.TrimSpace(note); n != "" {
+		fmt.Fprintf(&b, " with note: %q", n)
+	}
+	b.WriteString(".\n\n")
+	b.WriteString("Please:\n")
+	b.WriteString("1. Analyze the recent conversation, any errors, and the current Bosun context to understand the bug.\n")
+	fmt.Fprintf(&b, "2. Draft a concise bug report with: Title, Summary, Steps to Reproduce, Expected vs Actual behavior, and Environment (Bosun %s, %s/%s).\n", ver, runtime.GOOS, runtime.GOARCH)
+	b.WriteString("3. STRICTLY REDACT ALL USER PRIVATE CONTEXT before filing: replace every real cluster name, kube context, namespace, pod/service/deployment/resource name, IP address, hostname, URL, secret, token, email address, and local file path with generic placeholders such as <cluster>, <namespace>, <workload>, <ip>, <host>, <url>, <path>.\n")
+	b.WriteString("4. Call the `report_bug` tool with the redacted `title` and `body`. If filing fails or `gh` is unavailable, display the full formatted markdown report in your response so the user can copy it.")
+
+	return b.String()
 }
 
 // agentWatchesCmd deterministically lists active watches into the panel

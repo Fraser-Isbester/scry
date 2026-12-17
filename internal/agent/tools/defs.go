@@ -143,6 +143,7 @@ const (
 	toolMesh             = "mesh_identity"
 	toolView             = "current_view"
 	toolNavigate         = "navigate_view"
+	toolReportBug        = "report_bug"
 	toolPromQuery        = "prom_query"
 	toolFleetMetrics     = "fleet_metrics"
 	toolCheckPerms       = "check_permissions"
