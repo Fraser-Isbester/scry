@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/Fraser-Isbester/bosun/compare/v0.3.0...v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **agent:** hint slash commands, resolve resources several groups serve, and clean up ([#53](https://github.com/Fraser-Isbester/bosun/issues/53)) ([2b287bb](https://github.com/Fraser-Isbester/bosun/commit/2b287bbf280b171eb89644c979ddb3b08bedb57b))
+* **agent:** show the mode by the input, rename skip to danger, print /help and complete names ([#55](https://github.com/Fraser-Isbester/bosun/issues/55)) ([99cac05](https://github.com/Fraser-Isbester/bosun/commit/99cac05078fa4b624e69b28892ca33b18003a0f8))
+* **agent:** treat the fleet as the scope, not one cluster ([#56](https://github.com/Fraser-Isbester/bosun/issues/56)) ([7246bbc](https://github.com/Fraser-Isbester/bosun/commit/7246bbc90342df04e6dc81caf07dbea5b47a705c))
+* **ui:** start with a drop of water whose ripple uncovers the app ([#52](https://github.com/Fraser-Isbester/bosun/issues/52)) ([20dfe86](https://github.com/Fraser-Isbester/bosun/commit/20dfe86fb5a5f09e2a528e857a8c6dcd208fdad4))
+
+
+### Bug Fixes
+
+* **dao:** start when a cluster cannot be reached ([#57](https://github.com/Fraser-Isbester/bosun/issues/57)) ([84958e4](https://github.com/Fraser-Isbester/bosun/commit/84958e44123111cea04bed4716e31f696f81b576))
+
 ## [0.3.0](https://github.com/Fraser-Isbester/bosun/compare/v0.2.0...v0.3.0) (2026-12-16)
 
 
