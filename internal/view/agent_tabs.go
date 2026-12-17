@@ -106,6 +106,62 @@ func tabStateLabel(state agentTabState) string {
 	}
 }
 
+type railRunes struct {
+	hBar, vBar                   rune
+	topRight, botRight           rune
+	topTee, midTee, botTee       rune
+	openTopCorner, openBotCorner rune
+}
+
+func getRailRunes(noIcons bool) railRunes {
+	if noIcons {
+		return railRunes{
+			hBar: '-', vBar: '|',
+			topRight: '+', botRight: '+',
+			topTee: '+', midTee: '+', botTee: '+',
+			openTopCorner: '+', openBotCorner: '+',
+		}
+	}
+	return railRunes{
+		hBar: '─', vBar: '│',
+		topRight: '╮', botRight: '╯',
+		topTee: '┬', midTee: '├', botTee: '┴',
+		openTopCorner: '╰', openBotCorner: '╭',
+	}
+}
+
+// visibleTabWindow returns the [start, end) slice of tabs that fit in paneH
+// while keeping the active tab visible and reserving 1 row for the '+' button.
+func visibleTabWindow(tabs []agentTab, paneH int) (start, end int) {
+	if len(tabs) == 0 || paneH < tabEarHeight {
+		return 0, 0
+	}
+	// Reserve 1 row for '+' whenever there is room for at least 1 tab + '+'.
+	availH := paneH
+	if paneH >= tabEarHeight+1 {
+		availH = paneH - 1
+	}
+	maxTabs := availH / tabEarHeight
+	if maxTabs < 1 {
+		maxTabs = 1
+	}
+	if len(tabs) <= maxTabs {
+		return 0, len(tabs)
+	}
+	activeIdx := 0
+	for i := range tabs {
+		if tabs[i].Active {
+			activeIdx = i
+			break
+		}
+	}
+	start = max(activeIdx-maxTabs+1, 0)
+	if start+maxTabs > len(tabs) {
+		start = len(tabs) - maxTabs
+	}
+	return start, start + maxTabs
+}
+
 // agentTabRail draws persistent integrated right-edge agent tabs sharing the
 // right spine of the adjacent pane (main view when closed, drawer when open).
 type agentTabRail struct {
@@ -116,7 +172,7 @@ type agentTabRail struct {
 	onClickTab func(index int) // 1-based
 	onClickNew func()
 
-	hoverIdx int // -1 when none; 0..len(tabs)-1 for tabs; len(tabs) for '+'
+	hoverIdx int // -1 when none; 0..len(visible)-1 for visible tabs; len(visible) for '+'
 	focused  bool
 	focusIdx int
 }
@@ -168,120 +224,26 @@ func (r *agentTabRail) Draw(screen tcell.Screen, paneX, paneY, paneW, paneH int)
 	railX := paneX + paneW
 	baseStyle := tcell.StyleDefault.Foreground(fr.Border.FgColor.Color()).Background(bg)
 	focusBorder := tcell.StyleDefault.Foreground(fr.Border.FocusColor.Color()).Background(bg)
-	dimStyle := baseStyle.Dim(true)
 
-	// Clear the 3 rail columns first.
 	for row := paneY; row < paneY+paneH; row++ {
-		for col := 0; col < tabRailCols; col++ {
+		for col := range tabRailCols {
 			screen.SetContent(railX+col, row, ' ', nil, baseStyle)
 		}
 	}
 
-	// Box-drawing characters with noIcons ASCII fallback.
-	hBar, vBar := '─', '│'
-	topRight, botRight := '╮', '╯'
-	topTee, midTee, botTee := '┬', '├', '┴'
-	openTopCorner, openBotCorner := '╰', '╭'
-	if noIcons {
-		hBar, vBar = '-', '|'
-		topRight, botRight = '+', '+'
-		topTee, midTee, botTee = '+', '+', '+'
-		openTopCorner, openBotCorner = '+', '+'
-	}
+	rr := getRailRunes(noIcons)
+	start, end := visibleTabWindow(tabs, paneH)
+	visible := tabs[start:end]
 
 	curY := paneY
-	drawnTabs := 0
-	for i, tab := range tabs {
-		if curY+tabEarHeight > paneY+paneH {
-			break
-		}
-		drawnTabs++
-		active := open && tab.Active
-		glyph, glyphSt := tabGlyphAndStyle(tab.State, tab.Spin, noIcons, s)
-
-		earBorder := baseStyle
-		numStyle := baseStyle
-		if active {
-			earBorder = focusBorder
-			numStyle = focusBorder.Bold(true)
-		} else if tab.State != tabStateIdle {
-			earBorder = glyphSt.Bold(false)
-			numStyle = glyphSt
-		}
-
-		// Top border of tab ear.
-		topSpine := midTee
-		if curY == paneY {
-			topSpine = topTee
-		}
-		if active {
-			if curY == paneY {
-				topSpine = hBar
-			} else {
-				topSpine = openTopCorner
-			}
-		}
-		screen.SetContent(spineX, curY, topSpine, nil, earBorder)
-		screen.SetContent(railX, curY, hBar, nil, earBorder)
-		screen.SetContent(railX+1, curY, hBar, nil, earBorder)
-		screen.SetContent(railX+2, curY, topRight, nil, earBorder)
-
-		// Row 1: tab number.
-		numStr := strconv.Itoa(tab.Index)
-		if active {
-			screen.SetContent(spineX, curY+1, ' ', nil, earBorder)
-		} else {
-			screen.SetContent(spineX, curY+1, vBar, nil, baseStyle)
-		}
-		r0, r1 := ' ', ' '
-		rr := []rune(numStr)
-		if len(rr) >= 1 {
-			r0 = rr[0]
-		}
-		if len(rr) >= 2 {
-			r1 = rr[1]
-		}
-		screen.SetContent(railX, curY+1, r0, nil, numStyle)
-		screen.SetContent(railX+1, curY+1, r1, nil, numStyle)
-		screen.SetContent(railX+2, curY+1, vBar, nil, earBorder)
-
-		// Row 2: status glyph.
-		if active {
-			screen.SetContent(spineX, curY+2, ' ', nil, earBorder)
-		} else {
-			screen.SetContent(spineX, curY+2, vBar, nil, baseStyle)
-		}
-		gr := firstRune(glyph)
-		screen.SetContent(railX, curY+2, gr, nil, glyphSt)
-		screen.SetContent(railX+1, curY+2, ' ', nil, glyphSt)
-		screen.SetContent(railX+2, curY+2, vBar, nil, earBorder)
-
-		// Bottom border of tab ear.
-		botY := curY + 3
-		botSpine := midTee
-		if botY == paneY+paneH-1 {
-			botSpine = botTee
-		}
-		if active {
-			if botY == paneY+paneH-1 {
-				botSpine = hBar
-			} else {
-				botSpine = openBotCorner
-			}
-		}
-		screen.SetContent(spineX, botY, botSpine, nil, earBorder)
-		screen.SetContent(railX, botY, hBar, nil, earBorder)
-		screen.SetContent(railX+1, botY, hBar, nil, earBorder)
-		screen.SetContent(railX+2, botY, botRight, nil, earBorder)
-
+	for i := range visible {
+		drawTabEar(screen, spineX, railX, curY, paneY, paneH, &visible[i], open, noIcons, s, baseStyle, focusBorder, rr)
 		curY += tabEarHeight
-		_ = i
 	}
 
-	// '+' button below the last tab if room permits.
-	if curY < paneY+paneH-1 {
-		plusStyle := dimStyle
-		if r.hoverIdx == len(tabs) {
+	if curY < paneY+paneH {
+		plusStyle := baseStyle.Dim(true)
+		if r.hoverIdx == len(visible) {
 			plusStyle = focusBorder.Bold(true)
 		}
 		screen.SetContent(railX, curY, ' ', nil, plusStyle)
@@ -289,17 +251,99 @@ func (r *agentTabRail) Draw(screen tcell.Screen, paneX, paneY, paneW, paneH int)
 		screen.SetContent(railX+2, curY, ' ', nil, plusStyle)
 	}
 
-	// Hover / focus preview pill flush-left against the hovered/focused tab's ear.
 	previewIdx := r.hoverIdx
 	if previewIdx < 0 && r.focused {
 		previewIdx = r.focusIdx
 	}
-	if previewIdx >= 0 && previewIdx < drawnTabs {
-		r.drawPreviewPill(screen, paneX, paneY, paneW, tabs[previewIdx], previewIdx, s, noIcons)
+	if previewIdx >= 0 && previewIdx < len(visible) {
+		drawPreviewPill(screen, paneX, paneY, paneW, &visible[previewIdx], previewIdx, s, noIcons)
 	}
 }
 
-func (r *agentTabRail) drawPreviewPill(screen tcell.Screen, paneX, paneY, paneW int, tab agentTab, idx int, s *config.Styles, noIcons bool) {
+func drawTabEar(
+	screen tcell.Screen,
+	spineX, railX, curY, paneY, paneH int,
+	tab *agentTab,
+	open, noIcons bool,
+	s *config.Styles,
+	baseStyle, focusBorder tcell.Style,
+	rr railRunes,
+) {
+	active := open && tab.Active
+	glyph, glyphSt := tabGlyphAndStyle(tab.State, tab.Spin, noIcons, s)
+
+	earBorder := baseStyle
+	numStyle := baseStyle
+	if active {
+		earBorder = focusBorder
+		numStyle = focusBorder.Bold(true)
+	} else if tab.State != tabStateIdle {
+		earBorder = glyphSt.Bold(false)
+		numStyle = glyphSt
+	}
+
+	topSpine := rr.midTee
+	if curY == paneY {
+		topSpine = rr.topTee
+	}
+	if active {
+		if curY == paneY {
+			topSpine = rr.hBar
+		} else {
+			topSpine = rr.openTopCorner
+		}
+	}
+	screen.SetContent(spineX, curY, topSpine, nil, earBorder)
+	screen.SetContent(railX, curY, rr.hBar, nil, earBorder)
+	screen.SetContent(railX+1, curY, rr.hBar, nil, earBorder)
+	screen.SetContent(railX+2, curY, rr.topRight, nil, earBorder)
+
+	numStr := strconv.Itoa(tab.Index)
+	if active {
+		screen.SetContent(spineX, curY+1, ' ', nil, earBorder)
+	} else {
+		screen.SetContent(spineX, curY+1, rr.vBar, nil, baseStyle)
+	}
+	r0, r1 := ' ', ' '
+	nrr := []rune(numStr)
+	if len(nrr) >= 1 {
+		r0 = nrr[0]
+	}
+	if len(nrr) >= 2 {
+		r1 = nrr[1]
+	}
+	screen.SetContent(railX, curY+1, r0, nil, numStyle)
+	screen.SetContent(railX+1, curY+1, r1, nil, numStyle)
+	screen.SetContent(railX+2, curY+1, rr.vBar, nil, earBorder)
+
+	if active {
+		screen.SetContent(spineX, curY+2, ' ', nil, earBorder)
+	} else {
+		screen.SetContent(spineX, curY+2, rr.vBar, nil, baseStyle)
+	}
+	screen.SetContent(railX, curY+2, firstRune(glyph), nil, glyphSt)
+	screen.SetContent(railX+1, curY+2, ' ', nil, glyphSt)
+	screen.SetContent(railX+2, curY+2, rr.vBar, nil, earBorder)
+
+	botY := curY + 3
+	botSpine := rr.midTee
+	if botY == paneY+paneH-1 {
+		botSpine = rr.botTee
+	}
+	if active {
+		if botY == paneY+paneH-1 {
+			botSpine = rr.hBar
+		} else {
+			botSpine = rr.openBotCorner
+		}
+	}
+	screen.SetContent(spineX, botY, botSpine, nil, earBorder)
+	screen.SetContent(railX, botY, rr.hBar, nil, earBorder)
+	screen.SetContent(railX+1, botY, rr.hBar, nil, earBorder)
+	screen.SetContent(railX+2, botY, rr.botRight, nil, earBorder)
+}
+
+func drawPreviewPill(screen tcell.Screen, paneX, paneY, paneW int, tab *agentTab, idx int, s *config.Styles, noIcons bool) {
 	spineX := paneX + paneW - 1
 	pillY := paneY + idx*tabEarHeight + 1
 	arrow := "◀"
@@ -348,18 +392,18 @@ func (r *agentTabRail) HandleMouse(action tview.MouseAction, evt *tcell.EventMou
 	}
 
 	tabs := r.getTabs()
-	maxTabs := paneH / tabEarHeight
-	shownTabs := min(len(tabs), maxTabs)
+	start, end := visibleTabWindow(tabs, paneH)
+	visible := tabs[start:end]
 	relY := my - paneY
 	tabIdx := relY / tabEarHeight
-	plusY := shownTabs * tabEarHeight
+	plusY := len(visible) * tabEarHeight
 
 	hitIdx := -1
 	switch {
-	case tabIdx >= 0 && tabIdx < shownTabs:
+	case tabIdx >= 0 && tabIdx < len(visible):
 		hitIdx = tabIdx
-	case relY == plusY && plusY < paneH-1:
-		hitIdx = len(tabs)
+	case relY == plusY && plusY < paneH:
+		hitIdx = len(visible)
 	}
 
 	switch action {
@@ -367,13 +411,13 @@ func (r *agentTabRail) HandleMouse(action tview.MouseAction, evt *tcell.EventMou
 		r.hoverIdx = hitIdx
 		return false
 	case tview.MouseLeftClick:
-		if hitIdx >= 0 && hitIdx < shownTabs {
+		if hitIdx >= 0 && hitIdx < len(visible) {
 			if r.onClickTab != nil {
-				r.onClickTab(tabs[hitIdx].Index)
+				r.onClickTab(visible[hitIdx].Index)
 			}
 			return true
 		}
-		if hitIdx == len(tabs) {
+		if hitIdx == len(visible) {
 			if r.onClickNew != nil {
 				r.onClickNew()
 			}
@@ -458,9 +502,9 @@ func summarizeWithLightModel(ctx context.Context, cfg *config.Agent, findLight f
 		}
 		if ev.Kind == agent.StreamDone {
 			if b.Len() == 0 {
-				for _, blk := range ev.Message.Blocks {
-					if blk.Kind == agent.BlockText {
-						b.WriteString(blk.Text)
+				for i := range ev.Message.Blocks {
+					if ev.Message.Blocks[i].Kind == agent.BlockText {
+						b.WriteString(ev.Message.Blocks[i].Text)
 					}
 				}
 			}

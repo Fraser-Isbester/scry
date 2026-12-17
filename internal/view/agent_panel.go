@@ -57,6 +57,7 @@ type agentHost struct {
 	closeSession func()                 // Ctrl-W: close the current session tab
 	onPrompt     func(prompt string)    // user submitted a prompt
 	onTurnEnd    func(agent.StopReason) // a turn ended (for unread/error tab state)
+	onFocus      func()                 // panel received focus (clears unread)
 	tabInfo      func() (int, string)   // 1-based tab index and summary for title bar
 	tabs         func() []agentTab      // all tabs, for inner strip when >= 2
 	selectTab    func(index int)        // click on inner strip tab
@@ -67,6 +68,11 @@ type agentHost struct {
 	// the UI goroutine. Nil completes none.
 	words     func(done func([]string))
 	tickEvery time.Duration
+}
+
+type tabChipRect struct {
+	x0, x1, y int
+	index     int
 }
 
 type inlineApproval struct {
@@ -104,6 +110,7 @@ type agentPanel struct {
 	tickStop        chan struct{}
 	pendingApproval *inlineApproval
 	queuedPrompts   []string
+	tabChips        []tabChipRect
 	wordsAt         time.Time // when the names to complete were last asked for
 	wordsBusy       bool
 }
@@ -500,6 +507,9 @@ func (p *agentPanel) Hints() model.MenuHints {
 func (p *agentPanel) Focus(delegate func(p tview.Primitive)) {
 	p.Box.Focus(delegate)
 	p.in.Box.Focus(delegate)
+	if p.host.onFocus != nil {
+		p.host.onFocus()
+	}
 	p.refreshWords()
 }
 
@@ -579,7 +589,7 @@ func (p *agentPanel) InputHandler() func(*tcell.EventKey, func(tview.Primitive))
 	})
 }
 
-// MouseHandler scrolls the transcript with the wheel, and focuses the panel on a click.
+// MouseHandler scrolls the transcript with the wheel, switches inner tab chips, and focuses the panel on a click.
 func (p *agentPanel) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, func(tview.Primitive)) (bool, tview.Primitive) {
 	return p.WrapMouseHandler(func(action tview.MouseAction, evt *tcell.EventMouse, setFocus func(tview.Primitive)) (bool, tview.Primitive) {
 		if !p.InRect(evt.Position()) {
@@ -587,6 +597,15 @@ func (p *agentPanel) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, f
 		}
 		switch action {
 		case tview.MouseLeftClick:
+			mx, my := evt.Position()
+			for _, c := range p.tabChips {
+				if my == c.y && mx >= c.x0 && mx < c.x1 {
+					if p.host.selectTab != nil {
+						p.host.selectTab(c.index)
+					}
+					return true, nil
+				}
+			}
 			setFocus(p)
 
 			return true, nil
@@ -625,6 +644,8 @@ func (p *agentPanel) Draw(screen tcell.Screen) {
 	}
 	if stripH > 0 {
 		p.drawTabStrip(screen, x, y, w, stripTabs)
+	} else {
+		p.tabChips = nil
 	}
 	contentY := y + stripH
 	contentH := h - stripH
@@ -658,15 +679,17 @@ func (p *agentPanel) Draw(screen tcell.Screen) {
 
 func (p *agentPanel) drawTabStrip(screen tcell.Screen, x, y, w int, tabs []agentTab) {
 	th := p.th
+	p.tabChips = p.tabChips[:0]
 	curX := x
-	for _, tab := range tabs {
+	for i := range tabs {
+		tab := &tabs[i]
 		if curX >= x+w {
 			break
 		}
 		glyph, gst := tabGlyphAndStyle(tab.State, tab.Spin, p.host.noIcons, p.host.styles)
 		label := tab.Summary
 		if label == "" {
-			label = "new"
+			label = cmdNew
 		}
 		if runewidth.StringWidth(label) > 10 {
 			label = runewidth.Truncate(label, 10, "…")
@@ -683,6 +706,7 @@ func (p *agentPanel) drawTabStrip(screen tcell.Screen, x, y, w int, tabs []agent
 			cw = runewidth.StringWidth(chip)
 		}
 		printAt(screen, curX, y, cw, chip, st)
+		p.tabChips = append(p.tabChips, tabChipRect{x0: curX, x1: curX + cw, y: y, index: tab.Index})
 		curX += cw + 1
 	}
 	rule := '─'

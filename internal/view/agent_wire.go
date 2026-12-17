@@ -51,6 +51,7 @@ type agentSession struct {
 	Unread      bool
 	PromptCount int
 	lastPrompt  string
+	summaryGen  int
 }
 
 // agentState is what the app keeps of the agent panel. The panel and its
@@ -446,8 +447,9 @@ func (a *App) createAgentSession() bool {
 		Panel:  p,
 		Cancel: cancel,
 	}
-	host.onPrompt = func(prompt string) { a.onAgentPrompt(sess, prompt) }
+	host.onPrompt = func(prompt string) { onAgentPrompt(sess, prompt) }
 	host.onTurnEnd = func(stop agent.StopReason) { a.onAgentTurnEnd(sess, stop) }
+	host.onFocus = func() { sess.Unread = false }
 	host.tabInfo = func() (int, string) { return a.agentSessionTabInfo(sess) }
 	host.tabs = a.agentTabs
 	host.selectTab = a.jumpAgentTab
@@ -765,7 +767,7 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 	switch {
 	case len(args) == 0:
 		a.showAgent(true)
-	case args[0] == "new" && len(args) == 1:
+	case args[0] == cmdNew && len(args) == 1:
 		a.closeAgent()
 		a.showAgent(true)
 	case args[0] == "use" && len(args) <= 2:
@@ -793,6 +795,7 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 }
 
 const (
+	cmdNew   = "new"
 	cmdPerms = "perms"
 	cmdModel = "model"
 )
@@ -809,7 +812,7 @@ type agentSlash struct {
 // reach agentSlashCmd again, which Go refuses as an initialization cycle.
 func agentSlashCmds() []agentSlash {
 	return []agentSlash{
-		{slashSpec{"new", "", "start a new conversation"}, func(a *App, _ string) { a.newAgentSession() }},
+		{slashSpec{cmdNew, "", "start a new conversation"}, func(a *App, _ string) { a.newAgentSession() }},
 		{slashSpec{cmdModel, "[id]", "pick a model, or switch to one"}, func(a *App, rest string) {
 			if rest == "" {
 				a.agentPickModel()
@@ -1640,7 +1643,7 @@ func (a *App) agentTabs() []agentTab {
 	return out
 }
 
-func (a *App) agentSessionTabInfo(sess *agentSession) (int, string) {
+func (a *App) agentSessionTabInfo(sess *agentSession) (index int, summary string) {
 	for i, s := range a.agentSessions {
 		if s == sess {
 			return i + 1, s.Summary
@@ -1673,7 +1676,7 @@ func (a *App) jumpAgentTab(index int) {
 	a.switchAgentSession(a.agentSessions[index-1].ID)
 }
 
-func (a *App) onAgentPrompt(sess *agentSession, prompt string) {
+func onAgentPrompt(sess *agentSession, prompt string) {
 	sess.PromptCount++
 	sess.lastPrompt = prompt
 	if sess.Summary == "" {
@@ -1682,12 +1685,13 @@ func (a *App) onAgentPrompt(sess *agentSession, prompt string) {
 }
 
 func (a *App) refineAgentSummary(sess *agentSession, prompt string) {
-	if prompt == "" {
+	if prompt == "" || sess.summaryGen == sess.PromptCount {
 		return
 	}
 	if sess.PromptCount != 1 && (sess.PromptCount <= 5 || sess.PromptCount%5 != 1) {
 		return
 	}
+	sess.summaryGen = sess.PromptCount
 	cfg := sess.Config
 	if cfg == nil {
 		cfg, _ = a.agentConfig()
@@ -1772,11 +1776,20 @@ func (a *App) confirmCloseAgentSession(id string, onClosed func()) {
 		return
 	}
 	before := a.GetFocus()
+	confirmed := false
 	d := a.Styles.Dialog()
 	dialog.ShowConfirm(&d, a.Main, "Close Agent Tab", "An agent turn is still running. Close this tab?", func() {
+		confirmed = true
 		doClose()
+		if a.agentPanel != nil && a.agentBody != nil && a.agentBody.shown {
+			a.focusAgent()
+		} else {
+			a.focusViews()
+		}
 	}, func() {
-		a.restoreFocus(before)
+		if !confirmed {
+			a.restoreFocus(before)
+		}
 	})
 	if dlg := a.Main.GetPrimitive(dialogPage); dlg != nil {
 		a.SetFocus(dlg)

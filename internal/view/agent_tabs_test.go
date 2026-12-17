@@ -223,7 +223,7 @@ func TestAgentTabSummaryInstantAndAsyncFallback(t *testing.T) {
 	require.Len(t, e.app.agentSessions, 1)
 	sess := e.app.agentSessions[0]
 
-	e.app.onAgentPrompt(sess, "Why are checkout pods crashlooping right now?")
+	onAgentPrompt(sess, "Why are checkout pods crashlooping right now?")
 	// Instant fallback is set synchronously.
 	assert.Equal(t, "why are checkout pods", sess.Summary)
 	e.app.onAgentTurnEnd(sess, 0)
@@ -245,7 +245,7 @@ func TestAgentTabSummaryInstantAndAsyncFallback(t *testing.T) {
 		return "", errors.New("boom")
 	}
 	flashesBefore := len(e.flashed())
-	e.app.onAgentPrompt(sess2, "Drain gpu-worker-0 safely")
+	onAgentPrompt(sess2, "Drain gpu-worker-0 safely")
 	assert.Equal(t, "drain gpu-worker-0 safely", sess2.Summary)
 	e.app.onAgentTurnEnd(sess2, 0)
 	select {
@@ -254,7 +254,7 @@ func TestAgentTabSummaryInstantAndAsyncFallback(t *testing.T) {
 		t.Fatal("timed out waiting for failed summary")
 	}
 	assert.Equal(t, "drain gpu-worker-0 safely", sess2.Summary)
-	assert.Equal(t, flashesBefore, len(e.flashed()))
+	assert.Len(t, e.flashed(), flashesBefore)
 }
 
 func TestQuitWhileAgentBusyConfirms(t *testing.T) {
