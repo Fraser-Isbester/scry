@@ -88,6 +88,9 @@ func cellPrefix(line, token string) string {
 	if !ok {
 		return ""
 	}
+	if _, after, hasBorder := strings.Cut(before, "│"); hasBorder {
+		return after
+	}
 
 	return before
 }

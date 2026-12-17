@@ -235,7 +235,7 @@ func TestClusterColorsInTrafficAndContexts(t *testing.T) {
 		marked = row(h.ScreenANSI(), "bravo", "fake-user")
 		return colored(marked, "bravo") == want["bee"]
 	}, 5*time.Second, 20*time.Millisecond, "marked bravo keeps its color once unselected: %q", marked)
-	backgrounds := regexp.MustCompile(`48;2;\d+;\d+;\d+`)
+	backgrounds := regexp.MustCompile(`48;(?:2;\d+;\d+;\d+|5;\d+)`)
 	tint := backgrounds.FindString(marked)
 	require.NotEmpty(t, tint, "a marked context has a tint behind it: %q", marked)
 	assert.NotContains(t, unmarked, tint)
