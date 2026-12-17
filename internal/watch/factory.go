@@ -511,8 +511,7 @@ func (f *Factory) SetActiveNS(ns string) error {
 	if f.isClusterWide() {
 		return nil
 	}
-	_, _, err := f.ensureFactory(ns)
-	return err
+	return f.ensureFactory(ns)
 }
 
 func (f *Factory) isClusterWide() bool {
@@ -600,13 +599,13 @@ func (f *Factory) forResource(ns string, gvr *client.GVR) (informers.GenericInfo
 		ns = client.BlankNamespace
 	}
 
-	fact, _, err := f.ensureFactory(ns)
-	if err != nil {
+	if err := f.ensureFactory(ns); err != nil {
 		return nil, nil, ns, err
 	}
 
 	key := readKey{gvr: gvr.String(), ns: ns}
 	f.mx.RLock()
+	fact := f.factories[ns]
 	if g, ok := f.informers[key]; ok {
 		f.mx.RUnlock()
 		return g.inf, fact, ns, nil
@@ -741,26 +740,25 @@ func (f *Factory) touchLRULocked(ns string) {
 // errTerminated is returned to a read that a termination overtook.
 var errTerminated = errors.New("watch factory was terminated")
 
-func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, chan struct{}, error) {
+func (f *Factory) ensureFactory(ns string) error {
 	if client.IsClusterWide(ns) {
 		ns = client.BlankNamespace
 	}
 
 	f.mx.Lock()
-	if fac, ok := f.factories[ns]; ok {
+	if _, ok := f.factories[ns]; ok {
 		if ns != client.BlankNamespace {
 			f.touchLRULocked(ns)
 		}
-		stopCh := f.stopChanForLocked(ns)
 		f.mx.Unlock()
-		return fac, stopCh, nil
+		return nil
 	}
 	stops := f.stops
 	f.mx.Unlock()
 
 	dial, err := f.client.DynDial()
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
 
 	f.mx.Lock()
@@ -768,13 +766,13 @@ func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, cha
 	if f.stops != stops {
 		// Terminated while dialing: informers started now would outlive the
 		// session they were asked for.
-		return nil, nil, errTerminated
+		return errTerminated
 	}
-	if fac, ok := f.factories[ns]; ok {
+	if _, ok := f.factories[ns]; ok {
 		if ns != client.BlankNamespace {
 			f.touchLRULocked(ns)
 		}
-		return fac, f.stopChanForLocked(ns), nil
+		return nil
 	}
 	if ns != client.BlankNamespace {
 		if f.maxNS > 0 && len(f.nsLRU) >= f.maxNS {
@@ -817,7 +815,7 @@ func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, cha
 		nil,
 	)
 
-	return f.factories[ns], f.stopChanForLocked(ns), nil
+	return nil
 }
 
 // AddForwarder registers a new portforward for a given container.

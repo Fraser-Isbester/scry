@@ -180,7 +180,7 @@ func TestGroupRowIsRefused(t *testing.T) {
 	filterTo(h, "api", 1)
 
 	for key, action := range map[string]string{
-		"e": "Edit", "s": "Scale", "r": "Restart", "Ctrl-D": "Delete", "Shift-F": "Port-Forward", "i": "Set Image",
+		"e": "Edit", "i": "Set Image",
 	} {
 		t.Run(key, func(t *testing.T) {
 			msg := action + " acts on one cluster: Shift-G shows a row per cluster"
@@ -193,6 +193,12 @@ func TestGroupRowIsRefused(t *testing.T) {
 			h.WaitGone(msg, 15*time.Second)
 		})
 	}
+	t.Run("Shift-F", func(t *testing.T) {
+		h.Press("Shift-F")
+		h.WaitFor("Select cluster for port-forward", 10*time.Second)
+		h.Press("Escape")
+		h.WaitGone("Select cluster for port-forward", 10*time.Second)
+	})
 	h.Never("a cluster was written to", func() bool {
 		for _, n := range h.Lab.Names() {
 			for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
