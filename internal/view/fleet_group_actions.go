@@ -17,9 +17,16 @@ const clusterPickerKey = "cluster-picker"
 // expandGroupSelections replaces any group row FQN in paths with the
 // cluster-qualified paths of its members that have the object. When at least
 // one group row is expanded, clusters lists the unique cluster labels affected
-// in order. If a group row has no cluster that answers, it flashes an error
-// and returns ok=false.
+// in order. If a group row has unresolved (syncing/unreachable) members or no
+// cluster that answers, it flashes an error naming them and returns ok=false.
 func (a *App) expandGroupSelections(tm any, paths []string) (expanded, clusters []string, ok bool) {
+	expanded, clusters, _, ok = a.expandGroupSelectionsWithMap(tm, paths)
+	return expanded, clusters, ok
+}
+
+// expandGroupSelectionsWithMap is like expandGroupSelections and also returns
+// the mapping from each original group FQN to its expanded member paths.
+func (a *App) expandGroupSelectionsWithMap(tm any, paths []string) (expanded, clusters []string, groupMembers map[string][]string, ok bool) {
 	var sawGroup bool
 	seenCluster := make(map[string]struct{})
 	for _, p := range paths {
@@ -30,15 +37,30 @@ func (a *App) expandGroupSelections(tm any, paths []string) (expanded, clusters 
 		sawGroup = true
 		g, found := a.groupOf(tm, p)
 		if !found {
-			return nil, nil, false
+			return nil, nil, nil, false
+		}
+		var unresolved []string
+		for _, m := range g.Members {
+			if !m.has() {
+				unresolved = append(unresolved, a.clusterLabel(m.Cluster))
+			}
+		}
+		if len(unresolved) > 0 {
+			name := strings.TrimPrefix(g.Path, client.ClusterScope+"/")
+			a.Flash().Errf("%s has unresolved clusters (%s): wait for them to sync or use Shift-G for per-cluster rows", name, strings.Join(unresolved, ", "))
+			return nil, nil, nil, false
 		}
 		have := g.have()
 		if len(have) == 0 {
 			a.Flash().Errf("%s is on no cluster that answers", strings.TrimPrefix(g.Path, client.ClusterScope+"/"))
-			return nil, nil, false
+			return nil, nil, nil, false
+		}
+		if groupMembers == nil {
+			groupMembers = make(map[string][]string)
 		}
 		for _, m := range have {
 			expanded = append(expanded, m.Path)
+			groupMembers[p] = append(groupMembers[p], m.Path)
 			lbl := a.clusterLabel(m.Cluster)
 			if _, exists := seenCluster[lbl]; !exists {
 				seenCluster[lbl] = struct{}{}
@@ -47,10 +69,10 @@ func (a *App) expandGroupSelections(tm any, paths []string) (expanded, clusters 
 		}
 	}
 	if !sawGroup {
-		return paths, nil, true
+		return paths, nil, nil, true
 	}
 
-	return expanded, clusters, true
+	return expanded, clusters, groupMembers, true
 }
 
 // groupConfirmMsg formats a confirmation message for a fan-out mutation that

@@ -144,7 +144,7 @@ func (s *ScaleExtender) replicasFromScaleSubresource(sel string) (string, error)
 }
 
 func (s *ScaleExtender) makeScaleForm(fqns []string) (*tview.Form, error) {
-	factor := "0"
+	factor := ""
 	if len(fqns) == 1 {
 		// If the CRD resource supports scaling, then first try to
 		// read the replicas directly from the CRD.
@@ -157,7 +157,7 @@ func (s *ScaleExtender) makeScaleForm(fqns []string) (*tview.Form, error) {
 
 		// For built-in resources or cases where we can't get the replicas from the CRD, we can
 		// only try to get the number of copies from the READY field.
-		if factor == "0" {
+		if factor == "" {
 			replicas, err := s.replicasFromReady()
 			if err != nil {
 				return nil, err

@@ -77,6 +77,22 @@ func TestExpandGroupSelectionsEmptyGroup(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestExpandGroupSelectionsRefusesUnresolvedMembers(t *testing.T) {
+	e := newRouteEnv(t)
+	id := groupIDOf("default/api")
+	tm := stubGroupModel{
+		members: map[string][]fleetgroup.Member{
+			id: {
+				{Cluster: cA, ID: pathOf(cA, "default/api"), State: fleetgroup.Present},
+				{Cluster: cB, ID: pathOf(cB, "default/api"), State: fleetgroup.Unknown},
+			},
+		},
+	}
+
+	_, _, ok := e.app.expandGroupSelections(tm, []string{id})
+	assert.False(t, ok, "unresolved member must refuse mutation")
+}
+
 func TestPickGroupCluster(t *testing.T) {
 	e := newRouteEnv(t)
 	id := groupIDOf("default/api")

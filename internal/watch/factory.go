@@ -50,16 +50,16 @@ func (g *gvrInformer) stop() {
 
 // Factory tracks various resource informers.
 type Factory struct {
-	factories  map[string]di.DynamicSharedInformerFactory
-	informers  map[readKey]*gvrInformer
-	nsStops    map[string]chan struct{}
-	nsLRU      []string
-	maxNS      int
-	rbac       *rbacCache
-	client     client.Connection
-	stopChan   chan struct{}
-	forwarders Forwarders
-	mx         sync.RWMutex
+	factories    map[string]di.DynamicSharedInformerFactory
+	gvrInformers map[readKey]*gvrInformer
+	nsStops      map[string]chan struct{}
+	nsLRU        []string
+	maxNS        int
+	rbac         *rbacCache
+	client       client.Connection
+	stopChan     chan struct{}
+	forwarders   Forwarders
+	mx           sync.RWMutex
 	// metas are the watches of metadata, see SubscribeMeta.
 	mmx   sync.Mutex
 	metas map[string]*metaWatch
@@ -87,13 +87,13 @@ type Factory struct {
 // NewFactory returns a new informers factory.
 func NewFactory(clt client.Connection) *Factory {
 	return &Factory{
-		client:     clt,
-		factories:  make(map[string]di.DynamicSharedInformerFactory),
-		informers:  make(map[readKey]*gvrInformer),
-		nsStops:    make(map[string]chan struct{}),
-		maxNS:      defaultMaxNSFactories,
-		rbac:       newRBACCache(defaultRBACTtl),
-		forwarders: NewForwarders(),
+		client:       clt,
+		factories:    make(map[string]di.DynamicSharedInformerFactory),
+		gvrInformers: make(map[readKey]*gvrInformer),
+		nsStops:      make(map[string]chan struct{}),
+		maxNS:        defaultMaxNSFactories,
+		rbac:         newRBACCache(defaultRBACTtl),
+		forwarders:   NewForwarders(),
 	}
 }
 
@@ -155,9 +155,9 @@ func (f *Factory) Terminate() {
 		close(ch)
 		delete(f.nsStops, k)
 	}
-	for k, g := range f.informers {
+	for k, g := range f.gvrInformers {
 		g.stop()
-		delete(f.informers, k)
+		delete(f.gvrInformers, k)
 	}
 	f.nsLRU = nil
 	clear(f.reads)
@@ -415,18 +415,21 @@ func (f *Factory) WaitForCacheSyncContext(ctx context.Context, ns string) bool {
 	f.mx.Lock()
 	var (
 		syncFns  []cache.InformerSynced
+		infStops []chan struct{}
 		actualNS = ns
 	)
-	for k, g := range f.informers {
+	for k, g := range f.gvrInformers {
 		if k.ns == ns {
 			syncFns = append(syncFns, g.inf.Informer().HasSynced)
+			infStops = append(infStops, g.stopCh)
 		}
 	}
 	if len(syncFns) == 0 && ns != client.BlankNamespace {
 		actualNS = client.BlankNamespace
-		for k, g := range f.informers {
+		for k, g := range f.gvrInformers {
 			if k.ns == client.BlankNamespace {
 				syncFns = append(syncFns, g.inf.Informer().HasSynced)
+				infStops = append(infStops, g.stopCh)
 			}
 		}
 	}
@@ -442,14 +445,26 @@ func (f *Factory) WaitForCacheSyncContext(ctx context.Context, ns string) bool {
 
 	done := make(chan struct{})
 	exited := make(chan struct{})
+	var closeOnce sync.Once
+	closeDone := func() { closeOnce.Do(func() { close(done) }) }
 	go func() {
-		defer close(done)
+		defer closeDone()
 		select {
 		case <-ctx.Done():
 		case <-stopCh:
 		case <-exited:
 		}
 	}()
+	for _, ch := range infStops {
+		go func(c chan struct{}) {
+			select {
+			case <-c:
+				closeDone()
+			case <-done:
+			case <-exited:
+			}
+		}(ch)
+	}
 	synced := cache.WaitForCacheSync(done, syncFns...)
 	close(exited)
 
@@ -477,8 +492,8 @@ func (f *Factory) WaitForCacheSync() {
 		stopCh chan struct{}
 	}
 	f.mx.RLock()
-	items := make([]item, 0, len(f.informers))
-	for k, g := range f.informers {
+	items := make([]item, 0, len(f.gvrInformers))
+	for k, g := range f.gvrInformers {
 		items = append(items, item{key: k, inf: g.inf, stopCh: g.stopCh})
 	}
 	f.mx.RUnlock()
@@ -599,18 +614,29 @@ func (f *Factory) forResource(ns string, gvr *client.GVR) (informers.GenericInfo
 		ns = client.BlankNamespace
 	}
 
+	f.mx.RLock()
+	stops := f.stops
+	f.mx.RUnlock()
+
 	if err := f.ensureFactory(ns); err != nil {
 		return nil, nil, ns, err
 	}
 
 	key := readKey{gvr: gvr.String(), ns: ns}
 	f.mx.RLock()
-	fact := f.factories[ns]
-	if g, ok := f.informers[key]; ok {
+	if f.stops != stops {
+		f.mx.RUnlock()
+		return nil, nil, ns, errTerminated
+	}
+	fact, hasFac := f.factories[ns]
+	if !hasFac {
+		f.mx.RUnlock()
+		return nil, nil, ns, errTerminated
+	}
+	if g, ok := f.gvrInformers[key]; ok {
 		f.mx.RUnlock()
 		return g.inf, fact, ns, nil
 	}
-	stops := f.stops
 	f.mx.RUnlock()
 
 	dial, err := f.client.DynDial()
@@ -619,16 +645,16 @@ func (f *Factory) forResource(ns string, gvr *client.GVR) (informers.GenericInfo
 	}
 
 	f.mx.Lock()
-	if f.stops != stops {
+	if f.stops != stops || f.factories[ns] != fact {
 		f.mx.Unlock()
 		return nil, nil, ns, errTerminated
 	}
-	if g, ok := f.informers[key]; ok {
+	if g, ok := f.gvrInformers[key]; ok {
 		f.mx.Unlock()
 		return g.inf, fact, ns, nil
 	}
-	if f.informers == nil {
-		f.informers = make(map[readKey]*gvrInformer)
+	if f.gvrInformers == nil {
+		f.gvrInformers = make(map[readKey]*gvrInformer)
 	}
 	inf := di.NewFilteredDynamicInformer(
 		dial,
@@ -639,7 +665,7 @@ func (f *Factory) forResource(ns string, gvr *client.GVR) (informers.GenericInfo
 		nil,
 	)
 	stopCh := make(chan struct{})
-	f.informers[key] = &gvrInformer{inf: inf, stopCh: stopCh}
+	f.gvrInformers[key] = &gvrInformer{inf: inf, stopCh: stopCh}
 	f.mx.Unlock()
 
 	// One handler per informer counts what it sees, whoever else subscribes.
@@ -647,6 +673,16 @@ func (f *Factory) forResource(ns string, gvr *client.GVR) (informers.GenericInfo
 	go inf.Informer().Run(stopCh)
 
 	return inf, fact, ns, nil
+}
+
+// deleteReadsForLocked removes every f.reads entry pointing to inf (including
+// cluster-scoped reads keyed by "-"). Caller holds f.mx for writing.
+func (f *Factory) deleteReadsForLocked(inf informers.GenericInformer) {
+	for k, v := range f.reads {
+		if v == inf {
+			delete(f.reads, k)
+		}
+	}
 }
 
 // StopResource stops the informer for (ns, gvr) if one is running and removes
@@ -658,14 +694,14 @@ func (f *Factory) StopResource(ns string, gvr *client.GVR) bool {
 	key := readKey{gvr: gvr.String(), ns: ns}
 
 	f.mx.Lock()
-	g, ok := f.informers[key]
+	g, ok := f.gvrInformers[key]
 	if !ok {
 		f.mx.Unlock()
 		return false
 	}
 	g.stop()
-	delete(f.informers, key)
-	delete(f.reads, key)
+	delete(f.gvrInformers, key)
+	f.deleteReadsForLocked(g.inf)
 	f.gen.Add(1)
 	f.mx.Unlock()
 
@@ -682,13 +718,13 @@ func (f *Factory) StopUnusedResources(keep map[string]bool) int {
 	var stopped []*gvrInformer
 
 	f.mx.Lock()
-	for k, g := range f.informers {
+	for k, g := range f.gvrInformers {
 		if keep[k.gvr] {
 			continue
 		}
 		g.stop()
-		delete(f.informers, k)
-		delete(f.reads, k)
+		delete(f.gvrInformers, k)
+		f.deleteReadsForLocked(g.inf)
 		stopped = append(stopped, g)
 	}
 	if len(stopped) > 0 {
@@ -712,7 +748,7 @@ func (f *Factory) InformerCount() int {
 	f.mx.RLock()
 	defer f.mx.RUnlock()
 
-	return len(f.informers)
+	return len(f.gvrInformers)
 }
 
 // stopChanForLocked returns the channel that stops the informers of ns. The
@@ -775,7 +811,7 @@ func (f *Factory) ensureFactory(ns string) error {
 		return nil
 	}
 	if ns != client.BlankNamespace {
-		if f.maxNS > 0 && len(f.nsLRU) >= f.maxNS {
+		if f.maxNS > 0 && len(f.nsLRU) >= f.maxNS && f.subs.Load() == 0 {
 			evict := f.nsLRU[0]
 			f.nsLRU = f.nsLRU[1:]
 			if ch, ok := f.nsStops[evict]; ok {
@@ -783,10 +819,10 @@ func (f *Factory) ensureFactory(ns string) error {
 				delete(f.nsStops, evict)
 			}
 			delete(f.factories, evict)
-			for k, g := range f.informers {
+			for k, g := range f.gvrInformers {
 				if k.ns == evict {
 					g.stop()
-					delete(f.informers, k)
+					delete(f.gvrInformers, k)
 				}
 			}
 			// Its informers are stopped, and will not sync.

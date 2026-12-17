@@ -291,7 +291,7 @@ func TestStopResourceAndStopUnusedResources(t *testing.T) {
 
 	// Grab stop channel for SecGVR before stopping it.
 	f.mx.RLock()
-	secStop := f.informers[readKey{gvr: client.SecGVR.String(), ns: "ns1"}].stopCh
+	secStop := f.gvrInformers[readKey{gvr: client.SecGVR.String(), ns: "ns1"}].stopCh
 	f.mx.RUnlock()
 
 	assert.True(t, f.StopResource("ns1", client.SecGVR))

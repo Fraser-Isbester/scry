@@ -321,16 +321,22 @@ func TestGroupRowReachesNoMutation(t *testing.T) {
 	}
 	for _, k := range []struct {
 		key  tcell.Key
+		r    rune
 		name string
 	}{
-		{tcell.KeyCtrlD, "Delete"},
-		{ui.KeyS, "Scale"},
-		{ui.KeyR, "Restart"},
-		{ui.KeyShiftF, "Port-Forward"},
+		{tcell.KeyCtrlD, 0, "Delete"},
+		{ui.KeyS, 's', "Scale"},
+		{ui.KeyR, 'r', "Restart"},
+		{ui.KeyShiftF, 'F', "Port-Forward"},
 	} {
 		act, ok := b.Actions().Get(k.key)
 		require.True(t, ok, k.name)
 		assert.Equal(t, ui.GroupFleet, act.Opts.Groups, k.name)
+		pagesBefore := e.app.Content.GetPageCount()
+		act.Action(tcell.NewEventKey(k.key, k.r, tcell.ModNone))
+		assert.Greater(t, e.app.Content.GetPageCount(), pagesBefore, "%s should open a dialog", k.name)
+		front, _ := e.app.Content.GetFrontPage()
+		e.app.Content.RemovePage(front)
 	}
 	assert.Equal(t, before, writes(), "nothing reached a cluster")
 	assert.Empty(t, e.flashes.matching("is on 2 clusters"))
