@@ -82,12 +82,15 @@ func TestSubscribeEventsClusterWideInMemoryNSFilter(t *testing.T) {
 	require.NoError(t, err)
 	defer cancel()
 
-	// Should have promoted to a single cluster-wide factory.
+	// Namespace-scoped subscriptions stay scoped to their namespace rather
+	// than upgrading to a cluster-wide watch.
 	f.mx.RLock()
 	assert.Len(t, f.factories, 1)
+	_, hasNS1 := f.factories["ns1"]
 	_, hasClusterWide := f.factories[client.BlankNamespace]
 	f.mx.RUnlock()
-	assert.True(t, hasClusterWide)
+	assert.True(t, hasNS1)
+	assert.False(t, hasClusterWide)
 
 	ctx := context.Background()
 	_, err = dial.Resource(client.RsGVR.GVR()).Namespace("ns2").Create(ctx, replicaSet("ns2", "other", "1"), metav1.CreateOptions{})
@@ -245,16 +248,68 @@ func TestClusterWideIsDecidedPerResource(t *testing.T) {
 	f.Start("ns1")
 	t.Cleanup(f.Terminate)
 
-	// Replica sets may be listed everywhere: they share the cluster-wide informer.
+	// Namespace-scoped requests stay scoped to ns1 even when cluster-wide is permitted.
 	_, err := f.List(client.RsGVR, "ns1", false, labels.Everything())
 	require.NoError(t, err)
-	// Secrets may not: that a cluster-wide factory exists does not move them
-	// to an informer whose list would be refused.
 	_, err = f.List(client.SecGVR, "ns1", false, labels.Everything())
 	require.NoError(t, err)
+
+	f.mx.RLock()
+	assert.NotContains(t, f.factories, client.BlankNamespace)
+	assert.Contains(t, f.factories, "ns1")
+	f.mx.RUnlock()
+
+	// Explicit cluster-wide requests are allowed for replicasets and denied for secrets.
+	_, err = f.List(client.RsGVR, client.BlankNamespace, false, labels.Everything())
+	require.NoError(t, err)
+	_, err = f.List(client.SecGVR, client.BlankNamespace, false, labels.Everything())
+	require.Error(t, err)
 
 	f.mx.RLock()
 	defer f.mx.RUnlock()
 	assert.Contains(t, f.factories, client.BlankNamespace)
 	assert.Contains(t, f.factories, "ns1")
+}
+
+func TestStopResourceAndStopUnusedResources(t *testing.T) {
+	dial := fake.NewSimpleDynamicClientWithCustomListKinds(
+		runtime.NewScheme(),
+		map[schema.GroupVersionResource]string{
+			client.RsGVR.GVR():  "ReplicaSetList",
+			client.SecGVR.GVR(): "SecretList",
+		},
+	)
+	f := NewFactory(dynConn{dial: dial})
+	f.Start("ns1")
+	t.Cleanup(f.Terminate)
+
+	_, err := f.ForResource("ns1", client.RsGVR)
+	require.NoError(t, err)
+	_, err = f.ForResource("ns1", client.SecGVR)
+	require.NoError(t, err)
+	assert.Equal(t, 2, f.InformerCount())
+
+	// Grab stop channel for SecGVR before stopping it.
+	f.mx.RLock()
+	secStop := f.informers[readKey{gvr: client.SecGVR.String(), ns: "ns1"}].stopCh
+	f.mx.RUnlock()
+
+	assert.True(t, f.StopResource("ns1", client.SecGVR))
+	assert.False(t, f.StopResource("ns1", client.SecGVR), "second stop is a no-op")
+	assert.Equal(t, 1, f.InformerCount())
+
+	select {
+	case <-secStop:
+	default:
+		t.Fatal("expected stopped informer's stopCh to be closed")
+	}
+
+	// Re-create SecGVR and test StopUnusedResources keeping only RsGVR.
+	_, err = f.ForResource("ns1", client.SecGVR)
+	require.NoError(t, err)
+	assert.Equal(t, 2, f.InformerCount())
+
+	stopped := f.StopUnusedResources(map[string]bool{client.RsGVR.String(): true})
+	assert.Equal(t, 1, stopped)
+	assert.Equal(t, 1, f.InformerCount())
 }

@@ -309,11 +309,7 @@ func TestGroupRowReachesNoMutation(t *testing.T) {
 		r    rune
 		name string
 	}{
-		{tcell.KeyCtrlD, 0, "Delete"},
 		{ui.KeyE, 'e', "Edit"},
-		{ui.KeyS, 's', "Scale"},
-		{ui.KeyR, 'r', "Restart"},
-		{ui.KeyShiftF, 'F', "Port-Forward"},
 		{ui.KeyI, 'i', "Set Image"},
 	} {
 		act, ok := b.Actions().Get(k.key)
@@ -322,6 +318,19 @@ func TestGroupRowReachesNoMutation(t *testing.T) {
 		act.Action(tcell.NewEventKey(tcell.KeyRune, k.r, tcell.ModNone))
 		want := k.name + " acts on one cluster: Shift-G shows a row per cluster"
 		eventually(t, k.name+" refused", func() bool { return len(e.flashes.matching(want)) > 0 })
+	}
+	for _, k := range []struct {
+		key  tcell.Key
+		name string
+	}{
+		{tcell.KeyCtrlD, "Delete"},
+		{ui.KeyS, "Scale"},
+		{ui.KeyR, "Restart"},
+		{ui.KeyShiftF, "Port-Forward"},
+	} {
+		act, ok := b.Actions().Get(k.key)
+		require.True(t, ok, k.name)
+		assert.Equal(t, ui.GroupFleet, act.Opts.Groups, k.name)
 	}
 	assert.Equal(t, before, writes(), "nothing reached a cluster")
 	assert.Empty(t, e.flashes.matching("is on 2 clusters"))

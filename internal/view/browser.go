@@ -690,9 +690,13 @@ func (b *Browser) refreshCmd(*tcell.EventKey) *tcell.EventKey {
 }
 
 func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
-	selections := b.GetSelectedItems()
-	if len(selections) == 0 {
+	orig := b.GetSelectedItems()
+	if len(orig) == 0 {
 		return evt
+	}
+	selections, clusters, ok := b.app.expandGroupSelections(b.GetModel(), orig)
+	if !ok {
+		return nil
 	}
 	if b.app.refuseReadOnly("delete", selections...) {
 		return nil
@@ -700,8 +704,11 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	b.Stop()
 	defer b.Start()
-	msg := fmt.Sprintf("Delete %s %s?", b.GVR().R(), b.app.displayPath(selections[0]))
-	if len(selections) > 1 {
+	var msg string
+	switch {
+	case len(clusters) > 0:
+		msg = groupConfirmMsg("Delete", singularize(b.GVR().R()), orig, selections, clusters)
+	case len(selections) > 1:
 		msg = fmt.Sprintf("Delete %d marked %s?", len(selections), b.GVR())
 		if n := len(b.app.groupByCluster(selections)); n > 1 {
 			msg += fmt.Sprintf(" (across %d clusters)", n)
@@ -709,6 +716,8 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 		if hidden := b.countHiddenMarks(selections); hidden > 0 {
 			msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
 		}
+	default:
+		msg = fmt.Sprintf("Delete %s %s?", b.GVR().R(), b.app.displayPath(selections[0]))
 	}
 	msg = b.app.appendDegradedWarning(msg, selections...)
 	if !dao.IsK8sMeta(b.meta) {
@@ -937,6 +946,7 @@ func (b *Browser) refreshActions() {
 					ui.ActionOpts{
 						Visible:   true,
 						Dangerous: true,
+						Groups:    ui.GroupFleet,
 					}))
 			}
 		} else {
