@@ -34,7 +34,7 @@ func TestCachedInformer_ReturnsExistingWithoutCanI(t *testing.T) {
 	f.Start("ns1")
 	t.Cleanup(f.Terminate)
 
-	want, err := f.ForResource("ns1", client.RsGVR)
+	want, err := f.CanForResource("ns1", client.RsGVR, client.ListAccess)
 	require.NoError(t, err)
 	callsAfterCreate := conn.calls.Load()
 
@@ -51,7 +51,7 @@ func TestCachedInformer_ClearedOnTerminate(t *testing.T) {
 	f := NewFactory(conn)
 	f.Start("ns1")
 
-	_, err := f.ForResource("ns1", client.RsGVR)
+	_, err := f.CanForResource("ns1", client.RsGVR, client.ListAccess)
 	require.NoError(t, err)
 	_, ok := f.CachedInformer("ns1", client.RsGVR)
 	require.True(t, ok)
@@ -70,16 +70,16 @@ func TestCachedInformer_ClearedOnEviction(t *testing.T) {
 	f.Start("ns1")
 	t.Cleanup(f.Terminate)
 
-	_, err := f.ForResource("ns1", client.RsGVR)
+	_, err := f.CanForResource("ns1", client.RsGVR, client.ListAccess)
 	require.NoError(t, err)
-	_, err = f.ForResource("ns2", client.RsGVR)
+	_, err = f.CanForResource("ns2", client.RsGVR, client.ListAccess)
 	require.NoError(t, err)
 
 	_, ok := f.CachedInformer("ns1", client.RsGVR)
 	require.True(t, ok)
 
 	// Creating ns3 evicts ns1.
-	_, err = f.ForResource("ns3", client.RsGVR)
+	_, err = f.CanForResource("ns3", client.RsGVR, client.ListAccess)
 	require.NoError(t, err)
 
 	inf, ok := f.CachedInformer("ns1", client.RsGVR)
@@ -88,6 +88,33 @@ func TestCachedInformer_ClearedOnEviction(t *testing.T) {
 
 	_, ok = f.CachedInformer("ns2", client.RsGVR)
 	assert.True(t, ok)
+	_, ok = f.CachedInformer("ns3", client.RsGVR)
+	assert.True(t, ok)
+}
+
+func TestListWaitFalse_RefreshesNamespaceLRU(t *testing.T) {
+	conn := nsOnlyConn{dynConn: dynConn{dial: newRsDial()}}
+	f := NewFactory(conn)
+	f.maxNS = 2
+	f.Start("ns1")
+	t.Cleanup(f.Terminate)
+
+	_, err := f.List(client.RsGVR, "ns1", false, labels.Everything())
+	require.NoError(t, err)
+	_, err = f.List(client.RsGVR, "ns2", false, labels.Everything())
+	require.NoError(t, err)
+
+	// Reading ns1 via cache-hit path refreshes its LRU entry so ns2 is evicted instead.
+	_, err = f.List(client.RsGVR, "ns1", false, labels.Everything())
+	require.NoError(t, err)
+
+	_, err = f.List(client.RsGVR, "ns3", false, labels.Everything())
+	require.NoError(t, err)
+
+	_, ok := f.CachedInformer("ns1", client.RsGVR)
+	assert.True(t, ok, "actively read ns1 must not be evicted")
+	_, ok = f.CachedInformer("ns2", client.RsGVR)
+	assert.False(t, ok, "idle ns2 should be evicted")
 	_, ok = f.CachedInformer("ns3", client.RsGVR)
 	assert.True(t, ok)
 }

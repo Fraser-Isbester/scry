@@ -50,9 +50,9 @@ type Factory struct {
 	// reads holds the informers List read from, by resource and namespace:
 	// what was read of one that had not synced was not all of it.
 	reads map[readKey]informers.GenericInformer
-	// informers holds the informers already made, by resource and namespace,
+	// informers holds list-authorized informers by requested (gvr, ns),
 	// under mx: CachedInformer reads from it without an access check.
-	informers map[readKey]informers.GenericInformer
+	informers map[readKey]cachedInformer
 	// stops counts terminations, under mx: a dial that one overtakes must not
 	// leave informers behind it.
 	stops uint64
@@ -258,46 +258,63 @@ func (f *Factory) ReadState(gvr *client.GVR, ns string) (read any, synced bool) 
 	return inf, inf.Informer().HasSynced()
 }
 
-// CachedInformer returns the informer already made for ns and gvr, without an
-// access check or creating one. It reports false when none has been made yet.
+type cachedInformer struct {
+	inf     informers.GenericInformer
+	scopeNS string
+}
+
+func (f *Factory) noteListInformer(gvr *client.GVR, reqNS string, inf informers.GenericInformer, fact di.DynamicSharedInformerFactory, scopeNS string) {
+	f.mx.Lock()
+	defer f.mx.Unlock()
+	if f.factories[scopeNS] != fact {
+		return
+	}
+	if f.informers == nil {
+		f.informers = make(map[readKey]cachedInformer)
+	}
+	f.informers[readKey{gvr: gvr.String(), ns: reqNS}] = cachedInformer{
+		inf:     inf,
+		scopeNS: scopeNS,
+	}
+}
+
+// CachedInformer returns the list-authorized informer already made for ns and
+// gvr, without an access check or creating one. It reports false when none has
+// been authorized for this scope yet.
 func (f *Factory) CachedInformer(ns string, gvr *client.GVR) (informers.GenericInformer, bool) {
-	if client.IsClusterWide(ns) || gvr == client.NsGVR {
+	if client.IsAllNamespace(ns) || client.IsClusterWide(ns) || gvr == client.NsGVR {
 		ns = client.BlankNamespace
 	}
 	f.mx.RLock()
 	defer f.mx.RUnlock()
-	if inf, ok := f.informers[readKey{gvr: gvr.String(), ns: ns}]; ok {
-		return inf, true
+	entry, ok := f.informers[readKey{gvr: gvr.String(), ns: ns}]
+	if !ok {
+		return nil, false
 	}
-	if ns != client.BlankNamespace {
-		if inf, ok := f.informers[readKey{gvr: gvr.String(), ns: client.BlankNamespace}]; ok {
-			return inf, true
-		}
-	}
-	return nil, false
+	return entry.inf, true
 }
 
-// cachedReadInformer returns an already-made informer for (gvr, ns) and notes
-// it as read, without an access check. Returns nil if none is cached.
+// cachedReadInformer returns a list-authorized cached informer for (gvr, ns)
+// and notes it as read, without an access check. Returns nil if none is cached.
 func (f *Factory) cachedReadInformer(gvr *client.GVR, ns string) informers.GenericInformer {
 	lookupNS := ns
-	if client.IsClusterWide(lookupNS) || gvr == client.NsGVR {
+	if client.IsAllNamespace(lookupNS) || client.IsClusterWide(lookupNS) || gvr == client.NsGVR {
 		lookupNS = client.BlankNamespace
 	}
 	f.mx.Lock()
 	defer f.mx.Unlock()
-	inf, ok := f.informers[readKey{gvr: gvr.String(), ns: lookupNS}]
-	if !ok && lookupNS != client.BlankNamespace {
-		inf, ok = f.informers[readKey{gvr: gvr.String(), ns: client.BlankNamespace}]
-	}
+	entry, ok := f.informers[readKey{gvr: gvr.String(), ns: lookupNS}]
 	if !ok {
 		return nil
+	}
+	if entry.scopeNS != client.BlankNamespace {
+		f.touchLRULocked(entry.scopeNS)
 	}
 	if f.reads == nil {
 		f.reads = make(map[readKey]informers.GenericInformer)
 	}
-	f.reads[readKey{gvr: gvr.String(), ns: ns}] = inf
-	return inf
+	f.reads[readKey{gvr: gvr.String(), ns: ns}] = entry.inf
+	return entry.inf
 }
 
 // HasSynced checks if given informer is up to date.
@@ -482,8 +499,18 @@ func (f *Factory) CanForResource(ns string, gvr *client.GVR, verbs []string) (in
 	if gvr == client.NsGVR {
 		ns = client.ClusterScope
 	}
-
-	return f.ForResource(ns, gvr)
+	reqNS := ns
+	if client.IsAllNamespace(reqNS) || client.IsClusterWide(reqNS) || gvr == client.NsGVR {
+		reqNS = client.BlankNamespace
+	}
+	inf, fact, scopeNS, err := f.forResource(ns, gvr)
+	if err != nil {
+		return nil, err
+	}
+	if inf != nil && slices.Contains(verbs, "list") {
+		f.noteListInformer(gvr, reqNS, inf, fact, scopeNS)
+	}
+	return inf, nil
 }
 
 // CanForInstance returns an informer if the user has access.
@@ -520,6 +547,11 @@ func (f *Factory) CanForInstance(fqn string, gvr *client.GVR, verbs []string) (i
 // When cluster-wide list/watch is permitted, it prefers the shared
 // cluster-scoped informer so namespace switches never create new watches.
 func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInformer, error) {
+	inf, _, _, err := f.forResource(ns, gvr)
+	return inf, err
+}
+
+func (f *Factory) forResource(ns string, gvr *client.GVR) (informers.GenericInformer, di.DynamicSharedInformerFactory, string, error) {
 	if client.IsClusterWide(ns) {
 		ns = client.BlankNamespace
 	}
@@ -534,7 +566,7 @@ func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInfo
 
 	fact, stopCh, err := f.ensureFactory(ns)
 	if err != nil {
-		return nil, err
+		return nil, nil, ns, err
 	}
 	inf := fact.ForResource(gvr.GVR())
 	if inf == nil {
@@ -542,24 +574,16 @@ func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInfo
 			slogs.GVR, gvr,
 			slogs.Namespace, ns,
 		)
-		return inf, nil
+		return inf, fact, ns, nil
 	}
 
 	// One handler per informer counts what it sees, whoever else subscribes.
 	f.countChanges(countKey(ns, gvr), inf.Informer())
-	f.mx.Lock()
-	if f.factories[ns] == fact {
-		if f.informers == nil {
-			f.informers = make(map[readKey]informers.GenericInformer)
-		}
-		f.informers[readKey{gvr: gvr.String(), ns: ns}] = inf
-	}
-	f.mx.Unlock()
 	if stopCh != nil {
 		fact.Start(stopCh)
 	}
 
-	return inf, nil
+	return inf, fact, ns, nil
 }
 
 // stopChanForLocked returns the channel that stops the informers of ns. The
@@ -637,8 +661,8 @@ func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, cha
 					delete(f.reads, k)
 				}
 			}
-			for k := range f.informers {
-				if k.ns == evict {
+			for k, entry := range f.informers {
+				if k.ns == evict || entry.scopeNS == evict {
 					delete(f.informers, k)
 				}
 			}

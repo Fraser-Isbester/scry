@@ -132,6 +132,11 @@ func (c *meshFlowCluster) Watch(svc flow.ServiceRef, fn func()) (cancel func(), 
 		}
 		cancels = append(cancels, cn)
 	}
+	// Best-effort: prepare ReplicaSets during subscription so replicaSetOwners
+	// can read workload ownership from cache without blocking on RBAC later.
+	if cn, rsErr := sub.Subscribe(client.RsGVR, svc.Namespace, func(string) { fn() }); rsErr == nil {
+		cancels = append(cancels, cn)
+	}
 	// The last object of a first list is told of before its cache says it is
 	// synced: who reads the members then is told there are none yet, and
 	// nothing tells it again. It is woken once more when the caches are in.
