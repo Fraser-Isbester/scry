@@ -1050,44 +1050,148 @@ func (a *App) viewSnapshot() agent.ViewSnapshot {
 	return snap.ViewSnapshot()
 }
 
-// Navigate implements agent.Navigator, driving the main bosun viewport to the
-// requested view, namespace, filter, cluster, or resource on the UI goroutine.
+// Navigate implements agent.Navigator, driving the main bosun viewport and
+// session state on the UI goroutine while preserving agent panel focus.
 func (a *App) Navigate(ctx context.Context, target *agent.NavTarget) error {
 	if target == nil {
 		return fmt.Errorf("navigate_view: target is required")
 	}
-	viewName := strings.TrimSpace(target.View)
-	if viewName == "" {
-		return fmt.Errorf("navigate_view: view is required")
+	if !navHasAction(target) {
+		return fmt.Errorf("navigate_view: at least one action is required")
 	}
-	var b strings.Builder
-	b.WriteString(viewName)
-	if ns := strings.TrimSpace(target.Namespace); ns != "" {
-		b.WriteByte(' ')
-		b.WriteString(ns)
-	}
-	if flt := strings.TrimSpace(target.Filter); flt != "" {
-		b.WriteString(" /")
-		b.WriteString(strings.TrimPrefix(flt, "/"))
-	}
-	if cl := strings.TrimSpace(target.Cluster); cl != "" {
-		b.WriteString(" @")
-		b.WriteString(strings.TrimPrefix(cl, "@"))
-	}
-	cmdStr := b.String()
-	resource := strings.TrimSpace(target.Resource)
 
-	done := make(chan struct{}, 1)
+	done := make(chan error, 1)
 	a.agentOnUI(func() {
-		a.gotoResource(cmdStr, resource, false, true)
-		done <- struct{}{}
+		wasFocused := a.agentFocused()
+		defer func() {
+			if wasFocused {
+				a.focusAgent()
+			}
+		}()
+		done <- a.applyNavTarget(target)
 	})
 	select {
-	case <-done:
-		return nil
+	case err := <-done:
+		return err
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+func navHasAction(t *agent.NavTarget) bool {
+	return strings.TrimSpace(t.View) != "" ||
+		strings.TrimSpace(t.Cluster) != "" ||
+		strings.TrimSpace(t.Namespace) != "" ||
+		strings.TrimSpace(t.Filter) != "" ||
+		t.ClearFilter ||
+		strings.TrimSpace(t.SortColumn) != "" ||
+		t.Wide != nil ||
+		t.Grouped != nil ||
+		t.Back
+}
+
+func (a *App) applyNavTarget(target *agent.NavTarget) error {
+	if target.Back {
+		a.PrevCmd(nil)
+	}
+	if err := a.applyNavView(target); err != nil {
+		return err
+	}
+	a.applyNavOptions(target)
+
+	return nil
+}
+
+func (a *App) applyNavView(target *agent.NavTarget) error {
+	viewName := strings.TrimSpace(target.View)
+	ns := strings.TrimSpace(target.Namespace)
+	flt := strings.TrimSpace(target.Filter)
+	cl := strings.TrimSpace(target.Cluster)
+	if viewName != "" {
+		var b strings.Builder
+		b.WriteString(viewName)
+		if ns != "" {
+			b.WriteByte(' ')
+			b.WriteString(ns)
+		}
+		if flt != "" && !target.ClearFilter {
+			b.WriteString(" /")
+			b.WriteString(strings.TrimPrefix(flt, "/"))
+		}
+		if cl != "" {
+			b.WriteString(" @")
+			b.WriteString(strings.TrimPrefix(cl, "@"))
+		}
+
+		return a.command.run(cmd.NewInterpreter(b.String()), strings.TrimSpace(target.Resource), false, true)
+	}
+	if cl != "" {
+		p := cmd.NewInterpreter("ctx @" + strings.TrimPrefix(cl, "@"))
+		if err := a.useContextArg(p); err != nil {
+			return err
+		}
+	}
+	if ns != "" {
+		return a.applyNavNamespace(ns)
+	}
+
+	return nil
+}
+
+func (a *App) applyNavNamespace(ns string) error {
+	if err := a.switchNS(ns); err != nil {
+		return err
+	}
+	if rv, ok := a.Content.Top().(ResourceViewer); ok {
+		rv.SwitchNamespace(ns)
+	}
+
+	return nil
+}
+
+func (a *App) applyNavOptions(target *agent.NavTarget) {
+	if target.ClearFilter {
+		if top := a.Content.Top(); top != nil {
+			top.SetFilter("", true)
+		}
+	} else if strings.TrimSpace(target.View) == "" {
+		if flt := strings.TrimSpace(target.Filter); flt != "" {
+			if top := a.Content.Top(); top != nil {
+				top.SetFilter(strings.TrimPrefix(flt, "/"), true)
+			}
+		}
+	}
+	if target.Grouped != nil {
+		on := *target.Grouped
+		a.setGrouping(on)
+		a.refreshViews()
+		a.flashGrouping(on)
+	}
+	if sortCol := strings.TrimSpace(target.SortColumn); sortCol != "" {
+		if tbl := topTable(a.Content.Top()); tbl != nil {
+			asc := true
+			if target.SortAsc != nil {
+				asc = *target.SortAsc
+			}
+			tbl.SortBy(sortCol, asc)
+		}
+	}
+	if target.Wide != nil {
+		if tbl := topTable(a.Content.Top()); tbl != nil {
+			tbl.SetWide(*target.Wide)
+		}
+	}
+}
+
+func topTable(c model.Component) *Table {
+	if c == nil {
+		return nil
+	}
+	if tv, ok := c.(interface{ GetTable() *Table }); ok {
+		return tv.GetTable()
+	}
+
+	return nil
 }
 
 // rowRefOf names the row of a table path. A row of the current context's

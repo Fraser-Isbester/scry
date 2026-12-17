@@ -70,8 +70,19 @@ func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
 	return &v
 }
 
-func (*LiveView) SetCommand(*cmd.Interpreter)            {}
-func (*LiveView) SetFilter(string, bool)                 {}
+func (*LiveView) SetCommand(*cmd.Interpreter) {}
+func (v *LiveView) SetFilter(s string, wipe bool) {
+	if v.cmdBuff == nil {
+		return
+	}
+	if s == "" {
+		v.cmdBuff.Reset()
+		v.cmdBuff.SetActive(false)
+		return
+	}
+	v.cmdBuff.SetText(s, "", wipe)
+	v.cmdBuff.SetActive(false)
+}
 func (*LiveView) SetLabelSelector(labels.Selector, bool) {}
 
 // Init initializes the viewer.

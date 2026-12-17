@@ -851,6 +851,18 @@ func (b *Browser) switchNamespaceCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
+// SwitchNamespace updates the browser's namespace, refreshes its watch, and
+// resets row selection to the top.
+func (b *Browser) SwitchNamespace(ns string) {
+	b.mx.Lock()
+	b.hasOwnNS = false
+	b.mx.Unlock()
+	b.setNamespace(ns)
+	b.refresh()
+	b.UpdateTitle()
+	b.SelectRow(1, 0, true)
+}
+
 // ----------------------------------------------------------------------------
 // Helpers...
 
