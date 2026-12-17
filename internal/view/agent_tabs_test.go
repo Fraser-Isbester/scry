@@ -276,3 +276,122 @@ func TestQuitWhileAgentBusyConfirms(t *testing.T) {
 	assert.True(t, e.app.quitConfirming)
 	assert.True(t, e.app.Main.IsTopDialog())
 }
+
+func TestAgentTabRailActiveBorderMatchesDrawerOutline(t *testing.T) {
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	defer screen.Fini()
+	screen.SetSize(160, 30)
+
+	styles := config.NewStyles()
+	focusColor := styles.Frame().Status.HighlightColor.Color()
+	require.NotEqual(t, styles.Frame().Border.FocusColor.Color(), focusColor, "test requires distinct focusColor from Border.FocusColor")
+
+	content := tview.NewBox().SetBorder(true)
+	panel := tview.NewBox().SetBorder(true)
+	panel.SetBorderColor(styles.Frame().Border.FgColor.Color())
+	panel.SetBorderFocusColor(styles.Frame().Border.FocusColor.Color())
+	panel.Focus(func(tview.Primitive) {})
+
+	split := newAgentSplit(content, panel)
+	split.shown = true
+	split.focusColor = func() tcell.Color { return focusColor }
+
+	rail := newAgentTabRail()
+	rail.styles = func() *config.Styles { return styles }
+	rail.drawerOpen = func() bool { return split.shown }
+	rail.focusColor = split.focusColor
+	rail.tabs = func() []agentTab {
+		return []agentTab{
+			{Index: 1, Summary: "first", State: tabStateIdle, Active: false},
+			{Index: 2, Summary: "second", State: tabStateIdle, Active: true},
+		}
+	}
+	split.rail = rail
+
+	split.SetRect(0, 0, 160, 30)
+	split.Draw(screen)
+
+	paneX, paneY, paneW, _ := panel.GetRect()
+	spineX := paneX + paneW - 1
+	railX := paneX + paneW
+
+	// Drawer outline style at top-left corner of the focused panel.
+	_, _, drawerOutlineStyle, _ := screen.GetContent(paneX, paneY)
+	drawerFg, _, _ := drawerOutlineStyle.Decompose()
+	assert.Equal(t, focusColor, drawerFg, "focused drawer outline should use focusColor")
+
+	// Active tab #2 sits at rows 4..7: ╰──╮ /  2 │ /  · │ / ╭──╯.
+	earCells := []struct {
+		x, y int
+		want rune
+	}{
+		{spineX, 4, '╰'},
+		{railX, 4, '─'},
+		{railX + 1, 4, '─'},
+		{railX + 2, 4, '╮'},
+		{railX + 2, 5, '│'},
+		{railX + 2, 6, '│'},
+		{spineX, 7, '╭'},
+		{railX, 7, '─'},
+		{railX + 1, 7, '─'},
+		{railX + 2, 7, '╯'},
+	}
+	for _, c := range earCells {
+		gotRune, _, gotStyle, _ := screen.GetContent(c.x, c.y)
+		assert.Equal(t, c.want, gotRune, "cell (%d,%d)", c.x, c.y)
+		assert.Equal(t, drawerOutlineStyle, gotStyle, "active tab ear border at (%d,%d) must match drawer outline style", c.x, c.y)
+	}
+}
+
+func TestAgentTabCycleKeybindingsAndStatusHint(t *testing.T) {
+	e := newWireEnv(t, true)
+	e.open()
+	e.push("pods")
+	e.size(160, 40)
+
+	e.app.showAgent(true)
+	e.app.newAgentSession()
+	e.app.newAgentSession()
+	require.Len(t, e.app.agentSessions, 3)
+	// Active is session 3 (index 2).
+	assert.Equal(t, e.app.agentSessions[2].ID, e.app.activeSessionID)
+
+	// Ctrl-] cycles forward (3 -> 1 -> 2).
+	e.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyCtrlRightSq, 0, tcell.ModCtrl), func(tview.Primitive) {})
+	assert.Equal(t, e.app.agentSessions[0].ID, e.app.activeSessionID)
+
+	e.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyCtrlRightSq, 0, tcell.ModCtrl), func(tview.Primitive) {})
+	assert.Equal(t, e.app.agentSessions[1].ID, e.app.activeSessionID)
+
+	// Ctrl-P cycles backward (2 -> 1 -> 3).
+	e.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyCtrlP, 0, tcell.ModCtrl), func(tview.Primitive) {})
+	assert.Equal(t, e.app.agentSessions[0].ID, e.app.activeSessionID)
+
+	e.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyCtrlP, 0, tcell.ModCtrl), func(tview.Primitive) {})
+	assert.Equal(t, e.app.agentSessions[2].ID, e.app.activeSessionID)
+
+	// Alt-Right / Alt-Left also cycle.
+	e.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModAlt), func(tview.Primitive) {})
+	assert.Equal(t, e.app.agentSessions[0].ID, e.app.activeSessionID)
+
+	e.app.agentPanel.InputHandler()(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModAlt), func(tview.Primitive) {})
+	assert.Equal(t, e.app.agentSessions[2].ID, e.app.activeSessionID)
+
+	// Status bar shows multi-tab navigation hint when >= 2 tabs exist.
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	defer screen.Fini()
+	screen.SetSize(80, 20)
+	e.app.agentPanel.SetRect(0, 0, 80, 20)
+	e.app.agentPanel.Draw(screen)
+
+	var allText strings.Builder
+	for y := range 20 {
+		allText.WriteString(screenRowText(screen, y, 0, 80))
+		allText.WriteByte('\n')
+	}
+	assert.Contains(t, allText.String(), "^]:next")
+	assert.Contains(t, allText.String(), "^L:new")
+	assert.Contains(t, allText.String(), "^W:close")
+}

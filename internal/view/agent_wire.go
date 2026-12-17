@@ -133,6 +133,7 @@ func (a *App) bodyView() tview.Primitive {
 	rail.noIcons = func() bool { return a.Config != nil && a.Config.Bosun != nil && a.Config.Bosun.UI.NoIcons }
 	rail.tabs = a.agentTabs
 	rail.drawerOpen = func() bool { return a.agentBody != nil && a.agentBody.shown }
+	rail.focusColor = a.agentBody.focusColor
 	rail.onClickTab = a.clickAgentTab
 	rail.onClickNew = a.newAgentSession
 	a.agentBody.rail = rail
@@ -457,6 +458,8 @@ func (a *App) createAgentSession() bool {
 	host.tabInfo = func() (int, string) { return a.agentSessionTabInfo(sess) }
 	host.tabs = a.agentTabs
 	host.selectTab = a.jumpAgentTab
+	host.nextTab = func() { a.cycleAgentTab(1) }
+	host.prevTab = func() { a.cycleAgentTab(-1) }
 	host.closeSession = a.closeActiveAgentTab
 
 	a.agentSessions = append(a.agentSessions, sess)
@@ -1677,6 +1680,21 @@ func (a *App) jumpAgentTab(index int) {
 		return
 	}
 	a.switchAgentSession(a.agentSessions[index-1].ID)
+}
+
+func (a *App) cycleAgentTab(delta int) {
+	if len(a.agentSessions) < 2 {
+		return
+	}
+	cur := 0
+	for i, s := range a.agentSessions {
+		if s.ID == a.activeSessionID {
+			cur = i
+			break
+		}
+	}
+	next := (cur + delta + len(a.agentSessions)) % len(a.agentSessions)
+	a.switchAgentSession(a.agentSessions[next].ID)
 }
 
 func onAgentPrompt(sess *agentSession, prompt string) {
