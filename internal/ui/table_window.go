@@ -20,6 +20,9 @@ import (
 // rows that move the selection.
 var eagerRows = 500
 
+// clock is overridden by tests that compare two renders across a minute boundary.
+var clock = time.Now
+
 // colSig is what of a column the cells of a table depend on.
 type colSig struct {
 	name                               string
@@ -155,7 +158,7 @@ func (t *Table) buildRow(r int, re *model1.RowEvent, h model1.Header, ns string,
 		marked  = t.IsMarked(re.Row.ID)
 		stale   = !marked && t.isClusterStale(re.Row.Cluster)
 		cc, has = t.clusterColor(re.Row.Cluster)
-		now     = time.Now()
+		now     = clock()
 	)
 	for c, field := range re.Row.Fields {
 		if c >= len(h) {
@@ -257,7 +260,7 @@ func (t *Table) refreshVisibleAges() {
 	if v.data == nil || len(v.order.ids) == 0 {
 		return
 	}
-	now := time.Now()
+	now := clock()
 	if !v.agePaintedAt.IsZero() && now.Sub(v.agePaintedAt) < time.Second {
 		return
 	}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,6 +63,35 @@ func filterTo(h *e2e.Harness, text string, rows int) {
 	h.WaitFor(fmt.Sprintf("[%d]", rows))
 }
 
+// screenLine returns the first line of screen containing all of parts.
+func screenLine(screen string, parts ...string) string {
+	for _, line := range strings.Split(screen, "\n") {
+		matched := true
+		for _, p := range parts {
+			if !strings.Contains(line, p) {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return line
+		}
+	}
+
+	return ""
+}
+
+// cellPrefix returns the portion of an ANSI line before token, which carries
+// the cell's selection/row styling without being affected by columns like AGE.
+func cellPrefix(line, token string) string {
+	before, _, ok := strings.Cut(line, token)
+	if !ok {
+		return ""
+	}
+
+	return before
+}
+
 // Describe and YAML on a row of another cluster show that cluster's object.
 func TestDescribeAndYAMLOnOtherCluster(t *testing.T) {
 	t.Parallel()
@@ -75,9 +105,27 @@ func TestDescribeAndYAMLOnOtherCluster(t *testing.T) {
 	})
 	h.WaitFor("shared")
 	filterTo(h, "shared", 3)
+
+	// Capture the selected-row styling from alpha (the first row) before
+	// pressing Down so we can tell a dropped Down apart from a refresh that
+	// resets the cursor.
+	ansiBefore := h.ScreenANSI()
+	selPrefix := cellPrefix(screenLine(ansiBefore, "shared", "alpha"), "shared")
+	require.NotEmpty(t, selPrefix, "alpha row not found after filter:\n%s", h.Screen())
+	require.NotEqual(t, selPrefix, cellPrefix(screenLine(ansiBefore, "shared", "bravo"), "shared"),
+		"expected alpha (not bravo) to be selected before Down:\n%s", h.Screen())
+
 	h.Press("Down") // alpha, bravo, charlie: bravo.
+	h.Eventually("selection to move from alpha to bravo after Down", func() bool {
+		ansi := h.ScreenANSI()
+		return cellPrefix(screenLine(ansi, "shared", "bravo"), "shared") == selPrefix &&
+			cellPrefix(screenLine(ansi, "shared", "alpha"), "shared") != selPrefix
+	})
 
 	for _, key := range []string{"d", "y"} {
+		ansi := h.ScreenANSI()
+		require.Equal(t, selPrefix, cellPrefix(screenLine(ansi, "shared", "bravo"), "shared"),
+			"bravo row lost selection before pressing %q (screen):\n%s", key, h.Screen())
 		h.Press(key)
 		s := h.WaitFor("on-bravo")
 		assert.NotContains(t, s, "on-alpha")
