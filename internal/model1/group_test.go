@@ -78,6 +78,48 @@ func TestUnionHeaders(t *testing.T) {
 	assert.Equal(t, []int{0, 2, 3, 4}, dst[1])
 }
 
+func TestUnionHeadersWidePropagation(t *testing.T) {
+	nonGPU := model1.Header{
+		{Name: "NAME"},
+		{Name: "GPU/A"},
+		{Name: "GPU/C"},
+		{Name: "SH-GPU/A"},
+		{Name: "SH-GPU/C"},
+		{Name: "AGE"},
+	}
+	gpu := model1.Header{
+		{Name: "NAME"},
+		{Name: "GPU/A", Attrs: model1.Attrs{Wide: true}},
+		{Name: "GPU/C", Attrs: model1.Attrs{Wide: true}},
+		{Name: "SH-GPU/A", Attrs: model1.Attrs{Wide: true}},
+		{Name: "SH-GPU/C", Attrs: model1.Attrs{Wide: true}},
+		{Name: "GPU"},
+		{Name: "GPU%"},
+		{Name: "GMEM%"},
+		{Name: "AGE"},
+	}
+
+	for name, hh := range map[string][]model1.Header{
+		"non-gpu-first": {nonGPU, gpu},
+		"gpu-first":     {gpu, nonGPU},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, _ := model1.UnionHeaders(hh)
+			for _, col := range []string{"GPU/A", "GPU/C", "SH-GPU/A", "SH-GPU/C"} {
+				idx, ok := u.IndexOf(col, true)
+				assert.True(t, ok, "missing %s", col)
+				assert.True(t, u[idx].Wide, "%s should be wide-only", col)
+			}
+			for _, col := range []string{"GPU", "GPU%", "GMEM%"} {
+				idx, ok := u.IndexOf(col, true)
+				assert.True(t, ok, "missing %s", col)
+				assert.False(t, u[idx].Wide, "%s should not be wide-only", col)
+			}
+			assert.Equal(t, "AGE", u[len(u)-1].Name)
+		})
+	}
+}
+
 func TestWithClusterCol(t *testing.T) {
 	hh := []model1.Header{{{Name: "NAME"}, {Name: "A"}, {Name: "AGE"}}}
 	u, dst := model1.UnionHeaders(hh)
