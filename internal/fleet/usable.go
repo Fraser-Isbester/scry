@@ -41,7 +41,7 @@ func (u Usability) String() string {
 	case UsableRefuse:
 		return "refuse"
 	default:
-		return "unknown"
+		return unknownState
 	}
 }
 
@@ -120,7 +120,9 @@ func (f *Fleet) Resolve(name ClusterName, purpose Purpose) (*Session, UsabilityR
 		}
 	}
 
-	return s, s.Usable(purpose)
+	res := s.Usable(purpose)
+
+	return s, res
 }
 
 func sessionReason(s *Session) string {
