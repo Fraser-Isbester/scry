@@ -550,6 +550,20 @@ func (t *Table) ToggleToast() {
 	t.Refresh()
 }
 
+// Toast reports whether only faulty (toast) resources are currently shown.
+func (t *Table) Toast() bool {
+	return t.toast
+}
+
+// SetToast enables or disables filtering to faulty (toast) resources only.
+func (t *Table) SetToast(toast bool) {
+	if t.toast == toast {
+		return
+	}
+	t.toast = toast
+	t.Refresh()
+}
+
 // ToggleWide toggles wide col display.
 func (t *Table) ToggleWide() {
 	t.wide = !t.wide

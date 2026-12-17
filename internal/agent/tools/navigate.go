@@ -22,6 +22,7 @@ type NavigateTools struct {
 
 const (
 	argClearFilter = "clear_filter"
+	argFaultsOnly  = "faults_only"
 	argSortColumn  = "sort_column"
 	argSortAsc     = "sort_asc"
 	argWide        = "wide"
@@ -36,6 +37,7 @@ type navArgs struct {
 	Resource    string `json:"resource"`
 	Filter      string `json:"filter"`
 	ClearFilter bool   `json:"clear_filter"`
+	FaultsOnly  *bool  `json:"faults_only"`
 	SortColumn  string `json:"sort_column"`
 	SortAsc     *bool  `json:"sort_asc"`
 	Wide        *bool  `json:"wide"`
@@ -52,9 +54,10 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 		argView:        sStr("Target bosun view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
 		argCluster:     sStr("Optional kube context name, primary cluster, or fleet expression (e.g. prod, a,b, +dev, -dev, all) to switch or adjust the fleet."),
 		argNamespace:   sStr(`Optional namespace to scope the view to; use "all" for all namespaces.`),
-		argResource:    sStr("Optional resource name (e.g. pod-name or ns/name) for detail views like logs, yaml, or describe."),
-		argFilter:      sStr("Optional filter expression to apply in the view."),
+		argResource:    sStr("Optional resource reference for logs, yaml, or describe views: kind/name, kind/namespace/name, namespace/name, or name (e.g. deployment/account-linking, pod/api-0, prod/api-0). Defaults to pod if kind is omitted."),
+		argFilter:      sStr("Optional Bosun table filter expression: regex (/pat or pat), inverse regex (/!pat), label selector (-l k=v), or fuzzy (-f pat). Do NOT use kubectl field selectors like status!=Running; use faults_only: true to show only unhealthy/non-ready resources."),
 		argClearFilter: sBool("If true, clear the active filter on the current view."),
+		argFaultsOnly:  sBool("If set, enable (true) or disable (false) faults-only filtering (Ctrl-Z) on the current table view to show only unhealthy/non-ready resources."),
 		argSortColumn:  sStr("Optional column name to sort the current table view by (e.g. NAME, STATUS, AGE, CPU, MEM)."),
 		argSortAsc:     sBool("Sort direction when sort_column is set: true for ascending (default), false for descending."),
 		argWide:        sBool("If set, enable (true) or disable (false) wide columns on the current table view."),
@@ -68,7 +71,8 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 			{
 				Name: toolNavigate,
 				Description: "Drive the bosun UI session: open a view (pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents), " +
-					"set or clear a filter, sort a table, toggle wide or grouped rows, switch or adjust the fleet (@a,b, @+dev, @-dev) or primary cluster, or go back.",
+					"open interleaved workload logs/describe/yaml (e.g. view: \"logs\", resource: \"deployment/<name>\", namespace: \"<ns>\"), " +
+					"set or clear a filter, toggle faults_only (Ctrl-Z) for unhealthy/non-ready resources, sort a table, toggle wide or grouped rows, switch or adjust the fleet (@a,b, @+dev, @-dev) or primary cluster, or go back.",
 				InputSchema: schema,
 				Mutating:    false,
 			},
@@ -121,6 +125,9 @@ func (*NavigateTools) Describe(c agent.ToolCall) agent.Action {
 	} else if a.Filter != "" {
 		parts = append(parts, "/"+strings.TrimPrefix(a.Filter, "/"))
 	}
+	if a.FaultsOnly != nil {
+		parts = append(parts, fmt.Sprintf("faults_only=%t", *a.FaultsOnly))
+	}
 	if col := strings.TrimSpace(a.SortColumn); col != "" {
 		dir := "asc"
 		if a.SortAsc != nil && !*a.SortAsc {
@@ -163,6 +170,7 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 		Resource:    strings.TrimSpace(a.Resource),
 		Filter:      strings.TrimSpace(a.Filter),
 		ClearFilter: a.ClearFilter,
+		FaultsOnly:  a.FaultsOnly,
 		SortColumn:  strings.TrimSpace(a.SortColumn),
 		SortAsc:     a.SortAsc,
 		Wide:        a.Wide,
@@ -170,8 +178,8 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 		Back:        a.Back,
 	}
 	if target.View == "" && target.Cluster == "" && target.Namespace == "" &&
-		target.Filter == "" && !target.ClearFilter && target.SortColumn == "" &&
-		target.Wide == nil && target.Grouped == nil && !target.Back {
+		target.Filter == "" && !target.ClearFilter && target.FaultsOnly == nil &&
+		target.SortColumn == "" && target.Wide == nil && target.Grouped == nil && !target.Back {
 		return callError(c.ID, "invalid arguments: at least one navigation action is required")
 	}
 
@@ -201,6 +209,9 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 		parts = append(parts, "clear_filter=true")
 	} else if target.Filter != "" {
 		parts = append(parts, "filter="+target.Filter)
+	}
+	if target.FaultsOnly != nil {
+		parts = append(parts, fmt.Sprintf("faults_only=%t", *target.FaultsOnly))
 	}
 	if target.SortColumn != "" {
 		dir := "asc"

@@ -18,6 +18,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/dao"
 	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/fraser-isbester/bosun/internal/render"
@@ -1170,6 +1171,7 @@ func navHasAction(t *agent.NavTarget) bool {
 		strings.TrimSpace(t.Namespace) != "" ||
 		strings.TrimSpace(t.Filter) != "" ||
 		t.ClearFilter ||
+		t.FaultsOnly != nil ||
 		strings.TrimSpace(t.SortColumn) != "" ||
 		t.Wide != nil ||
 		t.Grouped != nil ||
@@ -1204,6 +1206,10 @@ func (a *App) applyNavView(target *agent.NavTarget) error {
 	flt := strings.TrimSpace(target.Filter)
 	cl := strings.TrimSpace(target.Cluster)
 	if viewName != "" {
+		switch strings.ToLower(viewName) {
+		case "logs", "log", "describe", "yaml":
+			return a.applyNavDetailView(strings.ToLower(viewName), target, ns, flt, cl)
+		}
 		var b strings.Builder
 		b.WriteString(viewName)
 		if ns != "" {
@@ -1234,6 +1240,199 @@ func (a *App) applyNavView(target *agent.NavTarget) error {
 	return nil
 }
 
+func (a *App) applyNavDetailView(kind string, target *agent.NavTarget, ns, flt, cl string) error {
+	if cl != "" {
+		p := cmd.NewInterpreter("ctx @" + strings.TrimPrefix(cl, "@"))
+		if err := a.useContextArg(p); err != nil {
+			return err
+		}
+	}
+	gvr, path, err := a.parseNavResource(target.Resource, ns)
+	if err != nil {
+		return fmt.Errorf("navigate_view %s: %w", kind, err)
+	}
+	if a.factory == nil {
+		return fmt.Errorf("navigate_view %s: no active cluster connection", kind)
+	}
+
+	var comp model.Component
+	switch kind {
+	case "logs", "log":
+		var cfg config.Logger
+		if a.Config != nil && a.Config.Bosun != nil {
+			cfg = a.Config.Bosun.Logger
+		}
+		opts := &dao.LogOptions{
+			Path:          path,
+			AllContainers: true,
+			Lines:         cfg.TailCount,
+			ShowTimestamp: cfg.ShowTime,
+			LogBufferSize: cfg.LogBufferSize,
+		}
+		comp = NewLog(gvr, opts)
+	case "describe":
+		comp = NewLiveView(a, "Describe", model.NewDescribe(gvr, path))
+	case "yaml":
+		comp = NewLiveView(a, yamlAction, model.NewYAML(gvr, path))
+	default:
+		return fmt.Errorf("unsupported detail view %q", kind)
+	}
+
+	if err := a.inject(comp, false); err != nil {
+		return err
+	}
+	if flt != "" && !target.ClearFilter {
+		comp.SetFilter(strings.TrimPrefix(flt, "/"), true)
+	}
+
+	return nil
+}
+
+// parseNavResource parses a resource reference in one of four forms:
+//   - kind/namespace/name (e.g. "deployment/prod/api")
+//   - kind/name           (e.g. "deployment/api", using namespace arg or active ns)
+//   - namespace/name      (e.g. "prod/api-0", defaulting to pod)
+//   - name                (e.g. "api-0", defaulting to pod + namespace arg or active ns)
+func (a *App) parseNavResource(resource, namespace string) (*client.GVR, string, error) {
+	resource = strings.TrimSpace(resource)
+	if resource == "" {
+		return nil, "", fmt.Errorf("resource is required (e.g. deployment/<name> or pod/<name>)")
+	}
+
+	parts := strings.Split(resource, "/")
+	var (
+		gvr  *client.GVR
+		ns   string
+		name string
+	)
+	switch len(parts) {
+	case 1:
+		gvr = client.PodGVR
+		ns = namespace
+		name = strings.TrimSpace(parts[0])
+	case 2:
+		p0 := strings.TrimSpace(parts[0])
+		p1 := strings.TrimSpace(parts[1])
+		if resolved, ok := a.resolveNavGVR(p0); ok {
+			gvr = resolved
+			ns = namespace
+			name = p1
+		} else {
+			gvr = client.PodGVR
+			ns = p0
+			name = p1
+		}
+	case 3:
+		p0 := strings.TrimSpace(parts[0])
+		resolved, ok := a.resolveNavGVR(p0)
+		if !ok {
+			return nil, "", fmt.Errorf("unknown resource kind %q", p0)
+		}
+		gvr = resolved
+		ns = strings.TrimSpace(parts[1])
+		name = strings.TrimSpace(parts[2])
+	default:
+		return nil, "", fmt.Errorf("invalid resource reference %q", resource)
+	}
+
+	if name == "" {
+		return nil, "", fmt.Errorf("invalid resource reference %q: name is empty", resource)
+	}
+
+	if isClusterScopedNavGVR(gvr) {
+		return gvr, name, nil
+	}
+
+	ns = normalizeNavNamespace(ns)
+	if ns == "" || ns == client.NamespaceAll {
+		if a != nil && a.Config != nil {
+			if active := normalizeNavNamespace(a.Config.ActiveNamespace()); active != "" && active != client.NamespaceAll {
+				ns = active
+			}
+		}
+	}
+	if ns == "" || ns == client.NamespaceAll {
+		ns = client.DefaultNamespace
+	}
+
+	return gvr, ns + "/" + name, nil
+}
+
+func (a *App) resolveNavGVR(kind string) (*client.GVR, bool) {
+	k := strings.ToLower(strings.TrimSpace(kind))
+	switch k {
+	case "pod", "pods", "po":
+		return client.PodGVR, true
+	case "deployment", "deployments", "deploy", "dp":
+		return client.DpGVR, true
+	case "statefulset", "statefulsets", "sts":
+		return client.StsGVR, true
+	case "daemonset", "daemonsets", "ds":
+		return client.DsGVR, true
+	case "replicaset", "replicasets", "rs":
+		return client.RsGVR, true
+	case "service", "services", "svc":
+		return client.SvcGVR, true
+	case "job", "jobs":
+		return client.JobGVR, true
+	case "cronjob", "cronjobs", "cj":
+		return client.CjGVR, true
+	case "configmap", "configmaps", "cm":
+		return client.CmGVR, true
+	case "secret", "secrets", "sec":
+		return client.SecGVR, true
+	case "serviceaccount", "serviceaccounts", "sa":
+		return client.SaGVR, true
+	case "node", "nodes", "no":
+		return client.NodeGVR, true
+	case "namespace", "namespaces", "ns":
+		return client.NsGVR, true
+	case "persistentvolumeclaim", "persistentvolumeclaims", "pvc":
+		return client.PvcGVR, true
+	case "persistentvolume", "persistentvolumes", "pv":
+		return client.PvGVR, true
+	case "storageclass", "storageclasses", "sc":
+		return client.ScGVR, true
+	case "networkpolicy", "networkpolicies", "netpol", "np":
+		return client.NpGVR, true
+	case "poddisruptionbudget", "poddisruptionbudgets", "pdb":
+		return client.PdbGVR, true
+	case "event", "events", "ev":
+		return client.EvGVR, true
+	case "endpoint", "endpoints", "ep":
+		return client.EpGVR, true
+	case "endpointslice", "endpointslices", "eps":
+		return client.EpsGVR, true
+	case "clusterrole", "clusterroles", "cr":
+		return client.CrGVR, true
+	case "clusterrolebinding", "clusterrolebindings", "crb":
+		return client.CrbGVR, true
+	case "role", "roles", "ro":
+		return client.RoGVR, true
+	case "rolebinding", "rolebindings", "rb":
+		return client.RobGVR, true
+	case "crd", "crds", "customresourcedefinition", "customresourcedefinitions":
+		return client.CrdGVR, true
+	}
+	if a != nil && a.command != nil && a.command.alias != nil {
+		if gvr, ok := a.command.alias.Resolve(cmd.NewInterpreter(k)); ok {
+			return gvr, true
+		}
+	}
+
+	return nil, false
+}
+
+func isClusterScopedNavGVR(gvr *client.GVR) bool {
+	switch gvr {
+	case client.NodeGVR, client.NsGVR, client.PvGVR, client.ScGVR,
+		client.CrGVR, client.CrbGVR, client.CrdGVR, client.PcGVR:
+		return true
+	default:
+		return false
+	}
+}
+
 func (a *App) applyNavNamespace(ns string) error {
 	ns = normalizeNavNamespace(ns)
 	if err := a.switchNS(ns); err != nil {
@@ -1256,6 +1455,11 @@ func (a *App) applyNavOptions(target *agent.NavTarget) {
 			if top := a.Content.Top(); top != nil {
 				top.SetFilter(strings.TrimPrefix(flt, "/"), true)
 			}
+		}
+	}
+	if target.FaultsOnly != nil {
+		if tbl := topTable(a.Content.Top()); tbl != nil {
+			tbl.SetToast(*target.FaultsOnly)
 		}
 	}
 	if target.Grouped != nil {

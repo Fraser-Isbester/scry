@@ -5,11 +5,14 @@ package view
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/derailed/tview"
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/bosun/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -150,4 +153,164 @@ func TestAppNavigateNamespaceAll(t *testing.T) {
 		assert.True(t, e.app.agentFocused(), "agent panel should keep focus after namespace switch")
 	}
 	assert.Equal(t, []string{client.NamespaceAll, client.NamespaceAll, client.NamespaceAll}, v.switched)
+}
+
+func TestAppNavigateFaultsOnly(t *testing.T) {
+	e := newWireEnv(t, true)
+	e.open()
+	e.size(160, 40)
+
+	tbl := NewTable(client.PodGVR)
+	tbl.app = e.app
+	e.app.Content.Push(&tableTrackView{
+		fakeView: &fakeView{Box: tview.NewBox(), name: "pods"},
+		tbl:      tbl,
+	})
+
+	e.app.showAgent(true)
+	require.True(t, e.app.agentFocused())
+	assert.False(t, tbl.Toast())
+
+	on := true
+	require.NoError(t, runNavSync(t, e, &agent.NavTarget{FaultsOnly: &on}))
+	assert.True(t, tbl.Toast())
+	assert.True(t, e.app.agentFocused(), "agent panel should keep focus after faults_only=true")
+
+	off := false
+	require.NoError(t, runNavSync(t, e, &agent.NavTarget{FaultsOnly: &off}))
+	assert.False(t, tbl.Toast())
+	assert.True(t, e.app.agentFocused(), "agent panel should keep focus after faults_only=false")
+}
+
+func TestParseNavResource(t *testing.T) {
+	e := newWireEnv(t, true)
+
+	tests := []struct {
+		name     string
+		resource string
+		ns       string
+		wantGVR  *client.GVR
+		wantPath string
+		wantErr  string
+	}{
+		{
+			name:     "kind/name with explicit namespace",
+			resource: "deployment/account-linking",
+			ns:       "prod",
+			wantGVR:  client.DpGVR,
+			wantPath: "prod/account-linking",
+		},
+		{
+			name:     "kind alias/name",
+			resource: "sts/db",
+			ns:       "data",
+			wantGVR:  client.StsGVR,
+			wantPath: "data/db",
+		},
+		{
+			name:     "kind/ns/name",
+			resource: "ds/kube-system/fluentd",
+			wantGVR:  client.DsGVR,
+			wantPath: "kube-system/fluentd",
+		},
+		{
+			name:     "ns/name defaults to pod",
+			resource: "prod/api-0",
+			wantGVR:  client.PodGVR,
+			wantPath: "prod/api-0",
+		},
+		{
+			name:     "name only defaults to pod and default ns",
+			resource: "api-0",
+			wantGVR:  client.PodGVR,
+			wantPath: "default/api-0",
+		},
+		{
+			name:     "cluster-scoped node ignores namespace",
+			resource: "node/worker-1",
+			ns:       "prod",
+			wantGVR:  client.NodeGVR,
+			wantPath: "worker-1",
+		},
+		{
+			name:     "empty resource errors",
+			resource: "",
+			wantErr:  "resource is required",
+		},
+		{
+			name:     "unknown kind in 3-part errors",
+			resource: "bogus/prod/foo",
+			wantErr:  `unknown resource kind "bogus"`,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			gvr, path, err := e.app.parseNavResource(tc.resource, tc.ns)
+			if tc.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantGVR, gvr)
+			assert.Equal(t, tc.wantPath, path)
+		})
+	}
+}
+
+func TestAppNavigateDetailViews(t *testing.T) {
+	c := fakecluster.New(t, fakecluster.Options{Name: "nav-test"})
+	kc := fakecluster.Kubeconfig(t, c)
+	kcfg := fakecluster.Config(t, kc, "nav-test")
+	conn, err := client.NewConnection(kcfg, slog.Default())
+	require.NoError(t, err)
+
+	e := newWireEnv(t, true)
+	e.app.factory = watch.NewFactory(conn)
+	t.Cleanup(func() {
+		e.app.Content.Clear()
+		e.app.factory.Terminate()
+	})
+	e.open()
+	e.size(160, 40)
+	e.app.showAgent(true)
+	require.True(t, e.app.agentFocused())
+
+	// Missing resource returns a clear error.
+	err = runNavSync(t, e, &agent.NavTarget{View: "logs"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "resource is required")
+
+	// Interleaved deployment logs opens a *Log component on the main pane.
+	require.NoError(t, runNavSync(t, e, &agent.NavTarget{
+		View:      "logs",
+		Resource:  "deployment/account-linking",
+		Namespace: "prod",
+	}))
+	lv, ok := e.app.Content.Top().(*Log)
+	require.True(t, ok, "expected *Log on top of Content, got %T", e.app.Content.Top())
+	assert.Equal(t, "prod/account-linking", lv.model.GetPath())
+	assert.True(t, e.app.agentFocused())
+
+	// Describe opens a *LiveView with name Describe.
+	require.NoError(t, runNavSync(t, e, &agent.NavTarget{
+		View:      "describe",
+		Resource:  "deploy/account-linking",
+		Namespace: "prod",
+	}))
+	dv, ok := e.app.Content.Top().(*LiveView)
+	require.True(t, ok, "expected *LiveView for describe, got %T", e.app.Content.Top())
+	assert.Equal(t, "Describe", dv.Name())
+	assert.True(t, e.app.agentFocused())
+
+	// YAML opens a *LiveView with name YAML.
+	require.NoError(t, runNavSync(t, e, &agent.NavTarget{
+		View:     "yaml",
+		Resource: "svc/prod/api",
+	}))
+	yv, ok := e.app.Content.Top().(*LiveView)
+	require.True(t, ok, "expected *LiveView for yaml, got %T", e.app.Content.Top())
+	assert.Equal(t, yamlAction, yv.Name())
+	assert.True(t, e.app.agentFocused())
 }

@@ -285,6 +285,7 @@ type NavTarget struct {
 	Resource    string
 	Filter      string
 	ClearFilter bool
+	FaultsOnly  *bool
 	SortColumn  string
 	SortAsc     *bool
 	Wide        *bool

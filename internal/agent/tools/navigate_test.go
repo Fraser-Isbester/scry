@@ -150,3 +150,34 @@ func TestNavigateToolsNamespaceAllNormalization(t *testing.T) {
 		})
 	}
 }
+
+func TestNavigateToolsFaultsOnlyAndSchema(t *testing.T) {
+	nav := &fakeNavigator{}
+	nt := tools.NewNavigateTools(nav)
+
+	specs := nt.Specs()
+	require.Len(t, specs, 1)
+	schema := string(specs[0].InputSchema)
+	assert.Contains(t, schema, "faults_only")
+	assert.Contains(t, schema, "Ctrl-Z")
+	assert.Contains(t, schema, "status!=Running")
+	assert.Contains(t, schema, "deployment/account-linking")
+
+	// Standalone faults_only: true is a valid action.
+	res := nt.Call(context.Background(), agent.ToolCall{
+		ID:   "f1",
+		Name: "navigate_view",
+		Args: json.RawMessage(`{"faults_only":true}`),
+	})
+	require.False(t, res.IsError, res.Text)
+	assert.Contains(t, res.Text, "faults_only=true")
+	require.Len(t, nav.got, 1)
+	require.NotNil(t, nav.got[0].FaultsOnly)
+	assert.True(t, *nav.got[0].FaultsOnly)
+
+	act := nt.Describe(agent.ToolCall{
+		Name: "navigate_view",
+		Args: json.RawMessage(`{"view":"pods","faults_only":true}`),
+	})
+	assert.Equal(t, "pods faults_only=true", act.Object)
+}

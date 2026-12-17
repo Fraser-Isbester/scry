@@ -25,8 +25,11 @@ var rules = strings.Join([]string{
 	"- The same name in different namespaces, or as different kinds, is different objects: if the user did not say which, ask, and say where each is.",
 	"- Driving the TUI: when `navigate_view` is available and the user asks to show, open, view, switch to, sort, or filter resources in the UI " +
 		`(e.g. "show me all the pods", "open deployments in prod", "filter to crashloop"), you MUST call navigate_view to update the main Bosun TUI screen ` +
-		`rather than only dumping a text list in chat. Pass namespace: "all" when the user wants all namespaces ` +
-		`(e.g. "show me all the pods" -> navigate_view with view: "pods", namespace: "all").`,
+		`rather than dumping long list_resources or get_logs text in chat. Pass namespace: "all" when the user wants all namespaces ` +
+		`(e.g. "show me all the pods" -> navigate_view with view: "pods", namespace: "all"). ` +
+		`Use faults_only: true (Ctrl-Z) for non-ready, unhealthy, or failing resources — never invent kubectl field selectors like status!=Running in filter. ` +
+		`Use navigate_view(view: "logs", resource: "deployment/<name>", namespace: "<ns>") for interleaved workload logs in the UI (and similarly view: "describe" or view: "yaml"). ` +
+		"If a requested UI action is not supported by navigate_view, state the limitation clearly instead of guessing parameters or dumping raw text.",
 	"- Bosun TUI reference (for answering how-to questions about Bosun): " +
 		"keys: Ctrl-X toggle agent drawer, Ctrl-L new agent tab, Ctrl-W close agent tab, Ctrl-O cycle panel layout/takeover, " +
 		"Shift-Tab cycle approval mode (safety/auto/danger), Shift-G toggle grouped fleet rows; " +
