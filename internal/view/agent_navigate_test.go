@@ -35,8 +35,8 @@ func runNavSync(t *testing.T, e *wireEnv, target *agent.NavTarget) error {
 
 func TestAppNavigateValidation(t *testing.T) {
 	e := newWireEnv(t, true)
-	assert.Error(t, e.app.Navigate(context.Background(), nil))
-	assert.Error(t, e.app.Navigate(context.Background(), &agent.NavTarget{}))
+	require.Error(t, e.app.Navigate(context.Background(), nil))
+	require.Error(t, e.app.Navigate(context.Background(), &agent.NavTarget{}))
 }
 
 func TestAppNavigateBackAndFilterPreserveFocus(t *testing.T) {

@@ -1056,16 +1056,7 @@ func (a *App) Navigate(ctx context.Context, target *agent.NavTarget) error {
 	if target == nil {
 		return fmt.Errorf("navigate_view: target is required")
 	}
-	viewName := strings.TrimSpace(target.View)
-	ns := strings.TrimSpace(target.Namespace)
-	flt := strings.TrimSpace(target.Filter)
-	cl := strings.TrimSpace(target.Cluster)
-	resource := strings.TrimSpace(target.Resource)
-	sortCol := strings.TrimSpace(target.SortColumn)
-
-	if viewName == "" && cl == "" && ns == "" && flt == "" &&
-		!target.ClearFilter && sortCol == "" &&
-		target.Wide == nil && target.Grouped == nil && !target.Back {
+	if !navHasAction(target) {
 		return fmt.Errorf("navigate_view: at least one action is required")
 	}
 
@@ -1077,80 +1068,124 @@ func (a *App) Navigate(ctx context.Context, target *agent.NavTarget) error {
 				a.focusAgent()
 			}
 		}()
-
-		var navErr error
-		if target.Back {
-			a.PrevCmd(nil)
-		}
-		if viewName != "" {
-			var b strings.Builder
-			b.WriteString(viewName)
-			if ns != "" {
-				b.WriteByte(' ')
-				b.WriteString(ns)
-			}
-			if flt != "" && !target.ClearFilter {
-				b.WriteString(" /")
-				b.WriteString(strings.TrimPrefix(flt, "/"))
-			}
-			if cl != "" {
-				b.WriteString(" @")
-				b.WriteString(strings.TrimPrefix(cl, "@"))
-			}
-			a.gotoResource(b.String(), resource, false, true)
-		} else {
-			if cl != "" {
-				p := cmd.NewInterpreter("ctx @" + strings.TrimPrefix(cl, "@"))
-				if err := a.useContextArg(p); err != nil {
-					navErr = err
-				}
-			}
-			if navErr == nil && ns != "" {
-				if err := a.switchNS(ns); err != nil {
-					navErr = err
-				}
-			}
-		}
-
-		if navErr == nil {
-			if target.ClearFilter {
-				if top := a.Content.Top(); top != nil {
-					top.SetFilter("", true)
-				}
-			} else if viewName == "" && flt != "" {
-				if top := a.Content.Top(); top != nil {
-					top.SetFilter(strings.TrimPrefix(flt, "/"), true)
-				}
-			}
-			if target.Grouped != nil {
-				on := *target.Grouped
-				a.setGrouping(on)
-				a.refreshViews()
-				a.flashGrouping(on)
-			}
-			if sortCol != "" {
-				if tbl := topTable(a.Content.Top()); tbl != nil {
-					asc := true
-					if target.SortAsc != nil {
-						asc = *target.SortAsc
-					}
-					tbl.SortBy(sortCol, asc)
-				}
-			}
-			if target.Wide != nil {
-				if tbl := topTable(a.Content.Top()); tbl != nil {
-					tbl.SetWide(*target.Wide)
-				}
-			}
-		}
-
-		done <- navErr
+		done <- a.applyNavTarget(target)
 	})
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+func navHasAction(t *agent.NavTarget) bool {
+	return strings.TrimSpace(t.View) != "" ||
+		strings.TrimSpace(t.Cluster) != "" ||
+		strings.TrimSpace(t.Namespace) != "" ||
+		strings.TrimSpace(t.Filter) != "" ||
+		t.ClearFilter ||
+		strings.TrimSpace(t.SortColumn) != "" ||
+		t.Wide != nil ||
+		t.Grouped != nil ||
+		t.Back
+}
+
+func (a *App) applyNavTarget(target *agent.NavTarget) error {
+	if target.Back {
+		a.PrevCmd(nil)
+	}
+	if err := a.applyNavView(target); err != nil {
+		return err
+	}
+	a.applyNavOptions(target)
+
+	return nil
+}
+
+func (a *App) applyNavView(target *agent.NavTarget) error {
+	viewName := strings.TrimSpace(target.View)
+	ns := strings.TrimSpace(target.Namespace)
+	flt := strings.TrimSpace(target.Filter)
+	cl := strings.TrimSpace(target.Cluster)
+	if viewName != "" {
+		var b strings.Builder
+		b.WriteString(viewName)
+		if ns != "" {
+			b.WriteByte(' ')
+			b.WriteString(ns)
+		}
+		if flt != "" && !target.ClearFilter {
+			b.WriteString(" /")
+			b.WriteString(strings.TrimPrefix(flt, "/"))
+		}
+		if cl != "" {
+			b.WriteString(" @")
+			b.WriteString(strings.TrimPrefix(cl, "@"))
+		}
+
+		return a.command.run(cmd.NewInterpreter(b.String()), strings.TrimSpace(target.Resource), false, true)
+	}
+	if cl != "" {
+		p := cmd.NewInterpreter("ctx @" + strings.TrimPrefix(cl, "@"))
+		if err := a.useContextArg(p); err != nil {
+			return err
+		}
+	}
+	if ns != "" {
+		return a.applyNavNamespace(ns)
+	}
+
+	return nil
+}
+
+func (a *App) applyNavNamespace(ns string) error {
+	if err := a.switchNS(ns); err != nil {
+		return err
+	}
+	if b, ok := a.Content.Top().(*Browser); ok {
+		b.mx.Lock()
+		b.hasOwnNS = false
+		b.mx.Unlock()
+		b.setNamespace(ns)
+		b.refresh()
+		b.UpdateTitle()
+		b.SelectRow(1, 0, true)
+	}
+
+	return nil
+}
+
+func (a *App) applyNavOptions(target *agent.NavTarget) {
+	if target.ClearFilter {
+		if top := a.Content.Top(); top != nil {
+			top.SetFilter("", true)
+		}
+	} else if strings.TrimSpace(target.View) == "" {
+		if flt := strings.TrimSpace(target.Filter); flt != "" {
+			if top := a.Content.Top(); top != nil {
+				top.SetFilter(strings.TrimPrefix(flt, "/"), true)
+			}
+		}
+	}
+	if target.Grouped != nil {
+		on := *target.Grouped
+		a.setGrouping(on)
+		a.refreshViews()
+		a.flashGrouping(on)
+	}
+	if sortCol := strings.TrimSpace(target.SortColumn); sortCol != "" {
+		if tbl := topTable(a.Content.Top()); tbl != nil {
+			asc := true
+			if target.SortAsc != nil {
+				asc = *target.SortAsc
+			}
+			tbl.SortBy(sortCol, asc)
+		}
+	}
+	if target.Wide != nil {
+		if tbl := topTable(a.Content.Top()); tbl != nil {
+			tbl.SetWide(*target.Wide)
+		}
 	}
 }
 

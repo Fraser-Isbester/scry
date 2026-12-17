@@ -58,8 +58,18 @@ func NewDetails(app *App, title, subject, contentType string) *Details {
 	return &d
 }
 
-func (*Details) SetCommand(*cmd.Interpreter)            {}
-func (*Details) SetFilter(string, bool)                 {}
+func (*Details) SetCommand(*cmd.Interpreter) {}
+func (d *Details) SetFilter(s string, wipe bool) {
+	if s == "" {
+		d.cmdBuff.Reset()
+		d.cmdBuff.SetActive(false)
+		d.model.ClearFilter()
+		return
+	}
+	d.cmdBuff.SetText(s, "", wipe)
+	d.cmdBuff.SetActive(false)
+	d.model.Filter(s)
+}
 func (*Details) SetLabelSelector(labels.Selector, bool) {}
 
 // Init initializes the viewer.
