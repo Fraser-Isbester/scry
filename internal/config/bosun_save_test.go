@@ -31,6 +31,12 @@ func TestBosunSaveUnreadContext(t *testing.T) {
 	got, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, original, got)
+
+	// Repair the file, reload, and verify saving succeeds again.
+	repaired := []byte("bosun:\n  cluster: cl-1\n  readOnly: false\n")
+	require.NoError(t, os.WriteFile(path, repaired, 0o600))
+	require.NoError(t, cfg.Bosun.Reload())
+	require.NoError(t, cfg.Bosun.Save("ct-1-2", "cl-1", true))
 }
 
 func TestBosunSaveOtherContextConfig(t *testing.T) {

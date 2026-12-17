@@ -296,6 +296,9 @@ func (k *Bosun) setActiveConfig(contextName string, c *data.Config) {
 	defer k.mx.Unlock()
 
 	k.activeConfig, k.activeConfigOf = c, contextName
+	if c != nil {
+		k.activeUnread = false
+	}
 }
 
 func (k *Bosun) setActiveUnread(b bool) {
