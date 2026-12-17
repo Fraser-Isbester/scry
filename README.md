@@ -1,7 +1,5 @@
 <p align="center">
-  <img src="assets/bosun-emblem.png" alt="Bosun emblem" width="96" />
-  <br />
-  <img src="assets/bosun-wordmark.png" alt="BOSUN" width="360" />
+  <img src="assets/bosun-wordmark.png" alt="BOSUN" width="512" />
 </p>
 
 <p align="center">
