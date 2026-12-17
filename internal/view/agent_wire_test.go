@@ -324,8 +324,9 @@ func TestAgentCommand(t *testing.T) {
 	assert.True(t, e.app.agentFocused())
 
 	e.app.agentCmd(cmd.NewInterpreter("agent new"))
-	assert.True(t, e.conv.Closed())
+	assert.False(t, e.conv.Closed())
 	assert.Equal(t, 2, e.opens)
+	assert.Len(t, e.app.agentSessions, 2)
 	assert.True(t, e.app.agentFocused())
 
 	e.app.agentCmd(cmd.NewInterpreter("agent bogus"))

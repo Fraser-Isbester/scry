@@ -42,11 +42,16 @@ const (
 
 // agentSession represents one concurrent agent conversation and its panel.
 type agentSession struct {
-	ID     string
-	Config *config.Agent
-	Conv   agent.Conversation
-	Panel  *agentPanel
-	Cancel context.CancelFunc
+	ID          string
+	Config      *config.Agent
+	Conv        agent.Conversation
+	Panel       *agentPanel
+	Cancel      context.CancelFunc
+	Summary     string
+	Unread      bool
+	PromptCount int
+	lastPrompt  string
+	summaryGen  int
 }
 
 // agentState is what the app keeps of the agent panel. The panel and its
@@ -63,6 +68,11 @@ type agentState struct {
 	// agentQueue and agentUI replace the UI event loop. Tests set them.
 	agentQueue func(func())
 	agentUI    func(func())
+
+	// agentSummarize overrides light-model tab summary generation in tests.
+	agentSummarize func(ctx context.Context, cfg *config.Agent, prompt string) (string, error)
+	// quitConfirming prevents stacking duplicate quit-while-busy dialogs.
+	quitConfirming bool
 
 	// agentCfg is the model of this session, when picked here rather than in
 	// config.yaml. It wins over config.yaml.
@@ -118,6 +128,15 @@ func (a *App) bodyView() tview.Primitive {
 	a.agentBody = newAgentSplit(a.Content, nil)
 	a.agentBody.moved = a.agentMoved
 	a.agentBody.focusColor = func() tcell.Color { return a.Styles.Frame().Status.HighlightColor.Color() }
+	rail := newAgentTabRail()
+	rail.styles = func() *config.Styles { return a.Styles }
+	rail.noIcons = func() bool { return a.Config != nil && a.Config.Bosun != nil && a.Config.Bosun.UI.NoIcons }
+	rail.tabs = a.agentTabs
+	rail.drawerOpen = func() bool { return a.agentBody != nil && a.agentBody.shown }
+	rail.onClickTab = a.clickAgentTab
+	rail.onClickNew = a.newAgentSession
+	a.agentBody.rail = rail
+	a.EnableMouse(true)
 
 	return a.agentBody
 }
@@ -125,6 +144,23 @@ func (a *App) bodyView() tview.Primitive {
 // agentFocused tells whether the panel is up and has the keyboard.
 func (a *App) agentFocused() bool {
 	return a.agentPanel != nil && a.agentBody != nil && a.agentBody.shown && a.agentPanel.HasFocus()
+}
+
+// agentTabKey handles Alt-1..Alt-9 to jump directly to an agent tab.
+func (a *App) agentTabKey(evt *tcell.EventKey) bool {
+	if a.agentBody == nil || a.InCmdMode() || a.Content.IsTopDialog() || a.Main.IsTopDialog() {
+		return false
+	}
+	if evt.Modifiers()&tcell.ModAlt == 0 || evt.Key() != tcell.KeyRune {
+		return false
+	}
+	r := evt.Rune()
+	if r < '1' || r > '9' {
+		return false
+	}
+	a.jumpAgentTab(int(r - '0'))
+
+	return true
 }
 
 // agentTyping tells whether a key is for the panel: everything typed there
@@ -223,6 +259,9 @@ func (a *App) showAgent(focus bool) {
 
 func (a *App) focusAgent() {
 	a.agentBody.panelFocus = true
+	if sess := a.activeAgentSession(); sess != nil {
+		sess.Unread = false
+	}
 	a.SetFocus(a.agentPanel)
 	a.Menu().Pin(a.agentPanel.Hints())
 }
@@ -264,8 +303,11 @@ func (a *App) hideAgent() {
 }
 
 // restoreMouse puts mouse capture back to the configured setting once the
-// panel stops needing its own.
+// panel stops needing its own, unless the persistent tab rail is active.
 func (a *App) restoreMouse() {
+	if a.agentBody != nil && a.agentBody.rail != nil {
+		return
+	}
 	if a.Config != nil && a.Config.Bosun != nil {
 		a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
 	}
@@ -409,6 +451,14 @@ func (a *App) createAgentSession() bool {
 		Panel:  p,
 		Cancel: cancel,
 	}
+	host.onPrompt = func(prompt string) { onAgentPrompt(sess, prompt) }
+	host.onTurnEnd = func(stop agent.StopReason) { a.onAgentTurnEnd(sess, stop) }
+	host.onFocus = func() { sess.Unread = false }
+	host.tabInfo = func() (int, string) { return a.agentSessionTabInfo(sess) }
+	host.tabs = a.agentTabs
+	host.selectTab = a.jumpAgentTab
+	host.closeSession = a.closeActiveAgentTab
+
 	a.agentSessions = append(a.agentSessions, sess)
 	a.activeSessionID = id
 	a.agentPanel = p
@@ -721,9 +771,8 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 	switch {
 	case len(args) == 0:
 		a.showAgent(true)
-	case args[0] == "new" && len(args) == 1:
-		a.closeAgent()
-		a.showAgent(true)
+	case args[0] == cmdNew && len(args) == 1:
+		a.newAgentSession()
 	case args[0] == "use" && len(args) <= 2:
 		want := "?"
 		if len(args) == 2 {
@@ -749,6 +798,7 @@ func (a *App) agentCmd(p *cmd.Interpreter) {
 }
 
 const (
+	cmdNew   = "new"
 	cmdPerms = "perms"
 	cmdModel = "model"
 )
@@ -765,7 +815,7 @@ type agentSlash struct {
 // reach agentSlashCmd again, which Go refuses as an initialization cycle.
 func agentSlashCmds() []agentSlash {
 	return []agentSlash{
-		{slashSpec{"new", "", "start a new conversation"}, func(a *App, _ string) { a.newAgentSession() }},
+		{slashSpec{cmdNew, "", "start a new conversation"}, func(a *App, _ string) { a.newAgentSession() }},
 		{slashSpec{cmdModel, "[id]", "pick a model, or switch to one"}, func(a *App, rest string) {
 			if rest == "" {
 				a.agentPickModel()
@@ -1551,5 +1601,238 @@ func (a *App) agentProblem(problem, fix string) {
 func (a *App) agentNotice(problem, fix, status string) {
 	if p := a.agentPanel; p != nil && p.Conversation() == nil {
 		p.notice(problem, fix, status)
+	}
+}
+
+// ------------------------------------------------------------------- tabs
+
+// agentTabs returns the view models for the persistent right-edge tab rail.
+func (a *App) agentTabs() []agentTab {
+	if len(a.agentSessions) == 0 {
+		return []agentTab{{Index: 1, State: tabStateIdle}}
+	}
+	out := make([]agentTab, 0, len(a.agentSessions))
+	for i, s := range a.agentSessions {
+		state := tabStateIdle
+		spin := 0
+		busy := false
+		if s.Panel != nil {
+			spin = s.Panel.spin
+			busy = s.Panel.Busy()
+			switch {
+			case s.Panel.pendingApproval != nil:
+				state = tabStateNeedsYou
+			case busy:
+				state = tabStateWorking
+			case s.Panel.hasError:
+				state = tabStateError
+			case s.Unread:
+				state = tabStateUnread
+			}
+		} else if s.Unread {
+			state = tabStateUnread
+		}
+		out = append(out, agentTab{
+			Index:   i + 1,
+			ID:      s.ID,
+			Summary: s.Summary,
+			State:   state,
+			Active:  s.ID == a.activeSessionID,
+			Spin:    spin,
+			Busy:    busy,
+		})
+	}
+
+	return out
+}
+
+func (a *App) agentSessionTabInfo(sess *agentSession) (index int, summary string) {
+	for i, s := range a.agentSessions {
+		if s == sess {
+			return i + 1, s.Summary
+		}
+	}
+
+	return 0, sess.Summary
+}
+
+func (a *App) clickAgentTab(index int) {
+	if a.agentBody != nil && a.agentBody.shown {
+		if index >= 1 && index <= len(a.agentSessions) && a.agentSessions[index-1].ID == a.activeSessionID {
+			a.hideAgent()
+
+			return
+		}
+	}
+	a.jumpAgentTab(index)
+}
+
+func (a *App) jumpAgentTab(index int) {
+	if len(a.agentSessions) == 0 && index == 1 {
+		a.showAgent(true)
+
+		return
+	}
+	if index < 1 || index > len(a.agentSessions) {
+		return
+	}
+	a.switchAgentSession(a.agentSessions[index-1].ID)
+}
+
+func onAgentPrompt(sess *agentSession, prompt string) {
+	sess.PromptCount++
+	sess.lastPrompt = prompt
+	if sess.Summary == "" {
+		sess.Summary = truncatePromptSummary(prompt)
+	}
+}
+
+func (a *App) refineAgentSummary(sess *agentSession, prompt string) {
+	if prompt == "" || sess.summaryGen == sess.PromptCount {
+		return
+	}
+	if sess.PromptCount != 1 && (sess.PromptCount <= 5 || sess.PromptCount%5 != 1) {
+		return
+	}
+	sess.summaryGen = sess.PromptCount
+	gen := sess.summaryGen
+	cfg := sess.Config
+	if cfg == nil {
+		cfg, _ = a.agentConfig()
+	}
+	summarize := a.agentSummarize
+	if summarize == nil {
+		if cfg == nil {
+			return
+		}
+		lightFn := a.agentLightModel(cfg)
+		summarize = func(ctx context.Context, c *config.Agent, p string) (string, error) {
+			return summarizeWithLightModel(ctx, c, lightFn, p)
+		}
+	}
+	sessID := sess.ID
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), summaryTimeout)
+		defer cancel()
+		summary, err := summarize(ctx, cfg, prompt)
+		if err != nil || summary == "" {
+			return
+		}
+		summary = cleanSummary(summary)
+		if summary == "" {
+			return
+		}
+		a.agentOnUI(func() {
+			for _, s := range a.agentSessions {
+				if s.ID == sessID && s.summaryGen == gen {
+					s.Summary = summary
+					break
+				}
+			}
+		})
+	}()
+}
+
+func (a *App) onAgentTurnEnd(sess *agentSession, stop agent.StopReason) {
+	if stop == agent.StopCanceled {
+		return
+	}
+	drawerOpen := a.agentBody != nil && a.agentBody.shown
+	isFocused := drawerOpen && a.activeSessionID == sess.ID && sess.Panel != nil && sess.Panel.HasFocus()
+	if !isFocused {
+		sess.Unread = true
+	}
+	if stop != agent.StopError {
+		a.refineAgentSummary(sess, sess.lastPrompt)
+	}
+}
+
+func (a *App) closeActiveAgentTab() {
+	sess := a.activeAgentSession()
+	if sess == nil {
+		return
+	}
+	a.confirmCloseAgentSession(sess.ID, nil)
+}
+
+func (a *App) confirmCloseAgentSession(id string, onClosed func()) {
+	var target *agentSession
+	for _, s := range a.agentSessions {
+		if s.ID == id {
+			target = s
+			break
+		}
+	}
+	if target == nil {
+		return
+	}
+	doClose := func() {
+		if err := a.closeAgentSession(id); err != nil {
+			a.agentFlash(model.FlashErr, err.Error())
+			return
+		}
+		if a.agentPanel != nil && a.agentBody != nil && a.agentBody.shown {
+			a.focusAgent()
+		} else {
+			a.focusViews()
+		}
+		if onClosed != nil {
+			onClosed()
+		}
+	}
+	if target.Panel == nil || !target.Panel.Busy() {
+		doClose()
+		return
+	}
+	before := a.GetFocus()
+	confirmed := false
+	d := a.Styles.Dialog()
+	dialog.ShowConfirm(&d, a.Main, "Close Agent Tab", "An agent turn is still running. Close this tab?", func() {
+		confirmed = true
+		doClose()
+	}, func() {
+		if !confirmed {
+			a.restoreFocus(before)
+		}
+	})
+	if dlg := a.Main.GetPrimitive(dialogPage); dlg != nil {
+		a.SetFocus(dlg)
+	}
+}
+
+// anyAgentBusy reports whether any concurrent agent session is currently running a turn.
+func (a *App) anyAgentBusy() bool {
+	for _, s := range a.agentSessions {
+		if s.Panel != nil && s.Panel.Busy() {
+			return true
+		}
+	}
+
+	return false
+}
+
+// requestQuit exits Bosun immediately if no agent turn is running, or prompts
+// for confirmation when an agent turn is in progress.
+func (a *App) requestQuit() {
+	if !a.anyAgentBusy() {
+		a.BailOut(0)
+
+		return
+	}
+	if a.quitConfirming {
+		return
+	}
+	a.quitConfirming = true
+	before := a.GetFocus()
+	d := a.Styles.Dialog()
+	dialog.ShowConfirm(&d, a.Main, "Quit Bosun", "An agent turn is still running. Quit Bosun?", func() {
+		a.quitConfirming = false
+		a.BailOut(0)
+	}, func() {
+		a.quitConfirming = false
+		a.restoreFocus(before)
+	})
+	if dlg := a.Main.GetPrimitive(dialogPage); dlg != nil {
+		a.SetFocus(dlg)
 	}
 }

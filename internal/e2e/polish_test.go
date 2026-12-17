@@ -274,7 +274,7 @@ func TestGPUWithoutSourceListsAllocations(t *testing.T) {
 
 			assert.Regexp(t, `gpu-a1 +- +n/a`, s, "the node's GPUs are there, with what is not known as n/a")
 			assert.Contains(t, s, "alloc 2/2")
-			assert.Regexp(t, `┌─+ gpu\(all\)\[[^\]]*no (GPU )?metrics[^\]]*\] ─+┐`, s, "the title is whole and says what is missing")
+			assert.Regexp(t, `┌─+ gpu\(all\)\[[^\]]*no (GPU )?metrics[^\]]*\] ─+[┐┬]`, s, "the title is whole and says what is missing")
 		})
 	}
 }
