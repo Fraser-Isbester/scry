@@ -155,6 +155,15 @@ func (f *Factory) canI(ns string, gvr *client.GVR, name string, verbs []string) 
 		return false, err
 	}
 	f.rbac.set(k, allowed)
+	if !allowed && name == "" && slices.Contains(verbs, "list") {
+		reqNS := ns
+		if client.IsAllNamespace(reqNS) || client.IsClusterWide(reqNS) || gvr == client.NsGVR {
+			reqNS = client.BlankNamespace
+		}
+		f.mx.Lock()
+		delete(f.informers, readKey{gvr: gvr.String(), ns: reqNS})
+		f.mx.Unlock()
+	}
 	return allowed, nil
 }
 
@@ -496,6 +505,7 @@ func (f *Factory) CanForResource(ns string, gvr *client.GVR, verbs []string) (in
 	}
 
 	// Namespaces are cluster-scoped; always use cluster scope for the informer.
+	origNS := ns
 	if gvr == client.NsGVR {
 		ns = client.ClusterScope
 	}
@@ -507,7 +517,8 @@ func (f *Factory) CanForResource(ns string, gvr *client.GVR, verbs []string) (in
 	if err != nil {
 		return nil, err
 	}
-	if inf != nil && slices.Contains(verbs, "list") {
+	canCache := gvr != client.NsGVR || client.IsAllNamespace(origNS) || client.IsClusterWide(origNS)
+	if inf != nil && canCache && slices.Contains(verbs, "list") {
 		f.noteListInformer(gvr, reqNS, inf, fact, scopeNS)
 	}
 	return inf, nil
@@ -662,7 +673,7 @@ func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, cha
 				}
 			}
 			for k, entry := range f.informers {
-				if k.ns == evict || entry.scopeNS == evict {
+				if entry.scopeNS == evict {
 					delete(f.informers, k)
 				}
 			}
