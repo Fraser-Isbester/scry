@@ -71,19 +71,52 @@ func TestNavigateToolsCall(t *testing.T) {
 		Filter:    "web",
 	}, nav.got[0])
 
-	// Missing view is an error.
+	// Empty arguments are an error.
 	res = nt.Call(context.Background(), agent.ToolCall{
 		ID:   "c2",
 		Name: "navigate_view",
-		Args: json.RawMessage(`{"cluster":"east"}`),
+		Args: json.RawMessage(`{}`),
 	})
 	assert.True(t, res.IsError)
-	assert.Contains(t, res.Text, "view is required")
+	assert.Contains(t, res.Text, "at least one navigation action is required")
+
+	// Standalone fleet/cluster adjustment, filter clear, sort, wide, grouped, and back are valid.
+	res = nt.Call(context.Background(), agent.ToolCall{
+		ID:   "c3",
+		Name: "navigate_view",
+		Args: json.RawMessage(`{"cluster":"+dev","clear_filter":true,"sort_column":"AGE","sort_asc":false,"wide":true,"grouped":false,"back":true}`),
+	})
+	require.False(t, res.IsError, res.Text)
+	assert.Contains(t, res.Text, "back")
+	assert.Contains(t, res.Text, "cluster=+dev")
+	assert.Contains(t, res.Text, "clear_filter=true")
+	assert.Contains(t, res.Text, "sort=AGE:desc")
+	assert.Contains(t, res.Text, "wide=true")
+	assert.Contains(t, res.Text, "grouped=false")
+	require.Len(t, nav.got, 2)
+	assert.True(t, nav.got[1].Back)
+	assert.True(t, nav.got[1].ClearFilter)
+	assert.Equal(t, "+dev", nav.got[1].Cluster)
+	assert.Equal(t, "AGE", nav.got[1].SortColumn)
+	require.NotNil(t, nav.got[1].SortAsc)
+	assert.False(t, *nav.got[1].SortAsc)
+	require.NotNil(t, nav.got[1].Wide)
+	assert.True(t, *nav.got[1].Wide)
+	require.NotNil(t, nav.got[1].Grouped)
+	assert.False(t, *nav.got[1].Grouped)
+
+	act := nt.Describe(agent.ToolCall{
+		Name: "navigate_view",
+		Args: json.RawMessage(`{"cluster":"@a,b","clear_filter":true,"sort_column":"CPU","sort_asc":false,"wide":true,"grouped":true,"back":true}`),
+	})
+	assert.Equal(t, "navigate", act.Verb)
+	assert.Equal(t, "@a,b", act.Cluster)
+	assert.Equal(t, "back clear-filter sort=CPU:desc wide=true grouped=true", act.Object)
 
 	// Navigator error is surfaced.
 	nav.err = errors.New("unknown view")
 	res = nt.Call(context.Background(), agent.ToolCall{
-		ID:   "c3",
+		ID:   "c4",
 		Name: "navigate_view",
 		Args: json.RawMessage(`{"view":"bogus"}`),
 	})

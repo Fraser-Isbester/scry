@@ -1050,44 +1050,119 @@ func (a *App) viewSnapshot() agent.ViewSnapshot {
 	return snap.ViewSnapshot()
 }
 
-// Navigate implements agent.Navigator, driving the main bosun viewport to the
-// requested view, namespace, filter, cluster, or resource on the UI goroutine.
+// Navigate implements agent.Navigator, driving the main bosun viewport and
+// session state on the UI goroutine while preserving agent panel focus.
 func (a *App) Navigate(ctx context.Context, target *agent.NavTarget) error {
 	if target == nil {
 		return fmt.Errorf("navigate_view: target is required")
 	}
 	viewName := strings.TrimSpace(target.View)
-	if viewName == "" {
-		return fmt.Errorf("navigate_view: view is required")
-	}
-	var b strings.Builder
-	b.WriteString(viewName)
-	if ns := strings.TrimSpace(target.Namespace); ns != "" {
-		b.WriteByte(' ')
-		b.WriteString(ns)
-	}
-	if flt := strings.TrimSpace(target.Filter); flt != "" {
-		b.WriteString(" /")
-		b.WriteString(strings.TrimPrefix(flt, "/"))
-	}
-	if cl := strings.TrimSpace(target.Cluster); cl != "" {
-		b.WriteString(" @")
-		b.WriteString(strings.TrimPrefix(cl, "@"))
-	}
-	cmdStr := b.String()
+	ns := strings.TrimSpace(target.Namespace)
+	flt := strings.TrimSpace(target.Filter)
+	cl := strings.TrimSpace(target.Cluster)
 	resource := strings.TrimSpace(target.Resource)
+	sortCol := strings.TrimSpace(target.SortColumn)
 
-	done := make(chan struct{}, 1)
+	if viewName == "" && cl == "" && ns == "" && flt == "" &&
+		!target.ClearFilter && sortCol == "" &&
+		target.Wide == nil && target.Grouped == nil && !target.Back {
+		return fmt.Errorf("navigate_view: at least one action is required")
+	}
+
+	done := make(chan error, 1)
 	a.agentOnUI(func() {
-		a.gotoResource(cmdStr, resource, false, true)
-		done <- struct{}{}
+		wasFocused := a.agentFocused()
+		defer func() {
+			if wasFocused {
+				a.focusAgent()
+			}
+		}()
+
+		var navErr error
+		if target.Back {
+			a.PrevCmd(nil)
+		}
+		if viewName != "" {
+			var b strings.Builder
+			b.WriteString(viewName)
+			if ns != "" {
+				b.WriteByte(' ')
+				b.WriteString(ns)
+			}
+			if flt != "" && !target.ClearFilter {
+				b.WriteString(" /")
+				b.WriteString(strings.TrimPrefix(flt, "/"))
+			}
+			if cl != "" {
+				b.WriteString(" @")
+				b.WriteString(strings.TrimPrefix(cl, "@"))
+			}
+			a.gotoResource(b.String(), resource, false, true)
+		} else {
+			if cl != "" {
+				p := cmd.NewInterpreter("ctx @" + strings.TrimPrefix(cl, "@"))
+				if err := a.useContextArg(p); err != nil {
+					navErr = err
+				}
+			}
+			if navErr == nil && ns != "" {
+				if err := a.switchNS(ns); err != nil {
+					navErr = err
+				}
+			}
+		}
+
+		if navErr == nil {
+			if target.ClearFilter {
+				if top := a.Content.Top(); top != nil {
+					top.SetFilter("", true)
+				}
+			} else if viewName == "" && flt != "" {
+				if top := a.Content.Top(); top != nil {
+					top.SetFilter(strings.TrimPrefix(flt, "/"), true)
+				}
+			}
+			if target.Grouped != nil {
+				on := *target.Grouped
+				a.setGrouping(on)
+				a.refreshViews()
+				a.flashGrouping(on)
+			}
+			if sortCol != "" {
+				if tbl := topTable(a.Content.Top()); tbl != nil {
+					asc := true
+					if target.SortAsc != nil {
+						asc = *target.SortAsc
+					}
+					tbl.SortBy(sortCol, asc)
+				}
+			}
+			if target.Wide != nil {
+				if tbl := topTable(a.Content.Top()); tbl != nil {
+					tbl.SetWide(*target.Wide)
+				}
+			}
+		}
+
+		done <- navErr
 	})
 	select {
-	case <-done:
-		return nil
+	case err := <-done:
+		return err
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+func topTable(c model.Component) *Table {
+	if c == nil {
+		return nil
+	}
+	if tv, ok := c.(interface{ GetTable() *Table }); ok {
+		return tv.GetTable()
+	}
+
+	return nil
 }
 
 // rowRefOf names the row of a table path. A row of the current context's

@@ -15,3 +15,8 @@ func (t *Table) SortBy(name string, asc bool) {
 	t.initSelectedColumn()
 	t.Refresh()
 }
+
+// SortCol returns the active sort column and direction.
+func (t *Table) SortCol() model1.SortColumn {
+	return t.getSortCol()
+}

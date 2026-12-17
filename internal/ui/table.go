@@ -556,6 +556,20 @@ func (t *Table) ToggleWide() {
 	t.Refresh()
 }
 
+// Wide reports whether wide columns are currently shown.
+func (t *Table) Wide() bool {
+	return t.wide
+}
+
+// SetWide enables or disables wide column display.
+func (t *Table) SetWide(wide bool) {
+	if t.wide == wide {
+		return
+	}
+	t.wide = wide
+	t.Refresh()
+}
+
 // Actions returns active menu bindings.
 func (t *Table) Actions() *KeyActions {
 	return t.actions
