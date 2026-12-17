@@ -34,7 +34,7 @@ func isWrite(r fakecluster.Request) bool {
 // What was shown as new is created, never merged into what somebody else made
 // in the instant before.
 func TestAnObjectMadeMeanwhileIsNotApplied(t *testing.T) {
-	e := modeEnv(t, agent.ModeSkip, nil)
+	e := modeEnv(t, agent.ModeDanger, nil)
 	theirs := fakecluster.NewObject("v1", "ConfigMap", "default", "made")
 	require.NoError(t, unstructured.SetNestedField(theirs.Object, "theirs", "data", "k"))
 	writes := 0
@@ -54,7 +54,7 @@ func TestAnObjectMadeMeanwhileIsNotApplied(t *testing.T) {
 }
 
 func TestWhatWasCreatedCanBeAppliedAgain(t *testing.T) {
-	e := modeEnv(t, agent.ModeSkip, nil)
+	e := modeEnv(t, agent.ModeDanger, nil)
 	require.False(t, e.call("apply_manifest", manifest("  k: one\n  gone: x\n")).IsError)
 	res := e.call("apply_manifest", manifest("  k: two\n"))
 	require.False(t, res.IsError, res.Text)
@@ -68,7 +68,7 @@ func TestWhatWasCreatedCanBeAppliedAgain(t *testing.T) {
 
 // A controller may write the new object at once.
 func TestOwnershipIsRecordedOnABusyObject(t *testing.T) {
-	e := modeEnv(t, agent.ModeSkip, nil)
+	e := modeEnv(t, agent.ModeDanger, nil)
 	busy := 0
 	e.cl["east"].OnRequest(func(r fakecluster.Request) {
 		if o, ok := e.cl["east"].Get(cmGVR, "default", "made"); ok && isWrite(r) && busy < 2 {

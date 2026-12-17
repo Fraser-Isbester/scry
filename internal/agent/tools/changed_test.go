@@ -201,7 +201,7 @@ func TestAChangeIsMadeToWhatWasShown(t *testing.T) {
 func TestTheServerHoldsAWriteToTheVersionLookedAt(t *testing.T) {
 	for name, w := range deployWrites {
 		t.Run(name, func(t *testing.T) {
-			e := modeEnv(t, agent.ModeSkip, nil)
+			e := modeEnv(t, agent.ModeDanger, nil)
 			var sent int
 			var before string
 			e.cl["east"].OnRequest(func(r fakecluster.Request) {

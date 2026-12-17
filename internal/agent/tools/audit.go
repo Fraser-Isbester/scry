@@ -36,7 +36,7 @@ const (
 	ByUser       = "user"
 	ByTrust      = "trust" // the user trusts the context
 	ByGatekeeper = "gatekeeper"
-	BySkip       = "skip" // the mode that skips permissions
+	ByDanger     = "danger" // the mode that approves everything
 )
 
 // maxAuditSize is the size past which the audit log is rotated.

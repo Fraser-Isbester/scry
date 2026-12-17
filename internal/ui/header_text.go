@@ -66,6 +66,11 @@ type HeaderData struct {
 	// AskAgent is set if there is an agent to ask.
 	AskAgent bool
 	Agent    AgentPhase
+	// AgentMode names the approval mode when it is not the default one, so
+	// that it stays in sight with the panel hidden. Blank for none.
+	AgentMode string
+	// AgentDanger shows AgentMode as a warning: nothing asks before a change.
+	AgentDanger bool
 	// Message replaces the keys for a while, in MessageColor.
 	Message, MessageColor string
 	// Wordmark is the tagged text of the name at the right edge, five columns
@@ -490,6 +495,13 @@ func inboundText(p *headerPalette, m *model.ClusterMeta) string {
 
 func line3(p *headerPalette, d *HeaderData) []cand {
 	agent := agentText(p, d.Agent)
+	if agent != "" && d.AgentMode != "" {
+		st, attr := p.muted, ""
+		if d.AgentDanger {
+			st, attr = p.bad, "b"
+		}
+		agent += " " + tagged(p.muted, "", "·") + " " + tagged(st, attr, tview.Escape(d.AgentMode))
+	}
 	if d.Message != "" {
 		return []cand{
 			{l: tagged(d.MessageColor, "b", tview.Escape(d.Message)), r: agent},

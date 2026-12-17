@@ -27,7 +27,7 @@ import (
 
 const (
 	errAgentMissing = "the agent is not available in this build"
-	agentUsage      = "usage: agent [new | use [provider] | model [id] | mode [safety|auto|skip] | auto [on|off] | trust <context> | untrust <context|all>]"
+	agentUsage      = "usage: agent [new | use [provider] | model [id] | mode [safety|auto|danger] | auto [on|off] | trust <context> | untrust <context|all>]"
 
 	// dialogPage is the page of the dialogs of package dialog.
 	dialogPage          = "dialog"
@@ -651,6 +651,7 @@ func (a *App) newAgentHost() *agentHost {
 	h.newSession = a.newAgentSession
 	h.slash = a.agentSlashCmd
 	h.slashCmds = agentSlashSpecs()
+	h.words = a.agentWords
 	h.watchCount = func() int {
 		if a.agentWatch == nil {
 			return 0
@@ -776,9 +777,9 @@ func agentSlashCmds() []agentSlash {
 			a.showAgent(true)
 			a.findAgent(want)
 		}},
-		{slashSpec{cmdMode, "[safety|auto|skip]", "show or set when changes ask first"}, func(a *App, rest string) {
+		{slashSpec{cmdMode, "[safety|auto|danger]", "show or set when changes ask first"}, func(a *App, rest string) {
 			if !a.agentModeCmd(rest) {
-				a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|skip]")
+				a.agentFlash(model.FlashErr, "usage: /mode [safety|auto|danger]")
 			}
 		}},
 		{slashSpec{clipboardModeAuto, "[on|off]", "switch between auto and safety mode"}, func(a *App, rest string) {
@@ -813,7 +814,7 @@ func agentSlashCmds() []agentSlash {
 			a.agentPanel.submit("Run this PromQL query and summarize the results: " + rest)
 		}},
 		{slashSpec{"watches", "", "list the active watches"}, func(a *App, _ string) { a.agentWatchesCmd() }},
-		{slashSpec{"help", "", "list the slash commands"}, func(a *App, _ string) { a.agentFlash(model.FlashInfo, agentSlashUsage()) }},
+		{slashSpec{"help", "", "list the slash commands"}, func(a *App, _ string) { a.agentHelpCmd() }},
 	}
 }
 
@@ -837,6 +838,30 @@ func agentSlashUsage() string {
 	return "slash commands: " + strings.Join(ff, ", ")
 }
 
+// agentSlashHelp lists the slash commands, one a line, each with what it does.
+// The transcript wraps at spaces and does not keep columns, so a dash, not
+// padding, sets the command apart.
+func agentSlashHelp() string {
+	var b strings.Builder
+	b.WriteString("Slash commands:")
+	for _, s := range agentSlashSpecs() {
+		fmt.Fprintf(&b, "\n%s — %s", s.form(), s.desc)
+	}
+
+	return b.String()
+}
+
+// agentHelpCmd prints the slash commands into the transcript, where they stay
+// to be read. It costs no tokens: the model never sees them.
+func (a *App) agentHelpCmd() {
+	if a.agentPanel == nil {
+		a.agentFlash(model.FlashInfo, agentSlashUsage())
+
+		return
+	}
+	a.agentPanel.addNotice(agent.NoticeInfo, agentSlashHelp())
+}
+
 // agentSlashCmd handles slash commands typed directly into the agent panel input.
 func (a *App) agentSlashCmd(line string) bool {
 	fields := strings.Fields(line)
@@ -852,7 +877,7 @@ func (a *App) agentSlashCmd(line string) bool {
 			return true
 		}
 	}
-	a.agentFlash(model.FlashErr, "unknown slash command: /"+cmdName+" — "+agentSlashUsage())
+	a.agentFlash(model.FlashErr, "unknown slash command: /"+cmdName+" — /help lists them")
 
 	return true
 }

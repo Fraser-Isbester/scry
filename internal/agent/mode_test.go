@@ -19,14 +19,17 @@ func TestModes(t *testing.T) {
 		seen = append(seen, m.String())
 		m = m.Next()
 	}
-	assert.Equal(t, []string{"safety", "auto", "skip", "safety"}, seen)
+	assert.Equal(t, []string{"safety", "auto", "danger", "safety"}, seen)
 
-	for _, want := range []agent.Mode{agent.ModeSafety, agent.ModeAuto, agent.ModeSkip} {
+	for _, want := range []agent.Mode{agent.ModeSafety, agent.ModeAuto, agent.ModeDanger} {
 		got, ok := agent.ParseMode(" " + want.String() + " ")
 		assert.True(t, ok)
 		assert.Equal(t, want, got)
 	}
-	got, ok := agent.ParseMode("yolo")
+	got, ok := agent.ParseMode("skip")
+	assert.True(t, ok, "the old name of danger mode")
+	assert.Equal(t, agent.ModeDanger, got)
+	got, ok = agent.ParseMode("yolo")
 	assert.False(t, ok)
 	assert.Equal(t, agent.ModeSafety, got)
 }

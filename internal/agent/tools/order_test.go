@@ -18,12 +18,12 @@ import (
 // A change dropped for having no effect has one again after the change before it.
 func TestNoChangeCountsAsAChangeToItsObject(t *testing.T) {
 	to := func(n int) map[string]any { return on("east", map[string]any{"replicas": n}) }
-	e := modeEnv(t, agent.ModeSkip, nil)
+	e := modeEnv(t, agent.ModeDanger, nil)
 	rr := e.stageAll(e.reg, stepCall("1", "scale", to(5)), stepCall("2", "scale", to(2)))
 	assert.False(t, rr[1].IsError, rr[1].Text)
 	assert.Equal(t, int64(2), e.liveReplicas("east"), "the last one asked for holds")
 
-	e = modeEnv(t, agent.ModeSkip, nil)
+	e = modeEnv(t, agent.ModeDanger, nil)
 	res := e.call("apply_changes", changes(step("scale", to(5)), step("scale", to(2))))
 	assert.True(t, res.IsError)
 	assert.Contains(t, res.Text, "both about")
@@ -38,7 +38,7 @@ func TestChangesToOneObjectKeepTheirOrder(t *testing.T) {
 	call := func(id string, docs ...string) agent.ToolCall {
 		return stepCall(id, "apply_manifest", map[string]any{"cluster": "east", "manifest": strings.Join(docs, "---\n")})
 	}
-	e := modeEnv(t, agent.ModeSkip, nil)
+	e := modeEnv(t, agent.ModeDanger, nil)
 	for _, r := range e.stageAll(e.reg, call("1", cm("a", "one")), call("2", cm("a", "two"), cm("b", "two")), call("3", cm("b", "three"))) {
 		require.False(t, r.IsError, r.Text)
 	}
@@ -50,7 +50,7 @@ func TestChangesToOneObjectKeepTheirOrder(t *testing.T) {
 func TestEachChangeIsRecordedAsSoonAsItIsMade(t *testing.T) {
 	var e *env
 	var during []tools.Record
-	e = modeEnv(t, agent.ModeSkip, nil, func(o *tools.Options) {
+	e = modeEnv(t, agent.ModeDanger, nil, func(o *tools.Options) {
 		o.AllowExec, o.Exec = true, execFn(func() { during = e.audit.records() })
 	})
 	res := e.call("apply_changes", changes(

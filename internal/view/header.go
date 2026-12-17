@@ -5,6 +5,7 @@ package view
 
 import (
 	"github.com/derailed/tcell/v2"
+	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/fraser-isbester/bosun/internal/render"
@@ -37,6 +38,9 @@ func (a *App) headerData() ui.HeaderData {
 		Keys:      a.headerKeys(),
 		AskAgent:  a.agentBody != nil,
 		Agent:     a.headerAgent(),
+	}
+	if d.Agent != ui.AgentNone && a.agentMode != agent.ModeSafety {
+		d.AgentMode, d.AgentDanger = a.agentMode.String(), a.agentMode == agent.ModeDanger
 	}
 	if !a.multiCluster() {
 		d.Access = ui.AccessRW

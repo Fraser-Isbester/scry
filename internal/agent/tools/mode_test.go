@@ -149,7 +149,7 @@ func TestTurningSafetyOnWinsOverAnAnswerOnItsWay(t *testing.T) {
 func TestSkipAsksNothing(t *testing.T) {
 	g := saying(tools.Verdict{}, nil)
 	fx := &fakeExec{}
-	e := modeEnv(t, agent.ModeSkip, g, func(o *tools.Options) { o.AllowExec, o.Exec = true, fx })
+	e := modeEnv(t, agent.ModeDanger, g, func(o *tools.Options) { o.AllowExec, o.Exec = true, fx })
 
 	require.False(t, e.call("apply_manifest", map[string]any{"cluster": "east", "manifest": secretManifest}).IsError)
 	require.False(t, e.call("exec", map[string]any{"cluster": "east", "namespace": "default", "pod": "web-east", "command": []string{"ls"}}).IsError)
@@ -162,8 +162,8 @@ func TestSkipAsksNothing(t *testing.T) {
 	assert.Empty(t, g.seen)
 	assert.Len(t, fx.got, 1)
 	for _, rec := range e.audit.records() {
-		assert.Equal(t, "skip", rec.Mode, rec.Tool)
-		assert.Equal(t, tools.BySkip, rec.DecidedBy, rec.Tool)
+		assert.Equal(t, "danger", rec.Mode, rec.Tool)
+		assert.Equal(t, tools.ByDanger, rec.DecidedBy, rec.Tool)
 		assert.Equal(t, tools.DecisionAuto, rec.Decision, rec.Tool)
 	}
 }
@@ -205,7 +205,7 @@ func TestGatekeeperReasonWithPasswordDoesNotReachAudit(t *testing.T) {
 }
 
 func TestNoModeOpensWhatIsClosed(t *testing.T) {
-	for _, m := range []agent.Mode{agent.ModeSafety, agent.ModeAuto, agent.ModeSkip} {
+	for _, m := range []agent.Mode{agent.ModeSafety, agent.ModeAuto, agent.ModeDanger} {
 		t.Run(m.String(), func(t *testing.T) {
 			g := saying(tools.Verdict{Allow: true}, nil)
 			e := modeEnv(t, m, g, func(o *tools.Options) {
@@ -234,7 +234,7 @@ func TestNoModeOpensWhatIsClosed(t *testing.T) {
 	}
 	ro := setup(t, nil, []string{"east"})
 	require.Error(t, ro.reg.SetMode(agent.ModeAuto), "writes are off")
-	require.Error(t, ro.reg.SetMode(agent.ModeSkip), "writes are off")
+	require.Error(t, ro.reg.SetMode(agent.ModeDanger), "writes are off")
 	require.NoError(t, ro.reg.SetMode(agent.ModeSafety))
 }
 
@@ -289,8 +289,8 @@ func TestPreauthorizedHasNoMode(t *testing.T) {
 
 // Only skip mode and trust promise that a change does not ask.
 func TestListClustersSaysWhereNothingAsks(t *testing.T) {
-	e := modeEnv(t, agent.ModeSkip, nil)
-	for mode, want := range map[agent.Mode]bool{agent.ModeSafety: false, agent.ModeAuto: false, agent.ModeSkip: true} {
+	e := modeEnv(t, agent.ModeDanger, nil)
+	for mode, want := range map[agent.Mode]bool{agent.ModeSafety: false, agent.ModeAuto: false, agent.ModeDanger: true} {
 		require.NoError(t, e.reg.SetMode(mode))
 		res := e.call("list_clusters", map[string]any{})
 		require.False(t, res.IsError, res.Text)
@@ -306,7 +306,7 @@ func stepCall(id, tool string, args map[string]any) agent.ToolCall {
 
 // A change of mode on the way never makes a decision looser than either mode.
 func TestTheStricterOfTwoModesDecides(t *testing.T) {
-	const safety, auto, skip = agent.ModeSafety, agent.ModeAuto, agent.ModeSkip
+	const safety, auto, skip = agent.ModeSafety, agent.ModeAuto, agent.ModeDanger
 	for _, u := range []struct {
 		start, now    agent.Mode
 		judged, asked bool // with a gatekeeper that allows
@@ -350,7 +350,7 @@ func TestTheStricterOfTwoModesDecides(t *testing.T) {
 
 // Every mode since the change was asked for counts, not only the first and the last.
 func TestAModePassedThroughCounts(t *testing.T) {
-	const safety, auto, skip = agent.ModeSafety, agent.ModeAuto, agent.ModeSkip
+	const safety, auto, skip = agent.ModeSafety, agent.ModeAuto, agent.ModeDanger
 	for name, u := range map[string]struct {
 		start agent.Mode
 		via   []agent.Mode

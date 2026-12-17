@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/discover"
@@ -18,7 +19,7 @@ import (
 
 const cmdMode = "mode"
 
-// agentModeCmd runs `mode [safety|auto|skip]`. It returns false if there is no such mode.
+// agentModeCmd runs `mode [safety|auto|danger]`. It returns false if there is no such mode.
 func (a *App) agentModeCmd(name string) bool {
 	if name == "" {
 		a.agentFlash(model.FlashInfo, "agent: the mode is "+a.agentMode.String()+": "+modeText(a.agentMode))
@@ -96,29 +97,34 @@ func modeText(m agent.Mode) string {
 	switch m {
 	case agent.ModeAuto:
 		return "a gatekeeper model lets through what you asked for, deletes included, and asks you about the rest"
-	case agent.ModeSkip:
+	case agent.ModeDanger:
 		return "nothing asks, deletes included. Read-only clusters stay read-only"
 	default:
 		return "every change asks first"
 	}
 }
 
-// modeTitle names the mode in the title of the panel.
-func (p *agentPanel) modeTitle() string {
-	st := p.host.styles.Frame().Status
-	switch p.info.Mode {
-	case agent.ModeAuto:
-		return fmt.Sprintf("[%s::b]auto[-::-]", st.ModifyColor.String())
-	case agent.ModeSkip:
-		return fmt.Sprintf("[%s::b]skip permissions[-::-]", st.ErrorColor.String())
+// modeTag names the mode at the right of the line above the input, where it
+// is in sight while typing. Danger mode is loud; the others are quiet.
+func (p *agentPanel) modeTag() (string, tcell.Style) {
+	th := p.th
+	switch {
+	case p.conv == nil:
+		return "", th.dim
+	case !p.info.WritesEnabled:
+		return "read-only", th.dim
+	case p.info.Mode == agent.ModeAuto:
+		return "auto", th.base.Foreground(p.host.styles.Frame().Status.ModifyColor.Color())
+	case p.info.Mode == agent.ModeDanger:
+		return "danger", th.errorStyle.Bold(true)
 	default:
-		return "safety"
+		return "safety", th.dim
 	}
 }
 
 // trustTitle names the trusted contexts in the title of the panel.
 func (p *agentPanel) trustTitle() string {
-	if len(p.info.AutoApproved) == 0 || p.info.Mode == agent.ModeSkip {
+	if len(p.info.AutoApproved) == 0 || p.info.Mode == agent.ModeDanger {
 		return ""
 	}
 
