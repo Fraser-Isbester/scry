@@ -169,6 +169,7 @@ type agentTabRail struct {
 	noIcons    func() bool
 	tabs       func() []agentTab
 	drawerOpen func() bool
+	focusColor func() tcell.Color
 	onClickTab func(index int) // 1-based
 	onClickNew func()
 
@@ -223,7 +224,17 @@ func (r *agentTabRail) Draw(screen tcell.Screen, paneX, paneY, paneW, paneH int)
 	spineX := paneX + paneW - 1
 	railX := paneX + paneW
 	baseStyle := tcell.StyleDefault.Foreground(fr.Border.FgColor.Color()).Background(bg)
-	focusBorder := tcell.StyleDefault.Foreground(fr.Border.FocusColor.Color()).Background(bg)
+	focusFg := fr.Border.FocusColor.Color()
+	if r.focusColor != nil {
+		focusFg = r.focusColor()
+	}
+	focusBorder := tcell.StyleDefault.Foreground(focusFg).Background(bg)
+	activeBorder := focusBorder
+	if open {
+		if sr, _, st, _ := screen.GetContent(spineX, paneY); isPaneBorderRune(sr) {
+			activeBorder = st
+		}
+	}
 
 	for row := paneY; row < paneY+paneH; row++ {
 		for col := range tabRailCols {
@@ -237,7 +248,7 @@ func (r *agentTabRail) Draw(screen tcell.Screen, paneX, paneY, paneW, paneH int)
 
 	curY := paneY
 	for i := range visible {
-		drawTabEar(screen, spineX, railX, curY, paneY, paneH, &visible[i], open, noIcons, s, baseStyle, focusBorder, rr)
+		drawTabEar(screen, spineX, railX, curY, paneY, paneH, &visible[i], open, noIcons, s, baseStyle, activeBorder, rr)
 		curY += tabEarHeight
 	}
 
@@ -257,6 +268,15 @@ func (r *agentTabRail) Draw(screen tcell.Screen, paneX, paneY, paneW, paneH int)
 	}
 	if previewIdx >= 0 && previewIdx < len(visible) {
 		drawPreviewPill(screen, paneX, paneY, paneW, &visible[previewIdx], previewIdx, s, noIcons)
+	}
+}
+
+func isPaneBorderRune(r rune) bool {
+	switch r {
+	case '┐', '╗', '│', '║', '─', '═', '+':
+		return true
+	default:
+		return false
 	}
 }
 

@@ -61,6 +61,8 @@ type agentHost struct {
 	tabInfo      func() (int, string)   // 1-based tab index and summary for title bar
 	tabs         func() []agentTab      // all tabs, for inner strip when >= 2
 	selectTab    func(index int)        // click on inner strip tab
+	nextTab      func()                 // Ctrl-] / Alt-Right: next tab
+	prevTab      func()                 // Ctrl-P / Alt-Left: previous tab
 	slash        func(string) bool      // /cmd in the input box; returns true if handled
 	slashCmds    []slashSpec            // what is hinted while a /cmd is typed
 	watchCount   func() int             // active background watches
@@ -491,11 +493,17 @@ func (p *agentPanel) Hints() model.MenuHints {
 		hh = append(hh, model.MenuHint{Mnemonic: tcell.KeyNames[agentStopKey], Description: "Stop", Visible: true})
 	}
 
-	return append(hh, model.MenuHints{
+	hh = append(hh, model.MenuHints{
 		{Mnemonic: "Ctrl-T", Description: "Tool Details", Visible: true},
 		{Mnemonic: "Ctrl-O", Description: "Resize", Visible: true},
 		{Mnemonic: "Ctrl-L", Description: "New Chat", Visible: true},
 		{Mnemonic: "Ctrl-W", Description: "Close Tab", Visible: true},
+	}...)
+	if p.host.tabs != nil && len(p.host.tabs()) >= 2 {
+		hh = append(hh, model.MenuHint{Mnemonic: "Ctrl-]", Description: "Next Tab", Visible: true})
+	}
+
+	return append(hh, model.MenuHints{
 		{Mnemonic: "Shift-Tab", Description: "Approval Mode", Visible: true},
 		{Mnemonic: "Ctrl-X", Description: "Hide", Visible: true},
 	}...)
@@ -577,6 +585,28 @@ func (p *agentPanel) InputHandler() func(*tcell.EventKey, func(tview.Primitive))
 		case tcell.KeyCtrlW:
 			if p.host.closeSession != nil {
 				p.host.closeSession()
+			}
+		case tcell.KeyCtrlRightSq:
+			if p.host.nextTab != nil {
+				p.host.nextTab()
+			}
+		case tcell.KeyCtrlP:
+			if p.host.prevTab != nil {
+				p.host.prevTab()
+			}
+		case tcell.KeyRight:
+			if evt.Modifiers()&tcell.ModAlt != 0 && p.host.nextTab != nil {
+				p.host.nextTab()
+			} else {
+				p.refreshWords()
+				p.in.InputHandler()(evt, setFocus)
+			}
+		case tcell.KeyLeft:
+			if evt.Modifiers()&tcell.ModAlt != 0 && p.host.prevTab != nil {
+				p.host.prevTab()
+			} else {
+				p.refreshWords()
+				p.in.InputHandler()(evt, setFocus)
 			}
 		case tcell.KeyBacktab:
 			if p.host.cycleMode != nil {
@@ -867,6 +897,7 @@ func (p *agentPanel) drawStatus(screen tcell.Screen, x, y, w int) {
 		screen.SetContent(x+i, y, firstRune(rule), nil, th.dim)
 	}
 
+	multiTab := p.host.tabs != nil && len(p.host.tabs()) >= 2
 	var left string
 	lst := th.dim
 	switch {
@@ -880,7 +911,11 @@ func (p *agentPanel) drawStatus(screen tcell.Screen, x, y, w int) {
 		}
 		left = p.frame() + " " + left
 	case p.HasFocus():
-		left = "Enter send  ·  Ctrl-J new line"
+		if multiTab {
+			left = "^L:new  ^W:close  Alt-1..9 / ^]:next"
+		} else {
+			left = "Enter send  ·  Ctrl-J new line"
+		}
 	default:
 		left = "Ctrl-X to focus"
 	}
@@ -901,9 +936,18 @@ func (p *agentPanel) drawStatus(screen tcell.Screen, x, y, w int) {
 	}
 	room := w - 6 - rw - tagW
 	if !p.busy && runewidth.StringWidth(left) > room {
-		left = "Enter send"
-		if runewidth.StringWidth(left) > room {
-			left = ""
+		if multiTab && p.HasFocus() {
+			for _, candidate := range []string{"^]:next  ^L:new  ^W:close", "^]:next", ""} {
+				if runewidth.StringWidth(candidate) <= room {
+					left = candidate
+					break
+				}
+			}
+		} else {
+			left = "Enter send"
+			if runewidth.StringWidth(left) > room {
+				left = ""
+			}
 		}
 	}
 	if left != "" {
