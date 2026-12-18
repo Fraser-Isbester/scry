@@ -368,3 +368,59 @@ func TestManager_ValidationAndMaxWatches(t *testing.T) {
 		t.Fatal("expected MaxWatches error on second Add")
 	}
 }
+
+func TestManager_SessionIDPropagation(t *testing.T) {
+	src := &fakeEventSource{ch: make(chan watch.K8sEvent, 4)}
+	var cbEvent watch.FireEvent
+	cbDone := make(chan struct{}, 2)
+
+	mgr := watch.NewManager(&watch.Options{
+		K8sEvents: src,
+		OnFire: func(ev watch.FireEvent) {
+			cbEvent = ev
+			cbDone <- struct{}{}
+		},
+	})
+	defer mgr.Close()
+
+	id, err := mgr.Add(&watch.Spec{
+		Kind:      watch.KindK8sEvent,
+		Reason:    "OOMKilled",
+		OnFire:    watch.ActionTriage,
+		SessionID: "agent-1",
+	})
+	if err != nil {
+		t.Fatalf("Add failed: %v", err)
+	}
+
+	// Verify WatchInfo records SessionID while active.
+	list := mgr.List()
+	if len(list) != 1 || list[0].ID != id || list[0].SessionID != "agent-1" {
+		t.Fatalf("expected WatchInfo SessionID=agent-1, got %+v", list)
+	}
+
+	// Fire matching event and verify SessionID propagates to both Events() and OnFire.
+	src.ch <- watch.K8sEvent{Reason: "OOMKilled", Message: "killed"}
+	ev := waitEvent(t, mgr.Events())
+	<-cbDone
+	if ev.SessionID != "agent-1" || cbEvent.SessionID != "agent-1" {
+		t.Fatalf("expected FireEvent SessionID=agent-1, got ev=%q cb=%q", ev.SessionID, cbEvent.SessionID)
+	}
+
+	// Verify SessionID also propagates on timeout.
+	_, err = mgr.Add(&watch.Spec{
+		Kind:      watch.KindK8sEvent,
+		Reason:    "BackOff",
+		Timeout:   25 * time.Millisecond,
+		OnFire:    watch.ActionTriage,
+		SessionID: "agent-2",
+	})
+	if err != nil {
+		t.Fatalf("Add timeout watch failed: %v", err)
+	}
+	evTO := waitEvent(t, mgr.Events())
+	<-cbDone
+	if !evTO.TimedOut || evTO.SessionID != "agent-2" || cbEvent.SessionID != "agent-2" {
+		t.Fatalf("expected timeout FireEvent SessionID=agent-2, got ev=%+v cb=%+v", evTO, cbEvent)
+	}
+}

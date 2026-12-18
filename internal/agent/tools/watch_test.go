@@ -154,3 +154,43 @@ func TestWatchTools_Errors(t *testing.T) {
 		t.Fatal("expected error for unknown tool")
 	}
 }
+
+type chanEventSource struct {
+	ch chan watch.K8sEvent
+}
+
+func (c *chanEventSource) Subscribe(_ context.Context, _ *watch.Spec) (<-chan watch.K8sEvent, error) {
+	return c.ch, nil
+}
+
+func TestWatchTools_ForSession(t *testing.T) {
+	src := &chanEventSource{ch: make(chan watch.K8sEvent, 2)}
+	mgr := watch.NewManager(&watch.Options{K8sEvents: src})
+	defer mgr.Close()
+
+	ts := tools.WatchToolSpecsForSession(mgr, "agent-1")
+	res := ts.Call(context.Background(), agent.ToolCall{
+		ID:   "c1",
+		Name: "watch_condition",
+		Args: json.RawMessage(`{
+			"label": "pod killed",
+			"kind": "k8s_event",
+			"reason": "Killing",
+			"on_fire": "triage"
+		}`),
+	})
+	if res.IsError {
+		t.Fatalf("watch_condition failed: %s", res.Text)
+	}
+
+	infos := mgr.List()
+	if len(infos) != 1 || infos[0].SessionID != "agent-1" {
+		t.Fatalf("expected WatchInfo SessionID=agent-1, got %+v", infos)
+	}
+
+	src.ch <- watch.K8sEvent{Reason: "Killing", Message: "Stopping container"}
+	ev := <-mgr.Events()
+	if ev.SessionID != "agent-1" {
+		t.Fatalf("expected FireEvent SessionID=agent-1, got %q", ev.SessionID)
+	}
+}

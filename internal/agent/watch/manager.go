@@ -77,9 +77,10 @@ type Spec struct {
 	For   time.Duration
 
 	// Common controls.
-	Interval time.Duration
-	Timeout  time.Duration
-	OnFire   Action
+	Interval  time.Duration
+	Timeout   time.Duration
+	OnFire    Action
+	SessionID string
 }
 
 // WatchInfo is a read-only snapshot of an active watch.
@@ -99,6 +100,7 @@ type WatchInfo struct {
 	For       time.Duration `json:"for,omitempty"`
 	Timeout   time.Duration `json:"timeout,omitempty"`
 	OnFire    Action        `json:"on_fire"`
+	SessionID string        `json:"session_id,omitempty"`
 	CreatedAt time.Time     `json:"created_at"`
 	ExpiresAt time.Time     `json:"expires_at,omitempty"`
 }
@@ -114,6 +116,8 @@ type FireEvent struct {
 	At       time.Time `json:"at"`
 	// Cluster is the context the watch is on, blank for one on no cluster.
 	Cluster string `json:"cluster,omitempty"`
+	// SessionID is the agent session that created the watch, if any.
+	SessionID string `json:"session_id,omitempty"`
 }
 
 // K8sEvent represents a Kubernetes event observed by an informer or watcher.
@@ -245,6 +249,7 @@ func (m *Manager) Add(spec *Spec) (string, error) {
 			For:       s.For,
 			Timeout:   s.Timeout,
 			OnFire:    s.OnFire,
+			SessionID: s.SessionID,
 			CreatedAt: now,
 			ExpiresAt: expiresAt,
 		},
@@ -649,6 +654,7 @@ func pollUntil(ctx context.Context, interval time.Duration, check func() bool, o
 
 func (m *Manager) fire(e *entry, ev *FireEvent) {
 	ev.Cluster = e.spec.Cluster
+	ev.SessionID = e.spec.SessionID
 	m.mx.Lock()
 	_, active := m.watches[e.info.ID]
 	if active {

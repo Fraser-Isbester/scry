@@ -24,8 +24,9 @@ const (
 
 // WatchTools exposes background watcher management as an agent.ToolSet.
 type WatchTools struct {
-	mgr   *watch.Manager
-	specs []agent.ToolSpec
+	mgr       *watch.Manager
+	sessionID string
+	specs     []agent.ToolSpec
 }
 
 var _ agent.ToolSet = (*WatchTools)(nil)
@@ -33,9 +34,17 @@ var _ agent.ToolSet = (*WatchTools)(nil)
 // WatchToolSpecs returns an agent.ToolSet backed by mgr exposing
 // watch_condition, list_watches, and cancel_watch.
 func WatchToolSpecs(mgr *watch.Manager) agent.ToolSet {
+	return WatchToolSpecsForSession(mgr, "")
+}
+
+// WatchToolSpecsForSession returns an agent.ToolSet backed by mgr that stamps
+// sessionID onto every watch it registers so fired events route back to the
+// owning agent session.
+func WatchToolSpecsForSession(mgr *watch.Manager, sessionID string) agent.ToolSet {
 	return &WatchTools{
-		mgr:   mgr,
-		specs: buildWatchToolSpecs(),
+		mgr:       mgr,
+		sessionID: sessionID,
+		specs:     buildWatchToolSpecs(),
 	}
 }
 
@@ -165,6 +174,7 @@ func (w *WatchTools) callWatchCondition(c agent.ToolCall) agent.ToolResult {
 		Interval:  intervalDur,
 		Timeout:   timeoutDur,
 		OnFire:    watch.Action(a.OnFire),
+		SessionID: w.sessionID,
 	}
 
 	id, err := w.mgr.Add(&spec)

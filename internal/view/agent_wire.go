@@ -342,6 +342,69 @@ func (a *App) agentCycle() {
 	}
 }
 
+// findAgentSession returns the concurrent session with the given ID, or nil.
+func (a *App) findAgentSession(id string) *agentSession {
+	if id == "" {
+		return nil
+	}
+	for _, s := range a.agentSessions {
+		if s.ID == id {
+			return s
+		}
+	}
+
+	return nil
+}
+
+// handleWatchFire routes a fired watch event to its owning agent session,
+// falling back to the active panel if the watch has no owner or its session
+// was closed.
+func (a *App) handleWatchFire(ev watch.FireEvent) {
+	owner := a.findAgentSession(ev.SessionID)
+	var targetPanel *agentPanel
+	if owner != nil {
+		targetPanel = owner.Panel
+	} else {
+		targetPanel = a.agentPanel
+		owner = a.activeAgentSession()
+	}
+	if targetPanel == nil {
+		return
+	}
+	msg := fmt.Sprintf("watch %s: %s", ev.Label, ev.Reason)
+	switch {
+	case ev.TimedOut, ev.Action == watch.ActionTriage:
+		a.agentFlash(model.FlashWarn, "watch triage: "+msg)
+		divider := fmt.Sprintf("── ◉ Watch fired: %s (%s) ──", ev.Label, ev.Reason)
+		if a.Config.Bosun.UI.NoIcons {
+			divider = fmt.Sprintf("-- * Watch fired: %s (%s) --", ev.Label, ev.Reason)
+		}
+		verb := "fired"
+		if ev.TimedOut {
+			verb = "timed out"
+		}
+		prompt := fmt.Sprintf("Watch %q %s (%s). Investigate what happened and explain concisely.", ev.Label, verb, ev.Reason)
+		if ev.Cluster != "" {
+			// A watch is about its own cluster: the triage must not widen to the fleet.
+			prompt = fmt.Sprintf("Watch %q on cluster %s %s (%s). Investigate what happened there and explain concisely.", ev.Label, ev.Cluster, verb, ev.Reason)
+		}
+		targetPanel.queueTriage(divider, prompt)
+	default:
+		a.agentFlash(model.FlashInfo, msg)
+		notice := fmt.Sprintf("◉ Watch fired: %s (%s)", ev.Label, ev.Reason)
+		if a.Config.Bosun.UI.NoIcons {
+			notice = fmt.Sprintf("* Watch fired: %s (%s)", ev.Label, ev.Reason)
+		}
+		targetPanel.addNotice(agent.NoticeInfo, notice)
+	}
+	if owner != nil {
+		drawerOpen := a.agentBody != nil && a.agentBody.shown
+		if !drawerOpen || a.activeSessionID != owner.ID {
+			owner.Unread = true
+		}
+	}
+}
+
 // ensureWatchManager lazily creates the shared watch.Manager for the app.
 func (a *App) ensureWatchManager() *watch.Manager {
 	if a.agentWatch != nil {
@@ -351,35 +414,10 @@ func (a *App) ensureWatchManager() *watch.Manager {
 	wopts := &watch.Options{
 		OnFire: func(ev watch.FireEvent) {
 			a.agentQ(func() {
-				if a.agentWatch != wm || a.agentPanel == nil {
+				if a.agentWatch != wm {
 					return
 				}
-				msg := fmt.Sprintf("watch %s: %s", ev.Label, ev.Reason)
-				switch {
-				case ev.TimedOut, ev.Action == watch.ActionTriage:
-					a.agentFlash(model.FlashWarn, "watch triage: "+msg)
-					divider := fmt.Sprintf("── ◉ Watch fired: %s (%s) ──", ev.Label, ev.Reason)
-					if a.Config.Bosun.UI.NoIcons {
-						divider = fmt.Sprintf("-- * Watch fired: %s (%s) --", ev.Label, ev.Reason)
-					}
-					verb := "fired"
-					if ev.TimedOut {
-						verb = "timed out"
-					}
-					prompt := fmt.Sprintf("Watch %q %s (%s). Investigate what happened and explain concisely.", ev.Label, verb, ev.Reason)
-					if ev.Cluster != "" {
-						// A watch is about its own cluster: the triage must not widen to the fleet.
-						prompt = fmt.Sprintf("Watch %q on cluster %s %s (%s). Investigate what happened there and explain concisely.", ev.Label, ev.Cluster, verb, ev.Reason)
-					}
-					a.agentPanel.queueTriage(divider, prompt)
-				default:
-					a.agentFlash(model.FlashInfo, msg)
-					notice := fmt.Sprintf("◉ Watch fired: %s (%s)", ev.Label, ev.Reason)
-					if a.Config.Bosun.UI.NoIcons {
-						notice = fmt.Sprintf("* Watch fired: %s (%s)", ev.Label, ev.Reason)
-					}
-					a.agentPanel.addNotice(agent.NoticeInfo, notice)
-				}
+				a.handleWatchFire(ev)
 			})
 		},
 	}
@@ -410,6 +448,8 @@ func (a *App) createAgentSession() bool {
 
 		return false
 	}
+	a.agentSeq++
+	id := fmt.Sprintf("agent-%d", a.agentSeq)
 	host := a.newAgentHost()
 	var conv agent.Conversation
 	var cancel context.CancelFunc
@@ -426,7 +466,7 @@ func (a *App) createAgentSession() bool {
 		wm := a.ensureWatchManager()
 		deps := a.agentDeps()
 		deps.Config = cfg
-		deps.ExtraTools = append(deps.ExtraTools, agent.Named{Prefix: "watch", Set: tools.WatchToolSpecs(wm)})
+		deps.ExtraTools = append(deps.ExtraTools, agent.Named{Prefix: "watch", Set: tools.WatchToolSpecsForSession(wm, id)})
 		c, err := a.agentOpen(ctx, deps)
 		if err != nil {
 			cxl()
@@ -445,8 +485,6 @@ func (a *App) createAgentSession() bool {
 	p := newAgentPanel(host, conv)
 	a.Styles.AddListener(p)
 
-	a.agentSeq++
-	id := fmt.Sprintf("agent-%d", a.agentSeq)
 	sess := &agentSession{
 		ID:     id,
 		Config: sessCfg,
