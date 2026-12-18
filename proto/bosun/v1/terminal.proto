@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+syntax = "proto3";
+
+package bosun.v1;
+
+import "bosun/v1/common.proto";
+
+option go_package = "github.com/fraser-isbester/bosun/internal/api/bosunv1;bosunv1";
+
+// TerminalService streams interactive container exec sessions and port
+// forwards over bidirectional gRPC streams.
+service TerminalService {
+  // Exec opens a bidirectional PTY or non-TTY exec session to a pod container.
+  rpc Exec(stream ExecRequest) returns (stream ExecResponse);
+
+  // PortForward opens a bidirectional tunnel to a pod or service port.
+  rpc PortForward(stream PortForwardRequest) returns (stream PortForwardResponse);
+}
+
+message TerminalSize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+message ExecStart {
+  ResourceRef ref = 1;
+  string container = 2;
+  repeated string command = 3;
+  bool tty = 4;
+  bool stdin = 5;
+  TerminalSize size = 6;
+}
+
+message ExecRequest {
+  oneof payload {
+    ExecStart start = 1;
+    bytes stdin_data = 2;
+    TerminalSize resize = 3;
+    bool close_stdin = 4;
+  }
+}
+
+message ExecExit {
+  int32 code = 1;
+  string error = 2;
+}
+
+message ExecResponse {
+  oneof payload {
+    bytes stdout_data = 1;
+    bytes stderr_data = 2;
+    ExecExit exit = 3;
+  }
+}
+
+message PortForwardStart {
+  ResourceRef ref = 1;
+  uint32 remote_port = 2;
+  uint32 local_port = 3;
+  string address = 4;
+}
+
+message PortForwardRequest {
+  oneof payload {
+    PortForwardStart start = 1;
+    bytes data = 2;
+    bool close_write = 3;
+  }
+}
+
+message PortForwardReady {
+  uint32 local_port = 1;
+  uint32 remote_port = 2;
+  string address = 3;
+}
+
+message PortForwardClosed {
+  string error = 1;
+}
+
+message PortForwardResponse {
+  oneof payload {
+    PortForwardReady ready = 1;
+    bytes data = 2;
+    PortForwardClosed closed = 3;
+  }
+}

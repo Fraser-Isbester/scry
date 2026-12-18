@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+syntax = "proto3";
+
+package bosun.v1;
+
+import "bosun/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/fraser-isbester/bosun/internal/api/bosunv1;bosunv1";
+
+// FleetService manages the active multi-cluster fleet, cluster health, and
+// per-context gated resource mutations.
+service FleetService {
+  // SetFleet updates the active set of contexts and primary context.
+  rpc SetFleet(SetFleetRequest) returns (SetFleetResponse);
+
+  // RedialCluster forces a reconnect attempt for a named kubeconfig context.
+  rpc RedialCluster(RedialClusterRequest) returns (RedialClusterResponse);
+
+  // MutateResource performs a gated write against a single cluster resource.
+  // Group rows and read-only contexts are rejected.
+  rpc MutateResource(MutateResourceRequest) returns (MutateResourceResponse);
+
+  // WatchFleetStatus streams fleet selection and per-cluster health updates.
+  rpc WatchFleetStatus(WatchFleetStatusRequest) returns (stream FleetStatusEvent);
+}
+
+message ClusterStatus {
+  string context = 1;
+  string cluster_name = 2;
+  ClusterHealth health = 3;
+  bool read_only = 4;
+  string last_error = 5;
+  google.protobuf.Timestamp last_sync = 6;
+  string server_version = 7;
+}
+
+message SetFleetRequest {
+  FleetSelection selection = 1;
+}
+
+message SetFleetResponse {
+  FleetSelection active = 1;
+  repeated ClusterStatus clusters = 2;
+}
+
+message RedialClusterRequest {
+  string context = 1;
+}
+
+message RedialClusterResponse {
+  ClusterStatus status = 1;
+}
+
+enum MutationAction {
+  MUTATION_ACTION_UNSPECIFIED = 0;
+  MUTATION_ACTION_DELETE = 1;
+  MUTATION_ACTION_SCALE = 2;
+  MUTATION_ACTION_RESTART = 3;
+  MUTATION_ACTION_CORDON = 4;
+  MUTATION_ACTION_UNCORDON = 5;
+  MUTATION_ACTION_DRAIN = 6;
+  MUTATION_ACTION_APPLY_YAML = 7;
+  MUTATION_ACTION_TRIGGER = 8;
+}
+
+message MutateResourceRequest {
+  ResourceRef ref = 1;
+  MutationAction action = 2;
+  int32 replicas = 3;
+  bool force = 4;
+  int64 grace_period_seconds = 5;
+  bytes yaml_payload = 6;
+  string reason = 7;
+}
+
+message MutateResourceResponse {
+  bool ok = 1;
+  string message = 2;
+}
+
+message WatchFleetStatusRequest {
+  bool include_initial = 1;
+}
+
+message FleetStatusEvent {
+  uint64 revision = 1;
+  FleetSelection selection = 2;
+  repeated ClusterStatus clusters = 3;
+}
