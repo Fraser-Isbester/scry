@@ -4,11 +4,13 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,9 +29,11 @@ import (
 )
 
 const (
-	appName      = config.AppName
-	shortAppDesc = "A graphical CLI for your Kubernetes cluster management."
-	longAppDesc  = "Bosun is a CLI to view and manage your Kubernetes clusters."
+	appName              = config.AppName
+	shortAppDesc         = "A graphical CLI for your Kubernetes cluster management."
+	longAppDesc          = "Bosun is a CLI to view and manage your Kubernetes clusters."
+	defaultWorkspaceName = "default"
+	envBosunEphemeral    = "BOSUN_EPHEMERAL"
 )
 
 var _ data.KubeSettings = (*client.Config)(nil)
@@ -37,6 +41,7 @@ var _ data.KubeSettings = (*client.Config)(nil)
 var (
 	version, commit, date = "dev", "dev", client.NA
 	bosunFlags            *config.Flags
+	daemonFlags           DaemonOptions
 	k8sFlags              *genericclioptions.ConfigFlags
 
 	rootCmd = &cobra.Command{
@@ -60,8 +65,9 @@ func init() {
 		fmt.Printf("Fail to init bosun logs location %s\n", err)
 	}
 
-	rootCmd.AddCommand(versionCmd(), infoCmd())
+	rootCmd.AddCommand(versionCmd(), infoCmd(), serveCmd())
 	initBosunFlags()
+	initDaemonFlags()
 	initK8sFlags()
 	rootCmd.AddCommand(mcpCmd())
 }
@@ -124,6 +130,21 @@ func run(c *cobra.Command, _ []string) error {
 	if err := app.Init(version, int(*bosunFlags.RefreshRate)); err != nil {
 		return err
 	}
+
+	ctx := c.Context()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	daemonOpts := resolveDaemonOptions(c, daemonFlags)
+	remoteClient, cleanup, err := ConnectOrSpawn(ctx, daemonOpts)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
+	stopRemote := app.AttachRemote(remoteClient, daemonOpts.Workspace)
+	defer stopRemote()
+
 	if err := app.Run(); err != nil {
 		return err
 	}
@@ -295,6 +316,50 @@ func initBosunFlags() {
 		"",
 		"The name of a fleet of contexts defined in the Bosun config",
 	)
+}
+
+func initDaemonFlags() {
+	daemonFlags = DaemonOptions{
+		IdleTimeout: defaultIdleTimeout,
+		Workspace:   defaultWorkspaceName,
+	}
+	rootCmd.Flags().BoolVar(
+		&daemonFlags.Ephemeral,
+		"ephemeral",
+		false,
+		"Run an in-process ephemeral daemon instead of attaching to a persistent background daemon",
+	)
+	rootCmd.Flags().StringVar(
+		&daemonFlags.SocketPath,
+		"socket",
+		"",
+		"Unix domain socket path for the bosun daemon",
+	)
+	rootCmd.Flags().StringVar(
+		&daemonFlags.Workspace,
+		"workspace",
+		defaultWorkspaceName,
+		"Workspace ID to attach to on the bosun daemon",
+	)
+	rootCmd.Flags().DurationVar(
+		&daemonFlags.IdleTimeout,
+		"idle-timeout",
+		defaultIdleTimeout,
+		"Idle timeout for a spawned bosun daemon (0 disables)",
+	)
+}
+
+func resolveDaemonOptions(c *cobra.Command, opts DaemonOptions) DaemonOptions {
+	if strings.TrimSpace(opts.Workspace) == "" {
+		opts.Workspace = defaultWorkspaceName
+	}
+	if !opts.Ephemeral && (c == nil || !c.Flags().Changed("ephemeral")) {
+		if v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(envBosunEphemeral))); err == nil && v {
+			opts.Ephemeral = true
+		}
+	}
+
+	return opts
 }
 
 func initK8sFlags() {
