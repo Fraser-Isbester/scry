@@ -18,7 +18,7 @@ func TestFleetFansOutClusterResourcesOnly(t *testing.T) {
 
 	for _, gvr := range []*client.GVR{
 		client.PodGVR, client.NodeGVR, client.NsGVR, client.DpGVR, client.CrdGVR,
-		client.CrGVR, client.EvGVR, widgetGVR, client.PfGVR, client.HmGVR, client.HmhGVR,
+		client.CrGVR, client.EvGVR, widgetGVR, client.PfGVR, client.HmGVR,
 	} {
 		t.Run("merged "+gvr.String(), func(t *testing.T) {
 			assert.True(t, e.table(gvr).FansOut(ctx))
@@ -26,7 +26,7 @@ func TestFleetFansOutClusterResourcesOnly(t *testing.T) {
 	}
 
 	for _, gvr := range []*client.GVR{
-		client.WkGVR, client.CoGVR, client.CtGVR,
+		client.HmhGVR, client.WkGVR, client.CoGVR, client.CtGVR,
 		client.RbacGVR, client.PolGVR, client.UsrGVR, client.GrpGVR, client.AliGVR,
 	} {
 		t.Run("not merged "+gvr.String(), func(t *testing.T) {

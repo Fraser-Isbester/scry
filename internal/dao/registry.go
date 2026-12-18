@@ -199,15 +199,6 @@ func IsK8sMeta(m *metav1.APIResource) bool {
 	})
 }
 
-// fleetWide are the resources bosun makes up that a fleet lists from every
-// cluster: what they show is held by the cluster's own session.
-var fleetWide = []*client.GVR{client.PfGVR, client.HmGVR, client.HmhGVR}
-
-// IsFleetWide checks if a resource bosun makes up is listed across the clusters of a fleet.
-func IsFleetWide(gvr *client.GVR) bool {
-	return slices.Contains(fleetWide, gvr)
-}
-
 // IsBosunMeta checks for non resource meta.
 func IsBosunMeta(m *metav1.APIResource) bool {
 	return slices.Contains(m.Categories, bosunCat)

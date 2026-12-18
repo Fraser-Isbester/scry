@@ -29,20 +29,23 @@ func (r *Registry) resolve(name string, write bool) (sess *fleet.Session, notes 
 	if err != nil {
 		return nil, nil, err
 	}
-	switch sess.Health() {
-	case fleet.Offline:
-		return nil, nil, fmt.Errorf("cluster %q is unhealthy: %s", name, reason(sess))
-	case fleet.Connecting:
-		return nil, nil, fmt.Errorf("cluster %q is still connecting", name)
-	case fleet.Stale:
+	purpose := fleet.PurposeRead
+	if write {
+		purpose = fleet.PurposeWrite
+	}
+	res := sess.Usable(purpose)
+	switch res.State {
+	case fleet.UsableRefuse:
+		if sess.Health() == fleet.Offline {
+			return nil, nil, fmt.Errorf("cluster %q is unhealthy: %s", name, reason(sess))
+		}
+		return nil, nil, errors.New(res.Reason)
+	case fleet.UsableWarn:
 		if write {
 			return nil, nil, fmt.Errorf("cluster %q is degraded, changes are refused until it recovers: %s", name, reason(sess))
 		}
-		notes = append(notes, fmt.Sprintf("cluster %q is degraded: %s; the data may be stale or incomplete", name, reason(sess)))
-	case fleet.Live:
-	}
-	if sess.Conn() == nil || sess.Factory() == nil {
-		return nil, nil, fmt.Errorf("cluster %q is not connected: %s", name, reason(sess))
+		notes = append(notes, res.Reason)
+	case fleet.UsableOK:
 	}
 
 	return sess, notes, nil
@@ -83,8 +86,11 @@ func (r *Registry) known() string {
 
 // unavailable tells why a session cannot be queried, or is empty if it can.
 func unavailable(s *fleet.Session) string {
-	if h := s.Health(); h == fleet.Offline || h == fleet.Connecting {
-		return fmt.Sprintf("cluster is %s: %s", h, reason(s))
+	if res := s.Usable(fleet.PurposeRead); res.Refused() {
+		if h := s.Health(); h == fleet.Offline || h == fleet.Connecting {
+			return fmt.Sprintf("cluster is %s: %s", h, reason(s))
+		}
+		return res.Reason
 	}
 
 	return ""

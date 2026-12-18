@@ -57,6 +57,7 @@ func (r *RestartExtender) restartCmd(*tcell.EventKey) *tcell.EventKey {
 	if len(paths) > 1 {
 		msg = fmt.Sprintf("Restart %d %s?", len(paths), r.GVR().R())
 	}
+	msg = r.App().appendDegradedWarning(msg, paths...)
 	d := r.App().Styles.Dialog()
 
 	opts := dialog.RestartDialogOpts{
