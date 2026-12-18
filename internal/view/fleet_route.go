@@ -41,18 +41,23 @@ type rowRef struct {
 // clusterOf splits a possibly cluster qualified row path. This is the one place
 // views take a path apart.
 func clusterOf(path string) (cluster, plain string) {
-	return client.SplitClusterFQN(path)
+	ref := client.ParseResourceRef(path)
+	if !ref.IsQualified() {
+		return "", path
+	}
+
+	return ref.Cluster, ref.Path()
 }
 
 // displayPath renders a possibly qualified path for humans, naming the cluster
 // as the user knows it: by its alias, if it has one.
 func (a *App) displayPath(path string) string {
-	c, p := clusterOf(path)
-	if c == "" {
-		return p
+	ref := client.ParseResourceRef(path)
+	if !ref.IsQualified() {
+		return ref.Path()
 	}
 
-	return p + "@" + a.clusterLabel(c)
+	return ref.Path() + "@" + a.clusterLabel(ref.Cluster)
 }
 
 // isFleet returns true if the app is connected to more than one cluster.
@@ -67,12 +72,13 @@ func (a *App) isFleet() bool {
 // a session that has no connection, is an error, and so is a group row, see
 // client.GroupRowError.
 func (a *App) resolve(path string) (*fleet.Session, string, error) {
-	if client.IsGroupFQN(path) {
+	ref := client.ParseResourceRef(path)
+	if ref.IsGroup() {
 		// A row standing for several clusters has none to go to: it is never
 		// given to the current context.
-		return nil, client.GroupPath(path), &client.GroupRowError{ID: path}
+		return nil, ref.Path(), &client.GroupRowError{ID: path}
 	}
-	cluster, plain := clusterOf(path)
+	cluster, plain := ref.Cluster, ref.Path()
 	if a.fleet == nil {
 		return nil, plain, errNoSession
 	}
