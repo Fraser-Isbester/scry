@@ -277,13 +277,19 @@ type ViewSource interface {
 	Snapshot(ctx context.Context) (ViewSnapshot, error)
 }
 
-// NavTarget describes a bosun view the agent wants to open for the user.
+// NavTarget describes a bosun view or session action the agent wants to perform for the user.
 type NavTarget struct {
-	View      string
-	Cluster   string
-	Namespace string
-	Resource  string
-	Filter    string
+	View        string
+	Cluster     string
+	Namespace   string
+	Resource    string
+	Filter      string
+	ClearFilter bool
+	SortColumn  string
+	SortAsc     *bool
+	Wide        *bool
+	Grouped     *bool
+	Back        bool
 }
 
 // Navigator drives the bosun UI to a requested view.

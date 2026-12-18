@@ -88,8 +88,19 @@ func NewLogSources(gvr *client.GVR, ss []model.LogSource) *Log {
 	return lv
 }
 
-func (*Log) SetCommand(*cmd.Interpreter)            {}
-func (*Log) SetFilter(string, bool)                 {}
+func (*Log) SetCommand(*cmd.Interpreter) {}
+func (l *Log) SetFilter(s string, wipe bool) {
+	if l.logs == nil {
+		return
+	}
+	if s == "" {
+		l.logs.cmdBuff.Reset()
+		l.logs.cmdBuff.SetActive(false)
+		return
+	}
+	l.logs.cmdBuff.SetText(s, "", wipe)
+	l.logs.cmdBuff.SetActive(false)
+}
 func (*Log) SetLabelSelector(labels.Selector, bool) {}
 
 // Init initializes the viewer.

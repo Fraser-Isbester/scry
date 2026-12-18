@@ -20,12 +20,27 @@ type NavigateTools struct {
 	specs []agent.ToolSpec
 }
 
+const (
+	argClearFilter = "clear_filter"
+	argSortColumn  = "sort_column"
+	argSortAsc     = "sort_asc"
+	argWide        = "wide"
+	argGrouped     = "grouped"
+	argBack        = "back"
+)
+
 type navArgs struct {
-	View      string `json:"view"`
-	Cluster   string `json:"cluster"`
-	Namespace string `json:"namespace"`
-	Resource  string `json:"resource"`
-	Filter    string `json:"filter"`
+	View        string `json:"view"`
+	Cluster     string `json:"cluster"`
+	Namespace   string `json:"namespace"`
+	Resource    string `json:"resource"`
+	Filter      string `json:"filter"`
+	ClearFilter bool   `json:"clear_filter"`
+	SortColumn  string `json:"sort_column"`
+	SortAsc     *bool  `json:"sort_asc"`
+	Wide        *bool  `json:"wide"`
+	Grouped     *bool  `json:"grouped"`
+	Back        bool   `json:"back"`
 }
 
 // NewNavigateTools returns a ToolSet that exposes navigate_view when nav is non-nil.
@@ -33,12 +48,18 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 	if nav == nil {
 		return nil
 	}
-	schema := objectSchema([]string{argView}, props{
-		argView:      sStr("Target bosun view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
-		argCluster:   sStr("Optional kube context name to switch to or pin."),
-		argNamespace: sStr("Optional namespace to scope the view to."),
-		argResource:  sStr("Optional resource name (e.g. pod-name or ns/name) for detail views like logs, yaml, or describe."),
-		argFilter:    sStr("Optional filter expression to apply in the view."),
+	schema := objectSchema(nil, props{
+		argView:        sStr("Target bosun view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
+		argCluster:     sStr("Optional kube context name, primary cluster, or fleet expression (e.g. prod, a,b, +dev, -dev, all) to switch or adjust the fleet."),
+		argNamespace:   sStr("Optional namespace to scope the view to."),
+		argResource:    sStr("Optional resource name (e.g. pod-name or ns/name) for detail views like logs, yaml, or describe."),
+		argFilter:      sStr("Optional filter expression to apply in the view."),
+		argClearFilter: sBool("If true, clear the active filter on the current view."),
+		argSortColumn:  sStr("Optional column name to sort the current table view by (e.g. NAME, STATUS, AGE, CPU, MEM)."),
+		argSortAsc:     sBool("Sort direction when sort_column is set: true for ascending (default), false for descending."),
+		argWide:        sBool("If set, enable (true) or disable (false) wide columns on the current table view."),
+		argGrouped:     sBool("If set, enable (true) or disable (false) grouped fleet rows across clusters."),
+		argBack:        sBool("If true, navigate back to the previous view in the stack."),
 	})
 
 	return &NavigateTools{
@@ -46,8 +67,8 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 		specs: []agent.ToolSpec{
 			{
 				Name: toolNavigate,
-				Description: "Navigate the bosun UI to a specific view (pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents), " +
-					"optionally scoped by cluster, namespace, resource, or filter.",
+				Description: "Drive the bosun UI session: open a view (pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents), " +
+					"set or clear a filter, sort a table, toggle wide or grouped rows, switch or adjust the fleet (@a,b, @+dev, @-dev) or primary cluster, or go back.",
 				InputSchema: schema,
 				Mutating:    false,
 			},
@@ -68,20 +89,44 @@ func (n *NavigateTools) Specs() []agent.ToolSpec {
 func (*NavigateTools) Describe(c agent.ToolCall) agent.Action {
 	var a navArgs
 	_ = json.Unmarshal(c.Args, &a)
-	obj := strings.TrimSpace(a.View)
-	if a.Namespace != "" {
-		obj += " " + a.Namespace
+	var parts []string
+	if a.Back {
+		parts = append(parts, "back")
 	}
-	if a.Resource != "" {
-		obj += "/" + a.Resource
+	if v := strings.TrimSpace(a.View); v != "" {
+		obj := v
+		if a.Namespace != "" {
+			obj += " " + a.Namespace
+		}
+		if a.Resource != "" {
+			obj += "/" + a.Resource
+		}
+		parts = append(parts, obj)
+	} else if a.Namespace != "" {
+		parts = append(parts, "ns="+a.Namespace)
 	}
-	if a.Filter != "" {
-		obj += " /" + a.Filter
+	if a.ClearFilter {
+		parts = append(parts, "clear-filter")
+	} else if a.Filter != "" {
+		parts = append(parts, "/"+strings.TrimPrefix(a.Filter, "/"))
+	}
+	if col := strings.TrimSpace(a.SortColumn); col != "" {
+		dir := "asc"
+		if a.SortAsc != nil && !*a.SortAsc {
+			dir = "desc"
+		}
+		parts = append(parts, "sort="+col+":"+dir)
+	}
+	if a.Wide != nil {
+		parts = append(parts, fmt.Sprintf("wide=%t", *a.Wide))
+	}
+	if a.Grouped != nil {
+		parts = append(parts, fmt.Sprintf("grouped=%t", *a.Grouped))
 	}
 
 	return agent.Action{
 		Verb:    "navigate",
-		Object:  strings.TrimSpace(obj),
+		Object:  strings.TrimSpace(strings.Join(parts, " ")),
 		Cluster: strings.TrimSpace(a.Cluster),
 	}
 }
@@ -101,14 +146,22 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 		}
 	}
 	target := agent.NavTarget{
-		View:      strings.TrimSpace(a.View),
-		Cluster:   strings.TrimSpace(a.Cluster),
-		Namespace: strings.TrimSpace(a.Namespace),
-		Resource:  strings.TrimSpace(a.Resource),
-		Filter:    strings.TrimSpace(a.Filter),
+		View:        strings.TrimSpace(a.View),
+		Cluster:     strings.TrimSpace(a.Cluster),
+		Namespace:   strings.TrimSpace(a.Namespace),
+		Resource:    strings.TrimSpace(a.Resource),
+		Filter:      strings.TrimSpace(a.Filter),
+		ClearFilter: a.ClearFilter,
+		SortColumn:  strings.TrimSpace(a.SortColumn),
+		SortAsc:     a.SortAsc,
+		Wide:        a.Wide,
+		Grouped:     a.Grouped,
+		Back:        a.Back,
 	}
-	if target.View == "" {
-		return callError(c.ID, "invalid arguments: view is required")
+	if target.View == "" && target.Cluster == "" && target.Namespace == "" &&
+		target.Filter == "" && !target.ClearFilter && target.SortColumn == "" &&
+		target.Wide == nil && target.Grouped == nil && !target.Back {
+		return callError(c.ID, "invalid arguments: at least one navigation action is required")
 	}
 
 	nctx, cancel := context.WithTimeout(ctx, viewTimeout)
@@ -118,7 +171,12 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 	}
 
 	var parts []string
-	parts = append(parts, "view="+target.View)
+	if target.Back {
+		parts = append(parts, "back")
+	}
+	if target.View != "" {
+		parts = append(parts, "view="+target.View)
+	}
 	if target.Cluster != "" {
 		parts = append(parts, "cluster="+target.Cluster)
 	}
@@ -128,12 +186,27 @@ func (n *NavigateTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolRe
 	if target.Resource != "" {
 		parts = append(parts, "resource="+target.Resource)
 	}
-	if target.Filter != "" {
+	if target.ClearFilter {
+		parts = append(parts, "clear_filter=true")
+	} else if target.Filter != "" {
 		parts = append(parts, "filter="+target.Filter)
+	}
+	if target.SortColumn != "" {
+		dir := "asc"
+		if target.SortAsc != nil && !*target.SortAsc {
+			dir = "desc"
+		}
+		parts = append(parts, "sort="+target.SortColumn+":"+dir)
+	}
+	if target.Wide != nil {
+		parts = append(parts, fmt.Sprintf("wide=%t", *target.Wide))
+	}
+	if target.Grouped != nil {
+		parts = append(parts, fmt.Sprintf("grouped=%t", *target.Grouped))
 	}
 
 	return agent.ToolResult{
 		CallID: c.ID,
-		Text:   "navigated to " + strings.Join(parts, " "),
+		Text:   "navigated: " + strings.Join(parts, " "),
 	}
 }

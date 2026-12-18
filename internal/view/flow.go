@@ -490,6 +490,9 @@ func (*Flow) SetInstance(string) {}
 // SetOwnNamespace is not supported.
 func (*Flow) SetOwnNamespace(string) {}
 
+// SwitchNamespace is not supported.
+func (*Flow) SwitchNamespace(string) {}
+
 // SetEnvFn is not supported.
 func (*Flow) SetEnvFn(EnvFunc) {}
 

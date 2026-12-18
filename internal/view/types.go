@@ -88,6 +88,9 @@ type ResourceViewer interface {
 	// active namespace, which the user alone switches, as it is.
 	SetOwnNamespace(string)
 
+	// SwitchNamespace updates the viewer to list resources in ns and refreshes it.
+	SwitchNamespace(string)
+
 	// SetCommand sets the current command.
 	SetCommand(*cmd.Interpreter)
 }
