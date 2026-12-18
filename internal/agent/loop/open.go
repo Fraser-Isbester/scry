@@ -81,6 +81,7 @@ func Open(_ context.Context, d agent.Deps) (agent.Conversation, error) { //nolin
 	if d.Navigator != nil {
 		extra = append(extra, agent.Named{Set: tools.NewNavigateTools(d.Navigator)})
 	}
+	extra = append(extra, agent.Named{Set: tools.NewReportBugTools()})
 	set, err := ext.join(extra...)
 	if err != nil {
 		return nil, err
