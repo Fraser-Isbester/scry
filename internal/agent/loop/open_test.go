@@ -348,3 +348,49 @@ func TestOpenWiresNavigateView(t *testing.T) {
 
 	assert.Equal(t, convNoNav.Info().Tools+1, conv.Info().Tools)
 }
+
+func TestOpenIncludesWorkspaceContextInBosunBlock(t *testing.T) {
+	model := newModel(t, anthropicDone)
+	writes := false
+	cfg := &config.Agent{ //nolint:gosec // test fixture env var name.
+		Provider:  config.AgentProviderAnthropic,
+		Model:     "test-model",
+		BaseURL:   model.srv.URL,
+		APIKeyEnv: "BOSUN_TEST_WS_CTX_KEY",
+		Writes:    &writes,
+	}
+	require.NoError(t, cfg.Validate())
+	t.Setenv("BOSUN_TEST_WS_CTX_KEY", "k")
+
+	conv, err := loop.Open(context.Background(), agent.Deps{
+		Config:   cfg,
+		Fleet:    agenttest.NewFleet("east"),
+		Approver: agenttest.Always(agent.Deny),
+		WorkspaceContext: func(context.Context) string {
+			return "workspace: default (rev 3, stack depth 1, drawer side)\n" +
+				"active view: table v1/pods in namespace prod\n" +
+				"legal workspace actions: faults_only, filter, push_view"
+		},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conv.Close() })
+
+	ended := make(chan agent.Event, 1)
+	conv.Subscribe(func(ev agent.Event) {
+		if ev.Kind == agent.EventTurnEnded {
+			ended <- ev
+		}
+	})
+	require.NoError(t, conv.Submit("what can I do here?"))
+	select {
+	case ev := <-ended:
+		require.NoError(t, ev.Err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the turn did not end")
+	}
+
+	req := model.request(t, 0)
+	assert.Contains(t, req, "<bosun>")
+	assert.Contains(t, req, "active view: table v1/pods in namespace prod")
+	assert.Contains(t, req, "legal workspace actions: faults_only, filter, push_view")
+}

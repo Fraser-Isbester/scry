@@ -175,6 +175,14 @@ func clusterContext(ctx context.Context, d *agent.Deps) string {
 			writeView(&b, &v)
 		}
 	}
+	if d.WorkspaceContext != nil {
+		wctx, cancel := context.WithTimeout(ctx, viewTimeout)
+		defer cancel()
+		if ws := strings.TrimSpace(d.WorkspaceContext(wctx)); ws != "" {
+			b.WriteString(ws)
+			b.WriteString("\n")
+		}
+	}
 	b.WriteString("</bosun>")
 
 	return b.String()

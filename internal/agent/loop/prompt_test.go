@@ -24,6 +24,8 @@ func TestSystemPromptTUIAwarenessAndNavigateRule(t *testing.T) {
 	assert.Contains(t, p, "faults_only: true")
 	assert.Contains(t, p, "status!=Running")
 	assert.Contains(t, p, `navigate_view(view: "logs", resource: "deployment/<name>", namespace: "<ns>")`)
+	assert.Contains(t, p, "legal workspace actions (capabilities)")
+	assert.Contains(t, p, "only invoke UI actions that are legal for the current view")
 	assert.Contains(t, p, "state the limitation clearly")
 
 	// Concise Bosun TUI reference: keybindings, fleet command syntax, slash commands.

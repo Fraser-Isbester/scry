@@ -308,16 +308,17 @@ type Fleet interface {
 
 // Deps is what a host gives a conversation.
 type Deps struct {
-	Config     *config.Agent
-	Fleet      Fleet
-	ReadOnly   func(contextName string) bool
-	Aliases    func() map[string]string // context -> alias
-	RootNS     string                   // Istio root namespace, "" for the default
-	View       ViewSource               // nil: no current_view tool
-	Navigator  Navigator                // nil: no navigate_view tool
-	Approver   Approver
-	Source     string // "panel" or "mcp"
-	ExtraTools []Named
+	Config           *config.Agent
+	Fleet            Fleet
+	ReadOnly         func(contextName string) bool
+	Aliases          func() map[string]string         // context -> alias
+	RootNS           string                           // Istio root namespace, "" for the default
+	View             ViewSource                       // nil: no current_view tool
+	Navigator        Navigator                        // nil: no navigate_view tool
+	WorkspaceContext func(ctx context.Context) string // nil: no workspace FSM attached
+	Approver         Approver
+	Source           string // "panel" or "mcp"
+	ExtraTools       []Named
 	// LightModel names a small model that the credentials of Config can call,
 	// blank if there is none. It may call the network. Nil: none is known.
 	LightModel func(ctx context.Context) (string, error)
