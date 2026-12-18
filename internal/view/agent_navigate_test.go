@@ -7,12 +7,14 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/derailed/tview"
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/bosun/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,8 +34,18 @@ func runNavSync(t *testing.T, e *wireEnv, target *agent.NavTarget) error {
 	go func() {
 		errCh <- e.app.Navigate(context.Background(), target)
 	}()
-	e.pump.run(t)
-	return <-errCh
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case f := <-e.pump.ch:
+			f()
+		case err := <-errCh:
+			return err
+		case <-timer.C:
+			t.Fatal("timed out waiting for Navigate")
+		}
+	}
 }
 
 func TestAppNavigateValidation(t *testing.T) {
@@ -125,9 +137,9 @@ type nsTrackView struct {
 	switched []string
 }
 
-func (*nsTrackView) Name() string               { return "pods" }
-func (*nsTrackView) Start()                     {}
-func (*nsTrackView) Stop()                      {}
+func (*nsTrackView) Name() string                { return "pods" }
+func (*nsTrackView) Start()                      {}
+func (*nsTrackView) Stop()                       {}
 func (v *nsTrackView) SwitchNamespace(ns string) { v.switched = append(v.switched, ns) }
 
 func TestAppNavigateNamespaceAll(t *testing.T) {
@@ -277,10 +289,10 @@ func TestAppNavigateDetailViews(t *testing.T) {
 	e.app.showAgent(true)
 	require.True(t, e.app.agentFocused())
 
-	// Missing resource returns a clear error.
+	// Missing resource with no selected row returns a clear Workspace FSM error.
 	err = runNavSync(t, e, &agent.NavTarget{View: "logs"})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "resource is required")
+	assert.ErrorIs(t, err, workspace.ErrInvalidTarget)
 
 	// Interleaved deployment logs opens a *Log component on the main pane.
 	require.NoError(t, runNavSync(t, e, &agent.NavTarget{

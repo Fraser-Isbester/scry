@@ -74,6 +74,7 @@ type App struct {
 	logoWidth int
 	fleetState
 	agentState
+	workspaceState
 }
 
 // NewApp returns a Bosun app instance.

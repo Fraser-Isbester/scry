@@ -18,9 +18,9 @@ import (
 	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
 	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/bosun/internal/remote"
 	"github.com/fraser-isbester/bosun/internal/render"
 	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/ui/dialog"
@@ -750,16 +750,17 @@ func (a *App) agentDeps() agent.Deps {
 	cfg, _ := a.agentConfig()
 
 	return agent.Deps{
-		Config:     cfg,
-		Fleet:      appFleet{a},
-		ReadOnly:   a.Config.IsReadOnlyFor,
-		Aliases:    func() map[string]string { return a.Config.FleetSelection().Aliases },
-		RootNS:     a.istioRootNS(),
-		View:       viewSource{a},
-		Navigator:  a,
-		Approver:   panelApprover{a},
-		Source:     "panel",
-		LightModel: a.agentLightModel(cfg),
+		Config:           cfg,
+		Fleet:            appFleet{a},
+		ReadOnly:         a.Config.IsReadOnlyFor,
+		Aliases:          func() map[string]string { return a.Config.FleetSelection().Aliases },
+		RootNS:           a.istioRootNS(),
+		View:             viewSource{a},
+		WorkspaceContext: a.workspaceContext,
+		Navigator:        a,
+		Approver:         panelApprover{a},
+		Source:           "panel",
+		LightModel:       a.agentLightModel(cfg),
 	}
 }
 
@@ -1137,57 +1138,25 @@ func (a *App) viewSnapshot() agent.ViewSnapshot {
 	return snap.ViewSnapshot()
 }
 
-// Navigate implements agent.Navigator, driving the main bosun viewport and
-// session state on the UI goroutine while preserving agent panel focus.
+// Navigate implements agent.Navigator. When attached to a remote bosun core
+// server, it dispatches through remote.WorkspaceNavigator over gRPC so the
+// server's Workspace FSM transitions and projects back via WatchWorkspace.
+// Otherwise it validates and transitions through the local WorkspaceStore via
+// remote.StoreNavigator and projects the resulting state onto the UI goroutine.
 func (a *App) Navigate(ctx context.Context, target *agent.NavTarget) error {
-	if target == nil {
-		return fmt.Errorf("navigate_view: target is required")
-	}
-	if !navHasAction(target) {
-		return fmt.Errorf("navigate_view: at least one action is required")
+	a.wsMu.RLock()
+	rnav := a.remoteNav
+	a.wsMu.RUnlock()
+	if rnav != nil {
+		return rnav.Navigate(ctx, target)
 	}
 
-	done := make(chan error, 1)
-	a.agentOnUI(func() {
-		wasFocused := a.agentFocused()
-		defer func() {
-			if wasFocused {
-				a.focusAgent()
-			}
-		}()
-		done <- a.applyNavTarget(target)
-	})
-	select {
-	case err := <-done:
-		return err
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func navHasAction(t *agent.NavTarget) bool {
-	return strings.TrimSpace(t.View) != "" ||
-		strings.TrimSpace(t.Cluster) != "" ||
-		strings.TrimSpace(t.Namespace) != "" ||
-		strings.TrimSpace(t.Filter) != "" ||
-		t.ClearFilter ||
-		t.FaultsOnly != nil ||
-		strings.TrimSpace(t.SortColumn) != "" ||
-		t.Wide != nil ||
-		t.Grouped != nil ||
-		t.Back
-}
-
-func (a *App) applyNavTarget(target *agent.NavTarget) error {
-	if target.Back {
-		a.PrevCmd(nil)
-	}
-	if err := a.applyNavView(target); err != nil {
+	store := a.WorkspaceStore()
+	if err := remote.NewStoreNavigator(store).Navigate(ctx, target); err != nil {
 		return err
 	}
-	a.applyNavOptions(target)
 
-	return nil
+	return a.applyWorkspaceStateSync(ctx, store.Snapshot(), target)
 }
 
 func normalizeNavNamespace(ns string) string {
@@ -1198,94 +1167,6 @@ func normalizeNavNamespace(ns string) string {
 	default:
 		return ns
 	}
-}
-
-func (a *App) applyNavView(target *agent.NavTarget) error {
-	viewName := strings.TrimSpace(target.View)
-	ns := normalizeNavNamespace(target.Namespace)
-	flt := strings.TrimSpace(target.Filter)
-	cl := strings.TrimSpace(target.Cluster)
-	if viewName != "" {
-		switch strings.ToLower(viewName) {
-		case "logs", "log", "describe", "yaml":
-			return a.applyNavDetailView(strings.ToLower(viewName), target, ns, flt, cl)
-		}
-		var b strings.Builder
-		b.WriteString(viewName)
-		if ns != "" {
-			b.WriteByte(' ')
-			b.WriteString(ns)
-		}
-		if flt != "" && !target.ClearFilter {
-			b.WriteString(" /")
-			b.WriteString(strings.TrimPrefix(flt, "/"))
-		}
-		if cl != "" {
-			b.WriteString(" @")
-			b.WriteString(strings.TrimPrefix(cl, "@"))
-		}
-
-		return a.command.run(cmd.NewInterpreter(b.String()), strings.TrimSpace(target.Resource), false, true)
-	}
-	if cl != "" {
-		p := cmd.NewInterpreter("ctx @" + strings.TrimPrefix(cl, "@"))
-		if err := a.useContextArg(p); err != nil {
-			return err
-		}
-	}
-	if ns != "" {
-		return a.applyNavNamespace(ns)
-	}
-
-	return nil
-}
-
-func (a *App) applyNavDetailView(kind string, target *agent.NavTarget, ns, flt, cl string) error {
-	if cl != "" {
-		p := cmd.NewInterpreter("ctx @" + strings.TrimPrefix(cl, "@"))
-		if err := a.useContextArg(p); err != nil {
-			return err
-		}
-	}
-	gvr, path, err := a.parseNavResource(target.Resource, ns)
-	if err != nil {
-		return fmt.Errorf("navigate_view %s: %w", kind, err)
-	}
-	if a.factory == nil {
-		return fmt.Errorf("navigate_view %s: no active cluster connection", kind)
-	}
-
-	var comp model.Component
-	switch kind {
-	case "logs", "log":
-		var cfg config.Logger
-		if a.Config != nil && a.Config.Bosun != nil {
-			cfg = a.Config.Bosun.Logger
-		}
-		opts := &dao.LogOptions{
-			Path:          path,
-			AllContainers: true,
-			Lines:         cfg.TailCount,
-			ShowTimestamp: cfg.ShowTime,
-			LogBufferSize: cfg.LogBufferSize,
-		}
-		comp = NewLog(gvr, opts)
-	case "describe":
-		comp = NewLiveView(a, "Describe", model.NewDescribe(gvr, path))
-	case "yaml":
-		comp = NewLiveView(a, yamlAction, model.NewYAML(gvr, path))
-	default:
-		return fmt.Errorf("unsupported detail view %q", kind)
-	}
-
-	if err := a.inject(comp, false); err != nil {
-		return err
-	}
-	if flt != "" && !target.ClearFilter {
-		comp.SetFilter(strings.TrimPrefix(flt, "/"), true)
-	}
-
-	return nil
 }
 
 // parseNavResource parses a resource reference in one of four forms:
@@ -1443,45 +1324,6 @@ func (a *App) applyNavNamespace(ns string) error {
 	}
 
 	return nil
-}
-
-func (a *App) applyNavOptions(target *agent.NavTarget) {
-	if target.ClearFilter {
-		if top := a.Content.Top(); top != nil {
-			top.SetFilter("", true)
-		}
-	} else if strings.TrimSpace(target.View) == "" {
-		if flt := strings.TrimSpace(target.Filter); flt != "" {
-			if top := a.Content.Top(); top != nil {
-				top.SetFilter(strings.TrimPrefix(flt, "/"), true)
-			}
-		}
-	}
-	if target.FaultsOnly != nil {
-		if tbl := topTable(a.Content.Top()); tbl != nil {
-			tbl.SetToast(*target.FaultsOnly)
-		}
-	}
-	if target.Grouped != nil {
-		on := *target.Grouped
-		a.setGrouping(on)
-		a.refreshViews()
-		a.flashGrouping(on)
-	}
-	if sortCol := strings.TrimSpace(target.SortColumn); sortCol != "" {
-		if tbl := topTable(a.Content.Top()); tbl != nil {
-			asc := true
-			if target.SortAsc != nil {
-				asc = *target.SortAsc
-			}
-			tbl.SortBy(sortCol, asc)
-		}
-	}
-	if target.Wide != nil {
-		if tbl := topTable(a.Content.Top()); tbl != nil {
-			tbl.SetWide(*target.Wide)
-		}
-	}
 }
 
 func topTable(c model.Component) *Table {
