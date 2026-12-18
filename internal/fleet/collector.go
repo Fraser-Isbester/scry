@@ -5,8 +5,6 @@ package fleet
 
 import (
 	"context"
-	"errors"
-	"sync"
 	"time"
 )
 
@@ -65,63 +63,26 @@ func (c *Collector[T]) Collect(
 	if len(sessions) == 0 {
 		return CollectSummary[T]{}
 	}
-	conc := c.Concurrency
-	if conc < 1 {
-		conc = defaultCollectorConcurrency
-	}
-	timeout := c.Timeout
-	if timeout <= 0 {
-		timeout = defaultCollectorTimeout
-	}
 
-	results := make([]CollectResult[T], len(sessions))
-	workers := min(conc, len(sessions))
+	raw := Each(ctx, sessions, EachOptions{
+		Concurrency: c.Concurrency,
+		Timeout:     c.Timeout,
+	}, fn)
 
-	type job struct {
-		idx int
-		s   *Session
-	}
-	jobs := make(chan job)
-
-	var wg sync.WaitGroup
-	wg.Add(workers)
-	for range workers {
-		go func() {
-			defer wg.Done()
-			for j := range jobs {
-				start := time.Now()
-				res := CollectResult[T]{
-					Cluster: j.s.Name(),
-					Session: j.s,
-				}
-				if err := ctx.Err(); err != nil {
-					res.Err = err
-					res.Duration = time.Since(start)
-					results[j.idx] = res
-					continue
-				}
-				cctx, cancel := context.WithTimeout(ctx, timeout)
-				val, err := fn(cctx, j.s)
-				cancel()
-				res.Value = val
-				res.Err = err
-				res.TimedOut = errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil
-				res.Duration = time.Since(start)
-				results[j.idx] = res
-			}
-		}()
-	}
-
-	for i, s := range sessions {
-		jobs <- job{idx: i, s: s}
-	}
-	close(jobs)
-	wg.Wait()
-
+	results := make([]CollectResult[T], len(raw))
 	var failures []CollectResult[T]
-	for _, r := range results {
-		if r.Err != nil {
-			failures = append(failures, r)
+	for i, r := range raw {
+		cr := CollectResult[T]{
+			Cluster:  r.Member.Name(),
+			Session:  r.Member,
+			Value:    r.Value,
+			Err:      r.Err,
+			TimedOut: r.TimedOut,
+			Duration: r.Duration,
+		}
+		results[i] = cr
+		if cr.Err != nil {
+			failures = append(failures, cr)
 		}
 	}
 
