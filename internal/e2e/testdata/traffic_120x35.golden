@@ -1,34 +1,34 @@
  ad-hoc [RW] · ns shop
  3/3 reachable                                                                               nodes 0/6 ready  ⇣ ~in
  <enter> services  <d> diff  <t> toggle flagged only  <ctrl-y> ask agent  <ctrl-e> more                     agent: idle
-┌───────────────────────────────────────────────── traffic(shop)[2/3] ─────────────────────────────────────────────────┐
-│ NAME   CLUSTERS             ENDPOINTS    FAILOVER                FLAGS↓                            VS LOCALITIES     │
-│ db     alpha|-    |-        1/1|  -|  -  none                    single-cluster                    0  us-east-1/a|-  │
-│ web    alpha|bravo|charlie  3/3|2/3|0/1  locality|locality|none  no-endpoints,no-outlier,dr-drift  0  us-east-1/a|eu │
-│ cache  alpha|bravo|charlie  2/2|2/2|2/2  none                                                      0  us-east-1/a|eu │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────── traffic(shop)[2/3] ────────────────────────────────────────────────┬──╮
+│ NAME   CLUSTERS             ENDPOINTS    FAILOVER                FLAGS↓                            VS LOCALITIES  │1 │
+│ db     alpha|-    |-        1/1|  -|  -  none                    single-cluster                    0  us-east-1/a │· │
+│ web    alpha|bravo|charlie  3/3|2/3|0/1  locality|locality|none  no-endpoints,no-outlier,dr-drift  0  us-east-1/a ├──╯
+│ cache  alpha|bravo|charlie  2/2|2/2|2/2  none                                                      0  us-east-1/a │ +
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+│                                                                                                                   │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  traffic

@@ -1,23 +1,23 @@
  ad-hoc [RW] · ns default                                                 BOSUN
  3/3 reachable                          nodes ──────────── 0/6 ready  ⇣ ~in
  <ctrl-y> ask agent  <ctrl-e> more                                  agent: idle
-┌──────────────────────────────── mesh(all)[3] ────────────────────────────────┐
-│ CLUSTER↑  HEALTH EW  PEERS NETWORK      ISTIO              REGION            │
-│ alpha     live   ok  0     net-alpha    1.22.3 (default)   us-east-1         │
-│ bravo     live   ok  0     net-bravo    1.22.3 (default)   eu-west-1         │
-│ charlie   live   ok  0     net-charlie  1.22.3 (default)   ap-southeast-2    │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────── mesh(all)[3] ───────────────────────────────┬──╮
+│ CLUSTER↑  HEALTH EW  PEERS NETWORK      ISTIO             REGION          │1 │
+│ alpha     live   ok  0     net-alpha    1.22.3 (default)  us-east-1       │· │
+│ bravo     live   ok  0     net-bravo    1.22.3 (default)  eu-west-1       ├──╯
+│ charlie   live   ok  0     net-charlie  1.22.3 (default)  ap-southeast-2  │ +
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+│                                                                           │
+└───────────────────────────────────────────────────────────────────────────┘
  mesh

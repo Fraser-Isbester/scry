@@ -4,6 +4,7 @@
 package view
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -209,6 +210,7 @@ func newLoopEnv(t *testing.T, proto string) *loopEnv {
 	a.Config.Bosun.Agent = cfg
 	a.agentQueue = func(f func()) { e.ui <- f }
 	a.agentUI = func(f func()) { e.ui <- f }
+	a.agentSummarize = func(context.Context, *config.Agent, string) (string, error) { return "", nil }
 	a.SetAgentOpener(loop.Open)
 	a.bodyView()
 	a.agentBody.SetRect(0, 0, 160, 40)

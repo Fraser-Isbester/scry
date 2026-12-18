@@ -285,6 +285,9 @@ func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 			return nil
 		}
 	}
+	if a.agentTabKey(evt) {
+		return nil
+	}
 	if a.agentTyping(evt) {
 		return evt
 	}
@@ -775,7 +778,7 @@ func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	if !noExit {
-		a.BailOut(0)
+		a.requestQuit()
 	}
 
 	return nil

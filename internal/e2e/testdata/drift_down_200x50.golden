@@ -1,49 +1,49 @@
  ad-hoc [RW] · ns default                                                                                                                                                                         BOSUN
  2/3 reachable · 1 offline                                                                                                                        nodes ──────────── 0/4 ready 2/3 reporting    ⇣ stale
  <enter> workloads  <d> diff  <t> toggle drifted only  <w> warp to namespace  <ctrl-y> ask agent  <ctrl-e> more                                                                             agent: idle
-┌───────────────────────────────────────────────────────────────────────────────────── drift(default)[3/5 !bravo] ─────────────────────────────────────────────────────────────────────────────────────┐
-│ KIND                       NAME                          CLUSTERS                IMAGES                REPLICAS                READY                 REV                   DRIFT↓                    │
-│ Deployment                 web-charlie-1                 1/2                     same                  -|1                     -|1                   same                  missing                   │
-│ Deployment                 web-alpha-1                   1/2                     same                  1|-                     1|-                   same                  missing                   │
-│ Deployment                 only-alpha                    1/2                     same                  1|-                     1|-                   same                  missing                   │
-│ Deployment                 same                          2/2                     same                  1|1                     1|1                   same                                            │
-│ Deployment                 api                           2/2                     same                  1|1                     1|1                   same                                            │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────── drift(default)[3/5 !bravo] ────────────────────────────────────────────────────────────────────────────────────┬──╮
+│ KIND                       NAME                          CLUSTERS                IMAGES                REPLICAS                READY                REV                  DRIFT↓                   │1 │
+│ Deployment                 web-charlie-1                 1/2                     same                  -|1                     -|1                  same                 missing                  │· │
+│ Deployment                 web-alpha-1                   1/2                     same                  1|-                     1|-                  same                 missing                  ├──╯
+│ Deployment                 only-alpha                    1/2                     same                  1|-                     1|-                  same                 missing                  │ +
+│ Deployment                 same                          2/2                     same                  1|1                     1|1                  same                                          │
+│ Deployment                 api                           2/2                     same                  1|1                     1|1                  same                                          │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+│                                                                                                                                                                                                   │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  drift
