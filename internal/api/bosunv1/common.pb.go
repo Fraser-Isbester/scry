@@ -103,6 +103,10 @@ const (
 	Capability_CAPABILITY_MUTATE        Capability = 14
 	Capability_CAPABILITY_EXEC          Capability = 15
 	Capability_CAPABILITY_PORT_FORWARD  Capability = 16
+	Capability_CAPABILITY_CLEAR_FILTER  Capability = 17
+	Capability_CAPABILITY_CLEAR_MARKS   Capability = 18
+	Capability_CAPABILITY_SET_DRAWER    Capability = 19
+	Capability_CAPABILITY_SELECT_AGENT  Capability = 20
 )
 
 // Enum value maps for Capability.
@@ -125,6 +129,10 @@ var (
 		14: "CAPABILITY_MUTATE",
 		15: "CAPABILITY_EXEC",
 		16: "CAPABILITY_PORT_FORWARD",
+		17: "CAPABILITY_CLEAR_FILTER",
+		18: "CAPABILITY_CLEAR_MARKS",
+		19: "CAPABILITY_SET_DRAWER",
+		20: "CAPABILITY_SELECT_AGENT",
 	}
 	Capability_value = map[string]int32{
 		"CAPABILITY_UNSPECIFIED":   0,
@@ -144,6 +152,10 @@ var (
 		"CAPABILITY_MUTATE":        14,
 		"CAPABILITY_EXEC":          15,
 		"CAPABILITY_PORT_FORWARD":  16,
+		"CAPABILITY_CLEAR_FILTER":  17,
+		"CAPABILITY_CLEAR_MARKS":   18,
+		"CAPABILITY_SET_DRAWER":    19,
+		"CAPABILITY_SELECT_AGENT":  20,
 	}
 )
 
@@ -443,7 +455,7 @@ const file_bosun_v1_common_proto_rawDesc = "" +
 	"\x13CLUSTER_HEALTH_LIVE\x10\x01\x12\x18\n" +
 	"\x14CLUSTER_HEALTH_STALE\x10\x02\x12\x1a\n" +
 	"\x16CLUSTER_HEALTH_OFFLINE\x10\x03\x12\x1a\n" +
-	"\x16CLUSTER_HEALTH_SYNCING\x10\x04*\xbb\x03\n" +
+	"\x16CLUSTER_HEALTH_SYNCING\x10\x04*\xac\x04\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -463,7 +475,11 @@ const file_bosun_v1_common_proto_rawDesc = "" +
 	"\x14CAPABILITY_OPEN_LOGS\x10\r\x12\x15\n" +
 	"\x11CAPABILITY_MUTATE\x10\x0e\x12\x13\n" +
 	"\x0fCAPABILITY_EXEC\x10\x0f\x12\x1b\n" +
-	"\x17CAPABILITY_PORT_FORWARD\x10\x10B?Z=github.com/fraser-isbester/bosun/internal/api/bosunv1;bosunv1b\x06proto3"
+	"\x17CAPABILITY_PORT_FORWARD\x10\x10\x12\x1b\n" +
+	"\x17CAPABILITY_CLEAR_FILTER\x10\x11\x12\x1a\n" +
+	"\x16CAPABILITY_CLEAR_MARKS\x10\x12\x12\x19\n" +
+	"\x15CAPABILITY_SET_DRAWER\x10\x13\x12\x1b\n" +
+	"\x17CAPABILITY_SELECT_AGENT\x10\x14B?Z=github.com/fraser-isbester/bosun/internal/api/bosunv1;bosunv1b\x06proto3"
 
 var (
 	file_bosun_v1_common_proto_rawDescOnce sync.Once

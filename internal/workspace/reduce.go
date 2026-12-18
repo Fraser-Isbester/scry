@@ -337,7 +337,7 @@ func applyOpenDetail(next *State, c OpenDetail, env Env) ([]Effect, error) {
 		return nil, fmt.Errorf("%w: context %q", ErrUnreachableCluster, ref.Cluster)
 	}
 
-	dv := DetailView{Kind: c.Kind, Ref: ref}
+	dv := DetailView{Kind: c.Kind, Ref: ref, GVR: tv.GVR}
 	next.Stack = append(next.Stack, dv)
 	return viewEffect(next.Fleet, dv), nil
 }
@@ -367,9 +367,11 @@ func applyOpenLogs(next *State, c OpenLogs, env Env) ([]Effect, error) {
 
 	lv := LogView{
 		Ref:         ref,
+		GVR:         tv.GVR,
 		Container:   c.Container,
 		Interleaved: c.Interleaved,
 		Follow:      c.Follow,
+		Filter:      c.Filter,
 	}
 	next.Stack = append(next.Stack, lv)
 	return viewEffect(next.Fleet, lv), nil

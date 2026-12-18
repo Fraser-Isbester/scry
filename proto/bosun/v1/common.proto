@@ -57,6 +57,10 @@ enum Capability {
   CAPABILITY_MUTATE = 14;
   CAPABILITY_EXEC = 15;
   CAPABILITY_PORT_FORWARD = 16;
+  CAPABILITY_CLEAR_FILTER = 17;
+  CAPABILITY_CLEAR_MARKS = 18;
+  CAPABILITY_SET_DRAWER = 19;
+  CAPABILITY_SELECT_AGENT = 20;
 }
 
 // DeniedCapability records why a capability is unavailable in the current state.

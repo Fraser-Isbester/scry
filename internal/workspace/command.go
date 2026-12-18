@@ -153,6 +153,7 @@ type OpenLogs struct {
 	Container   string
 	Interleaved bool
 	Follow      bool
+	Filter      string
 }
 
 func (OpenLogs) command() {}

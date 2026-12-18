@@ -165,6 +165,7 @@ func (s *Store) Append(sessionID string, kind EventKind, payload any) (Event, er
 	if err != nil {
 		return Event{}, err
 	}
+	raw = RedactJSON(raw)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()

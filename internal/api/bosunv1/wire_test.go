@@ -34,8 +34,12 @@ func TestProtoRoundTrip(t *testing.T) {
 		"common_capability_set": &bosunv1.CapabilitySet{
 			Allowed: []bosunv1.Capability{
 				bosunv1.Capability_CAPABILITY_FILTER,
+				bosunv1.Capability_CAPABILITY_CLEAR_FILTER,
 				bosunv1.Capability_CAPABILITY_FAULTS_ONLY,
+				bosunv1.Capability_CAPABILITY_CLEAR_MARKS,
 				bosunv1.Capability_CAPABILITY_OPEN_LOGS,
+				bosunv1.Capability_CAPABILITY_SET_DRAWER,
+				bosunv1.Capability_CAPABILITY_SELECT_AGENT,
 			},
 			Denied: []*bosunv1.DeniedCapability{
 				{
@@ -89,9 +93,11 @@ func TestProtoRoundTrip(t *testing.T) {
 				{View: &bosunv1.ViewState_Detail{Detail: &bosunv1.DetailViewState{
 					Kind: bosunv1.DetailKind_DETAIL_KIND_DESCRIBE,
 					Ref:  podRef,
+					Gvr:  "v1/pods",
 				}}},
 				{View: &bosunv1.ViewState_Log{Log: &bosunv1.LogViewState{
 					Ref:         podRef,
+					Gvr:         "v1/pods",
 					Container:   "app",
 					Interleaved: true,
 					Follow:      true,
@@ -166,14 +172,17 @@ func TestProtoRoundTrip(t *testing.T) {
 			},
 		},
 		"agent_session_snapshot": &bosunv1.SessionSnapshot{
-			SessionId:   "sess-1",
-			Title:       "Investigate checkout 500s",
-			Summary:     "Checking pod restarts in payments",
-			Status:      bosunv1.SessionStatus_SESSION_STATUS_WAITING_APPROVAL,
-			Unread:      true,
-			Mode:        bosunv1.AgentMode_AGENT_MODE_SAFETY,
-			Model:       "claude-sonnet-4-6",
-			PromptCount: 2,
+			SessionId:     "sess-1",
+			Title:         "Investigate checkout 500s",
+			Summary:       "Checking pod restarts in payments",
+			Status:        bosunv1.SessionStatus_SESSION_STATUS_WAITING_APPROVAL,
+			Unread:        true,
+			Mode:          bosunv1.AgentMode_AGENT_MODE_SAFETY,
+			Model:         "claude-sonnet-4-6",
+			PromptCount:   2,
+			WritesEnabled: true,
+			Provider:      "anthropic",
+			AutoApproved:  []string{"prod-us-east"},
 			PendingApproval: &bosunv1.PendingApproval{
 				ApprovalId: "appr-9",
 				Tool:       "scale",
@@ -181,6 +190,9 @@ func TestProtoRoundTrip(t *testing.T) {
 				Diff:       "- replicas: 2\n+ replicas: 3",
 				Clusters:   []string{"prod-us-east"},
 				CanTrust:   true,
+				Reason:     "traffic spike",
+				Verb:       "scale",
+				Object:     "prod-us-east/payments/checkout",
 			},
 			LastSeq:   14,
 			CreatedAt: now,
@@ -195,6 +207,33 @@ func TestProtoRoundTrip(t *testing.T) {
 					CallId:        "call-1",
 					Name:          "scale",
 					ArgumentsJson: `{"replicas":3}`,
+				},
+			},
+		},
+		"agent_notice_event": &bosunv1.TranscriptEvent{
+			Seq:       15,
+			SessionId: "sess-1",
+			Timestamp: now,
+			Event: &bosunv1.TranscriptEvent_Notice{
+				Notice: &bosunv1.NoticeEvent{
+					Level: "info",
+					Text:  "auto-approve enabled for prod-us-east",
+				},
+			},
+		},
+		"agent_watch_info": &bosunv1.ListWatchesResponse{
+			Watches: []*bosunv1.WatchInfo{
+				{
+					Id:        "w-1",
+					SessionId: "sess-1",
+					Label:     "checkout restarts",
+					Kind:      "pod_restart",
+					Cluster:   "prod-us-east",
+					Namespace: "payments",
+					Resource:  "checkout-7f9b",
+					Action:    "triage",
+					CreatedAt: now,
+					ExpiresAt: now,
 				},
 			},
 		},

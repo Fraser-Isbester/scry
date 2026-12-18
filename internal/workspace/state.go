@@ -144,6 +144,7 @@ func (v TableView) CloneView() ViewState {
 type DetailView struct {
 	Kind DetailKind
 	Ref  client.ResourceRef
+	GVR  client.GVR
 }
 
 func (DetailView) viewState() {}
@@ -157,6 +158,7 @@ func (v DetailView) CloneView() ViewState { return v }
 // LogView represents a container or workload log stream view.
 type LogView struct {
 	Ref         client.ResourceRef
+	GVR         client.GVR
 	Container   string
 	Interleaved bool
 	Follow      bool

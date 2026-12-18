@@ -789,3 +789,64 @@ func recvEvent(t *testing.T, ch <-chan Event) Event {
 		return Event{}
 	}
 }
+
+func TestDetailAndLogViewGVRAndFilterPropagation(t *testing.T) {
+	podGVR := *client.NewGVR("v1/pods")
+	ref := client.NewResourceRef("prod-us", "payments/api-0")
+	base := State{
+		Revision:    1,
+		WorkspaceID: "ws-gvr",
+		Fleet:       baseFleet(),
+		Stack: []ViewState{
+			TableView{
+				GVR:         podGVR,
+				Namespace:   "payments",
+				SelectedRef: ref,
+			},
+		},
+	}
+
+	nextDetail, effects, err := Reduce(base, OpenDetail{Kind: DetailDescribe}, baseEnv())
+	if err != nil {
+		t.Fatalf("OpenDetail failed: %v", err)
+	}
+	dv, ok := nextDetail.Top().(DetailView)
+	if !ok {
+		t.Fatalf("top view = %T, want DetailView", nextDetail.Top())
+	}
+	if dv.GVR != podGVR {
+		t.Fatalf("DetailView.GVR = %q, want %q", dv.GVR, podGVR)
+	}
+	if len(effects) != 1 {
+		t.Fatalf("effects len = %d, want 1", len(effects))
+	}
+	if eff, ok := effects[0].(EffectFetchDetail); !ok || eff.View.GVR != podGVR {
+		t.Fatalf("effect = %#v, want EffectFetchDetail with GVR %q", effects[0], podGVR)
+	}
+
+	nextLogs, effects, err := Reduce(base, OpenLogs{
+		Container:   "app",
+		Interleaved: true,
+		Follow:      true,
+		Filter:      "ERROR|WARN",
+	}, baseEnv())
+	if err != nil {
+		t.Fatalf("OpenLogs failed: %v", err)
+	}
+	lv, ok := nextLogs.Top().(LogView)
+	if !ok {
+		t.Fatalf("top view = %T, want LogView", nextLogs.Top())
+	}
+	if lv.GVR != podGVR {
+		t.Fatalf("LogView.GVR = %q, want %q", lv.GVR, podGVR)
+	}
+	if lv.Filter != "ERROR|WARN" {
+		t.Fatalf("LogView.Filter = %q, want %q", lv.Filter, "ERROR|WARN")
+	}
+	if len(effects) != 1 {
+		t.Fatalf("effects len = %d, want 1", len(effects))
+	}
+	if eff, ok := effects[0].(EffectStreamLogs); !ok || eff.View.GVR != podGVR || eff.View.Filter != "ERROR|WARN" {
+		t.Fatalf("effect = %#v, want EffectStreamLogs with GVR %q and Filter %q", effects[0], podGVR, "ERROR|WARN")
+	}
+}

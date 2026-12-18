@@ -17,20 +17,22 @@ import (
 type EventKind string
 
 const (
-	EventSessionCreated    EventKind = "session.created"
-	EventSessionClosed     EventKind = "session.closed"
-	EventUserPrompt        EventKind = "user.prompt"
-	EventAssistantDelta    EventKind = "assistant.delta"
-	EventAssistantDone     EventKind = "assistant.done"
-	EventToolCall          EventKind = "tool.call"
-	EventToolResult        EventKind = "tool.result"
-	EventApprovalRequested EventKind = "approval.requested"
-	EventApprovalResolved  EventKind = "approval.resolved"
-	EventStatusChanged     EventKind = "status.changed"
-	EventSummaryUpdated    EventKind = "summary.updated"
-	EventModeChanged       EventKind = "mode.changed"
-	EventModelChanged      EventKind = "model.changed"
-	EventError             EventKind = "error"
+	EventSessionCreated     EventKind = "session.created"
+	EventSessionClosed      EventKind = "session.closed"
+	EventUserPrompt         EventKind = "user.prompt"
+	EventAssistantDelta     EventKind = "assistant.delta"
+	EventAssistantDone      EventKind = "assistant.done"
+	EventToolCall           EventKind = "tool.call"
+	EventToolResult         EventKind = "tool.result"
+	EventApprovalRequested  EventKind = "approval.requested"
+	EventApprovalResolved   EventKind = "approval.resolved"
+	EventStatusChanged      EventKind = "status.changed"
+	EventSummaryUpdated     EventKind = "summary.updated"
+	EventModeChanged        EventKind = "mode.changed"
+	EventModelChanged       EventKind = "model.changed"
+	EventAutoApproveChanged EventKind = "auto_approve.changed"
+	EventNotice             EventKind = "notice"
+	EventError              EventKind = "error"
 )
 
 // ErrUnknownEventKind is returned when an event carries an unrecognized kind.
@@ -52,6 +54,8 @@ func (k EventKind) Valid() bool {
 		EventSummaryUpdated,
 		EventModeChanged,
 		EventModelChanged,
+		EventAutoApproveChanged,
+		EventNotice,
 		EventError:
 		return true
 	default:
@@ -74,6 +78,8 @@ func (k EventKind) Durable() bool {
 		EventSummaryUpdated,
 		EventModeChanged,
 		EventModelChanged,
+		EventAutoApproveChanged,
+		EventNotice,
 		EventError:
 		return true
 	default:
@@ -122,11 +128,13 @@ func (e *Event) UnmarshalPayload(dst any) error {
 
 // SessionCreatedPayload is the payload for EventSessionCreated.
 type SessionCreatedPayload struct {
-	Title   string `json:"title,omitempty"`
-	Summary string `json:"summary,omitempty"`
-	Mode    string `json:"mode,omitempty"`
-	Model   string `json:"model,omitempty"`
-	Runner  string `json:"runner,omitempty"`
+	Title         string `json:"title,omitempty"`
+	Summary       string `json:"summary,omitempty"`
+	Mode          string `json:"mode,omitempty"`
+	Model         string `json:"model,omitempty"`
+	Runner        string `json:"runner,omitempty"`
+	WritesEnabled bool   `json:"writesEnabled,omitempty"`
+	Provider      string `json:"provider,omitempty"`
 }
 
 // SessionClosedPayload is the payload for EventSessionClosed.
@@ -138,6 +146,7 @@ type SessionClosedPayload struct {
 type UserPromptPayload struct {
 	Text      string `json:"text"`
 	PromptGen uint64 `json:"promptGen,omitempty"`
+	IsEvent   bool   `json:"isEvent,omitempty"`
 }
 
 // AssistantDeltaPayload is the payload for EventAssistantDelta.
@@ -175,6 +184,9 @@ type ApprovalRequestedPayload struct {
 	Diff       string   `json:"diff,omitempty"`
 	Clusters   []string `json:"clusters,omitempty"`
 	CanTrust   bool     `json:"canTrust,omitempty"`
+	Verb       string   `json:"verb,omitempty"`
+	Object     string   `json:"object,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
 }
 
 // ApprovalResolvedPayload is the payload for EventApprovalResolved.
@@ -205,6 +217,18 @@ type ModelChangedPayload struct {
 	Model string `json:"model"`
 }
 
+// AutoApprovePayload is the payload for EventAutoApproveChanged.
+type AutoApprovePayload struct {
+	Cluster  string `json:"cluster"`
+	Approved bool   `json:"approved"`
+}
+
+// NoticePayload is the payload for EventNotice.
+type NoticePayload struct {
+	Level string `json:"level,omitempty"`
+	Text  string `json:"text"`
+}
+
 // ErrorPayload is the payload for EventError.
 type ErrorPayload struct {
 	Message string `json:"message"`
@@ -218,6 +242,9 @@ type PendingApproval struct {
 	Diff       string   `json:"diff,omitempty"`
 	Clusters   []string `json:"clusters,omitempty"`
 	CanTrust   bool     `json:"canTrust,omitempty"`
+	Verb       string   `json:"verb,omitempty"`
+	Object     string   `json:"object,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
 }
 
 // Clone returns a deep copy of p.
@@ -241,6 +268,9 @@ type SessionSnapshot struct {
 	Unread          bool             `json:"unread"`
 	Mode            string           `json:"mode,omitempty"`
 	Model           string           `json:"model,omitempty"`
+	WritesEnabled   bool             `json:"writesEnabled,omitempty"`
+	Provider        string           `json:"provider,omitempty"`
+	AutoApproved    []string         `json:"autoApproved,omitempty"`
 	PromptCount     int              `json:"promptCount"`
 	PromptGen       uint64           `json:"promptGen,omitempty"`
 	PendingApproval *PendingApproval `json:"pendingApproval,omitempty"`
@@ -253,6 +283,7 @@ type SessionSnapshot struct {
 // Clone returns a deep copy of s so callers cannot alias mutable fields.
 func (s *SessionSnapshot) Clone() SessionSnapshot {
 	cp := *s
+	cp.AutoApproved = slices.Clone(s.AutoApproved)
 	cp.PendingApproval = cp.PendingApproval.Clone()
 
 	return cp
@@ -282,7 +313,7 @@ func (s *SessionSnapshot) Apply(ev *Event) error {
 		return nil
 	case EventUserPrompt:
 		return s.applyUserPrompt(ev)
-	case EventAssistantDelta, EventAssistantDone, EventToolCall, EventToolResult:
+	case EventAssistantDelta, EventAssistantDone, EventToolCall, EventToolResult, EventNotice:
 		return nil
 	case EventApprovalRequested:
 		return s.applyApprovalRequested(ev)
@@ -296,6 +327,8 @@ func (s *SessionSnapshot) Apply(ev *Event) error {
 		return s.applyModeChanged(ev)
 	case EventModelChanged:
 		return s.applyModelChanged(ev)
+	case EventAutoApproveChanged:
+		return s.applyAutoApproveChanged(ev)
 	case EventError:
 		s.Status = StatusError
 		return nil
@@ -314,6 +347,8 @@ func (s *SessionSnapshot) applyCreated(ev *Event) error {
 	s.Summary = p.Summary
 	s.Mode = p.Mode
 	s.Model = p.Model
+	s.WritesEnabled = p.WritesEnabled
+	s.Provider = p.Provider
 	s.Status = StatusIdle
 	s.Closed = false
 
@@ -344,6 +379,9 @@ func (s *SessionSnapshot) applyApprovalRequested(ev *Event) error {
 		Diff:       p.Diff,
 		Clusters:   slices.Clone(p.Clusters),
 		CanTrust:   p.CanTrust,
+		Verb:       p.Verb,
+		Object:     p.Object,
+		Reason:     p.Reason,
 	}
 	s.Status = StatusNeedsApproval
 
@@ -372,6 +410,9 @@ func (s *SessionSnapshot) applyStatusChanged(ev *Event) error {
 	}
 	s.Status = p.Status
 	s.Unread = p.Unread
+	if p.Status == StatusIdle {
+		s.PendingApproval = nil
+	}
 
 	return nil
 }
@@ -411,6 +452,32 @@ func (s *SessionSnapshot) applyModelChanged(ev *Event) error {
 		return fmt.Errorf("decode %s payload: %w", ev.Kind, err)
 	}
 	s.Model = p.Model
+
+	return nil
+}
+
+func (s *SessionSnapshot) applyAutoApproveChanged(ev *Event) error {
+	var p AutoApprovePayload
+	if err := ev.UnmarshalPayload(&p); err != nil {
+		return fmt.Errorf("decode %s payload: %w", ev.Kind, err)
+	}
+	if p.Cluster == "" {
+		return nil
+	}
+	idx := slices.Index(s.AutoApproved, p.Cluster)
+	if p.Approved {
+		if idx < 0 {
+			s.AutoApproved = append(s.AutoApproved, p.Cluster)
+			slices.Sort(s.AutoApproved)
+		}
+		return nil
+	}
+	if idx >= 0 {
+		s.AutoApproved = slices.Delete(s.AutoApproved, idx, idx+1)
+		if len(s.AutoApproved) == 0 {
+			s.AutoApproved = nil
+		}
+	}
 
 	return nil
 }

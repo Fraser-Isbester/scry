@@ -29,6 +29,10 @@ const (
 	AgentService_ResolveApproval_FullMethodName = "/bosun.v1.AgentService/ResolveApproval"
 	AgentService_SetMode_FullMethodName         = "/bosun.v1.AgentService/SetMode"
 	AgentService_SetModel_FullMethodName        = "/bosun.v1.AgentService/SetModel"
+	AgentService_MarkRead_FullMethodName        = "/bosun.v1.AgentService/MarkRead"
+	AgentService_SetAutoApprove_FullMethodName  = "/bosun.v1.AgentService/SetAutoApprove"
+	AgentService_ListWatches_FullMethodName     = "/bosun.v1.AgentService/ListWatches"
+	AgentService_CancelWatch_FullMethodName     = "/bosun.v1.AgentService/CancelWatch"
 	AgentService_WatchSessions_FullMethodName   = "/bosun.v1.AgentService/WatchSessions"
 	AgentService_WatchTranscript_FullMethodName = "/bosun.v1.AgentService/WatchTranscript"
 	AgentService_AttachRunner_FullMethodName    = "/bosun.v1.AgentService/AttachRunner"
@@ -55,6 +59,14 @@ type AgentServiceClient interface {
 	SetMode(ctx context.Context, in *SetModeRequest, opts ...grpc.CallOption) (*SetModeResponse, error)
 	// SetModel updates the model identifier for a session.
 	SetModel(ctx context.Context, in *SetModelRequest, opts ...grpc.CallOption) (*SetModelResponse, error)
+	// MarkRead clears the unread indicator for a session.
+	MarkRead(ctx context.Context, in *MarkReadRequest, opts ...grpc.CallOption) (*MarkReadResponse, error)
+	// SetAutoApprove enables or disables per-cluster write auto-approval for a session.
+	SetAutoApprove(ctx context.Context, in *SetAutoApproveRequest, opts ...grpc.CallOption) (*SetAutoApproveResponse, error)
+	// ListWatches returns active watches for a session (or all sessions if session_id is empty).
+	ListWatches(ctx context.Context, in *ListWatchesRequest, opts ...grpc.CallOption) (*ListWatchesResponse, error)
+	// CancelWatch cancels an active watch by ID.
+	CancelWatch(ctx context.Context, in *CancelWatchRequest, opts ...grpc.CallOption) (*CancelWatchResponse, error)
 	// WatchSessions streams session list and snapshot updates for tab rails.
 	WatchSessions(ctx context.Context, in *WatchSessionsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SessionsEvent], error)
 	// WatchTranscript replays and streams durable transcript events for a session.
@@ -141,6 +153,46 @@ func (c *agentServiceClient) SetModel(ctx context.Context, in *SetModelRequest, 
 	return out, nil
 }
 
+func (c *agentServiceClient) MarkRead(ctx context.Context, in *MarkReadRequest, opts ...grpc.CallOption) (*MarkReadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkReadResponse)
+	err := c.cc.Invoke(ctx, AgentService_MarkRead_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetAutoApprove(ctx context.Context, in *SetAutoApproveRequest, opts ...grpc.CallOption) (*SetAutoApproveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetAutoApproveResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetAutoApprove_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListWatches(ctx context.Context, in *ListWatchesRequest, opts ...grpc.CallOption) (*ListWatchesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWatchesResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListWatches_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CancelWatch(ctx context.Context, in *CancelWatchRequest, opts ...grpc.CallOption) (*CancelWatchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelWatchResponse)
+	err := c.cc.Invoke(ctx, AgentService_CancelWatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) WatchSessions(ctx context.Context, in *WatchSessionsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SessionsEvent], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[0], AgentService_WatchSessions_FullMethodName, cOpts...)
@@ -213,6 +265,14 @@ type AgentServiceServer interface {
 	SetMode(context.Context, *SetModeRequest) (*SetModeResponse, error)
 	// SetModel updates the model identifier for a session.
 	SetModel(context.Context, *SetModelRequest) (*SetModelResponse, error)
+	// MarkRead clears the unread indicator for a session.
+	MarkRead(context.Context, *MarkReadRequest) (*MarkReadResponse, error)
+	// SetAutoApprove enables or disables per-cluster write auto-approval for a session.
+	SetAutoApprove(context.Context, *SetAutoApproveRequest) (*SetAutoApproveResponse, error)
+	// ListWatches returns active watches for a session (or all sessions if session_id is empty).
+	ListWatches(context.Context, *ListWatchesRequest) (*ListWatchesResponse, error)
+	// CancelWatch cancels an active watch by ID.
+	CancelWatch(context.Context, *CancelWatchRequest) (*CancelWatchResponse, error)
 	// WatchSessions streams session list and snapshot updates for tab rails.
 	WatchSessions(*WatchSessionsRequest, grpc.ServerStreamingServer[SessionsEvent]) error
 	// WatchTranscript replays and streams durable transcript events for a session.
@@ -249,6 +309,18 @@ func (UnimplementedAgentServiceServer) SetMode(context.Context, *SetModeRequest)
 }
 func (UnimplementedAgentServiceServer) SetModel(context.Context, *SetModelRequest) (*SetModelResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetModel not implemented")
+}
+func (UnimplementedAgentServiceServer) MarkRead(context.Context, *MarkReadRequest) (*MarkReadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MarkRead not implemented")
+}
+func (UnimplementedAgentServiceServer) SetAutoApprove(context.Context, *SetAutoApproveRequest) (*SetAutoApproveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAutoApprove not implemented")
+}
+func (UnimplementedAgentServiceServer) ListWatches(context.Context, *ListWatchesRequest) (*ListWatchesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWatches not implemented")
+}
+func (UnimplementedAgentServiceServer) CancelWatch(context.Context, *CancelWatchRequest) (*CancelWatchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelWatch not implemented")
 }
 func (UnimplementedAgentServiceServer) WatchSessions(*WatchSessionsRequest, grpc.ServerStreamingServer[SessionsEvent]) error {
 	return status.Error(codes.Unimplemented, "method WatchSessions not implemented")
@@ -406,6 +478,78 @@ func _AgentService_SetModel_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_MarkRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkReadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MarkRead(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MarkRead_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MarkRead(ctx, req.(*MarkReadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetAutoApprove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAutoApproveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetAutoApprove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetAutoApprove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetAutoApprove(ctx, req.(*SetAutoApproveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListWatches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWatchesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListWatches(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListWatches_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListWatches(ctx, req.(*ListWatchesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CancelWatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelWatchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CancelWatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CancelWatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CancelWatch(ctx, req.(*CancelWatchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_WatchSessions_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(WatchSessionsRequest)
 	if err := stream.RecvMsg(m); err != nil {
@@ -469,6 +613,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetModel",
 			Handler:    _AgentService_SetModel_Handler,
+		},
+		{
+			MethodName: "MarkRead",
+			Handler:    _AgentService_MarkRead_Handler,
+		},
+		{
+			MethodName: "SetAutoApprove",
+			Handler:    _AgentService_SetAutoApprove_Handler,
+		},
+		{
+			MethodName: "ListWatches",
+			Handler:    _AgentService_ListWatches_Handler,
+		},
+		{
+			MethodName: "CancelWatch",
+			Handler:    _AgentService_CancelWatch_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

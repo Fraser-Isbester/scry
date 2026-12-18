@@ -249,6 +249,7 @@ type DetailViewState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          DetailKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=bosun.v1.DetailKind" json:"kind,omitempty"`
 	Ref           *ResourceRef           `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Gvr           string                 `protobuf:"bytes,3,opt,name=gvr,proto3" json:"gvr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -297,6 +298,13 @@ func (x *DetailViewState) GetRef() *ResourceRef {
 	return nil
 }
 
+func (x *DetailViewState) GetGvr() string {
+	if x != nil {
+		return x.Gvr
+	}
+	return ""
+}
+
 type LogViewState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ref           *ResourceRef           `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
@@ -304,6 +312,7 @@ type LogViewState struct {
 	Interleaved   bool                   `protobuf:"varint,3,opt,name=interleaved,proto3" json:"interleaved,omitempty"`
 	Follow        bool                   `protobuf:"varint,4,opt,name=follow,proto3" json:"follow,omitempty"`
 	Filter        string                 `protobuf:"bytes,5,opt,name=filter,proto3" json:"filter,omitempty"`
+	Gvr           string                 `protobuf:"bytes,6,opt,name=gvr,proto3" json:"gvr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -369,6 +378,13 @@ func (x *LogViewState) GetFollow() bool {
 func (x *LogViewState) GetFilter() string {
 	if x != nil {
 		return x.Filter
+	}
+	return ""
+}
+
+func (x *LogViewState) GetGvr() string {
+	if x != nil {
+		return x.Gvr
 	}
 	return ""
 }
@@ -2807,16 +2823,18 @@ const file_bosun_v1_workspace_proto_rawDesc = "" +
 	"\fselected_ref\x18\t \x01(\v2\x15.bosun.v1.ResourceRefR\vselectedRef\x126\n" +
 	"\vmarked_refs\x18\n" +
 	" \x03(\v2\x15.bosun.v1.ResourceRefR\n" +
-	"markedRefs\"d\n" +
+	"markedRefs\"v\n" +
 	"\x0fDetailViewState\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.bosun.v1.DetailKindR\x04kind\x12'\n" +
-	"\x03ref\x18\x02 \x01(\v2\x15.bosun.v1.ResourceRefR\x03ref\"\xa7\x01\n" +
+	"\x03ref\x18\x02 \x01(\v2\x15.bosun.v1.ResourceRefR\x03ref\x12\x10\n" +
+	"\x03gvr\x18\x03 \x01(\tR\x03gvr\"\xb9\x01\n" +
 	"\fLogViewState\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.bosun.v1.ResourceRefR\x03ref\x12\x1c\n" +
 	"\tcontainer\x18\x02 \x01(\tR\tcontainer\x12 \n" +
 	"\vinterleaved\x18\x03 \x01(\bR\vinterleaved\x12\x16\n" +
 	"\x06follow\x18\x04 \x01(\bR\x06follow\x12\x16\n" +
-	"\x06filter\x18\x05 \x01(\tR\x06filter\"-\n" +
+	"\x06filter\x18\x05 \x01(\tR\x06filter\x12\x10\n" +
+	"\x03gvr\x18\x06 \x01(\tR\x03gvr\"-\n" +
 	"\rFlowViewState\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\"\x0e\n" +
 	"\fGpuViewState\".\n" +

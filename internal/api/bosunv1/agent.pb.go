@@ -196,6 +196,8 @@ type PendingApproval struct {
 	Clusters      []string               `protobuf:"bytes,5,rep,name=clusters,proto3" json:"clusters,omitempty"`
 	CanTrust      bool                   `protobuf:"varint,6,opt,name=can_trust,json=canTrust,proto3" json:"can_trust,omitempty"`
 	Reason        string                 `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	Verb          string                 `protobuf:"bytes,8,opt,name=verb,proto3" json:"verb,omitempty"`
+	Object        string                 `protobuf:"bytes,9,opt,name=object,proto3" json:"object,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -279,6 +281,20 @@ func (x *PendingApproval) GetReason() string {
 	return ""
 }
 
+func (x *PendingApproval) GetVerb() string {
+	if x != nil {
+		return x.Verb
+	}
+	return ""
+}
+
+func (x *PendingApproval) GetObject() string {
+	if x != nil {
+		return x.Object
+	}
+	return ""
+}
+
 type SessionSnapshot struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	SessionId       string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -294,6 +310,9 @@ type SessionSnapshot struct {
 	LastSeq         uint64                 `protobuf:"varint,11,opt,name=last_seq,json=lastSeq,proto3" json:"last_seq,omitempty"`
 	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	WritesEnabled   bool                   `protobuf:"varint,14,opt,name=writes_enabled,json=writesEnabled,proto3" json:"writes_enabled,omitempty"`
+	Provider        string                 `protobuf:"bytes,15,opt,name=provider,proto3" json:"provider,omitempty"`
+	AutoApproved    []string               `protobuf:"bytes,16,rep,name=auto_approved,json=autoApproved,proto3" json:"auto_approved,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -415,6 +434,27 @@ func (x *SessionSnapshot) GetCreatedAt() *timestamppb.Timestamp {
 func (x *SessionSnapshot) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *SessionSnapshot) GetWritesEnabled() bool {
+	if x != nil {
+		return x.WritesEnabled
+	}
+	return false
+}
+
+func (x *SessionSnapshot) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *SessionSnapshot) GetAutoApproved() []string {
+	if x != nil {
+		return x.AutoApproved
 	}
 	return nil
 }
@@ -632,6 +672,7 @@ type SendPromptRequest struct {
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	WorkspaceId   string                 `protobuf:"bytes,3,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	IsEvent       bool                   `protobuf:"varint,4,opt,name=is_event,json=isEvent,proto3" json:"is_event,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -685,6 +726,13 @@ func (x *SendPromptRequest) GetWorkspaceId() string {
 		return x.WorkspaceId
 	}
 	return ""
+}
+
+func (x *SendPromptRequest) GetIsEvent() bool {
+	if x != nil {
+		return x.IsEvent
+	}
+	return false
 }
 
 type SendPromptResponse struct {
@@ -1115,6 +1163,490 @@ func (x *SetModelResponse) GetSession() *SessionSnapshot {
 	return nil
 }
 
+type MarkReadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkReadRequest) Reset() {
+	*x = MarkReadRequest{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkReadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkReadRequest) ProtoMessage() {}
+
+func (x *MarkReadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkReadRequest.ProtoReflect.Descriptor instead.
+func (*MarkReadRequest) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *MarkReadRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type MarkReadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *SessionSnapshot       `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkReadResponse) Reset() {
+	*x = MarkReadResponse{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkReadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkReadResponse) ProtoMessage() {}
+
+func (x *MarkReadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkReadResponse.ProtoReflect.Descriptor instead.
+func (*MarkReadResponse) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *MarkReadResponse) GetSession() *SessionSnapshot {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+type SetAutoApproveRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Cluster       string                 `protobuf:"bytes,2,opt,name=cluster,proto3" json:"cluster,omitempty"`
+	Approved      bool                   `protobuf:"varint,3,opt,name=approved,proto3" json:"approved,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAutoApproveRequest) Reset() {
+	*x = SetAutoApproveRequest{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAutoApproveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAutoApproveRequest) ProtoMessage() {}
+
+func (x *SetAutoApproveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAutoApproveRequest.ProtoReflect.Descriptor instead.
+func (*SetAutoApproveRequest) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetAutoApproveRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SetAutoApproveRequest) GetCluster() string {
+	if x != nil {
+		return x.Cluster
+	}
+	return ""
+}
+
+func (x *SetAutoApproveRequest) GetApproved() bool {
+	if x != nil {
+		return x.Approved
+	}
+	return false
+}
+
+type SetAutoApproveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *SessionSnapshot       `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAutoApproveResponse) Reset() {
+	*x = SetAutoApproveResponse{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAutoApproveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAutoApproveResponse) ProtoMessage() {}
+
+func (x *SetAutoApproveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAutoApproveResponse.ProtoReflect.Descriptor instead.
+func (*SetAutoApproveResponse) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SetAutoApproveResponse) GetSession() *SessionSnapshot {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+type WatchInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SessionId     string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	Kind          string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	Cluster       string                 `protobuf:"bytes,5,opt,name=cluster,proto3" json:"cluster,omitempty"`
+	Namespace     string                 `protobuf:"bytes,6,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Resource      string                 `protobuf:"bytes,7,opt,name=resource,proto3" json:"resource,omitempty"`
+	Action        string                 `protobuf:"bytes,8,opt,name=action,proto3" json:"action,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchInfo) Reset() {
+	*x = WatchInfo{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchInfo) ProtoMessage() {}
+
+func (x *WatchInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchInfo.ProtoReflect.Descriptor instead.
+func (*WatchInfo) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *WatchInfo) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetCluster() string {
+	if x != nil {
+		return x.Cluster
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *WatchInfo) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *WatchInfo) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type ListWatchesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWatchesRequest) Reset() {
+	*x = ListWatchesRequest{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWatchesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWatchesRequest) ProtoMessage() {}
+
+func (x *ListWatchesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWatchesRequest.ProtoReflect.Descriptor instead.
+func (*ListWatchesRequest) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListWatchesRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type ListWatchesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Watches       []*WatchInfo           `protobuf:"bytes,1,rep,name=watches,proto3" json:"watches,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWatchesResponse) Reset() {
+	*x = ListWatchesResponse{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWatchesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWatchesResponse) ProtoMessage() {}
+
+func (x *ListWatchesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWatchesResponse.ProtoReflect.Descriptor instead.
+func (*ListWatchesResponse) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListWatchesResponse) GetWatches() []*WatchInfo {
+	if x != nil {
+		return x.Watches
+	}
+	return nil
+}
+
+type CancelWatchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WatchId       string                 `protobuf:"bytes,1,opt,name=watch_id,json=watchId,proto3" json:"watch_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelWatchRequest) Reset() {
+	*x = CancelWatchRequest{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelWatchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelWatchRequest) ProtoMessage() {}
+
+func (x *CancelWatchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelWatchRequest.ProtoReflect.Descriptor instead.
+func (*CancelWatchRequest) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *CancelWatchRequest) GetWatchId() string {
+	if x != nil {
+		return x.WatchId
+	}
+	return ""
+}
+
+type CancelWatchResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Canceled      bool                   `protobuf:"varint,1,opt,name=canceled,proto3" json:"canceled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelWatchResponse) Reset() {
+	*x = CancelWatchResponse{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelWatchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelWatchResponse) ProtoMessage() {}
+
+func (x *CancelWatchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelWatchResponse.ProtoReflect.Descriptor instead.
+func (*CancelWatchResponse) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *CancelWatchResponse) GetCanceled() bool {
+	if x != nil {
+		return x.Canceled
+	}
+	return false
+}
+
 type WatchSessionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	IncludeClosed bool                   `protobuf:"varint,1,opt,name=include_closed,json=includeClosed,proto3" json:"include_closed,omitempty"`
@@ -1124,7 +1656,7 @@ type WatchSessionsRequest struct {
 
 func (x *WatchSessionsRequest) Reset() {
 	*x = WatchSessionsRequest{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[16]
+	mi := &file_bosun_v1_agent_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1136,7 +1668,7 @@ func (x *WatchSessionsRequest) String() string {
 func (*WatchSessionsRequest) ProtoMessage() {}
 
 func (x *WatchSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[16]
+	mi := &file_bosun_v1_agent_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1149,7 +1681,7 @@ func (x *WatchSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchSessionsRequest.ProtoReflect.Descriptor instead.
 func (*WatchSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *WatchSessionsRequest) GetIncludeClosed() bool {
@@ -1168,7 +1700,7 @@ type SessionsEvent struct {
 
 func (x *SessionsEvent) Reset() {
 	*x = SessionsEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[17]
+	mi := &file_bosun_v1_agent_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1180,7 +1712,7 @@ func (x *SessionsEvent) String() string {
 func (*SessionsEvent) ProtoMessage() {}
 
 func (x *SessionsEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[17]
+	mi := &file_bosun_v1_agent_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1193,7 +1725,7 @@ func (x *SessionsEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionsEvent.ProtoReflect.Descriptor instead.
 func (*SessionsEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SessionsEvent) GetSessions() []*SessionSnapshot {
@@ -1213,7 +1745,7 @@ type WatchTranscriptRequest struct {
 
 func (x *WatchTranscriptRequest) Reset() {
 	*x = WatchTranscriptRequest{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[18]
+	mi := &file_bosun_v1_agent_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1225,7 +1757,7 @@ func (x *WatchTranscriptRequest) String() string {
 func (*WatchTranscriptRequest) ProtoMessage() {}
 
 func (x *WatchTranscriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[18]
+	mi := &file_bosun_v1_agent_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1238,7 +1770,7 @@ func (x *WatchTranscriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchTranscriptRequest.ProtoReflect.Descriptor instead.
 func (*WatchTranscriptRequest) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *WatchTranscriptRequest) GetSessionId() string {
@@ -1266,7 +1798,7 @@ type SessionCreatedEvent struct {
 
 func (x *SessionCreatedEvent) Reset() {
 	*x = SessionCreatedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[19]
+	mi := &file_bosun_v1_agent_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1810,7 @@ func (x *SessionCreatedEvent) String() string {
 func (*SessionCreatedEvent) ProtoMessage() {}
 
 func (x *SessionCreatedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[19]
+	mi := &file_bosun_v1_agent_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1823,7 @@ func (x *SessionCreatedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCreatedEvent.ProtoReflect.Descriptor instead.
 func (*SessionCreatedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SessionCreatedEvent) GetTitle() string {
@@ -1324,7 +1856,7 @@ type SessionClosedEvent struct {
 
 func (x *SessionClosedEvent) Reset() {
 	*x = SessionClosedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[20]
+	mi := &file_bosun_v1_agent_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1336,7 +1868,7 @@ func (x *SessionClosedEvent) String() string {
 func (*SessionClosedEvent) ProtoMessage() {}
 
 func (x *SessionClosedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[20]
+	mi := &file_bosun_v1_agent_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1349,7 +1881,7 @@ func (x *SessionClosedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionClosedEvent.ProtoReflect.Descriptor instead.
 func (*SessionClosedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SessionClosedEvent) GetReason() string {
@@ -1362,13 +1894,14 @@ func (x *SessionClosedEvent) GetReason() string {
 type UserPromptEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	IsEvent       bool                   `protobuf:"varint,2,opt,name=is_event,json=isEvent,proto3" json:"is_event,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UserPromptEvent) Reset() {
 	*x = UserPromptEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[21]
+	mi := &file_bosun_v1_agent_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1380,7 +1913,7 @@ func (x *UserPromptEvent) String() string {
 func (*UserPromptEvent) ProtoMessage() {}
 
 func (x *UserPromptEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[21]
+	mi := &file_bosun_v1_agent_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1393,7 +1926,7 @@ func (x *UserPromptEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserPromptEvent.ProtoReflect.Descriptor instead.
 func (*UserPromptEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UserPromptEvent) GetText() string {
@@ -1401,6 +1934,13 @@ func (x *UserPromptEvent) GetText() string {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *UserPromptEvent) GetIsEvent() bool {
+	if x != nil {
+		return x.IsEvent
+	}
+	return false
 }
 
 type AssistantDeltaEvent struct {
@@ -1413,7 +1953,7 @@ type AssistantDeltaEvent struct {
 
 func (x *AssistantDeltaEvent) Reset() {
 	*x = AssistantDeltaEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[22]
+	mi := &file_bosun_v1_agent_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1425,7 +1965,7 @@ func (x *AssistantDeltaEvent) String() string {
 func (*AssistantDeltaEvent) ProtoMessage() {}
 
 func (x *AssistantDeltaEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[22]
+	mi := &file_bosun_v1_agent_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1438,7 +1978,7 @@ func (x *AssistantDeltaEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantDeltaEvent.ProtoReflect.Descriptor instead.
 func (*AssistantDeltaEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{22}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AssistantDeltaEvent) GetText() string {
@@ -1465,7 +2005,7 @@ type AssistantDoneEvent struct {
 
 func (x *AssistantDoneEvent) Reset() {
 	*x = AssistantDoneEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[23]
+	mi := &file_bosun_v1_agent_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +2017,7 @@ func (x *AssistantDoneEvent) String() string {
 func (*AssistantDoneEvent) ProtoMessage() {}
 
 func (x *AssistantDoneEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[23]
+	mi := &file_bosun_v1_agent_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +2030,7 @@ func (x *AssistantDoneEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantDoneEvent.ProtoReflect.Descriptor instead.
 func (*AssistantDoneEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{23}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AssistantDoneEvent) GetText() string {
@@ -1518,7 +2058,7 @@ type ToolCallEvent struct {
 
 func (x *ToolCallEvent) Reset() {
 	*x = ToolCallEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[24]
+	mi := &file_bosun_v1_agent_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +2070,7 @@ func (x *ToolCallEvent) String() string {
 func (*ToolCallEvent) ProtoMessage() {}
 
 func (x *ToolCallEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[24]
+	mi := &file_bosun_v1_agent_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +2083,7 @@ func (x *ToolCallEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCallEvent.ProtoReflect.Descriptor instead.
 func (*ToolCallEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{24}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ToolCallEvent) GetCallId() string {
@@ -1579,7 +2119,7 @@ type ToolResultEvent struct {
 
 func (x *ToolResultEvent) Reset() {
 	*x = ToolResultEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[25]
+	mi := &file_bosun_v1_agent_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +2131,7 @@ func (x *ToolResultEvent) String() string {
 func (*ToolResultEvent) ProtoMessage() {}
 
 func (x *ToolResultEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[25]
+	mi := &file_bosun_v1_agent_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +2144,7 @@ func (x *ToolResultEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolResultEvent.ProtoReflect.Descriptor instead.
 func (*ToolResultEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{25}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ToolResultEvent) GetCallId() string {
@@ -1638,13 +2178,16 @@ func (x *ToolResultEvent) GetIsError() bool {
 type ApprovalRequestedEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Approval      *PendingApproval       `protobuf:"bytes,1,opt,name=approval,proto3" json:"approval,omitempty"`
+	Verb          string                 `protobuf:"bytes,2,opt,name=verb,proto3" json:"verb,omitempty"`
+	Object        string                 `protobuf:"bytes,3,opt,name=object,proto3" json:"object,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ApprovalRequestedEvent) Reset() {
 	*x = ApprovalRequestedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[26]
+	mi := &file_bosun_v1_agent_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1656,7 +2199,7 @@ func (x *ApprovalRequestedEvent) String() string {
 func (*ApprovalRequestedEvent) ProtoMessage() {}
 
 func (x *ApprovalRequestedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[26]
+	mi := &file_bosun_v1_agent_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1669,7 +2212,7 @@ func (x *ApprovalRequestedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalRequestedEvent.ProtoReflect.Descriptor instead.
 func (*ApprovalRequestedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{26}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ApprovalRequestedEvent) GetApproval() *PendingApproval {
@@ -1677,6 +2220,27 @@ func (x *ApprovalRequestedEvent) GetApproval() *PendingApproval {
 		return x.Approval
 	}
 	return nil
+}
+
+func (x *ApprovalRequestedEvent) GetVerb() string {
+	if x != nil {
+		return x.Verb
+	}
+	return ""
+}
+
+func (x *ApprovalRequestedEvent) GetObject() string {
+	if x != nil {
+		return x.Object
+	}
+	return ""
+}
+
+func (x *ApprovalRequestedEvent) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
 }
 
 type ApprovalResolvedEvent struct {
@@ -1689,7 +2253,7 @@ type ApprovalResolvedEvent struct {
 
 func (x *ApprovalResolvedEvent) Reset() {
 	*x = ApprovalResolvedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[27]
+	mi := &file_bosun_v1_agent_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1701,7 +2265,7 @@ func (x *ApprovalResolvedEvent) String() string {
 func (*ApprovalResolvedEvent) ProtoMessage() {}
 
 func (x *ApprovalResolvedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[27]
+	mi := &file_bosun_v1_agent_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1714,7 +2278,7 @@ func (x *ApprovalResolvedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalResolvedEvent.ProtoReflect.Descriptor instead.
 func (*ApprovalResolvedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{27}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ApprovalResolvedEvent) GetApprovalId() string {
@@ -1741,7 +2305,7 @@ type StatusChangedEvent struct {
 
 func (x *StatusChangedEvent) Reset() {
 	*x = StatusChangedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[28]
+	mi := &file_bosun_v1_agent_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1753,7 +2317,7 @@ func (x *StatusChangedEvent) String() string {
 func (*StatusChangedEvent) ProtoMessage() {}
 
 func (x *StatusChangedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[28]
+	mi := &file_bosun_v1_agent_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1766,7 +2330,7 @@ func (x *StatusChangedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusChangedEvent.ProtoReflect.Descriptor instead.
 func (*StatusChangedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{28}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *StatusChangedEvent) GetStatus() SessionStatus {
@@ -1793,7 +2357,7 @@ type SummaryUpdatedEvent struct {
 
 func (x *SummaryUpdatedEvent) Reset() {
 	*x = SummaryUpdatedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[29]
+	mi := &file_bosun_v1_agent_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +2369,7 @@ func (x *SummaryUpdatedEvent) String() string {
 func (*SummaryUpdatedEvent) ProtoMessage() {}
 
 func (x *SummaryUpdatedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[29]
+	mi := &file_bosun_v1_agent_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +2382,7 @@ func (x *SummaryUpdatedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummaryUpdatedEvent.ProtoReflect.Descriptor instead.
 func (*SummaryUpdatedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{29}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SummaryUpdatedEvent) GetSummary() string {
@@ -1844,7 +2408,7 @@ type ModeChangedEvent struct {
 
 func (x *ModeChangedEvent) Reset() {
 	*x = ModeChangedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[30]
+	mi := &file_bosun_v1_agent_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +2420,7 @@ func (x *ModeChangedEvent) String() string {
 func (*ModeChangedEvent) ProtoMessage() {}
 
 func (x *ModeChangedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[30]
+	mi := &file_bosun_v1_agent_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1869,7 +2433,7 @@ func (x *ModeChangedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModeChangedEvent.ProtoReflect.Descriptor instead.
 func (*ModeChangedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{30}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ModeChangedEvent) GetMode() AgentMode {
@@ -1888,7 +2452,7 @@ type ModelChangedEvent struct {
 
 func (x *ModelChangedEvent) Reset() {
 	*x = ModelChangedEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[31]
+	mi := &file_bosun_v1_agent_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1900,7 +2464,7 @@ func (x *ModelChangedEvent) String() string {
 func (*ModelChangedEvent) ProtoMessage() {}
 
 func (x *ModelChangedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[31]
+	mi := &file_bosun_v1_agent_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1913,7 +2477,7 @@ func (x *ModelChangedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelChangedEvent.ProtoReflect.Descriptor instead.
 func (*ModelChangedEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{31}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ModelChangedEvent) GetModel() string {
@@ -1933,7 +2497,7 @@ type ErrorEvent struct {
 
 func (x *ErrorEvent) Reset() {
 	*x = ErrorEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[32]
+	mi := &file_bosun_v1_agent_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1945,7 +2509,7 @@ func (x *ErrorEvent) String() string {
 func (*ErrorEvent) ProtoMessage() {}
 
 func (x *ErrorEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[32]
+	mi := &file_bosun_v1_agent_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1958,7 +2522,7 @@ func (x *ErrorEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorEvent.ProtoReflect.Descriptor instead.
 func (*ErrorEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{32}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ErrorEvent) GetMessage() string {
@@ -1971,6 +2535,58 @@ func (x *ErrorEvent) GetMessage() string {
 func (x *ErrorEvent) GetCode() string {
 	if x != nil {
 		return x.Code
+	}
+	return ""
+}
+
+type NoticeEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Level         string                 `protobuf:"bytes,1,opt,name=level,proto3" json:"level,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NoticeEvent) Reset() {
+	*x = NoticeEvent{}
+	mi := &file_bosun_v1_agent_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NoticeEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NoticeEvent) ProtoMessage() {}
+
+func (x *NoticeEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_bosun_v1_agent_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NoticeEvent.ProtoReflect.Descriptor instead.
+func (*NoticeEvent) Descriptor() ([]byte, []int) {
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *NoticeEvent) GetLevel() string {
+	if x != nil {
+		return x.Level
+	}
+	return ""
+}
+
+func (x *NoticeEvent) GetText() string {
+	if x != nil {
+		return x.Text
 	}
 	return ""
 }
@@ -1996,6 +2612,7 @@ type TranscriptEvent struct {
 	//	*TranscriptEvent_ModeChanged
 	//	*TranscriptEvent_ModelChanged
 	//	*TranscriptEvent_Error
+	//	*TranscriptEvent_Notice
 	Event         isTranscriptEvent_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2003,7 +2620,7 @@ type TranscriptEvent struct {
 
 func (x *TranscriptEvent) Reset() {
 	*x = TranscriptEvent{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[33]
+	mi := &file_bosun_v1_agent_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2015,7 +2632,7 @@ func (x *TranscriptEvent) String() string {
 func (*TranscriptEvent) ProtoMessage() {}
 
 func (x *TranscriptEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[33]
+	mi := &file_bosun_v1_agent_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2028,7 +2645,7 @@ func (x *TranscriptEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscriptEvent.ProtoReflect.Descriptor instead.
 func (*TranscriptEvent) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{33}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *TranscriptEvent) GetSeq() uint64 {
@@ -2185,6 +2802,15 @@ func (x *TranscriptEvent) GetError() *ErrorEvent {
 	return nil
 }
 
+func (x *TranscriptEvent) GetNotice() *NoticeEvent {
+	if x != nil {
+		if x, ok := x.Event.(*TranscriptEvent_Notice); ok {
+			return x.Notice
+		}
+	}
+	return nil
+}
+
 type isTranscriptEvent_Event interface {
 	isTranscriptEvent_Event()
 }
@@ -2245,6 +2871,10 @@ type TranscriptEvent_Error struct {
 	Error *ErrorEvent `protobuf:"bytes,23,opt,name=error,proto3,oneof"`
 }
 
+type TranscriptEvent_Notice struct {
+	Notice *NoticeEvent `protobuf:"bytes,24,opt,name=notice,proto3,oneof"`
+}
+
 func (*TranscriptEvent_SessionCreated) isTranscriptEvent_Event() {}
 
 func (*TranscriptEvent_SessionClosed) isTranscriptEvent_Event() {}
@@ -2273,6 +2903,8 @@ func (*TranscriptEvent_ModelChanged) isTranscriptEvent_Event() {}
 
 func (*TranscriptEvent_Error) isTranscriptEvent_Event() {}
 
+func (*TranscriptEvent_Notice) isTranscriptEvent_Event() {}
+
 type RunnerHello struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RunnerId      string                 `protobuf:"bytes,1,opt,name=runner_id,json=runnerId,proto3" json:"runner_id,omitempty"`
@@ -2285,7 +2917,7 @@ type RunnerHello struct {
 
 func (x *RunnerHello) Reset() {
 	*x = RunnerHello{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[34]
+	mi := &file_bosun_v1_agent_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +2929,7 @@ func (x *RunnerHello) String() string {
 func (*RunnerHello) ProtoMessage() {}
 
 func (x *RunnerHello) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[34]
+	mi := &file_bosun_v1_agent_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +2942,7 @@ func (x *RunnerHello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerHello.ProtoReflect.Descriptor instead.
 func (*RunnerHello) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{34}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RunnerHello) GetRunnerId() string {
@@ -2350,7 +2982,7 @@ type RunnerHeartbeat struct {
 
 func (x *RunnerHeartbeat) Reset() {
 	*x = RunnerHeartbeat{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[35]
+	mi := &file_bosun_v1_agent_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2362,7 +2994,7 @@ func (x *RunnerHeartbeat) String() string {
 func (*RunnerHeartbeat) ProtoMessage() {}
 
 func (x *RunnerHeartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[35]
+	mi := &file_bosun_v1_agent_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2375,7 +3007,7 @@ func (x *RunnerHeartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerHeartbeat.ProtoReflect.Descriptor instead.
 func (*RunnerHeartbeat) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{35}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *RunnerHeartbeat) GetTimestamp() *timestamppb.Timestamp {
@@ -2399,7 +3031,7 @@ type RunnerMessage struct {
 
 func (x *RunnerMessage) Reset() {
 	*x = RunnerMessage{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[36]
+	mi := &file_bosun_v1_agent_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2411,7 +3043,7 @@ func (x *RunnerMessage) String() string {
 func (*RunnerMessage) ProtoMessage() {}
 
 func (x *RunnerMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[36]
+	mi := &file_bosun_v1_agent_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2424,7 +3056,7 @@ func (x *RunnerMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerMessage.ProtoReflect.Descriptor instead.
 func (*RunnerMessage) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{36}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *RunnerMessage) GetPayload() isRunnerMessage_Payload {
@@ -2496,7 +3128,7 @@ type RunnerAssignTurn struct {
 
 func (x *RunnerAssignTurn) Reset() {
 	*x = RunnerAssignTurn{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[37]
+	mi := &file_bosun_v1_agent_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2508,7 +3140,7 @@ func (x *RunnerAssignTurn) String() string {
 func (*RunnerAssignTurn) ProtoMessage() {}
 
 func (x *RunnerAssignTurn) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[37]
+	mi := &file_bosun_v1_agent_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2521,7 +3153,7 @@ func (x *RunnerAssignTurn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerAssignTurn.ProtoReflect.Descriptor instead.
 func (*RunnerAssignTurn) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{37}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RunnerAssignTurn) GetSessionId() string {
@@ -2568,7 +3200,7 @@ type RunnerCancelTurn struct {
 
 func (x *RunnerCancelTurn) Reset() {
 	*x = RunnerCancelTurn{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[38]
+	mi := &file_bosun_v1_agent_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2580,7 +3212,7 @@ func (x *RunnerCancelTurn) String() string {
 func (*RunnerCancelTurn) ProtoMessage() {}
 
 func (x *RunnerCancelTurn) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[38]
+	mi := &file_bosun_v1_agent_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2593,7 +3225,7 @@ func (x *RunnerCancelTurn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerCancelTurn.ProtoReflect.Descriptor instead.
 func (*RunnerCancelTurn) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{38}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RunnerCancelTurn) GetSessionId() string {
@@ -2614,7 +3246,7 @@ type RunnerApprovalResult struct {
 
 func (x *RunnerApprovalResult) Reset() {
 	*x = RunnerApprovalResult{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[39]
+	mi := &file_bosun_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2626,7 +3258,7 @@ func (x *RunnerApprovalResult) String() string {
 func (*RunnerApprovalResult) ProtoMessage() {}
 
 func (x *RunnerApprovalResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[39]
+	mi := &file_bosun_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2639,7 +3271,7 @@ func (x *RunnerApprovalResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerApprovalResult.ProtoReflect.Descriptor instead.
 func (*RunnerApprovalResult) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{39}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *RunnerApprovalResult) GetSessionId() string {
@@ -2677,7 +3309,7 @@ type DaemonMessage struct {
 
 func (x *DaemonMessage) Reset() {
 	*x = DaemonMessage{}
-	mi := &file_bosun_v1_agent_proto_msgTypes[40]
+	mi := &file_bosun_v1_agent_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2689,7 +3321,7 @@ func (x *DaemonMessage) String() string {
 func (*DaemonMessage) ProtoMessage() {}
 
 func (x *DaemonMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_bosun_v1_agent_proto_msgTypes[40]
+	mi := &file_bosun_v1_agent_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2702,7 +3334,7 @@ func (x *DaemonMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonMessage.ProtoReflect.Descriptor instead.
 func (*DaemonMessage) Descriptor() ([]byte, []int) {
-	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{40}
+	return file_bosun_v1_agent_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DaemonMessage) GetPayload() isDaemonMessage_Payload {
@@ -2765,7 +3397,7 @@ var File_bosun_v1_agent_proto protoreflect.FileDescriptor
 
 const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x14bosun/v1/agent.proto\x12\bbosun.v1\x1a\x18bosun/v1/workspace.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\x01\n" +
+	"\x14bosun/v1/agent.proto\x12\bbosun.v1\x1a\x18bosun/v1/workspace.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf1\x01\n" +
 	"\x0fPendingApproval\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12\x12\n" +
@@ -2774,7 +3406,9 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\x04diff\x18\x04 \x01(\tR\x04diff\x12\x1a\n" +
 	"\bclusters\x18\x05 \x03(\tR\bclusters\x12\x1b\n" +
 	"\tcan_trust\x18\x06 \x01(\bR\bcanTrust\x12\x16\n" +
-	"\x06reason\x18\a \x01(\tR\x06reason\"\xfa\x03\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\x12\x12\n" +
+	"\x04verb\x18\b \x01(\tR\x04verb\x12\x16\n" +
+	"\x06object\x18\t \x01(\tR\x06object\"\xe2\x04\n" +
 	"\x0fSessionSnapshot\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x14\n" +
@@ -2792,7 +3426,10 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xab\x01\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12%\n" +
+	"\x0ewrites_enabled\x18\x0e \x01(\bR\rwritesEnabled\x12\x1a\n" +
+	"\bprovider\x18\x0f \x01(\tR\bprovider\x12#\n" +
+	"\rauto_approved\x18\x10 \x03(\tR\fautoApproved\"\xab\x01\n" +
 	"\x14CreateSessionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12'\n" +
@@ -2805,12 +3442,13 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"K\n" +
 	"\x14CloseSessionResponse\x123\n" +
-	"\asession\x18\x01 \x01(\v2\x19.bosun.v1.SessionSnapshotR\asession\"i\n" +
+	"\asession\x18\x01 \x01(\v2\x19.bosun.v1.SessionSnapshotR\asession\"\x84\x01\n" +
 	"\x11SendPromptRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12!\n" +
-	"\fworkspace_id\x18\x03 \x01(\tR\vworkspaceId\"&\n" +
+	"\fworkspace_id\x18\x03 \x01(\tR\vworkspaceId\x12\x19\n" +
+	"\bis_event\x18\x04 \x01(\bR\aisEvent\"&\n" +
 	"\x12SendPromptResponse\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\"0\n" +
 	"\x0fStopTurnRequest\x12\x1d\n" +
@@ -2837,7 +3475,43 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\"G\n" +
 	"\x10SetModelResponse\x123\n" +
-	"\asession\x18\x01 \x01(\v2\x19.bosun.v1.SessionSnapshotR\asession\"=\n" +
+	"\asession\x18\x01 \x01(\v2\x19.bosun.v1.SessionSnapshotR\asession\"0\n" +
+	"\x0fMarkReadRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"G\n" +
+	"\x10MarkReadResponse\x123\n" +
+	"\asession\x18\x01 \x01(\v2\x19.bosun.v1.SessionSnapshotR\asession\"l\n" +
+	"\x15SetAutoApproveRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
+	"\acluster\x18\x02 \x01(\tR\acluster\x12\x1a\n" +
+	"\bapproved\x18\x03 \x01(\bR\bapproved\"M\n" +
+	"\x16SetAutoApproveResponse\x123\n" +
+	"\asession\x18\x01 \x01(\v2\x19.bosun.v1.SessionSnapshotR\asession\"\xc6\x02\n" +
+	"\tWatchInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x14\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x18\n" +
+	"\acluster\x18\x05 \x01(\tR\acluster\x12\x1c\n" +
+	"\tnamespace\x18\x06 \x01(\tR\tnamespace\x12\x1a\n" +
+	"\bresource\x18\a \x01(\tR\bresource\x12\x16\n" +
+	"\x06action\x18\b \x01(\tR\x06action\x129\n" +
+	"\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"expires_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"3\n" +
+	"\x12ListWatchesRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"D\n" +
+	"\x13ListWatchesResponse\x12-\n" +
+	"\awatches\x18\x01 \x03(\v2\x13.bosun.v1.WatchInfoR\awatches\"/\n" +
+	"\x12CancelWatchRequest\x12\x19\n" +
+	"\bwatch_id\x18\x01 \x01(\tR\awatchId\"1\n" +
+	"\x13CancelWatchResponse\x12\x1a\n" +
+	"\bcanceled\x18\x01 \x01(\bR\bcanceled\"=\n" +
 	"\x14WatchSessionsRequest\x12%\n" +
 	"\x0einclude_closed\x18\x01 \x01(\bR\rincludeClosed\"F\n" +
 	"\rSessionsEvent\x125\n" +
@@ -2851,9 +3525,10 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\x04mode\x18\x02 \x01(\x0e2\x13.bosun.v1.AgentModeR\x04mode\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\",\n" +
 	"\x12SessionClosedEvent\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\"%\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"@\n" +
 	"\x0fUserPromptEvent\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"E\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x19\n" +
+	"\bis_event\x18\x02 \x01(\bR\aisEvent\"E\n" +
 	"\x13AssistantDeltaEvent\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1a\n" +
 	"\bthinking\x18\x02 \x01(\bR\bthinking\"I\n" +
@@ -2869,9 +3544,12 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\acall_id\x18\x01 \x01(\tR\x06callId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06output\x18\x03 \x01(\tR\x06output\x12\x19\n" +
-	"\bis_error\x18\x04 \x01(\bR\aisError\"O\n" +
+	"\bis_error\x18\x04 \x01(\bR\aisError\"\x93\x01\n" +
 	"\x16ApprovalRequestedEvent\x125\n" +
-	"\bapproval\x18\x01 \x01(\v2\x19.bosun.v1.PendingApprovalR\bapproval\"p\n" +
+	"\bapproval\x18\x01 \x01(\v2\x19.bosun.v1.PendingApprovalR\bapproval\x12\x12\n" +
+	"\x04verb\x18\x02 \x01(\tR\x04verb\x12\x16\n" +
+	"\x06object\x18\x03 \x01(\tR\x06object\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"p\n" +
 	"\x15ApprovalResolvedEvent\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x126\n" +
@@ -2890,7 +3568,10 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"ErrorEvent\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x12\n" +
-	"\x04code\x18\x02 \x01(\tR\x04code\"\xc2\b\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\"7\n" +
+	"\vNoticeEvent\x12\x14\n" +
+	"\x05level\x18\x01 \x01(\tR\x05level\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xf3\b\n" +
 	"\x0fTranscriptEvent\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12\x1d\n" +
 	"\n" +
@@ -2912,7 +3593,8 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\x0fsummary_updated\x18\x14 \x01(\v2\x1d.bosun.v1.SummaryUpdatedEventH\x00R\x0esummaryUpdated\x12?\n" +
 	"\fmode_changed\x18\x15 \x01(\v2\x1a.bosun.v1.ModeChangedEventH\x00R\vmodeChanged\x12B\n" +
 	"\rmodel_changed\x18\x16 \x01(\v2\x1b.bosun.v1.ModelChangedEventH\x00R\fmodelChanged\x12,\n" +
-	"\x05error\x18\x17 \x01(\v2\x14.bosun.v1.ErrorEventH\x00R\x05errorB\a\n" +
+	"\x05error\x18\x17 \x01(\v2\x14.bosun.v1.ErrorEventH\x00R\x05error\x12/\n" +
+	"\x06notice\x18\x18 \x01(\v2\x15.bosun.v1.NoticeEventH\x00R\x06noticeB\a\n" +
 	"\x05event\"z\n" +
 	"\vRunnerHello\x12\x1b\n" +
 	"\trunner_id\x18\x01 \x01(\tR\brunnerId\x12\x12\n" +
@@ -2965,7 +3647,7 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\x1dAPPROVAL_DECISION_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16APPROVAL_DECISION_DENY\x10\x01\x12\"\n" +
 	"\x1eAPPROVAL_DECISION_APPROVE_ONCE\x10\x02\x12%\n" +
-	"!APPROVAL_DECISION_APPROVE_CONTEXT\x10\x032\xfa\x05\n" +
+	"!APPROVAL_DECISION_APPROVE_CONTEXT\x10\x032\xaa\b\n" +
 	"\fAgentService\x12P\n" +
 	"\rCreateSession\x12\x1e.bosun.v1.CreateSessionRequest\x1a\x1f.bosun.v1.CreateSessionResponse\x12M\n" +
 	"\fCloseSession\x12\x1d.bosun.v1.CloseSessionRequest\x1a\x1e.bosun.v1.CloseSessionResponse\x12G\n" +
@@ -2974,7 +3656,11 @@ const file_bosun_v1_agent_proto_rawDesc = "" +
 	"\bStopTurn\x12\x19.bosun.v1.StopTurnRequest\x1a\x1a.bosun.v1.StopTurnResponse\x12V\n" +
 	"\x0fResolveApproval\x12 .bosun.v1.ResolveApprovalRequest\x1a!.bosun.v1.ResolveApprovalResponse\x12>\n" +
 	"\aSetMode\x12\x18.bosun.v1.SetModeRequest\x1a\x19.bosun.v1.SetModeResponse\x12A\n" +
-	"\bSetModel\x12\x19.bosun.v1.SetModelRequest\x1a\x1a.bosun.v1.SetModelResponse\x12J\n" +
+	"\bSetModel\x12\x19.bosun.v1.SetModelRequest\x1a\x1a.bosun.v1.SetModelResponse\x12A\n" +
+	"\bMarkRead\x12\x19.bosun.v1.MarkReadRequest\x1a\x1a.bosun.v1.MarkReadResponse\x12S\n" +
+	"\x0eSetAutoApprove\x12\x1f.bosun.v1.SetAutoApproveRequest\x1a .bosun.v1.SetAutoApproveResponse\x12J\n" +
+	"\vListWatches\x12\x1c.bosun.v1.ListWatchesRequest\x1a\x1d.bosun.v1.ListWatchesResponse\x12J\n" +
+	"\vCancelWatch\x12\x1c.bosun.v1.CancelWatchRequest\x1a\x1d.bosun.v1.CancelWatchResponse\x12J\n" +
 	"\rWatchSessions\x12\x1e.bosun.v1.WatchSessionsRequest\x1a\x17.bosun.v1.SessionsEvent0\x01\x12P\n" +
 	"\x0fWatchTranscript\x12 .bosun.v1.WatchTranscriptRequest\x1a\x19.bosun.v1.TranscriptEvent0\x01\x12D\n" +
 	"\fAttachRunner\x12\x17.bosun.v1.RunnerMessage\x1a\x17.bosun.v1.DaemonMessage(\x010\x01B?Z=github.com/fraser-isbester/bosun/internal/api/bosunv1;bosunv1b\x06proto3"
@@ -2992,7 +3678,7 @@ func file_bosun_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_bosun_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_bosun_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_bosun_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_bosun_v1_agent_proto_goTypes = []any{
 	(AgentMode)(0),                  // 0: bosun.v1.AgentMode
 	(SessionStatus)(0),              // 1: bosun.v1.SessionStatus
@@ -3013,40 +3699,50 @@ var file_bosun_v1_agent_proto_goTypes = []any{
 	(*SetModeResponse)(nil),         // 16: bosun.v1.SetModeResponse
 	(*SetModelRequest)(nil),         // 17: bosun.v1.SetModelRequest
 	(*SetModelResponse)(nil),        // 18: bosun.v1.SetModelResponse
-	(*WatchSessionsRequest)(nil),    // 19: bosun.v1.WatchSessionsRequest
-	(*SessionsEvent)(nil),           // 20: bosun.v1.SessionsEvent
-	(*WatchTranscriptRequest)(nil),  // 21: bosun.v1.WatchTranscriptRequest
-	(*SessionCreatedEvent)(nil),     // 22: bosun.v1.SessionCreatedEvent
-	(*SessionClosedEvent)(nil),      // 23: bosun.v1.SessionClosedEvent
-	(*UserPromptEvent)(nil),         // 24: bosun.v1.UserPromptEvent
-	(*AssistantDeltaEvent)(nil),     // 25: bosun.v1.AssistantDeltaEvent
-	(*AssistantDoneEvent)(nil),      // 26: bosun.v1.AssistantDoneEvent
-	(*ToolCallEvent)(nil),           // 27: bosun.v1.ToolCallEvent
-	(*ToolResultEvent)(nil),         // 28: bosun.v1.ToolResultEvent
-	(*ApprovalRequestedEvent)(nil),  // 29: bosun.v1.ApprovalRequestedEvent
-	(*ApprovalResolvedEvent)(nil),   // 30: bosun.v1.ApprovalResolvedEvent
-	(*StatusChangedEvent)(nil),      // 31: bosun.v1.StatusChangedEvent
-	(*SummaryUpdatedEvent)(nil),     // 32: bosun.v1.SummaryUpdatedEvent
-	(*ModeChangedEvent)(nil),        // 33: bosun.v1.ModeChangedEvent
-	(*ModelChangedEvent)(nil),       // 34: bosun.v1.ModelChangedEvent
-	(*ErrorEvent)(nil),              // 35: bosun.v1.ErrorEvent
-	(*TranscriptEvent)(nil),         // 36: bosun.v1.TranscriptEvent
-	(*RunnerHello)(nil),             // 37: bosun.v1.RunnerHello
-	(*RunnerHeartbeat)(nil),         // 38: bosun.v1.RunnerHeartbeat
-	(*RunnerMessage)(nil),           // 39: bosun.v1.RunnerMessage
-	(*RunnerAssignTurn)(nil),        // 40: bosun.v1.RunnerAssignTurn
-	(*RunnerCancelTurn)(nil),        // 41: bosun.v1.RunnerCancelTurn
-	(*RunnerApprovalResult)(nil),    // 42: bosun.v1.RunnerApprovalResult
-	(*DaemonMessage)(nil),           // 43: bosun.v1.DaemonMessage
-	(*timestamppb.Timestamp)(nil),   // 44: google.protobuf.Timestamp
-	(*WorkspaceState)(nil),          // 45: bosun.v1.WorkspaceState
+	(*MarkReadRequest)(nil),         // 19: bosun.v1.MarkReadRequest
+	(*MarkReadResponse)(nil),        // 20: bosun.v1.MarkReadResponse
+	(*SetAutoApproveRequest)(nil),   // 21: bosun.v1.SetAutoApproveRequest
+	(*SetAutoApproveResponse)(nil),  // 22: bosun.v1.SetAutoApproveResponse
+	(*WatchInfo)(nil),               // 23: bosun.v1.WatchInfo
+	(*ListWatchesRequest)(nil),      // 24: bosun.v1.ListWatchesRequest
+	(*ListWatchesResponse)(nil),     // 25: bosun.v1.ListWatchesResponse
+	(*CancelWatchRequest)(nil),      // 26: bosun.v1.CancelWatchRequest
+	(*CancelWatchResponse)(nil),     // 27: bosun.v1.CancelWatchResponse
+	(*WatchSessionsRequest)(nil),    // 28: bosun.v1.WatchSessionsRequest
+	(*SessionsEvent)(nil),           // 29: bosun.v1.SessionsEvent
+	(*WatchTranscriptRequest)(nil),  // 30: bosun.v1.WatchTranscriptRequest
+	(*SessionCreatedEvent)(nil),     // 31: bosun.v1.SessionCreatedEvent
+	(*SessionClosedEvent)(nil),      // 32: bosun.v1.SessionClosedEvent
+	(*UserPromptEvent)(nil),         // 33: bosun.v1.UserPromptEvent
+	(*AssistantDeltaEvent)(nil),     // 34: bosun.v1.AssistantDeltaEvent
+	(*AssistantDoneEvent)(nil),      // 35: bosun.v1.AssistantDoneEvent
+	(*ToolCallEvent)(nil),           // 36: bosun.v1.ToolCallEvent
+	(*ToolResultEvent)(nil),         // 37: bosun.v1.ToolResultEvent
+	(*ApprovalRequestedEvent)(nil),  // 38: bosun.v1.ApprovalRequestedEvent
+	(*ApprovalResolvedEvent)(nil),   // 39: bosun.v1.ApprovalResolvedEvent
+	(*StatusChangedEvent)(nil),      // 40: bosun.v1.StatusChangedEvent
+	(*SummaryUpdatedEvent)(nil),     // 41: bosun.v1.SummaryUpdatedEvent
+	(*ModeChangedEvent)(nil),        // 42: bosun.v1.ModeChangedEvent
+	(*ModelChangedEvent)(nil),       // 43: bosun.v1.ModelChangedEvent
+	(*ErrorEvent)(nil),              // 44: bosun.v1.ErrorEvent
+	(*NoticeEvent)(nil),             // 45: bosun.v1.NoticeEvent
+	(*TranscriptEvent)(nil),         // 46: bosun.v1.TranscriptEvent
+	(*RunnerHello)(nil),             // 47: bosun.v1.RunnerHello
+	(*RunnerHeartbeat)(nil),         // 48: bosun.v1.RunnerHeartbeat
+	(*RunnerMessage)(nil),           // 49: bosun.v1.RunnerMessage
+	(*RunnerAssignTurn)(nil),        // 50: bosun.v1.RunnerAssignTurn
+	(*RunnerCancelTurn)(nil),        // 51: bosun.v1.RunnerCancelTurn
+	(*RunnerApprovalResult)(nil),    // 52: bosun.v1.RunnerApprovalResult
+	(*DaemonMessage)(nil),           // 53: bosun.v1.DaemonMessage
+	(*timestamppb.Timestamp)(nil),   // 54: google.protobuf.Timestamp
+	(*WorkspaceState)(nil),          // 55: bosun.v1.WorkspaceState
 }
 var file_bosun_v1_agent_proto_depIdxs = []int32{
 	1,  // 0: bosun.v1.SessionSnapshot.status:type_name -> bosun.v1.SessionStatus
 	0,  // 1: bosun.v1.SessionSnapshot.mode:type_name -> bosun.v1.AgentMode
 	3,  // 2: bosun.v1.SessionSnapshot.pending_approval:type_name -> bosun.v1.PendingApproval
-	44, // 3: bosun.v1.SessionSnapshot.created_at:type_name -> google.protobuf.Timestamp
-	44, // 4: bosun.v1.SessionSnapshot.updated_at:type_name -> google.protobuf.Timestamp
+	54, // 3: bosun.v1.SessionSnapshot.created_at:type_name -> google.protobuf.Timestamp
+	54, // 4: bosun.v1.SessionSnapshot.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: bosun.v1.CreateSessionRequest.mode:type_name -> bosun.v1.AgentMode
 	4,  // 6: bosun.v1.CreateSessionResponse.session:type_name -> bosun.v1.SessionSnapshot
 	4,  // 7: bosun.v1.CloseSessionResponse.session:type_name -> bosun.v1.SessionSnapshot
@@ -3054,62 +3750,76 @@ var file_bosun_v1_agent_proto_depIdxs = []int32{
 	0,  // 9: bosun.v1.SetModeRequest.mode:type_name -> bosun.v1.AgentMode
 	4,  // 10: bosun.v1.SetModeResponse.session:type_name -> bosun.v1.SessionSnapshot
 	4,  // 11: bosun.v1.SetModelResponse.session:type_name -> bosun.v1.SessionSnapshot
-	4,  // 12: bosun.v1.SessionsEvent.sessions:type_name -> bosun.v1.SessionSnapshot
-	0,  // 13: bosun.v1.SessionCreatedEvent.mode:type_name -> bosun.v1.AgentMode
-	3,  // 14: bosun.v1.ApprovalRequestedEvent.approval:type_name -> bosun.v1.PendingApproval
-	2,  // 15: bosun.v1.ApprovalResolvedEvent.decision:type_name -> bosun.v1.ApprovalDecision
-	1,  // 16: bosun.v1.StatusChangedEvent.status:type_name -> bosun.v1.SessionStatus
-	0,  // 17: bosun.v1.ModeChangedEvent.mode:type_name -> bosun.v1.AgentMode
-	44, // 18: bosun.v1.TranscriptEvent.timestamp:type_name -> google.protobuf.Timestamp
-	22, // 19: bosun.v1.TranscriptEvent.session_created:type_name -> bosun.v1.SessionCreatedEvent
-	23, // 20: bosun.v1.TranscriptEvent.session_closed:type_name -> bosun.v1.SessionClosedEvent
-	24, // 21: bosun.v1.TranscriptEvent.user_prompt:type_name -> bosun.v1.UserPromptEvent
-	25, // 22: bosun.v1.TranscriptEvent.assistant_delta:type_name -> bosun.v1.AssistantDeltaEvent
-	26, // 23: bosun.v1.TranscriptEvent.assistant_done:type_name -> bosun.v1.AssistantDoneEvent
-	27, // 24: bosun.v1.TranscriptEvent.tool_call:type_name -> bosun.v1.ToolCallEvent
-	28, // 25: bosun.v1.TranscriptEvent.tool_result:type_name -> bosun.v1.ToolResultEvent
-	29, // 26: bosun.v1.TranscriptEvent.approval_requested:type_name -> bosun.v1.ApprovalRequestedEvent
-	30, // 27: bosun.v1.TranscriptEvent.approval_resolved:type_name -> bosun.v1.ApprovalResolvedEvent
-	31, // 28: bosun.v1.TranscriptEvent.status_changed:type_name -> bosun.v1.StatusChangedEvent
-	32, // 29: bosun.v1.TranscriptEvent.summary_updated:type_name -> bosun.v1.SummaryUpdatedEvent
-	33, // 30: bosun.v1.TranscriptEvent.mode_changed:type_name -> bosun.v1.ModeChangedEvent
-	34, // 31: bosun.v1.TranscriptEvent.model_changed:type_name -> bosun.v1.ModelChangedEvent
-	35, // 32: bosun.v1.TranscriptEvent.error:type_name -> bosun.v1.ErrorEvent
-	44, // 33: bosun.v1.RunnerHeartbeat.timestamp:type_name -> google.protobuf.Timestamp
-	37, // 34: bosun.v1.RunnerMessage.hello:type_name -> bosun.v1.RunnerHello
-	36, // 35: bosun.v1.RunnerMessage.event:type_name -> bosun.v1.TranscriptEvent
-	38, // 36: bosun.v1.RunnerMessage.heartbeat:type_name -> bosun.v1.RunnerHeartbeat
-	45, // 37: bosun.v1.RunnerAssignTurn.workspace_state:type_name -> bosun.v1.WorkspaceState
-	0,  // 38: bosun.v1.RunnerAssignTurn.mode:type_name -> bosun.v1.AgentMode
-	2,  // 39: bosun.v1.RunnerApprovalResult.decision:type_name -> bosun.v1.ApprovalDecision
-	40, // 40: bosun.v1.DaemonMessage.assign_turn:type_name -> bosun.v1.RunnerAssignTurn
-	41, // 41: bosun.v1.DaemonMessage.cancel_turn:type_name -> bosun.v1.RunnerCancelTurn
-	42, // 42: bosun.v1.DaemonMessage.approval_result:type_name -> bosun.v1.RunnerApprovalResult
-	5,  // 43: bosun.v1.AgentService.CreateSession:input_type -> bosun.v1.CreateSessionRequest
-	7,  // 44: bosun.v1.AgentService.CloseSession:input_type -> bosun.v1.CloseSessionRequest
-	9,  // 45: bosun.v1.AgentService.SendPrompt:input_type -> bosun.v1.SendPromptRequest
-	11, // 46: bosun.v1.AgentService.StopTurn:input_type -> bosun.v1.StopTurnRequest
-	13, // 47: bosun.v1.AgentService.ResolveApproval:input_type -> bosun.v1.ResolveApprovalRequest
-	15, // 48: bosun.v1.AgentService.SetMode:input_type -> bosun.v1.SetModeRequest
-	17, // 49: bosun.v1.AgentService.SetModel:input_type -> bosun.v1.SetModelRequest
-	19, // 50: bosun.v1.AgentService.WatchSessions:input_type -> bosun.v1.WatchSessionsRequest
-	21, // 51: bosun.v1.AgentService.WatchTranscript:input_type -> bosun.v1.WatchTranscriptRequest
-	39, // 52: bosun.v1.AgentService.AttachRunner:input_type -> bosun.v1.RunnerMessage
-	6,  // 53: bosun.v1.AgentService.CreateSession:output_type -> bosun.v1.CreateSessionResponse
-	8,  // 54: bosun.v1.AgentService.CloseSession:output_type -> bosun.v1.CloseSessionResponse
-	10, // 55: bosun.v1.AgentService.SendPrompt:output_type -> bosun.v1.SendPromptResponse
-	12, // 56: bosun.v1.AgentService.StopTurn:output_type -> bosun.v1.StopTurnResponse
-	14, // 57: bosun.v1.AgentService.ResolveApproval:output_type -> bosun.v1.ResolveApprovalResponse
-	16, // 58: bosun.v1.AgentService.SetMode:output_type -> bosun.v1.SetModeResponse
-	18, // 59: bosun.v1.AgentService.SetModel:output_type -> bosun.v1.SetModelResponse
-	20, // 60: bosun.v1.AgentService.WatchSessions:output_type -> bosun.v1.SessionsEvent
-	36, // 61: bosun.v1.AgentService.WatchTranscript:output_type -> bosun.v1.TranscriptEvent
-	43, // 62: bosun.v1.AgentService.AttachRunner:output_type -> bosun.v1.DaemonMessage
-	53, // [53:63] is the sub-list for method output_type
-	43, // [43:53] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	4,  // 12: bosun.v1.MarkReadResponse.session:type_name -> bosun.v1.SessionSnapshot
+	4,  // 13: bosun.v1.SetAutoApproveResponse.session:type_name -> bosun.v1.SessionSnapshot
+	54, // 14: bosun.v1.WatchInfo.created_at:type_name -> google.protobuf.Timestamp
+	54, // 15: bosun.v1.WatchInfo.expires_at:type_name -> google.protobuf.Timestamp
+	23, // 16: bosun.v1.ListWatchesResponse.watches:type_name -> bosun.v1.WatchInfo
+	4,  // 17: bosun.v1.SessionsEvent.sessions:type_name -> bosun.v1.SessionSnapshot
+	0,  // 18: bosun.v1.SessionCreatedEvent.mode:type_name -> bosun.v1.AgentMode
+	3,  // 19: bosun.v1.ApprovalRequestedEvent.approval:type_name -> bosun.v1.PendingApproval
+	2,  // 20: bosun.v1.ApprovalResolvedEvent.decision:type_name -> bosun.v1.ApprovalDecision
+	1,  // 21: bosun.v1.StatusChangedEvent.status:type_name -> bosun.v1.SessionStatus
+	0,  // 22: bosun.v1.ModeChangedEvent.mode:type_name -> bosun.v1.AgentMode
+	54, // 23: bosun.v1.TranscriptEvent.timestamp:type_name -> google.protobuf.Timestamp
+	31, // 24: bosun.v1.TranscriptEvent.session_created:type_name -> bosun.v1.SessionCreatedEvent
+	32, // 25: bosun.v1.TranscriptEvent.session_closed:type_name -> bosun.v1.SessionClosedEvent
+	33, // 26: bosun.v1.TranscriptEvent.user_prompt:type_name -> bosun.v1.UserPromptEvent
+	34, // 27: bosun.v1.TranscriptEvent.assistant_delta:type_name -> bosun.v1.AssistantDeltaEvent
+	35, // 28: bosun.v1.TranscriptEvent.assistant_done:type_name -> bosun.v1.AssistantDoneEvent
+	36, // 29: bosun.v1.TranscriptEvent.tool_call:type_name -> bosun.v1.ToolCallEvent
+	37, // 30: bosun.v1.TranscriptEvent.tool_result:type_name -> bosun.v1.ToolResultEvent
+	38, // 31: bosun.v1.TranscriptEvent.approval_requested:type_name -> bosun.v1.ApprovalRequestedEvent
+	39, // 32: bosun.v1.TranscriptEvent.approval_resolved:type_name -> bosun.v1.ApprovalResolvedEvent
+	40, // 33: bosun.v1.TranscriptEvent.status_changed:type_name -> bosun.v1.StatusChangedEvent
+	41, // 34: bosun.v1.TranscriptEvent.summary_updated:type_name -> bosun.v1.SummaryUpdatedEvent
+	42, // 35: bosun.v1.TranscriptEvent.mode_changed:type_name -> bosun.v1.ModeChangedEvent
+	43, // 36: bosun.v1.TranscriptEvent.model_changed:type_name -> bosun.v1.ModelChangedEvent
+	44, // 37: bosun.v1.TranscriptEvent.error:type_name -> bosun.v1.ErrorEvent
+	45, // 38: bosun.v1.TranscriptEvent.notice:type_name -> bosun.v1.NoticeEvent
+	54, // 39: bosun.v1.RunnerHeartbeat.timestamp:type_name -> google.protobuf.Timestamp
+	47, // 40: bosun.v1.RunnerMessage.hello:type_name -> bosun.v1.RunnerHello
+	46, // 41: bosun.v1.RunnerMessage.event:type_name -> bosun.v1.TranscriptEvent
+	48, // 42: bosun.v1.RunnerMessage.heartbeat:type_name -> bosun.v1.RunnerHeartbeat
+	55, // 43: bosun.v1.RunnerAssignTurn.workspace_state:type_name -> bosun.v1.WorkspaceState
+	0,  // 44: bosun.v1.RunnerAssignTurn.mode:type_name -> bosun.v1.AgentMode
+	2,  // 45: bosun.v1.RunnerApprovalResult.decision:type_name -> bosun.v1.ApprovalDecision
+	50, // 46: bosun.v1.DaemonMessage.assign_turn:type_name -> bosun.v1.RunnerAssignTurn
+	51, // 47: bosun.v1.DaemonMessage.cancel_turn:type_name -> bosun.v1.RunnerCancelTurn
+	52, // 48: bosun.v1.DaemonMessage.approval_result:type_name -> bosun.v1.RunnerApprovalResult
+	5,  // 49: bosun.v1.AgentService.CreateSession:input_type -> bosun.v1.CreateSessionRequest
+	7,  // 50: bosun.v1.AgentService.CloseSession:input_type -> bosun.v1.CloseSessionRequest
+	9,  // 51: bosun.v1.AgentService.SendPrompt:input_type -> bosun.v1.SendPromptRequest
+	11, // 52: bosun.v1.AgentService.StopTurn:input_type -> bosun.v1.StopTurnRequest
+	13, // 53: bosun.v1.AgentService.ResolveApproval:input_type -> bosun.v1.ResolveApprovalRequest
+	15, // 54: bosun.v1.AgentService.SetMode:input_type -> bosun.v1.SetModeRequest
+	17, // 55: bosun.v1.AgentService.SetModel:input_type -> bosun.v1.SetModelRequest
+	19, // 56: bosun.v1.AgentService.MarkRead:input_type -> bosun.v1.MarkReadRequest
+	21, // 57: bosun.v1.AgentService.SetAutoApprove:input_type -> bosun.v1.SetAutoApproveRequest
+	24, // 58: bosun.v1.AgentService.ListWatches:input_type -> bosun.v1.ListWatchesRequest
+	26, // 59: bosun.v1.AgentService.CancelWatch:input_type -> bosun.v1.CancelWatchRequest
+	28, // 60: bosun.v1.AgentService.WatchSessions:input_type -> bosun.v1.WatchSessionsRequest
+	30, // 61: bosun.v1.AgentService.WatchTranscript:input_type -> bosun.v1.WatchTranscriptRequest
+	49, // 62: bosun.v1.AgentService.AttachRunner:input_type -> bosun.v1.RunnerMessage
+	6,  // 63: bosun.v1.AgentService.CreateSession:output_type -> bosun.v1.CreateSessionResponse
+	8,  // 64: bosun.v1.AgentService.CloseSession:output_type -> bosun.v1.CloseSessionResponse
+	10, // 65: bosun.v1.AgentService.SendPrompt:output_type -> bosun.v1.SendPromptResponse
+	12, // 66: bosun.v1.AgentService.StopTurn:output_type -> bosun.v1.StopTurnResponse
+	14, // 67: bosun.v1.AgentService.ResolveApproval:output_type -> bosun.v1.ResolveApprovalResponse
+	16, // 68: bosun.v1.AgentService.SetMode:output_type -> bosun.v1.SetModeResponse
+	18, // 69: bosun.v1.AgentService.SetModel:output_type -> bosun.v1.SetModelResponse
+	20, // 70: bosun.v1.AgentService.MarkRead:output_type -> bosun.v1.MarkReadResponse
+	22, // 71: bosun.v1.AgentService.SetAutoApprove:output_type -> bosun.v1.SetAutoApproveResponse
+	25, // 72: bosun.v1.AgentService.ListWatches:output_type -> bosun.v1.ListWatchesResponse
+	27, // 73: bosun.v1.AgentService.CancelWatch:output_type -> bosun.v1.CancelWatchResponse
+	29, // 74: bosun.v1.AgentService.WatchSessions:output_type -> bosun.v1.SessionsEvent
+	46, // 75: bosun.v1.AgentService.WatchTranscript:output_type -> bosun.v1.TranscriptEvent
+	53, // 76: bosun.v1.AgentService.AttachRunner:output_type -> bosun.v1.DaemonMessage
+	63, // [63:77] is the sub-list for method output_type
+	49, // [49:63] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_bosun_v1_agent_proto_init() }
@@ -3118,7 +3828,7 @@ func file_bosun_v1_agent_proto_init() {
 		return
 	}
 	file_bosun_v1_workspace_proto_init()
-	file_bosun_v1_agent_proto_msgTypes[33].OneofWrappers = []any{
+	file_bosun_v1_agent_proto_msgTypes[43].OneofWrappers = []any{
 		(*TranscriptEvent_SessionCreated)(nil),
 		(*TranscriptEvent_SessionClosed)(nil),
 		(*TranscriptEvent_UserPrompt)(nil),
@@ -3133,13 +3843,14 @@ func file_bosun_v1_agent_proto_init() {
 		(*TranscriptEvent_ModeChanged)(nil),
 		(*TranscriptEvent_ModelChanged)(nil),
 		(*TranscriptEvent_Error)(nil),
+		(*TranscriptEvent_Notice)(nil),
 	}
-	file_bosun_v1_agent_proto_msgTypes[36].OneofWrappers = []any{
+	file_bosun_v1_agent_proto_msgTypes[46].OneofWrappers = []any{
 		(*RunnerMessage_Hello)(nil),
 		(*RunnerMessage_Event)(nil),
 		(*RunnerMessage_Heartbeat)(nil),
 	}
-	file_bosun_v1_agent_proto_msgTypes[40].OneofWrappers = []any{
+	file_bosun_v1_agent_proto_msgTypes[50].OneofWrappers = []any{
 		(*DaemonMessage_AssignTurn)(nil),
 		(*DaemonMessage_CancelTurn)(nil),
 		(*DaemonMessage_ApprovalResult)(nil),
@@ -3150,7 +3861,7 @@ func file_bosun_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bosun_v1_agent_proto_rawDesc), len(file_bosun_v1_agent_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   41,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -62,6 +62,7 @@ message TableViewState {
 message DetailViewState {
   DetailKind kind = 1;
   ResourceRef ref = 2;
+  string gvr = 3;
 }
 
 message LogViewState {
@@ -70,6 +71,7 @@ message LogViewState {
   bool interleaved = 3;
   bool follow = 4;
   string filter = 5;
+  string gvr = 6;
 }
 
 message FlowViewState {
