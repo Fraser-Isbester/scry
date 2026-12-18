@@ -5,21 +5,28 @@ package view
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
 	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/fraser-isbester/bosun/internal/remote"
 	"github.com/fraser-isbester/bosun/internal/server"
 	"github.com/fraser-isbester/bosun/internal/sessionlog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func newRemoteWireEnv(t *testing.T, clusterName string) *wireEnv {
@@ -295,4 +302,413 @@ func TestAgentRemoteSetModePersistsAcrossReattach(t *testing.T) {
 		s := e2.app.findAgentSession(sessID)
 		return s != nil && s.Conv.Info().Mode == agent.ModeDanger
 	})
+	assert.Equal(t, agent.ModeDanger, e2.app.agentMode, "App.agentMode must sync on hydrate")
 }
+
+// fakeAgentServiceClient is a lightweight test double for AgentServiceClient.
+type fakeAgentServiceClient struct {
+	bosunv1.AgentServiceClient
+
+	mu                 sync.Mutex
+	sendPromptReqs     []*bosunv1.SendPromptRequest
+	setAutoApproveReqs []*bosunv1.SetAutoApproveRequest
+	markReadIDs        []string
+	resolveErr         error
+	stopResp           *bosunv1.StopTurnResponse
+	stopErr            error
+	watches            []*bosunv1.WatchInfo
+	canceledWatches    []string
+}
+
+func (f *fakeAgentServiceClient) SendPrompt(_ context.Context, in *bosunv1.SendPromptRequest, _ ...grpc.CallOption) (*bosunv1.SendPromptResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sendPromptReqs = append(f.sendPromptReqs, in)
+	return &bosunv1.SendPromptResponse{}, nil
+}
+
+func (f *fakeAgentServiceClient) StopTurn(_ context.Context, _ *bosunv1.StopTurnRequest, _ ...grpc.CallOption) (*bosunv1.StopTurnResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stopErr != nil {
+		return nil, f.stopErr
+	}
+	if f.stopResp != nil {
+		return f.stopResp, nil
+	}
+	return &bosunv1.StopTurnResponse{Stopped: false}, nil
+}
+
+func (f *fakeAgentServiceClient) ResolveApproval(_ context.Context, _ *bosunv1.ResolveApprovalRequest, _ ...grpc.CallOption) (*bosunv1.ResolveApprovalResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.resolveErr != nil {
+		return nil, f.resolveErr
+	}
+	return &bosunv1.ResolveApprovalResponse{}, nil
+}
+
+func (f *fakeAgentServiceClient) SetAutoApprove(_ context.Context, in *bosunv1.SetAutoApproveRequest, _ ...grpc.CallOption) (*bosunv1.SetAutoApproveResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.setAutoApproveReqs = append(f.setAutoApproveReqs, in)
+	var approved []string
+	if in.GetApproved() {
+		approved = []string{in.GetCluster()}
+	}
+	return &bosunv1.SetAutoApproveResponse{
+		Session: &bosunv1.SessionSnapshot{
+			SessionId:     in.GetSessionId(),
+			WritesEnabled: true,
+			Provider:      "anthropic",
+			AutoApproved:  approved,
+		},
+	}, nil
+}
+
+func (f *fakeAgentServiceClient) MarkRead(_ context.Context, in *bosunv1.MarkReadRequest, _ ...grpc.CallOption) (*bosunv1.MarkReadResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.markReadIDs = append(f.markReadIDs, in.GetSessionId())
+	return &bosunv1.MarkReadResponse{}, nil
+}
+
+func (f *fakeAgentServiceClient) ListWatches(_ context.Context, _ *bosunv1.ListWatchesRequest, _ ...grpc.CallOption) (*bosunv1.ListWatchesResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return &bosunv1.ListWatchesResponse{Watches: f.watches}, nil
+}
+
+func (f *fakeAgentServiceClient) CancelWatch(_ context.Context, in *bosunv1.CancelWatchRequest, _ ...grpc.CallOption) (*bosunv1.CancelWatchResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, w := range f.watches {
+		if w.GetId() == in.GetWatchId() {
+			f.watches = append(f.watches[:i], f.watches[i+1:]...)
+			f.canceledWatches = append(f.canceledWatches, in.GetWatchId())
+			return &bosunv1.CancelWatchResponse{Canceled: true}, nil
+		}
+	}
+	return &bosunv1.CancelWatchResponse{Canceled: false}, nil
+}
+
+func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
+	fake := &fakeAgentServiceClient{}
+	e := newRemoteWireEnv(t, "prod-us")
+
+	// Build two remote sessions without opening the drawer (simulating startup reattach).
+	conv1 := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+		SessionId:     "sess-1",
+		WritesEnabled: true,
+		Provider:      "anthropic",
+	})
+	p1 := newAgentPanel(e.app.newAgentHost(), conv1)
+	s1 := &agentSession{ID: "sess-1", Conv: conv1, Panel: p1, remote: true}
+
+	conv2 := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+		SessionId:     "sess-2",
+		WritesEnabled: true,
+		Provider:      "anthropic",
+	})
+	p2 := newAgentPanel(e.app.newAgentHost(), conv2)
+	s2 := &agentSession{ID: "sess-2", Conv: conv2, Panel: p2, remote: true}
+
+	e.app.agentSessions = []*agentSession{s1, s2}
+	e.app.activeSessionID = s1.ID
+	e.app.agentPanel = s1.Panel
+	e.app.agentBody.panel = s1.Panel
+	e.app.agentBody.shown = false
+
+	// Approval arriving on background tab s2 while drawer is closed must attach
+	// to s2.Panel (not s1.Panel) and must NOT pop a global modal over startup.
+	e.app.handleRemoteApproval(s2, &bosunv1.PendingApproval{
+		ApprovalId: "ap-2",
+		Tool:       "scale_deployment",
+		Verb:       "scale",
+		Object:     "deployment/api -> 5",
+		Summary:    "Scale api to 5 replicas",
+		Reason:     "high-impact production scaling",
+		Diff:       "- replicas: 2\n+ replicas: 5",
+		Clusters:   []string{"prod-us"},
+		CanTrust:   true,
+	})
+
+	assert.Nil(t, s1.Panel.pendingApproval, "active tab must not receive background tab's approval")
+	require.NotNil(t, s2.Panel.pendingApproval, "owning tab must hold the pending approval")
+	assert.Equal(t, "scale", s2.Panel.pendingApproval.ap.Action.Verb)
+	assert.Equal(t, "deployment/api -> 5", s2.Panel.pendingApproval.ap.Action.Object)
+	assert.Equal(t, "high-impact production scaling", s2.Panel.pendingApproval.ap.Reason)
+	assert.Empty(t, e.app.approvalModalSessionID, "closed drawer must not pop a global modal over startup")
+
+	// Tab rail marks only tab 2 as tabStateNeedsYou.
+	tabs := e.app.agentTabs()
+	require.Len(t, tabs, 2)
+	assert.Equal(t, tabStateIdle, tabs[0].State)
+	assert.Equal(t, tabStateNeedsYou, tabs[1].State)
+
+	// Clearing s2's approval must not touch s1.
+	e.app.clearRemoteApproval(s2, "ap-2")
+	assert.Nil(t, s2.Panel.pendingApproval)
+	assert.Empty(t, s2.pendingApprovalID)
+}
+
+func TestAgentRemoteTranscriptDedupeNoticeCloseReplayAndStopReconcile(t *testing.T) {
+	fake := &fakeAgentServiceClient{
+		stopResp: &bosunv1.StopTurnResponse{Stopped: false},
+	}
+	conv := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+		SessionId:     "sess-dedupe",
+		Model:         "claude-4",
+		Provider:      "anthropic",
+		WritesEnabled: false,
+		AutoApproved:  []string{"staging"},
+		LastSeq:       5,
+	})
+
+	// Info() reflects Snapshot fields accurately.
+	info := conv.Info()
+	assert.False(t, info.WritesEnabled)
+	assert.Equal(t, "anthropic", info.Provider)
+	assert.Equal(t, []string{"staging"}, info.AutoApproved)
+
+	// SubmitEvent sends IsEvent: true; Submit sends IsEvent: false.
+	require.NoError(t, conv.SubmitEvent("watch fired: pod crashed"))
+	conv.mu.Lock()
+	conv.busy = false
+	conv.mu.Unlock()
+	require.NoError(t, conv.Submit("manual user prompt"))
+
+	fake.mu.Lock()
+	require.Len(t, fake.sendPromptReqs, 2)
+	assert.True(t, fake.sendPromptReqs[0].GetIsEvent(), "SubmitEvent must set IsEvent=true")
+	assert.False(t, fake.sendPromptReqs[1].GetIsEvent(), "Submit must set IsEvent=false")
+	fake.mu.Unlock()
+
+	// SetAutoApprove calls RPC and updates Info().
+	require.NoError(t, conv.SetAutoApprove("prod-us", true))
+	assert.Equal(t, []string{"prod-us"}, conv.Info().AutoApproved)
+	fake.mu.Lock()
+	require.Len(t, fake.setAutoApproveReqs, 1)
+	assert.Equal(t, "prod-us", fake.setAutoApproveReqs[0].GetCluster())
+	assert.True(t, fake.setAutoApproveReqs[0].GetApproved())
+	fake.mu.Unlock()
+
+	// Replay sequence (seq <= initialLastSeq=5): AssistantDelta -> ToolCall -> AssistantDone(with accumulated text)
+	// must NOT duplicate the assistant entry and must tag EventTurnEnded with Replay=true.
+	var received []agent.Event
+	unsub := conv.Subscribe(func(ev agent.Event) {
+		received = append(received, ev)
+	})
+	defer unsub()
+
+	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+		Seq:   1,
+		Event: &bosunv1.TranscriptEvent_UserPrompt{UserPrompt: &bosunv1.UserPromptEvent{Text: "check pods"}},
+	})
+	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+		Seq:   2,
+		Event: &bosunv1.TranscriptEvent_AssistantDelta{AssistantDelta: &bosunv1.AssistantDeltaEvent{Text: "Checking pods now."}},
+	})
+	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+		Seq:   3,
+		Event: &bosunv1.TranscriptEvent_ToolCall{ToolCall: &bosunv1.ToolCallEvent{CallId: "c1", Name: "list_pods"}},
+	})
+	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+		Seq:   4,
+		Event: &bosunv1.TranscriptEvent_AssistantDone{AssistantDone: &bosunv1.AssistantDoneEvent{Text: "Checking pods now.", StopReason: "end_turn"}},
+	})
+	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+		Seq:   5,
+		Event: &bosunv1.TranscriptEvent_Notice{Notice: &bosunv1.NoticeEvent{Level: "warn", Text: "max steps reached"}},
+	})
+
+	assistantCount := 0
+	noticeCount := 0
+	for _, entry := range conv.Transcript() {
+		if entry.Kind == agent.EntryAssistant {
+			assistantCount++
+		}
+		if entry.Kind == agent.EntryNotice && entry.Level == agent.NoticeWarn && entry.Text == "max steps reached" {
+			noticeCount++
+		}
+	}
+	assert.Equal(t, 1, assistantCount, "AssistantDone must not duplicate streamed assistant text after a tool call")
+	assert.Equal(t, 1, noticeCount, "NoticeEvent must append EntryNotice with parsed level")
+
+	var sawReplayTurnEnd bool
+	for _, ev := range received {
+		if ev.Kind == agent.EventTurnEnded && ev.Replay {
+			sawReplayTurnEnd = true
+		}
+	}
+	assert.True(t, sawReplayTurnEnd, "historical replay EventTurnEnded must have Replay=true")
+
+	// SessionClosed invokes callback and clears busy.
+	closedCalled := false
+	conv.onSessionClosed = func() { closedCalled = true }
+	conv.mu.Lock()
+	conv.busy = true
+	conv.mu.Unlock()
+	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+		Seq:   6,
+		Event: &bosunv1.TranscriptEvent_SessionClosed{SessionClosed: &bosunv1.SessionClosedEvent{}},
+	})
+	assert.True(t, closedCalled)
+	assert.False(t, conv.Busy())
+
+	// Cancel() reconciles busy=false when StopTurn returns Stopped:false.
+	conv.mu.Lock()
+	conv.busy = true
+	conv.mu.Unlock()
+	conv.Cancel()
+	require.Eventually(t, func() bool { return !conv.Busy() }, 2*time.Second, 10*time.Millisecond)
+}
+
+func TestAgentRemoteWatchesAndMarkRead(t *testing.T) {
+	fake := &fakeAgentServiceClient{
+		watches: []*bosunv1.WatchInfo{
+			{
+				Id:        "w-1",
+				Label:     "crashloop",
+				Kind:      "pod",
+				Cluster:   "prod-us",
+				Namespace: "payments",
+				Resource:  "api-0",
+				Action:    "triage",
+				ExpiresAt: timestamppb.New(time.Now().Add(10 * time.Minute)),
+			},
+		},
+	}
+
+	// Wire a bufconn gRPC server exposing our fake AgentServiceClient via a thin
+	// AgentServiceServer adapter so remote.Client talks over real gRPC.
+	gs := grpc.NewServer()
+	bosunv1.RegisterAgentServiceServer(gs, &fakeAgentServiceServerAdapter{fake: fake})
+	lis := bufconn.Listen(1024 * 1024)
+	t.Cleanup(func() {
+		gs.Stop()
+		_ = lis.Close()
+	})
+	go func() { _ = gs.Serve(lis) }()
+
+	rc, err := remote.DialBufconn(func(ctx context.Context, _ string) (net.Conn, error) {
+		return lis.DialContext(ctx)
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = rc.Close() })
+
+	e := newRemoteWireEnv(t, "prod-us")
+	e.app.wsMu.Lock()
+	e.app.remoteClient = rc
+	e.app.remoteWSID = "default"
+	e.app.remoteCtx = context.Background()
+	e.app.wsMu.Unlock()
+
+	// listWatches routes through AgentService.ListWatches and updates watchCount.
+	entries := e.app.listWatches()
+	require.Len(t, entries, 1)
+	assert.Equal(t, "w-1", entries[0].ID)
+	assert.Equal(t, "payments/api-0", entries[0].Target)
+	assert.Equal(t, 1, e.app.watchCount())
+
+	// cancelWatch routes through AgentService.CancelWatch.
+	require.NoError(t, e.app.cancelWatch("w-1"))
+	assert.Empty(t, e.app.listWatches())
+	assert.Equal(t, 0, e.app.watchCount())
+
+	// Focusing an unread remote session calls AgentService.MarkRead.
+	sess := &agentSession{ID: "sess-unread", Unread: true, remote: true}
+	e.app.markSessionRead(sess)
+	assert.False(t, sess.Unread)
+	require.Eventually(t, func() bool {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		return len(fake.markReadIDs) == 1 && fake.markReadIDs[0] == "sess-unread"
+	}, 2*time.Second, 10*time.Millisecond)
+}
+
+type fakeAgentServiceServerAdapter struct {
+	bosunv1.UnimplementedAgentServiceServer
+	fake *fakeAgentServiceClient
+}
+
+func (a *fakeAgentServiceServerAdapter) ListWatches(ctx context.Context, req *bosunv1.ListWatchesRequest) (*bosunv1.ListWatchesResponse, error) {
+	return a.fake.ListWatches(ctx, req)
+}
+
+func (a *fakeAgentServiceServerAdapter) CancelWatch(ctx context.Context, req *bosunv1.CancelWatchRequest) (*bosunv1.CancelWatchResponse, error) {
+	return a.fake.CancelWatch(ctx, req)
+}
+
+func (a *fakeAgentServiceServerAdapter) MarkRead(ctx context.Context, req *bosunv1.MarkReadRequest) (*bosunv1.MarkReadResponse, error) {
+	return a.fake.MarkRead(ctx, req)
+}
+
+func TestAgentRemoteReplaySuppressesPanelLiveSideEffects(t *testing.T) {
+	e := newRemoteWireEnv(t, "prod-us")
+	fake := &fakeAgentServiceClient{}
+	conv := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+		SessionId: "sess-replay",
+		LastSeq:   2,
+	})
+	host := e.app.newAgentHost()
+	var (
+		finishedCalled bool
+		turnEndCalled  bool
+		flashedStopped bool
+	)
+	host.finished = func() { finishedCalled = true }
+	host.onTurnEnd = func(agent.StopReason) { turnEndCalled = true }
+	host.flash = func(_ model.FlashLevel, msg string) {
+		if strings.Contains(msg, "stopped") {
+			flashedStopped = true
+		}
+	}
+
+	p := newAgentPanel(host, conv)
+	t.Cleanup(p.Close)
+
+	p.apply(&agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopEnd, Replay: true})
+	p.apply(&agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopCanceled, Replay: true})
+
+	assert.False(t, finishedCalled, "replay EventTurnEnded must not fire finished/PulseGood")
+	assert.False(t, turnEndCalled, "replay EventTurnEnded must not fire onTurnEnd")
+	assert.False(t, flashedStopped, "replay StopCanceled must not flash 'agent: stopped'")
+
+	// Live EventTurnEnded still fires normally.
+	p.apply(&agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopEnd, Replay: false})
+	assert.True(t, finishedCalled)
+	assert.True(t, turnEndCalled)
+}
+
+func TestAgentRemoteResolveApprovalErrorSurfaced(t *testing.T) {
+	fake := &fakeAgentServiceClient{
+		resolveErr: errors.New("daemon unavailable"),
+	}
+	e := newRemoteWireEnv(t, "prod-us")
+	conv := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+		SessionId: "sess-err",
+	})
+	p := newAgentPanel(e.app.newAgentHost(), conv)
+	t.Cleanup(p.Close)
+	sess := &agentSession{ID: "sess-err", Conv: conv, Panel: p, remote: true}
+	e.app.agentSessions = []*agentSession{sess}
+	e.app.activeSessionID = sess.ID
+	e.app.agentPanel = p
+	e.app.agentBody.panel = p
+	e.app.agentBody.shown = true
+
+	e.app.handleRemoteApproval(sess, &bosunv1.PendingApproval{
+		ApprovalId: "ap-err",
+		Verb:       "delete",
+		Object:     "pod/web-0",
+		Summary:    "Delete pod/web-0",
+	})
+	require.NotNil(t, p.pendingApproval)
+	p.resolvePendingApproval(agent.ApproveOnce)
+
+	pumpUntil(t, e, "approval cleared after error", func() bool {
+		return sess.pendingApprovalID == ""
+	})
+}
+

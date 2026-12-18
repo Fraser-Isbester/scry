@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
@@ -22,20 +24,29 @@ import (
 	"github.com/fraser-isbester/bosun/internal/workspace"
 )
 
-const defaultWorkspaceID = "default"
+const (
+	defaultWorkspaceID         = "default"
+	remoteFleetSyncTimeout     = 5 * time.Second
+	remoteStreamInitialBackoff = 250 * time.Millisecond
+	remoteStreamMaxBackoff     = 5 * time.Second
+)
 
 // workspaceState holds the App's local Workspace FSM store and optional remote
 // gRPC workspace attachment.
 type workspaceState struct {
-	wsMu          sync.RWMutex
-	wsStore       *workspace.Store
-	remoteClient  *remote.Client
-	remoteNav     *remote.WorkspaceNavigator
-	remoteWSID    string
-	remoteCtx     context.Context
-	remoteCancel  context.CancelFunc
-	lastProjected workspace.State
-	hasProjected  bool
+	wsMu             sync.RWMutex
+	wsStore          *workspace.Store
+	remoteClient     *remote.Client
+	remoteNav        *remote.WorkspaceNavigator
+	remoteWSID       string
+	remoteCtx        context.Context
+	remoteCancel     context.CancelFunc
+	remoteCmdCh      chan workspace.Command
+	remoteWatchCnt   atomic.Int32
+	lastProjected    workspace.State
+	lastProjectedRev uint64
+	hasProjected     bool
+	projecting       bool
 }
 
 func (a *App) remoteAttachment() (*remote.Client, string, context.Context) {
@@ -73,6 +84,9 @@ func (a *App) WorkspaceCapabilities() workspace.CapabilitySet {
 	a.wsMu.RUnlock()
 	if rnav != nil {
 		if last := rnav.LastState(); last != nil {
+			if pbCaps := last.GetCapabilities(); pbCaps != nil {
+				return remote.CapabilitySetFromProto(pbCaps)
+			}
 			return workspace.Capabilities(remote.WorkspaceStateFromProto(last), a.workspaceEnv())
 		}
 	}
@@ -95,6 +109,7 @@ func (a *App) AttachRemote(c *remote.Client, workspaceID string) func() {
 
 	rnav := remote.NewWorkspaceNavigator(c.Workspace(), wsID)
 	ctx, cancel := context.WithCancel(context.Background())
+	cmdCh := make(chan workspace.Command, 64)
 
 	a.wsMu.Lock()
 	if a.remoteCancel != nil {
@@ -105,7 +120,19 @@ func (a *App) AttachRemote(c *remote.Client, workspaceID string) func() {
 	a.remoteWSID = wsID
 	a.remoteCtx = ctx
 	a.remoteCancel = cancel
+	a.remoteCmdCh = cmdCh
 	a.wsMu.Unlock()
+
+	// Sync the TUI's active fleet selection to bosun serve immediately so the
+	// daemon's Fleet matches the TUI's clusters before any agent turn runs.
+	a.syncRemoteFleet()
+	a.refreshRemoteWatchCountAsync()
+
+	cmdDone := make(chan struct{})
+	go func() {
+		defer close(cmdDone)
+		a.drainRemoteWorkspaceCmds(ctx, c, rnav, wsID, cmdCh)
+	}()
 
 	wsDone := make(chan struct{})
 	go func() {
@@ -125,6 +152,7 @@ func (a *App) AttachRemote(c *remote.Client, workspaceID string) func() {
 			cancel()
 			<-wsDone
 			<-agentDone
+			<-cmdDone
 			a.wsMu.Lock()
 			if a.remoteNav == rnav {
 				a.remoteClient = nil
@@ -132,6 +160,7 @@ func (a *App) AttachRemote(c *remote.Client, workspaceID string) func() {
 				a.remoteWSID = ""
 				a.remoteCtx = nil
 				a.remoteCancel = nil
+				a.remoteCmdCh = nil
 			}
 			a.wsMu.Unlock()
 		})
@@ -143,25 +172,217 @@ func (a *App) watchRemoteWorkspace(ctx context.Context, c *remote.Client, rnav *
 	if ws == nil {
 		return
 	}
-	stream, err := ws.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{
-		WorkspaceId: workspaceID,
-	})
-	if err != nil {
-		return
-	}
+	var lastRev uint64
+	backoff := remoteStreamInitialBackoff
 
 	for {
-		ev, err := stream.Recv()
-		if err != nil {
+		if ctx.Err() != nil {
 			return
 		}
-		pb := ev.GetState()
-		if pb == nil {
+		stream, err := ws.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{
+			WorkspaceId:   workspaceID,
+			SinceRevision: lastRev,
+		})
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			if !sleepBackoff(ctx, backoff) {
+				return
+			}
+			backoff = nextBackoff(backoff)
 			continue
 		}
-		rnav.UpdateState(pb)
-		a.applyWorkspaceState(remote.WorkspaceStateFromProto(pb))
+
+		for {
+			ev, err := stream.Recv()
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				break
+			}
+			pb := ev.GetState()
+			if pb == nil {
+				continue
+			}
+			backoff = remoteStreamInitialBackoff
+			if rev := pb.GetRevision(); rev > lastRev {
+				lastRev = rev
+			}
+			rnav.UpdateState(pb)
+			a.applyWorkspaceState(remote.WorkspaceStateFromProto(pb))
+		}
+
+		if !sleepBackoff(ctx, backoff) {
+			return
+		}
+		backoff = nextBackoff(backoff)
 	}
+}
+
+func (a *App) drainRemoteWorkspaceCmds(
+	ctx context.Context,
+	c *remote.Client,
+	rnav *remote.WorkspaceNavigator,
+	workspaceID string,
+	ch <-chan workspace.Command,
+) {
+	ws := c.Workspace()
+	if ws == nil {
+		return
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case cmd := <-ch:
+			if cmd == nil {
+				continue
+			}
+			pbCmd, err := remote.CommandToProto(cmd)
+			if err != nil {
+				continue
+			}
+			callCtx, cancel := context.WithTimeout(ctx, remoteFleetSyncTimeout)
+			resp, err := ws.Dispatch(callCtx, &bosunv1.DispatchRequest{
+				WorkspaceId: workspaceID,
+				Command:     pbCmd,
+			})
+			cancel()
+			if err == nil && resp != nil && resp.GetState() != nil {
+				rnav.UpdateState(resp.GetState())
+			}
+		}
+	}
+}
+
+// currentFleetSelection builds the domain workspace.FleetSelection from App.Config.
+func (a *App) currentFleetSelection() workspace.FleetSelection {
+	if a.Config == nil {
+		return workspace.FleetSelection{}
+	}
+	fs := a.Config.FleetSelection()
+	if len(fs.Contexts) > 0 {
+		primary := a.Config.Bosun.ActiveContextName()
+		if primary == "" || !slices.Contains(fs.Contexts, primary) {
+			primary = fs.Contexts[0]
+		}
+		return workspace.FleetSelection{
+			Contexts: slices.Clone(fs.Contexts),
+			Primary:  primary,
+		}
+	}
+	if ctxName := a.Config.Bosun.ActiveContextName(); ctxName != "" {
+		return workspace.FleetSelection{
+			Contexts: []string{ctxName},
+			Primary:  ctxName,
+		}
+	}
+	return workspace.FleetSelection{}
+}
+
+// syncRemoteFleet pushes the TUI's active fleet selection to bosun serve's
+// FleetService (async, non-blocking) and WorkspaceService so the daemon's Fleet
+// always matches the TUI's active clusters.
+func (a *App) syncRemoteFleet() {
+	rc, _, rctx := a.remoteAttachment()
+	if rc == nil {
+		return
+	}
+	sel := a.currentFleetSelection()
+	if len(sel.Contexts) == 0 {
+		return
+	}
+	if fl := rc.Fleet(); fl != nil {
+		parent := rctx
+		if parent == nil {
+			parent = context.Background()
+		}
+		contexts := slices.Clone(sel.Contexts)
+		primary := sel.Primary
+		go func() {
+			callCtx, cancel := context.WithTimeout(parent, remoteFleetSyncTimeout)
+			defer cancel()
+			_, _ = fl.SetFleet(callCtx, &bosunv1.SetFleetRequest{
+				Selection: &bosunv1.FleetSelection{
+					Contexts: contexts,
+					Primary:  primary,
+				},
+			})
+		}()
+	}
+	a.syncWorkspaceCmd(workspace.SetFleet{Fleet: sel})
+}
+
+// syncWorkspaceCmd forwards a manual TUI workspace transition to the attached
+// remote WorkspaceService (or local wsStore) while suppressing echoes from
+// projectWorkspaceState.
+func (a *App) syncWorkspaceCmd(wsCmd workspace.Command) {
+	if wsCmd == nil || a.projecting {
+		return
+	}
+	a.wsMu.RLock()
+	cmdCh := a.remoteCmdCh
+	st := a.wsStore
+	a.wsMu.RUnlock()
+
+	if cmdCh != nil {
+		// Mirror the manual change in lastProjected so when WatchWorkspace
+		// echoes the updated state back, projectWorkspaceState recognizes it as
+		// already applied and avoids tearing down the active view.
+		if a.hasProjected {
+			if next, _, err := workspace.Reduce(a.lastProjected, wsCmd, a.workspaceEnv()); err == nil {
+				a.lastProjected = next
+			}
+		}
+		select {
+		case cmdCh <- wsCmd:
+		default:
+		}
+		return
+	}
+	if st != nil {
+		_, _, _ = st.Dispatch(wsCmd)
+	}
+}
+
+func (a *App) syncWorkspacePush(c model.Component) {
+	if c == nil || a.projecting {
+		return
+	}
+	ns := client.NamespaceAll
+	if a.Config != nil {
+		ns = workspace.NormalizeNamespace(a.Config.ActiveNamespace())
+	}
+	vs := a.componentToViewState(c, ns)
+	a.syncWorkspaceCmd(workspace.PushView{View: vs})
+}
+
+func (a *App) syncWorkspacePop() {
+	if a.projecting {
+		return
+	}
+	a.syncWorkspaceCmd(workspace.PopView{})
+}
+
+func sleepBackoff(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+func nextBackoff(d time.Duration) time.Duration {
+	d *= 2
+	if d > remoteStreamMaxBackoff {
+		return remoteStreamMaxBackoff
+	}
+	return d
 }
 
 // workspaceContext formats the live workspace ViewState and its exact legal
@@ -230,12 +451,19 @@ func (a *App) initialWorkspaceState() workspace.State {
 func (a *App) componentToViewState(c model.Component, activeNS string) workspace.ViewState {
 	switch v := c.(type) {
 	case *Log:
-		var path string
+		var (
+			path string
+			gvr  client.GVR
+		)
 		if v.model != nil {
 			path = v.model.GetPath()
+			if g := v.model.GVR(); g != nil {
+				gvr = *g
+			}
 		}
 		return workspace.LogView{
 			Ref:    client.ParseResourceRef(path),
+			GVR:    gvr,
 			Follow: true,
 		}
 	case *LiveView:
@@ -243,13 +471,20 @@ func (a *App) componentToViewState(c model.Component, activeNS string) workspace
 		if strings.EqualFold(v.Name(), yamlAction) {
 			kind = workspace.DetailYAML
 		}
-		var path string
+		var (
+			path string
+			gvr  client.GVR
+		)
 		if v.model != nil {
 			path = v.model.GetPath()
+			if g := v.model.GVR(); g != nil {
+				gvr = *g
+			}
 		}
 		return workspace.DetailView{
 			Kind: kind,
 			Ref:  client.ParseResourceRef(path),
+			GVR:  gvr,
 		}
 	case *Flow:
 		ns := activeNS
@@ -273,10 +508,14 @@ func (a *App) componentToViewState(c model.Component, activeNS string) workspace
 		tv := workspace.TableView{
 			GVR:       gvr,
 			Namespace: activeNS,
+			Grouped:   a.grouping(),
 		}
 		if tbl := topTable(c); tbl != nil {
 			tv.FaultsOnly = tbl.Toast()
 			tv.Wide = tbl.Wide()
+			if flt := strings.TrimSpace(tbl.CmdBuff().GetText()); flt != "" {
+				tv.Filter = flt
+			}
 			sc := tbl.SortCol()
 			if sc.Name != "" {
 				tv.SortCol = sc.Name
@@ -368,6 +607,30 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 	prev := a.lastProjected
 	hasPrev := a.hasProjected
 
+	// Ignore stale or already-projected revisions.
+	if hasPrev && st.Revision > 0 && st.Revision <= a.lastProjectedRev {
+		return nil
+	}
+
+	// On the very first WatchWorkspace snapshot (when the server workspace is
+	// still at its fresh default revision <= 1), never overwrite a TUI startup
+	// view that is already mounted (e.g. from -n or defaultView). Instead, seed
+	// the remote workspace with the TUI's current view.
+	if !hasPrev && hint == nil && a.Content != nil && a.Content.Top() != nil && st.Revision <= 1 {
+		seed := a.initialWorkspaceState()
+		seed.Revision = st.Revision
+		a.lastProjected = seed
+		a.lastProjectedRev = st.Revision
+		a.hasProjected = true
+		if top := seed.Top(); top != nil {
+			a.syncWorkspaceCmd(workspace.PushView{View: top})
+		}
+		return nil
+	}
+
+	a.projecting = true
+	defer func() { a.projecting = false }()
+
 	// Switch fleet/context only when the fleet selection actually changed.
 	if hasPrev && len(st.Fleet.Contexts) > 0 &&
 		(!slices.Equal(prev.Fleet.Contexts, st.Fleet.Contexts) || prev.Fleet.Primary != st.Fleet.Primary) {
@@ -387,6 +650,7 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 			a.PrevCmd(nil)
 		}
 		a.lastProjected = st.Clone()
+		a.lastProjectedRev = st.Revision
 		a.hasProjected = true
 		if tv, ok := st.Top().(workspace.TableView); ok {
 			return a.applyTableProjectionOptions(tv, prev, true, hint)
@@ -397,13 +661,14 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 	top := st.Top()
 	if top == nil {
 		a.lastProjected = st.Clone()
+		a.lastProjectedRev = st.Revision
 		a.hasProjected = true
 		return nil
 	}
 
 	isPush := a.Content.Top() == nil
 	if !isPush && hasPrev {
-		if len(st.Stack) > len(prev.Stack) || !sameViewIdentity(prev.Top(), top) {
+		if !sameViewIdentity(prev.Top(), top) {
 			isPush = true
 		}
 	}
@@ -433,6 +698,7 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 	}
 
 	a.lastProjected = st.Clone()
+	a.lastProjectedRev = st.Revision
 	a.hasProjected = true
 
 	return nil
@@ -448,10 +714,10 @@ func sameViewIdentity(a, b workspace.ViewState) bool {
 		return va.GVR.String() == vb.GVR.String()
 	case workspace.DetailView:
 		vb := b.(workspace.DetailView)
-		return va.Kind == vb.Kind && va.Ref == vb.Ref
+		return va.Kind == vb.Kind && va.Ref == vb.Ref && va.GVR.String() == vb.GVR.String()
 	case workspace.LogView:
 		vb := b.(workspace.LogView)
-		return va.Ref == vb.Ref && va.Container == vb.Container && va.Interleaved == vb.Interleaved
+		return va.Ref == vb.Ref && va.GVR.String() == vb.GVR.String() && va.Container == vb.Container && va.Interleaved == vb.Interleaved
 	default:
 		return true
 	}
@@ -509,7 +775,7 @@ func (a *App) projectTableView(tv workspace.TableView, prev workspace.State, has
 			}
 			tbl.SetWide(tv.Wide)
 		}
-		if tv.Grouped || (hint != nil && hint.Grouped != nil) {
+		if tv.Grouped != a.grouping() || (hint != nil && hint.Grouped != nil) {
 			a.setGrouping(tv.Grouped)
 			a.refreshViews()
 			a.flashGrouping(tv.Grouped)
@@ -589,8 +855,8 @@ func (a *App) projectDetailView(st *workspace.State, dv workspace.DetailView, is
 		return fmt.Errorf("navigate_view %s: no active cluster connection", dv.Kind.String())
 	}
 
-	gvr := a.detailViewGVR(st, hint)
-	path := dv.Ref.Path()
+	gvr := a.detailViewGVR(st, dv, hint)
+	path := dv.Ref.String()
 
 	var comp model.Component
 	switch dv.Kind {
@@ -636,7 +902,7 @@ func (a *App) projectLogView(st *workspace.State, lv workspace.LogView, prev wor
 		cfg = a.Config.Bosun.Logger
 	}
 	opts := &dao.LogOptions{
-		Path:          lv.Ref.Path(),
+		Path:          lv.Ref.String(),
 		Container:     lv.Container,
 		AllContainers: lv.Container == "",
 		Lines:         cfg.TailCount,
@@ -689,7 +955,11 @@ func (a *App) projectDriftView(dv workspace.DriftView, isPush bool) error {
 	return a.inject(NewDrift(client.DriftGVR), false)
 }
 
-func (a *App) detailViewGVR(st *workspace.State, hint *agent.NavTarget) *client.GVR {
+func (a *App) detailViewGVR(st *workspace.State, dv workspace.DetailView, hint *agent.NavTarget) *client.GVR {
+	if dv.GVR.String() != "" {
+		gvr := dv.GVR
+		return &gvr
+	}
 	if hint != nil && strings.TrimSpace(hint.Resource) != "" {
 		if gvr, _, err := a.parseNavResource(hint.Resource, hint.Namespace); err == nil && gvr != nil {
 			return gvr
@@ -706,6 +976,10 @@ func (a *App) detailViewGVR(st *workspace.State, hint *agent.NavTarget) *client.
 }
 
 func (a *App) logViewGVR(st *workspace.State, lv workspace.LogView, hint *agent.NavTarget) *client.GVR {
+	if lv.GVR.String() != "" {
+		gvr := lv.GVR
+		return &gvr
+	}
 	if hint != nil && strings.TrimSpace(hint.Resource) != "" {
 		if gvr, _, err := a.parseNavResource(hint.Resource, hint.Namespace); err == nil && gvr != nil {
 			return gvr

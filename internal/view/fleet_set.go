@@ -95,6 +95,7 @@ func (a *App) reconcileFleet(sel config.FleetSelection) {
 		a.startFleet(ctx)
 		a.refreshViews()
 		a.refreshHeader()
+		a.syncRemoteFleet()
 		return
 	}
 	switch {
@@ -109,6 +110,7 @@ func (a *App) reconcileFleet(sel config.FleetSelection) {
 	}
 	a.refreshViews()
 	a.refreshHeader()
+	a.syncRemoteFleet()
 }
 
 func sameSelection(a, b config.FleetSelection) bool {
@@ -185,6 +187,7 @@ func (a *App) switchCurrent(ci *cmd.Interpreter, sel config.FleetSelection) erro
 	if a.clusterModel != nil {
 		go a.clusterModel.Reset(a.factory)
 	}
+	a.syncRemoteFleet()
 
 	return nil
 }

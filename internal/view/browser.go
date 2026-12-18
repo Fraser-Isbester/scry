@@ -27,6 +27,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/ui/dialog"
 	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal/workspace"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -317,6 +318,14 @@ func (b *Browser) BufferCompleted(text, _ string) {
 		}
 	} else {
 		b.GetModel().SetLabelSelector(labels.Everything())
+	}
+	if b.app != nil {
+		flt := strings.TrimSpace(text)
+		if flt == "" {
+			b.app.syncWorkspaceCmd(workspace.ClearFilter{})
+		} else {
+			b.app.syncWorkspaceCmd(workspace.SetFilter{Filter: flt})
+		}
 	}
 }
 

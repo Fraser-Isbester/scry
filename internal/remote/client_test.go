@@ -504,3 +504,113 @@ func TestClientDialValidation(t *testing.T) {
 	_, err = remote.DialBufconn(nil)
 	require.Error(t, err)
 }
+
+func TestTranslateDetailAndLogGVRAndOpenLogsFilter(t *testing.T) {
+	cur := workspace.State{
+		Stack: []workspace.ViewState{
+			workspace.TableView{GVR: *client.PodGVR, Namespace: "prod"},
+		},
+	}
+
+	// Describe deployment carries GVR through TranslateNavTarget -> proto -> WorkspaceStateFromProto.
+	cmds, err := remote.TranslateNavTarget(&agent.NavTarget{
+		View:     "describe",
+		Resource: "deployment/prod/api",
+		Cluster:  "east",
+	}, cur)
+	require.NoError(t, err)
+	require.Len(t, cmds, 2)
+	pushDetail, ok := cmds[1].(workspace.PushView)
+	require.True(t, ok)
+	dv, ok := pushDetail.View.(workspace.DetailView)
+	require.True(t, ok)
+	assert.Equal(t, *client.DpGVR, dv.GVR)
+	assert.Equal(t, "east", dv.Ref.Cluster)
+
+	pbView, err := remote.ViewStateToProto(dv)
+	require.NoError(t, err)
+	roundTrip := remote.WorkspaceStateFromProto(&bosunv1.WorkspaceState{
+		Stack: []*bosunv1.ViewState{pbView},
+	})
+	rtDV, ok := roundTrip.Top().(workspace.DetailView)
+	require.True(t, ok)
+	assert.Equal(t, *client.DpGVR, rtDV.GVR)
+	assert.Equal(t, "east", rtDV.Ref.Cluster)
+
+	// Logs on statefulset carries GVR + filter.
+	cmds, err = remote.TranslateNavTarget(&agent.NavTarget{
+		View:     "logs",
+		Resource: "statefulset/prod/db",
+		Filter:   "ERROR",
+	}, cur)
+	require.NoError(t, err)
+	require.Len(t, cmds, 1)
+	pushLog, ok := cmds[0].(workspace.PushView)
+	require.True(t, ok)
+	lv, ok := pushLog.View.(workspace.LogView)
+	require.True(t, ok)
+	assert.Equal(t, *client.StsGVR, lv.GVR)
+	assert.Equal(t, "ERROR", lv.Filter)
+
+	pbLog, err := remote.ViewStateToProto(lv)
+	require.NoError(t, err)
+	roundTripLog := remote.WorkspaceStateFromProto(&bosunv1.WorkspaceState{
+		Stack: []*bosunv1.ViewState{pbLog},
+	})
+	rtLV, ok := roundTripLog.Top().(workspace.LogView)
+	require.True(t, ok)
+	assert.Equal(t, *client.StsGVR, rtLV.GVR)
+	assert.Equal(t, "ERROR", rtLV.Filter)
+
+	// OpenLogs without resource propagates Filter into OpenLogsCommand.
+	cmds, err = remote.TranslateNavTarget(&agent.NavTarget{
+		View:   "logs",
+		Filter: "timeout",
+	}, cur)
+	require.NoError(t, err)
+	require.Len(t, cmds, 1)
+	openLogs, ok := cmds[0].(workspace.OpenLogs)
+	require.True(t, ok)
+	assert.Equal(t, "timeout", openLogs.Filter)
+
+	pbCmd, err := remote.CommandToProto(openLogs)
+	require.NoError(t, err)
+	assert.Equal(t, "timeout", pbCmd.GetOpenLogs().GetFilter())
+}
+
+func TestCapabilitySetFromProtoAllCapabilities(t *testing.T) {
+	pbCaps := &bosunv1.CapabilitySet{
+		Allowed: []bosunv1.Capability{
+			bosunv1.Capability_CAPABILITY_PUSH_VIEW,
+			bosunv1.Capability_CAPABILITY_CLEAR_FILTER,
+			bosunv1.Capability_CAPABILITY_CLEAR_MARKS,
+			bosunv1.Capability_CAPABILITY_SET_DRAWER,
+			bosunv1.Capability_CAPABILITY_SELECT_AGENT,
+		},
+		Denied: []*bosunv1.DeniedCapability{
+			{
+				Capability: bosunv1.Capability_CAPABILITY_FAULTS_ONLY,
+				Reason:     "not supported on log view",
+			},
+		},
+	}
+
+	cs := remote.CapabilitySetFromProto(pbCaps)
+	assert.True(t, cs.Has(workspace.CapPushView))
+	assert.True(t, cs.Has(workspace.CapClearFilter))
+	assert.True(t, cs.Has(workspace.CapClearMarks))
+	assert.True(t, cs.Has(workspace.CapSetDrawer))
+	assert.True(t, cs.Has(workspace.CapSelectAgent))
+	assert.False(t, cs.Has(workspace.CapFaultsOnly))
+	assert.Equal(t, "not supported on log view", cs.DenyReason(workspace.CapFaultsOnly))
+
+	ctxText := remote.FormatProtoWorkspaceContext(&bosunv1.WorkspaceState{
+		WorkspaceId:  "default",
+		Capabilities: pbCaps,
+	})
+	assert.Contains(t, ctxText, string(workspace.CapClearFilter))
+	assert.Contains(t, ctxText, string(workspace.CapClearMarks))
+	assert.Contains(t, ctxText, string(workspace.CapSetDrawer))
+	assert.Contains(t, ctxText, string(workspace.CapSelectAgent))
+}
+

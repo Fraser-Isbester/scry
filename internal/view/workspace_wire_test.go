@@ -12,6 +12,7 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/bosun/internal/dao"
 	"github.com/fraser-isbester/bosun/internal/fakecluster"
 	"github.com/fraser-isbester/bosun/internal/remote"
 	"github.com/fraser-isbester/bosun/internal/server"
@@ -261,3 +262,106 @@ func TestWorkspaceContextCapabilitiesAndIllegalTransitions(t *testing.T) {
 	assert.True(t, ok)
 	assert.True(t, e.app.agentFocused())
 }
+
+func TestWorkspaceCrossClusterDetailAndLogPreserveClusterAndGVR(t *testing.T) {
+	e := newWireEnv(t, true)
+	attachFakeCluster(t, e, "prod-us")
+	e.open()
+	e.size(160, 40)
+
+	// Project DetailView with cluster-qualified Ref and explicit Deployment GVR
+	// even while the stack below is Pods.
+	ref := client.NewResourceRef("prod-eu", "payments/api")
+	st := workspace.State{
+		Revision: 2,
+		Stack: []workspace.ViewState{
+			workspace.TableView{GVR: *client.PodGVR, Namespace: "payments"},
+			workspace.DetailView{Kind: workspace.DetailDescribe, Ref: ref, GVR: *client.DpGVR},
+		},
+	}
+	e.app.applyWorkspaceState(st)
+	e.pump.run(t)
+
+	lv, ok := e.app.Content.Top().(*LiveView)
+	require.True(t, ok, "expected *LiveView, got %T", e.app.Content.Top())
+	assert.Equal(t, ref.String(), lv.model.GetPath(), "DetailView must preserve Ref.Cluster via Ref.String()")
+	assert.Equal(t, client.DpGVR.String(), lv.model.GVR().String(), "DetailView must honor explicit GVR")
+
+	// Project LogView with cluster-qualified Ref and explicit StatefulSet GVR.
+	logRef := client.NewResourceRef("prod-eu", "payments/db")
+	stLog := workspace.State{
+		Revision: 3,
+		Stack: []workspace.ViewState{
+			workspace.TableView{GVR: *client.PodGVR, Namespace: "payments"},
+			workspace.LogView{Ref: logRef, GVR: *client.StsGVR, Interleaved: true, Follow: true},
+		},
+	}
+	e.app.applyWorkspaceState(stLog)
+	e.pump.run(t)
+
+	logComp, ok := e.app.Content.Top().(*Log)
+	require.True(t, ok, "expected *Log, got %T", e.app.Content.Top())
+	assert.Equal(t, logRef.String(), logComp.model.GetPath(), "LogView must preserve Ref.Cluster via Ref.String()")
+	assert.Equal(t, client.StsGVR.String(), logComp.model.GVR().String(), "LogView must honor explicit GVR")
+}
+
+func TestWorkspaceStartupViewPreservedAndManualSync(t *testing.T) {
+	srv, err := server.New(server.Options{})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = srv.Close() })
+
+	lis := bufconn.Listen(1024 * 1024)
+	t.Cleanup(func() { _ = lis.Close() })
+	go func() { _ = srv.Serve(lis) }()
+
+	dialer := func(ctx context.Context, _ string) (net.Conn, error) {
+		return lis.DialContext(ctx)
+	}
+
+	tuiClient, err := remote.DialBufconn(dialer)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = tuiClient.Close() })
+
+	e := newWireEnv(t, true)
+	attachFakeCluster(t, e, "ws-startup")
+	e.open()
+	e.size(160, 40)
+
+	// Mount a startup view (Deployments) BEFORE AttachRemote.
+	require.NoError(t, dao.MetaFor(e.app.factory).LoadResources(e.app.factory))
+	require.NoError(t, e.app.inject(NewBrowser(client.DpGVR), true))
+
+	stop := e.app.AttachRemote(tuiClient, "default")
+	t.Cleanup(stop)
+
+	// Wait for the server workspace to receive the seeded Deployments view
+	// without overwriting the TUI's startup view with default Pods.
+	pumpUntil(t, e, "server seeded with startup Deployments view", func() bool {
+		last := e.app.remoteNav.LastState()
+		if last == nil {
+			return false
+		}
+		dom := remote.WorkspaceStateFromProto(last)
+		tv, ok := dom.Top().(workspace.TableView)
+		return ok && tv.GVR.String() == client.DpGVR.String()
+	})
+
+	// TUI startup view must still be Deployments.
+	tbl := topTable(e.app.Content.Top())
+	require.NotNil(t, tbl)
+	assert.Equal(t, client.DpGVR.String(), tbl.GVR().String())
+
+	// Manual faults-only toggle syncs to server without echo loop.
+	tbl.toggleFaultCmd(nil)
+	pumpUntil(t, e, "server reflects manual faults_only=true", func() bool {
+		last := e.app.remoteNav.LastState()
+		if last == nil {
+			return false
+		}
+		dom := remote.WorkspaceStateFromProto(last)
+		tv, ok := dom.Top().(workspace.TableView)
+		return ok && tv.FaultsOnly
+	})
+	assert.True(t, tbl.Toast())
+}
+

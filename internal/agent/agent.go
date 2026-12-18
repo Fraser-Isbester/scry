@@ -130,6 +130,7 @@ type Event struct {
 	Stop    StopReason
 	Err     error
 	Usage   Usage
+	Replay  bool
 }
 
 // ServerInfo is the state of an external tool server.

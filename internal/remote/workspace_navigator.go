@@ -232,12 +232,13 @@ func translateNavView(
 	case "logs", "log":
 		var cmds []workspace.Command
 		if resource != "" {
-			_, ref, isWorkload, err := parseNavResource(resource, nsRaw, defaultNS, singleCluster)
+			gvr, ref, isWorkload, err := parseNavResource(resource, nsRaw, defaultNS, singleCluster)
 			if err != nil {
 				return nil, fmt.Errorf("navigate_view logs: %w", err)
 			}
 			lv := workspace.LogView{
 				Ref:         ref,
+				GVR:         *gvr,
 				Interleaved: isWorkload,
 				Follow:      true,
 			}
@@ -246,11 +247,13 @@ func translateNavView(
 			}
 			cmds = append(cmds, workspace.PushView{View: lv})
 		} else {
-			cmds = append(cmds, workspace.OpenLogs{Follow: true})
+			openCmd := workspace.OpenLogs{Follow: true}
+			if !target.ClearFilter && flt != "" {
+				openCmd.Filter = flt
+			}
+			cmds = append(cmds, openCmd)
 			if target.ClearFilter {
 				cmds = append(cmds, workspace.ClearFilter{})
-			} else if flt != "" {
-				cmds = append(cmds, workspace.SetFilter{Filter: flt})
 			}
 		}
 		cmds = append(cmds, appendTableOnlyOptions(target, sortCol, sortAsc)...)
@@ -327,11 +330,11 @@ func translateDetailView(
 ) ([]workspace.Command, error) {
 	var cmds []workspace.Command
 	if resource != "" {
-		_, ref, _, err := parseNavResource(resource, nsRaw, defaultNS, singleCluster)
+		gvr, ref, _, err := parseNavResource(resource, nsRaw, defaultNS, singleCluster)
 		if err != nil {
 			return nil, fmt.Errorf("navigate_view %s: %w", label, err)
 		}
-		cmds = append(cmds, workspace.PushView{View: workspace.DetailView{Kind: kind, Ref: ref}})
+		cmds = append(cmds, workspace.PushView{View: workspace.DetailView{Kind: kind, Ref: ref, GVR: *gvr}})
 	} else {
 		cmds = append(cmds, workspace.OpenDetail{Kind: kind})
 	}
@@ -745,6 +748,7 @@ func CommandToProto(cmd workspace.Command) (*bosunv1.WorkspaceCommand, error) {
 					Container:   c.Container,
 					Interleaved: c.Interleaved,
 					Follow:      c.Follow,
+					Filter:      c.Filter,
 				},
 			},
 		}, nil
@@ -798,6 +802,7 @@ func ViewStateToProto(view workspace.ViewState) (*bosunv1.ViewState, error) {
 				Detail: &bosunv1.DetailViewState{
 					Kind: detailKindToProto(v.Kind),
 					Ref:  resourceRefToProto(v.Ref),
+					Gvr:  v.GVR.String(),
 				},
 			},
 		}, nil
@@ -806,6 +811,7 @@ func ViewStateToProto(view workspace.ViewState) (*bosunv1.ViewState, error) {
 			View: &bosunv1.ViewState_Log{
 				Log: &bosunv1.LogViewState{
 					Ref:         resourceRefToProto(v.Ref),
+					Gvr:         v.GVR.String(),
 					Container:   v.Container,
 					Interleaved: v.Interleaved,
 					Follow:      v.Follow,
@@ -894,14 +900,24 @@ func viewStateFromProto(pv *bosunv1.ViewState) workspace.ViewState {
 		}
 	case *bosunv1.ViewState_Detail:
 		d := v.Detail
+		var gvr client.GVR
+		if raw := d.GetGvr(); raw != "" {
+			gvr = *client.NewGVR(raw)
+		}
 		return workspace.DetailView{
 			Kind: detailKindFromProto(d.GetKind()),
 			Ref:  resourceRefFromProto(d.GetRef()),
+			GVR:  gvr,
 		}
 	case *bosunv1.ViewState_Log:
 		l := v.Log
+		var gvr client.GVR
+		if raw := l.GetGvr(); raw != "" {
+			gvr = *client.NewGVR(raw)
+		}
 		return workspace.LogView{
 			Ref:         resourceRefFromProto(l.GetRef()),
+			GVR:         gvr,
 			Container:   l.GetContainer(),
 			Interleaved: l.GetInterleaved(),
 			Follow:      l.GetFollow(),
@@ -1179,36 +1195,75 @@ func writeWorkspaceHeader(b *strings.Builder, state *workspace.State) {
 	}
 }
 
-func protoCapabilityName(c bosunv1.Capability) string {
+// CapabilitySetFromProto converts a server-computed proto CapabilitySet into a
+// domain workspace.CapabilitySet.
+func CapabilitySetFromProto(pb *bosunv1.CapabilitySet) workspace.CapabilitySet {
+	if pb == nil {
+		return workspace.NewCapabilitySet(nil, nil)
+	}
+	allowed := make([]workspace.Capability, 0, len(pb.GetAllowed()))
+	for _, c := range pb.GetAllowed() {
+		if dc, ok := protoToCapability(c); ok {
+			allowed = append(allowed, dc)
+		}
+	}
+	denied := make(map[workspace.Capability]string, len(pb.GetDenied()))
+	for _, d := range pb.GetDenied() {
+		if dc, ok := protoToCapability(d.GetCapability()); ok && d.GetReason() != "" {
+			denied[dc] = d.GetReason()
+		}
+	}
+	return workspace.NewCapabilitySet(allowed, denied)
+}
+
+func protoToCapability(c bosunv1.Capability) (workspace.Capability, bool) {
 	switch c {
 	case bosunv1.Capability_CAPABILITY_PUSH_VIEW:
-		return string(workspace.CapPushView)
+		return workspace.CapPushView, true
 	case bosunv1.Capability_CAPABILITY_POP_VIEW:
-		return string(workspace.CapPopView)
+		return workspace.CapPopView, true
 	case bosunv1.Capability_CAPABILITY_FILTER:
-		return string(workspace.CapFilter)
+		return workspace.CapFilter, true
+	case bosunv1.Capability_CAPABILITY_CLEAR_FILTER:
+		return workspace.CapClearFilter, true
 	case bosunv1.Capability_CAPABILITY_FAULTS_ONLY:
-		return string(workspace.CapFaultsOnly)
+		return workspace.CapFaultsOnly, true
 	case bosunv1.Capability_CAPABILITY_SORT:
-		return string(workspace.CapSort)
+		return workspace.CapSort, true
 	case bosunv1.Capability_CAPABILITY_WIDE:
-		return string(workspace.CapWide)
+		return workspace.CapWide, true
 	case bosunv1.Capability_CAPABILITY_GROUPED:
-		return string(workspace.CapGrouped)
+		return workspace.CapGrouped, true
 	case bosunv1.Capability_CAPABILITY_SET_FLEET:
-		return string(workspace.CapSetFleet)
+		return workspace.CapSetFleet, true
 	case bosunv1.Capability_CAPABILITY_SET_NAMESPACE:
-		return string(workspace.CapSetNamespace)
+		return workspace.CapSetNamespace, true
 	case bosunv1.Capability_CAPABILITY_SELECT_REF:
-		return string(workspace.CapSelectRef)
+		return workspace.CapSelectRef, true
 	case bosunv1.Capability_CAPABILITY_MARK_REF:
-		return string(workspace.CapMark)
+		return workspace.CapMark, true
+	case bosunv1.Capability_CAPABILITY_CLEAR_MARKS:
+		return workspace.CapClearMarks, true
 	case bosunv1.Capability_CAPABILITY_OPEN_DETAIL:
-		return string(workspace.CapOpenDetail)
+		return workspace.CapOpenDetail, true
 	case bosunv1.Capability_CAPABILITY_OPEN_LOGS:
-		return string(workspace.CapOpenLogs)
+		return workspace.CapOpenLogs, true
+	case bosunv1.Capability_CAPABILITY_SET_DRAWER:
+		return workspace.CapSetDrawer, true
+	case bosunv1.Capability_CAPABILITY_SELECT_AGENT:
+		return workspace.CapSelectAgent, true
 	case bosunv1.Capability_CAPABILITY_MUTATE:
-		return string(workspace.CapMutateSelected)
+		return workspace.CapMutateSelected, true
+	default:
+		return "", false
+	}
+}
+
+func protoCapabilityName(c bosunv1.Capability) string {
+	if dc, ok := protoToCapability(c); ok {
+		return string(dc)
+	}
+	switch c {
 	case bosunv1.Capability_CAPABILITY_EXEC:
 		return "exec"
 	case bosunv1.Capability_CAPABILITY_PORT_FORWARD:

@@ -31,6 +31,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/ui/dialog"
 	"github.com/fraser-isbester/bosun/internal/view/cmd"
 	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/bosun/internal/workspace"
 )
 
 // ExitStatus indicates UI exit conditions.
@@ -595,8 +596,12 @@ func (a *App) switchNS(ns string) error {
 	if err := a.Config.SetActiveNamespace(ns); err != nil {
 		return err
 	}
+	if err := a.setActiveNS(ns); err != nil {
+		return err
+	}
+	a.syncWorkspaceCmd(workspace.SetNamespace{Namespace: workspace.NormalizeNamespace(ns)})
 
-	return a.setActiveNS(ns)
+	return nil
 }
 
 // switchContext switches to the context, or fleet, asked for by the command.
@@ -632,6 +637,7 @@ func (a *App) BailOut(exitCode int) {
 		slog.Error("Unable to nuke bosun shell pod", slogs.Error, err)
 	}
 
+	a.closeAgent()
 	a.slimHeader().Stop()
 	a.closeFleet()
 	a.factory.Terminate()
@@ -723,6 +729,7 @@ func setStatus(w statusSink, l model.FlashLevel, msg string) {
 func (a *App) PrevCmd(*tcell.EventKey) *tcell.EventKey {
 	if !a.Content.IsLast() {
 		a.Content.Pop()
+		a.syncWorkspacePop()
 	}
 
 	return nil
@@ -883,6 +890,7 @@ func (a *App) inject(c model.Component, clearStack bool) error {
 		a.Content.Clear()
 	}
 	a.Content.Push(c)
+	a.syncWorkspacePush(c)
 
 	return nil
 }

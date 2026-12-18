@@ -85,6 +85,24 @@ type CapabilitySet struct {
 	reasons map[Capability]string
 }
 
+// NewCapabilitySet constructs a CapabilitySet from explicit allowed capabilities
+// and per-capability denial reasons (e.g. decoded from a remote server snapshot).
+func NewCapabilitySet(allowed []Capability, denied map[Capability]string) CapabilitySet {
+	cs := CapabilitySet{
+		allowed: make(map[Capability]bool, len(allowed)),
+		reasons: make(map[Capability]string, len(denied)),
+	}
+	for _, c := range allowed {
+		cs.allowed[c] = true
+	}
+	for c, reason := range denied {
+		if !cs.allowed[c] && reason != "" {
+			cs.reasons[c] = reason
+		}
+	}
+	return cs
+}
+
 // Has reports whether c is legal.
 func (cs CapabilitySet) Has(c Capability) bool {
 	return cs.allowed[c]

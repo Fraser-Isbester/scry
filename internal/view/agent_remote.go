@@ -6,6 +6,7 @@ package view
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/fraser-isbester/bosun/internal/remote"
+	"github.com/fraser-isbester/bosun/internal/render"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -39,24 +41,28 @@ type remoteConversation struct {
 	onSummaryUpdate    func(summary string)
 	onApproval         func(ap *bosunv1.PendingApproval)
 	onApprovalResolved func(approvalID string)
+	onModeChanged      func(mode agent.Mode)
+	onSessionClosed    func()
+	onError            func(msg string)
 
 	ctx    context.Context
 	cancel context.CancelFunc
 	done   chan struct{}
 
-	mu             sync.Mutex
-	closed         bool
-	started        bool
-	busy           bool
-	info           agent.Info
-	entries        []agent.Entry
-	nextEntryID    int
-	assistantEntry int
-	toolEntries    map[string]int
-	initialLastSeq uint64
-	lastSeq        uint64
-	subs           map[int]func(agent.Event)
-	nextSubID      int
+	mu                sync.Mutex
+	closed            bool
+	started           bool
+	busy              bool
+	sawAssistantDelta bool
+	info              agent.Info
+	entries           []agent.Entry
+	nextEntryID       int
+	assistantEntry    int
+	toolEntries       map[string]int
+	initialLastSeq    uint64
+	lastSeq           uint64
+	subs              map[int]func(agent.Event)
+	nextSubID         int
 }
 
 func newRemoteConversation(
@@ -83,6 +89,9 @@ func newRemoteConversation(
 		sid = snap.GetSessionId()
 		initialLastSeq = snap.GetLastSeq()
 		info.Model = snap.GetModel()
+		info.Provider = snap.GetProvider()
+		info.WritesEnabled = snap.GetWritesEnabled()
+		info.AutoApproved = slices.Clone(snap.GetAutoApproved())
 		if m, ok := agentModeFromProto(snap.GetMode()); ok {
 			info.Mode = m
 		}
@@ -128,38 +137,58 @@ func (c *remoteConversation) watchLoop() {
 	if c.client == nil || c.sessionID == "" {
 		return
 	}
-	stream, err := c.client.WatchTranscript(c.ctx, &bosunv1.WatchTranscriptRequest{
-		SessionId: c.sessionID,
-		SinceSeq:  0,
-	})
-	if err != nil {
-		return
-	}
+	backoff := remoteStreamInitialBackoff
 	for {
-		ev, err := stream.Recv()
-		if err != nil {
+		if c.ctx.Err() != nil {
 			return
 		}
-		c.handleTranscriptEvent(ev)
+		c.mu.Lock()
+		sinceSeq := c.lastSeq
+		c.mu.Unlock()
+
+		stream, err := c.client.WatchTranscript(c.ctx, &bosunv1.WatchTranscriptRequest{
+			SessionId: c.sessionID,
+			SinceSeq:  sinceSeq,
+		})
+		if err != nil {
+			if c.ctx.Err() != nil || status.Code(err) == codes.NotFound {
+				return
+			}
+			if !sleepBackoff(c.ctx, backoff) {
+				return
+			}
+			backoff = nextBackoff(backoff)
+			continue
+		}
+
+		for {
+			ev, err := stream.Recv()
+			if err != nil {
+				if c.ctx.Err() != nil || status.Code(err) == codes.NotFound {
+					return
+				}
+				break
+			}
+			backoff = remoteStreamInitialBackoff
+			c.handleTranscriptEvent(ev)
+		}
+
+		if !sleepBackoff(c.ctx, backoff) {
+			return
+		}
+		backoff = nextBackoff(backoff)
 	}
-}
-
-func (c *remoteConversation) isReplaying() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	return c.initialLastSeq > 0 && c.lastSeq <= c.initialLastSeq
 }
 
 func (c *remoteConversation) Submit(text string) error {
-	return c.sendPrompt(text)
+	return c.sendPrompt(text, false)
 }
 
 func (c *remoteConversation) SubmitEvent(text string) error {
-	return c.sendPrompt(text)
+	return c.sendPrompt(text, true)
 }
 
-func (c *remoteConversation) sendPrompt(text string) error {
+func (c *remoteConversation) sendPrompt(text string, isEvent bool) error {
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
@@ -179,6 +208,7 @@ func (c *remoteConversation) sendPrompt(text string) error {
 		SessionId:   c.sessionID,
 		WorkspaceId: c.workspaceID,
 		Text:        text,
+		IsEvent:     isEvent,
 	})
 	if err != nil {
 		c.mu.Lock()
@@ -200,9 +230,23 @@ func (c *remoteConversation) Cancel() {
 	go func() {
 		ctx, cancel := context.WithTimeout(c.ctx, remoteRPCTimeout)
 		defer cancel()
-		_, _ = c.client.StopTurn(ctx, &bosunv1.StopTurnRequest{
+		resp, err := c.client.StopTurn(ctx, &bosunv1.StopTurnRequest{
 			SessionId: c.sessionID,
 		})
+		if err != nil || (resp != nil && !resp.GetStopped()) {
+			c.mu.Lock()
+			wasBusy := c.busy
+			c.busy = false
+			c.assistantEntry = 0
+			c.sawAssistantDelta = false
+			c.mu.Unlock()
+			if wasBusy {
+				c.emit(agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopCanceled})
+			}
+			if err != nil && c.ctx.Err() == nil && c.onError != nil {
+				c.onError("stop failed: " + err.Error())
+			}
+		}
 	}()
 }
 
@@ -254,6 +298,29 @@ func (c *remoteConversation) Info() agent.Info {
 }
 
 func (c *remoteConversation) SetAutoApprove(contextName string, on bool) error {
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return agent.ErrClosed
+	}
+	c.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(c.ctx, remoteRPCTimeout)
+	defer cancel()
+
+	resp, err := c.client.SetAutoApprove(ctx, &bosunv1.SetAutoApproveRequest{
+		SessionId: c.sessionID,
+		Cluster:   contextName,
+		Approved:  on,
+	})
+	if err != nil {
+		return err
+	}
+	if resp != nil && resp.GetSession() != nil {
+		c.updateFromSnapshot(resp.GetSession())
+		return nil
+	}
+
 	c.mu.Lock()
 	if on {
 		if !slices.Contains(c.info.AutoApproved, contextName) {
@@ -367,19 +434,40 @@ func (c *remoteConversation) updateFromSnapshot(snap *bosunv1.SessionSnapshot) {
 	if snap == nil {
 		return
 	}
-	changed := false
+	var (
+		changed     bool
+		modeChanged bool
+		newMode     agent.Mode
+	)
 	c.mu.Lock()
 	if m := snap.GetModel(); m != "" && m != c.info.Model {
 		c.info.Model = m
 		changed = true
 	}
+	if prov := snap.GetProvider(); prov != "" && prov != c.info.Provider {
+		c.info.Provider = prov
+		changed = true
+	}
+	if we := snap.GetWritesEnabled(); we != c.info.WritesEnabled {
+		c.info.WritesEnabled = we
+		changed = true
+	}
+	if auto := snap.GetAutoApproved(); !slices.Equal(c.info.AutoApproved, auto) {
+		c.info.AutoApproved = slices.Clone(auto)
+		changed = true
+	}
 	if mode, ok := agentModeFromProto(snap.GetMode()); ok && mode != c.info.Mode {
 		c.info.Mode = mode
+		newMode = mode
+		modeChanged = true
 		changed = true
 	}
 	c.mu.Unlock()
 	if changed {
 		c.emit(agent.Event{Kind: agent.EventInfoChanged})
+	}
+	if modeChanged && c.onModeChanged != nil {
+		c.onModeChanged(newMode)
 	}
 }
 
@@ -411,6 +499,9 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 		summaryExplicit    string
 		approvalReq        *bosunv1.PendingApproval
 		approvalResolvedID string
+		modeChanged        bool
+		newMode            agent.Mode
+		sessionClosed      bool
 		live               bool
 	)
 
@@ -419,6 +510,7 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 		c.lastSeq = pb.GetSeq()
 	}
 	live = pb.GetSeq() > c.initialLastSeq
+	replay := !live
 
 	switch p := pb.Event.(type) {
 	case *bosunv1.TranscriptEvent_SessionCreated:
@@ -429,14 +521,31 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 		}
 		if mode, ok := agentModeFromProto(p.SessionCreated.GetMode()); ok && mode != c.info.Mode {
 			c.info.Mode = mode
+			newMode = mode
+			modeChanged = true
 			changed = true
 		}
 		if changed {
-			events = append(events, agent.Event{Kind: agent.EventInfoChanged})
+			events = append(events, agent.Event{Kind: agent.EventInfoChanged, Replay: replay})
 		}
+
+	case *bosunv1.TranscriptEvent_SessionClosed:
+		wasBusy := c.busy
+		c.busy = false
+		c.assistantEntry = 0
+		c.sawAssistantDelta = false
+		if wasBusy {
+			events = append(events, agent.Event{
+				Kind:   agent.EventTurnEnded,
+				Stop:   agent.StopCanceled,
+				Replay: replay,
+			})
+		}
+		sessionClosed = true
 
 	case *bosunv1.TranscriptEvent_UserPrompt:
 		c.assistantEntry = 0
+		c.sawAssistantDelta = false
 		c.nextEntryID++
 		entry := agent.Entry{
 			ID:   c.nextEntryID,
@@ -445,7 +554,7 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 			At:   ts,
 		}
 		c.entries = append(c.entries, entry)
-		events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry)})
+		events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay})
 		summaryFallback = truncatePromptSummary(p.UserPrompt.GetText())
 
 	case *bosunv1.TranscriptEvent_StatusChanged:
@@ -453,25 +562,28 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 		case bosunv1.SessionStatus_SESSION_STATUS_RUNNING:
 			if !c.busy {
 				c.busy = true
-				events = append(events, agent.Event{Kind: agent.EventTurnStarted})
+				events = append(events, agent.Event{Kind: agent.EventTurnStarted, Replay: replay})
 			}
 		case bosunv1.SessionStatus_SESSION_STATUS_IDLE:
 			if c.busy {
 				c.busy = false
 				c.assistantEntry = 0
-				events = append(events, agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopCanceled})
+				c.sawAssistantDelta = false
+				events = append(events, agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopCanceled, Replay: replay})
 			}
 		case bosunv1.SessionStatus_SESSION_STATUS_ERROR:
 			if c.busy {
 				c.busy = false
 				c.assistantEntry = 0
-				events = append(events, agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopError})
+				c.sawAssistantDelta = false
+				events = append(events, agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopError, Replay: replay})
 			}
 		}
 
 	case *bosunv1.TranscriptEvent_AssistantDelta:
 		text := p.AssistantDelta.GetText()
 		if text != "" {
+			c.sawAssistantDelta = true
 			if c.assistantEntry == 0 {
 				c.nextEntryID++
 				entry := agent.Entry{
@@ -482,7 +594,7 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 				}
 				c.assistantEntry = entry.ID
 				c.entries = append(c.entries, entry)
-				events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry)})
+				events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay})
 			} else {
 				for i := len(c.entries) - 1; i >= 0; i-- {
 					if c.entries[i].ID == c.assistantEntry {
@@ -494,6 +606,7 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 					Kind:    agent.EventTextAppended,
 					EntryID: c.assistantEntry,
 					Text:    text,
+					Replay:  replay,
 				})
 			}
 		}
@@ -516,7 +629,7 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 			c.toolEntries[cid] = entry.ID
 		}
 		c.entries = append(c.entries, entry)
-		events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry)})
+		events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay})
 
 	case *bosunv1.TranscriptEvent_ToolResult:
 		st := agent.ToolDone
@@ -533,8 +646,9 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 					c.entries[i].Tool.Note = note
 					c.entries[i].Tool.Detail = output
 					events = append(events, agent.Event{
-						Kind:  agent.EventEntryUpdated,
-						Entry: cloneAgentEntry(&c.entries[i]),
+						Kind:   agent.EventEntryUpdated,
+						Entry:  cloneAgentEntry(&c.entries[i]),
+						Replay: replay,
 					})
 					updated = true
 					break
@@ -557,11 +671,11 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 				At: ts,
 			}
 			c.entries = append(c.entries, entry)
-			events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry)})
+			events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay})
 		}
 
 	case *bosunv1.TranscriptEvent_AssistantDone:
-		if c.assistantEntry == 0 && p.AssistantDone.GetText() != "" {
+		if !c.sawAssistantDelta && p.AssistantDone.GetText() != "" {
 			c.nextEntryID++
 			entry := agent.Entry{
 				ID:   c.nextEntryID,
@@ -570,17 +684,20 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 				At:   ts,
 			}
 			c.entries = append(c.entries, entry)
-			events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry)})
+			events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay})
 		}
 		c.assistantEntry = 0
+		c.sawAssistantDelta = false
 		c.busy = false
 		events = append(events, agent.Event{
-			Kind: agent.EventTurnEnded,
-			Stop: parseStopReason(p.AssistantDone.GetStopReason()),
+			Kind:   agent.EventTurnEnded,
+			Stop:   parseStopReason(p.AssistantDone.GetStopReason()),
+			Replay: replay,
 		})
 
 	case *bosunv1.TranscriptEvent_Error:
 		c.assistantEntry = 0
+		c.sawAssistantDelta = false
 		c.busy = false
 		msg := p.Error.GetMessage()
 		c.nextEntryID++
@@ -593,20 +710,34 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 		}
 		c.entries = append(c.entries, entry)
 		events = append(events,
-			agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry)},
-			agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopError, Err: errors.New(msg)},
+			agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay},
+			agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopError, Err: errors.New(msg), Replay: replay},
 		)
+
+	case *bosunv1.TranscriptEvent_Notice:
+		c.nextEntryID++
+		entry := agent.Entry{
+			ID:    c.nextEntryID,
+			Kind:  agent.EntryNotice,
+			Level: parseNoticeLevel(p.Notice.GetLevel()),
+			Text:  p.Notice.GetText(),
+			At:    ts,
+		}
+		c.entries = append(c.entries, entry)
+		events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay})
 
 	case *bosunv1.TranscriptEvent_ModeChanged:
 		if mode, ok := agentModeFromProto(p.ModeChanged.GetMode()); ok && mode != c.info.Mode {
 			c.info.Mode = mode
-			events = append(events, agent.Event{Kind: agent.EventInfoChanged})
+			newMode = mode
+			modeChanged = true
+			events = append(events, agent.Event{Kind: agent.EventInfoChanged, Replay: replay})
 		}
 
 	case *bosunv1.TranscriptEvent_ModelChanged:
 		if m := p.ModelChanged.GetModel(); m != "" && m != c.info.Model {
 			c.info.Model = m
-			events = append(events, agent.Event{Kind: agent.EventInfoChanged})
+			events = append(events, agent.Event{Kind: agent.EventInfoChanged, Replay: replay})
 		}
 
 	case *bosunv1.TranscriptEvent_SummaryUpdated:
@@ -614,7 +745,29 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 
 	case *bosunv1.TranscriptEvent_ApprovalRequested:
 		if live {
-			approvalReq = p.ApprovalRequested.GetApproval()
+			if ap := p.ApprovalRequested.GetApproval(); ap != nil {
+				cp := &bosunv1.PendingApproval{
+					ApprovalId: ap.GetApprovalId(),
+					Tool:       ap.GetTool(),
+					Summary:    ap.GetSummary(),
+					Diff:       ap.GetDiff(),
+					Clusters:   slices.Clone(ap.GetClusters()),
+					CanTrust:   ap.GetCanTrust(),
+					Reason:     ap.GetReason(),
+					Verb:       ap.GetVerb(),
+					Object:     ap.GetObject(),
+				}
+				if cp.Verb == "" {
+					cp.Verb = p.ApprovalRequested.GetVerb()
+				}
+				if cp.Object == "" {
+					cp.Object = p.ApprovalRequested.GetObject()
+				}
+				if cp.Reason == "" {
+					cp.Reason = p.ApprovalRequested.GetReason()
+				}
+				approvalReq = cp
+			}
 		}
 
 	case *bosunv1.TranscriptEvent_ApprovalResolved:
@@ -626,6 +779,9 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 
 	for i := range events {
 		c.emit(events[i])
+	}
+	if modeChanged && c.onModeChanged != nil {
+		c.onModeChanged(newMode)
 	}
 	if summaryFallback != "" && c.onSummary != nil {
 		c.onSummary(summaryFallback)
@@ -639,6 +795,9 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 	if approvalResolvedID != "" && c.onApprovalResolved != nil {
 		c.onApprovalResolved(approvalResolvedID)
 	}
+	if sessionClosed && c.onSessionClosed != nil {
+		c.onSessionClosed()
+	}
 }
 
 // ------------------------------------------------------------------ App sync
@@ -649,24 +808,47 @@ func (a *App) syncRemoteAgentSessions(ctx context.Context, c *remote.Client, wsI
 	if c == nil || c.Agent() == nil {
 		return
 	}
-	stream, err := c.Agent().WatchSessions(ctx, &bosunv1.WatchSessionsRequest{
-		IncludeClosed: false,
-	})
-	if err != nil {
-		return
-	}
+	backoff := remoteStreamInitialBackoff
 	for {
-		ev, err := stream.Recv()
-		if err != nil {
+		if ctx.Err() != nil {
 			return
 		}
-		snaps := ev.GetSessions()
-		a.agentOnUI(func() {
+		stream, err := c.Agent().WatchSessions(ctx, &bosunv1.WatchSessionsRequest{
+			IncludeClosed: false,
+		})
+		if err != nil {
 			if ctx.Err() != nil {
 				return
 			}
-			a.applyRemoteSessions(ctx, c, wsID, snaps)
-		})
+			if !sleepBackoff(ctx, backoff) {
+				return
+			}
+			backoff = nextBackoff(backoff)
+			continue
+		}
+		for {
+			ev, err := stream.Recv()
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				break
+			}
+			backoff = remoteStreamInitialBackoff
+			snaps := ev.GetSessions()
+			a.refreshRemoteWatchCountAsync()
+			a.agentOnUI(func() {
+				if ctx.Err() != nil {
+					return
+				}
+				a.applyRemoteSessions(ctx, c, wsID, snaps)
+			})
+		}
+
+		if !sleepBackoff(ctx, backoff) {
+			return
+		}
+		backoff = nextBackoff(backoff)
 	}
 }
 
@@ -736,6 +918,9 @@ func (a *App) applyRemoteSessions(ctx context.Context, c *remote.Client, wsID st
 		first := a.agentSessions[0]
 		a.activeSessionID = first.ID
 		a.agentPanel = first.Panel
+		if first.Conv != nil {
+			a.agentMode = first.Conv.Info().Mode
+		}
 		if a.agentBody != nil {
 			a.agentBody.panel = first.Panel
 		}
@@ -777,6 +962,10 @@ func (a *App) hydrateRemoteSession(
 		sess.Config = &cp
 	}
 
+	if a.activeSessionID == "" || a.activeSessionID == sid {
+		a.agentMode = conv.Info().Mode
+	}
+
 	conv.onSummary = func(s string) {
 		a.agentOnUI(func() {
 			if sess.Summary == "" {
@@ -801,15 +990,29 @@ func (a *App) hydrateRemoteSession(
 			a.clearRemoteApproval(sess, approvalID)
 		})
 	}
+	conv.onModeChanged = func(mode agent.Mode) {
+		a.agentOnUI(func() {
+			if a.activeSessionID == sess.ID {
+				a.agentMode = mode
+			}
+		})
+	}
+	conv.onSessionClosed = func() {
+		a.agentOnUI(func() {
+			_ = a.removeLocalAgentSession(sess.ID)
+		})
+	}
+	conv.onError = func(msg string) {
+		a.agentOnUI(func() {
+			a.agentFlash(model.FlashErr, "agent: "+msg)
+		})
+	}
 
 	host.onPrompt = func(prompt string) { onAgentPrompt(sess, prompt) }
 	host.onTurnEnd = func(stop agent.StopReason) {
-		if conv.isReplaying() {
-			return
-		}
 		a.onAgentTurnEnd(sess, stop)
 	}
-	host.onFocus = func() { sess.Unread = false }
+	host.onFocus = func() { a.markSessionRead(sess) }
 	host.tabInfo = func() (int, string) { return a.agentSessionTabInfo(sess) }
 	host.tabs = a.agentTabs
 	host.selectTab = a.jumpAgentTab
@@ -864,6 +1067,9 @@ func (a *App) createRemoteAgentSession(ctx context.Context, c *remote.Client, ws
 	}
 	a.activeSessionID = sess.ID
 	a.agentPanel = sess.Panel
+	if sess.Conv != nil {
+		a.agentMode = sess.Conv.Info().Mode
+	}
 	if a.agentBody != nil {
 		a.agentBody.panel = sess.Panel
 	}
@@ -889,6 +1095,124 @@ func (a *App) closeRemoteSessionOnDaemon(id string) error {
 	return nil
 }
 
+func (a *App) markSessionRead(sess *agentSession) {
+	if sess == nil {
+		return
+	}
+	wasUnread := sess.Unread
+	sess.Unread = false
+	if !sess.remote || !wasUnread {
+		return
+	}
+	rc, _, rctx := a.remoteAttachment()
+	if rc == nil || rc.Agent() == nil {
+		return
+	}
+	parent := rctx
+	if parent == nil {
+		parent = context.Background()
+	}
+	sid := sess.ID
+	go func() {
+		callCtx, cancel := context.WithTimeout(parent, remoteFleetSyncTimeout)
+		defer cancel()
+		_, _ = rc.Agent().MarkRead(callCtx, &bosunv1.MarkReadRequest{
+			SessionId: sid,
+		})
+	}()
+}
+
+func (a *App) listRemoteWatches(rc *remote.Client) []*render.WatchEntry {
+	if rc == nil || rc.Agent() == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), remoteFleetSyncTimeout)
+	defer cancel()
+
+	resp, err := rc.Agent().ListWatches(ctx, &bosunv1.ListWatchesRequest{})
+	if err != nil {
+		return nil
+	}
+	raw := resp.GetWatches()
+	a.remoteWatchCnt.Store(int32(len(raw)))
+
+	out := make([]*render.WatchEntry, 0, len(raw))
+	for _, w := range raw {
+		if w == nil {
+			continue
+		}
+		target := w.GetResource()
+		if ns := w.GetNamespace(); ns != "" && target != "" {
+			target = ns + "/" + target
+		} else if ns != "" {
+			target = ns
+		}
+		if target == "" {
+			target = "-"
+		}
+		cluster := w.GetCluster()
+		if cluster == "" {
+			cluster = "default"
+		}
+		exp := "none"
+		if ts := w.GetExpiresAt(); ts != nil && !ts.AsTime().IsZero() {
+			exp = time.Until(ts.AsTime()).Truncate(time.Second).String()
+		}
+		out = append(out, &render.WatchEntry{
+			ID:      w.GetId(),
+			Label:   w.GetLabel(),
+			Kind:    w.GetKind(),
+			Cluster: cluster,
+			Target:  target,
+			Action:  w.GetAction(),
+			Expires: exp,
+		})
+	}
+
+	return out
+}
+
+func (a *App) cancelRemoteWatch(rc *remote.Client, id string) error {
+	if rc == nil || rc.Agent() == nil {
+		return fmt.Errorf("watch %q not found", id)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), remoteFleetSyncTimeout)
+	defer cancel()
+
+	resp, err := rc.Agent().CancelWatch(ctx, &bosunv1.CancelWatchRequest{
+		WatchId: id,
+	})
+	if err != nil {
+		return err
+	}
+	if !resp.GetCanceled() {
+		return fmt.Errorf("watch %q not found", id)
+	}
+	a.refreshRemoteWatchCountAsync()
+
+	return nil
+}
+
+func (a *App) refreshRemoteWatchCountAsync() {
+	rc, _, rctx := a.remoteAttachment()
+	if rc == nil || rc.Agent() == nil {
+		return
+	}
+	parent := rctx
+	if parent == nil {
+		parent = context.Background()
+	}
+	go func() {
+		callCtx, cancel := context.WithTimeout(parent, remoteFleetSyncTimeout)
+		defer cancel()
+		resp, err := rc.Agent().ListWatches(callCtx, &bosunv1.ListWatchesRequest{})
+		if err != nil {
+			return
+		}
+		a.remoteWatchCnt.Store(int32(len(resp.GetWatches())))
+	}()
+}
+
 func (a *App) handleRemoteApproval(sess *agentSession, ap *bosunv1.PendingApproval) {
 	if sess == nil || ap == nil || ap.GetApprovalId() == "" {
 		return
@@ -904,13 +1228,24 @@ func (a *App) handleRemoteApproval(sess *agentSession, ap *bosunv1.PendingApprov
 	approvalID := ap.GetApprovalId()
 	sess.pendingApprovalID = approvalID
 
+	verb := strings.TrimSpace(ap.GetVerb())
+	if verb == "" {
+		verb = strings.TrimSpace(ap.GetTool())
+	}
+	if verb == "" {
+		verb = "action"
+	}
+	obj := strings.TrimSpace(ap.GetObject())
+	reason := strings.TrimSpace(ap.GetReason())
+
 	agAp := &agent.Approval{
 		Summary:  ap.GetSummary(),
+		Reason:   reason,
 		Detail:   ap.GetDiff(),
 		CanTrust: ap.GetCanTrust(),
 		Action: agent.Action{
-			Verb:     "approve",
-			Object:   ap.GetSummary(),
+			Verb:     verb,
+			Object:   obj,
 			Clusters: slices.Clone(ap.GetClusters()),
 			Mutating: true,
 		},
@@ -920,15 +1255,19 @@ func (a *App) handleRemoteApproval(sess *agentSession, ap *bosunv1.PendingApprov
 	}
 
 	answer := make(chan agent.Decision, 1)
-	a.askApproval(rc.ctx, agAp, answer)
+	a.askApprovalForSession(rc.ctx, sess, agAp, answer)
 
 	go func() {
 		select {
 		case d := <-answer:
-			_ = rc.resolveApproval(approvalID, d)
+			err := rc.resolveApproval(approvalID, d)
 			a.agentOnUI(func() {
+				if err != nil {
+					a.agentFlash(model.FlashErr, "agent: approval failed: "+err.Error())
+				}
 				if sess.pendingApprovalID == approvalID {
 					sess.pendingApprovalID = ""
+					a.dropApprovalForSession(sess)
 				}
 			})
 		case <-rc.ctx.Done():
@@ -944,7 +1283,18 @@ func (a *App) clearRemoteApproval(sess *agentSession, approvalID string) {
 		return
 	}
 	sess.pendingApprovalID = ""
-	a.dropApproval()
+	a.dropApprovalForSession(sess)
+}
+
+func parseNoticeLevel(level string) agent.NoticeLevel {
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "error", "err":
+		return agent.NoticeError
+	case "warn", "warning":
+		return agent.NoticeWarn
+	default:
+		return agent.NoticeInfo
+	}
 }
 
 // ------------------------------------------------------------------ helpers

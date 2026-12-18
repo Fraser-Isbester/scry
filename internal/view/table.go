@@ -20,6 +20,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/slogs"
 	"github.com/fraser-isbester/bosun/internal/ui"
 	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/bosun/internal/workspace"
 )
 
 // Table represents a table viewer.
@@ -390,11 +391,13 @@ func (t *Table) bindKeys() {
 
 func (t *Table) toggleFaultCmd(*tcell.EventKey) *tcell.EventKey {
 	t.ToggleToast()
+	t.App().syncWorkspaceCmd(workspace.SetFaultsOnly{Enabled: t.Toast()})
 	return nil
 }
 
 func (t *Table) toggleWideCmd(*tcell.EventKey) *tcell.EventKey {
 	t.ToggleWide()
+	t.App().syncWorkspaceCmd(workspace.SetWide{Enabled: t.Wide()})
 	return nil
 }
 

@@ -250,6 +250,9 @@ func (p *agentPanel) apply(ev *agent.Event) {
 			p.hasError = true
 		}
 		p.setBusy(false)
+		if ev.Replay {
+			return
+		}
 		if p.host.onTurnEnd != nil {
 			p.host.onTurnEnd(ev.Stop)
 		}

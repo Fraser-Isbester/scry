@@ -20,6 +20,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/fraser-isbester/bosun/internal/model1"
 	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/bosun/internal/workspace"
 )
 
 const (
@@ -74,6 +75,7 @@ func (a *App) groupable(gvr *client.GVR) bool {
 // cluster.
 func (a *App) setGrouping(on bool) {
 	a.groupPick.set(on)
+	a.syncWorkspaceCmd(workspace.SetGrouped{Enabled: on})
 }
 
 // groupCtx asks a model that lists a resource across the fleet for a row per

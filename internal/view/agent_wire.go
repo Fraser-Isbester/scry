@@ -78,6 +78,10 @@ type agentState struct {
 	agentSummarize func(ctx context.Context, cfg *config.Agent, prompt string) (string, error)
 	// quitConfirming prevents stacking duplicate quit-while-busy dialogs.
 	quitConfirming bool
+	// approvalModalSessionID tracks which session owns the active global
+	// approval modal so background tab resolutions never dismiss another tab's
+	// modal or steal focus.
+	approvalModalSessionID string
 
 	// agentCfg is the model of this session, when picked here rather than in
 	// config.yaml. It wins over config.yaml.
@@ -266,7 +270,7 @@ func (a *App) showAgent(focus bool) {
 func (a *App) focusAgent() {
 	a.agentBody.panelFocus = true
 	if sess := a.activeAgentSession(); sess != nil {
-		sess.Unread = false
+		a.markSessionRead(sess)
 	}
 	a.SetFocus(a.agentPanel)
 	a.Menu().Pin(a.agentPanel.Hints())
@@ -535,9 +539,9 @@ func (a *App) newAgentSession() {
 // listAgentSessions returns a snapshot of all concurrent agent sessions
 // formatted for the :agents view.
 func (a *App) listAgentSessions() []*render.AgentEntry {
-	watchCnt := 0
-	if a.agentWatch != nil {
-		watchCnt = a.agentWatch.Count()
+	watchCnt := a.watchCount()
+	if rc, _, _ := a.remoteAttachment(); rc != nil {
+		watchCnt = len(a.listWatches())
 	}
 	out := make([]*render.AgentEntry, 0, len(a.agentSessions))
 	for _, s := range a.agentSessions {
@@ -581,6 +585,9 @@ func (a *App) switchAgentSession(id string) bool {
 		}
 		a.activeSessionID = s.ID
 		a.agentPanel = s.Panel
+		if s.Conv != nil {
+			a.agentMode = s.Conv.Info().Mode
+		}
 		if a.agentBody != nil {
 			a.agentBody.panel = s.Panel
 			a.agentBody.shown = true
@@ -653,6 +660,9 @@ func (a *App) removeLocalAgentSession(id string) error {
 			next := a.agentSessions[len(a.agentSessions)-1]
 			a.activeSessionID = next.ID
 			a.agentPanel = next.Panel
+			if next.Conv != nil {
+				a.agentMode = next.Conv.Info().Mode
+			}
 			if a.agentBody != nil {
 				a.agentBody.panel = next.Panel
 			}
@@ -672,6 +682,9 @@ func (a *App) removeLocalAgentSession(id string) error {
 
 // listWatches returns all active background watches formatted for the :watches view.
 func (a *App) listWatches() []*render.WatchEntry {
+	if rc, _, _ := a.remoteAttachment(); rc != nil && rc.Agent() != nil {
+		return a.listRemoteWatches(rc)
+	}
 	if a.agentWatch == nil {
 		return nil
 	}
@@ -715,11 +728,27 @@ func (a *App) listWatches() []*render.WatchEntry {
 
 // cancelWatch cancels an active background watch by ID.
 func (a *App) cancelWatch(id string) error {
+	if rc, _, _ := a.remoteAttachment(); rc != nil && rc.Agent() != nil {
+		return a.cancelRemoteWatch(rc, id)
+	}
 	if a.agentWatch == nil || !a.agentWatch.Cancel(id) {
 		return fmt.Errorf("watch %q not found", id)
 	}
 
 	return nil
+}
+
+// watchCount returns the number of active background watches without blocking
+// the UI draw loop. When attached to a remote daemon, it returns the cached
+// remote watch count refreshed from AgentService.ListWatches.
+func (a *App) watchCount() int {
+	if rc, _, _ := a.remoteAttachment(); rc != nil && rc.Agent() != nil {
+		return int(a.remoteWatchCnt.Load())
+	}
+	if a.agentWatch == nil {
+		return 0
+	}
+	return a.agentWatch.Count()
 }
 
 // closeAgent drops all sessions, panels, conversations, and watches.
@@ -772,12 +801,7 @@ func (a *App) newAgentHost() *agentHost {
 	h.slash = a.agentSlashCmd
 	h.slashCmds = agentSlashSpecs()
 	h.words = a.agentWords
-	h.watchCount = func() int {
-		if a.agentWatch == nil {
-			return 0
-		}
-		return a.agentWatch.Count()
-	}
+	h.watchCount = a.watchCount
 
 	return h
 }
@@ -1443,26 +1467,50 @@ func (p panelApprover) Approve(ctx context.Context, ap *agent.Approval) (agent.D
 
 // askApproval shows the dialog. It runs on the UI goroutine.
 func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<- agent.Decision) {
+	a.askApprovalForSession(ctx, nil, ap, answer)
+}
+
+// askApprovalForSession binds an approval to the owning session/panel when
+// sess is non-nil. Background tabs and closed-drawer reattach approvals attach
+// to sess.Panel (lighting up tabStateNeedsYou) without popping a global modal
+// over startup or another active tab.
+func (a *App) askApprovalForSession(ctx context.Context, sess *agentSession, ap *agent.Approval, answer chan<- agent.Decision) {
 	if ctx.Err() != nil {
 		return
 	}
 	before := a.GetFocus()
 	a.slimHeader().Pulse(ui.PulseAttention)
-	if a.agentBody != nil && !a.agentBody.shown {
-		a.agentBody.shown = true
-		a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+a.approvalClusters(ap))
-		if a.agentBody.takeover() && a.agentPanel != nil {
-			before = a.agentPanel
+	label := a.approvalClusters(ap)
+
+	if sess != nil {
+		if sess.Panel != nil {
+			sess.Panel.setPendingApproval(ap, label, answer)
+		}
+		drawerOpen := a.agentBody != nil && a.agentBody.shown
+		isActive := drawerOpen && a.activeSessionID == sess.ID
+		if !isActive {
+			return
+		}
+		if ap.Detail == "" && a.agentFocused() {
+			return
+		}
+	} else {
+		if a.agentBody != nil && !a.agentBody.shown {
+			a.agentBody.shown = true
+			a.agentFlash(model.FlashWarn, "agent awaits your approval: "+ui.PlainText(ap.Action.Verb)+" on "+label)
+			if a.agentBody.takeover() && a.agentPanel != nil {
+				before = a.agentPanel
+			}
+		}
+		if ap.Detail == "" && a.agentFocused() && a.agentPanel != nil {
+			a.agentPanel.setPendingApproval(ap, label, answer)
+			return
 		}
 	}
+
 	st := a.Styles
 	d := st.Dialog()
 	fr := st.Frame().Status
-	label := a.approvalClusters(ap)
-	if ap.Detail == "" && a.agentFocused() && a.agentPanel != nil {
-		a.agentPanel.setPendingApproval(ap, label, answer)
-		return
-	}
 	spec := &dialog.ApprovalSpec{
 		Title:        "Approve " + ap.Action.Verb,
 		Verb:         ap.Action.Verb,
@@ -1480,12 +1528,28 @@ func (a *App) askApproval(ctx context.Context, ap *agent.Approval, answer chan<-
 	if ap.CanTrust {
 		spec.TrustLabel = "Approve all on " + a.clusterLabel(ap.Action.Cluster) + " this session"
 	}
+	if sess != nil {
+		a.approvalModalSessionID = sess.ID
+	} else {
+		a.approvalModalSessionID = ""
+	}
 	dlg := dialog.ShowApproval(&d, a.Main, spec, func(c dialog.ApprovalChoice) {
-		answer <- map[dialog.ApprovalChoice]agent.Decision{
+		if sess != nil {
+			if a.approvalModalSessionID == sess.ID {
+				a.approvalModalSessionID = ""
+			}
+			if sess.Panel != nil {
+				sess.Panel.clearPendingApproval()
+			}
+		}
+		select {
+		case answer <- map[dialog.ApprovalChoice]agent.Decision{
 			dialog.ApprovalDeny:    agent.Deny,
 			dialog.ApprovalApprove: agent.ApproveOnce,
 			dialog.ApprovalTrust:   agent.ApproveContext,
-		}[c]
+		}[c]:
+		default:
+		}
 		a.restoreFocus(before)
 	})
 	a.SetFocus(dlg)
@@ -1524,8 +1588,26 @@ func (a *App) dropApproval() {
 	if a.agentPanel != nil {
 		a.agentPanel.clearPendingApproval()
 	}
+	a.approvalModalSessionID = ""
 	dialog.DismissApproval(a.Main)
 	a.restoreFocus(nil)
+}
+
+// dropApprovalForSession clears only the owning session's inline approval and,
+// if that session currently owns the global modal dialog, dismisses it.
+func (a *App) dropApprovalForSession(sess *agentSession) {
+	if sess == nil {
+		a.dropApproval()
+		return
+	}
+	if sess.Panel != nil {
+		sess.Panel.clearPendingApproval()
+	}
+	if a.approvalModalSessionID == sess.ID {
+		a.approvalModalSessionID = ""
+		dialog.DismissApproval(a.Main)
+		a.restoreFocus(nil)
+	}
 }
 
 // restoreFocus gives the focus back to what had it before a dialog took it.
@@ -1994,7 +2076,11 @@ func (a *App) requestQuit() {
 	a.quitConfirming = true
 	before := a.GetFocus()
 	d := a.Styles.Dialog()
-	dialog.ShowConfirm(&d, a.Main, "Quit Bosun", "An agent turn is still running. Quit Bosun?", func() {
+	msg := "An agent turn is still running. Quit Bosun?"
+	if rc, _, _ := a.remoteAttachment(); rc != nil {
+		msg = "An agent turn is still running on the daemon. Detach and quit Bosun? (The turn will keep running.)"
+	}
+	dialog.ShowConfirm(&d, a.Main, "Quit Bosun", msg, func() {
 		a.quitConfirming = false
 		a.BailOut(0)
 	}, func() {
