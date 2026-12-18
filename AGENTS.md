@@ -77,6 +77,19 @@ go test -tags e2e -count=1 -timeout 30m ./internal/e2e/...   # ~8 min; run it wh
 - **Licensing.** `LICENSE` and the copyright headers stay as they are.
   New files carry the same header.
 
+## Engineering approach
+
+- **Think holistically before patching.** Model the underlying system—state
+  machines, single sources of truth, capability tables, and provable
+  transitions—instead of bolting on point solutions or one-off flags. Only ship
+  a narrow workaround when explicitly agreed as a short-term stopgap.
+- **Verify against the current code first.** Before planning or implementing an
+  issue, check the live codebase and recent commits to confirm it is not already
+  fixed, partially done, or superseded.
+- **Carry end-to-end requests to completion.** When asked to ship or clean up,
+  execute through verification, PRs, and merge without pausing for routine
+  confirmations.
+
 ## Shape of the code
 
 - `internal/client` talks to clusters; `internal/watch` owns informers and
