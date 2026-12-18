@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"maps"
 	"net"
 	"os"
@@ -366,6 +367,9 @@ func (s *Server) Close() error {
 	}
 
 	s.cancelAllTurns()
+	if closer, ok := s.builtinRunner.(io.Closer); ok {
+		_ = closer.Close()
+	}
 
 	var err error
 	if s.ownsSessions && s.sessions != nil {

@@ -42,12 +42,17 @@ type TurnSink interface {
 	Append(kind sessionlog.EventKind, payload any) (sessionlog.Event, error)
 	RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (bosunv1.ApprovalDecision, error)
 	DispatchWorkspace(cmd workspace.Command) (workspace.State, error)
+	WorkspaceStore() *workspace.Store
 }
 
 // Runner executes agent turns in-process inside the Server.
 type Runner interface {
 	ID() string
 	RunTurn(ctx context.Context, req TurnRequest, sink TurnSink) error
+}
+
+type sessionCloser interface {
+	CloseSession(sessionID string)
 }
 
 type agentSessionMeta struct {
@@ -139,6 +144,9 @@ func (a *agentService) CloseSession(_ context.Context, req *bosunv1.CloseSession
 	}
 
 	a.srv.stopSessionTurn(sessionID)
+	if closer, ok := a.srv.builtinRunner.(sessionCloser); ok {
+		closer.CloseSession(sessionID)
+	}
 
 	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventSessionClosed, sessionlog.SessionClosedPayload{
 		Reason: "closed by client",
@@ -834,4 +842,8 @@ func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.
 func (k *inProcessTurnSink) DispatchWorkspace(cmd workspace.Command) (workspace.State, error) {
 	st, _, err := k.srv.Workspace(k.wsID).Dispatch(cmd)
 	return st, err
+}
+
+func (k *inProcessTurnSink) WorkspaceStore() *workspace.Store {
+	return k.srv.Workspace(k.wsID)
 }

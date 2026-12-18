@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package server
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
+	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/remote"
+	"github.com/fraser-isbester/bosun/internal/sessionlog"
+	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/bosun/internal/workspace"
+)
+
+// DefaultBuiltinRunnerID is the default runner ID reported by BuiltinRunner.
+const DefaultBuiltinRunnerID = "builtin"
+
+var (
+	_ Runner        = (*BuiltinRunner)(nil)
+	_ sessionCloser = (*BuiltinRunner)(nil)
+	_ io.Closer     = (*BuiltinRunner)(nil)
+)
+
+// BuiltinRunnerOptions configures an in-process agent.Conversation runner
+// hosted inside the bosun core Server.
+type BuiltinRunnerOptions struct {
+	// ID is the runner identifier reported to Server. Defaults to "builtin".
+	ID string
+
+	// Opener builds a new agent.Conversation for a session. Defaults to
+	// loop.Open when nil.
+	Opener agent.Opener
+
+	// Config supplies the agent configuration passed in agent.Deps.Config.
+	Config *config.Agent
+
+	// Fleet supplies the multi-cluster fleet passed in agent.Deps.Fleet.
+	Fleet agent.Fleet
+
+	// ReadOnly reports whether a cluster context is read-only.
+	ReadOnly func(contextName string) bool
+
+	// Aliases returns the context -> alias map for prompt context.
+	Aliases func() map[string]string
+
+	// RootNS is the Istio root namespace, if configured.
+	RootNS string
+
+	// Source labels the origin of tool calls in audit logs. Defaults to "daemon".
+	Source string
+
+	// ExtraTools are appended to agent.Deps.ExtraTools for every conversation.
+	ExtraTools []agent.Named
+
+	// LightModel optionally resolves a lightweight model for auto-mode gatekeeping.
+	LightModel func(ctx context.Context) (string, error)
+}
+
+// BuiltinRunner implements server.Runner backed by internal/agent/loop
+// conversations so server-hosted agent sessions persist across TUI disconnects.
+type BuiltinRunner struct {
+	opts   BuiltinRunnerOptions
+	opener agent.Opener
+
+	mu       sync.Mutex
+	closed   bool
+	sessions map[string]*builtinSession
+}
+
+type builtinSession struct {
+	turnMu sync.Mutex
+
+	mu      sync.Mutex
+	conv    agent.Conversation
+	sink    TurnSink
+	wsStore *workspace.Store
+	mode    string
+	model   string
+}
+
+// NewBuiltinRunner constructs an in-process Runner backed by opts.Opener
+// (defaulting to loop.Open).
+//
+//nolint:gocritic // BuiltinRunnerOptions is a configuration value passed once at startup.
+func NewBuiltinRunner(opts BuiltinRunnerOptions) *BuiltinRunner {
+	if opts.ID == "" {
+		opts.ID = DefaultBuiltinRunnerID
+	}
+	if opts.Source == "" {
+		opts.Source = "daemon"
+	}
+	opener := opts.Opener
+	if opener == nil {
+		opener = loop.Open
+	}
+
+	return &BuiltinRunner{
+		opts:     opts,
+		opener:   opener,
+		sessions: make(map[string]*builtinSession),
+	}
+}
+
+// ID implements Runner.
+func (r *BuiltinRunner) ID() string {
+	return r.opts.ID
+}
+
+// RunTurn implements Runner by executing req.Prompt on the session's
+// persistent agent.Conversation and streaming all events into sink.
+//
+//nolint:gocritic // TurnRequest matches the Runner interface signature.
+func (r *BuiltinRunner) RunTurn(ctx context.Context, req TurnRequest, sink TurnSink) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	sess, err := r.getOrCreateSession(req.SessionID)
+	if err != nil {
+		return err
+	}
+
+	sess.turnMu.Lock()
+	defer sess.turnMu.Unlock()
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	var wsStore *workspace.Store
+	if sink != nil {
+		wsStore = sink.WorkspaceStore()
+	}
+	sess.setActive(sink, wsStore)
+	defer sess.clearActive()
+
+	conv, err := r.ensureConversation(ctx, sess, &req)
+	if err != nil {
+		return err
+	}
+	r.syncSessionSettings(sess, conv, &req)
+
+	queue := newEventQueue()
+	unsub := conv.Subscribe(queue.push)
+	defer unsub()
+
+	if err := conv.Submit(req.Prompt); err != nil {
+		return err
+	}
+
+	turnDone := make(chan struct{})
+	defer close(turnDone)
+	go func() {
+		select {
+		case <-ctx.Done():
+			conv.Cancel()
+		case <-turnDone:
+		}
+	}()
+
+	return drainTurnEvents(sink, queue)
+}
+
+// CloseSession closes and removes the conversation associated with sessionID.
+func (r *BuiltinRunner) CloseSession(sessionID string) {
+	r.mu.Lock()
+	sess, ok := r.sessions[sessionID]
+	if ok {
+		delete(r.sessions, sessionID)
+	}
+	r.mu.Unlock()
+
+	if ok {
+		sess.closeConversation()
+	}
+}
+
+// Close closes all hosted conversations and rejects future turns.
+func (r *BuiltinRunner) Close() error {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return nil
+	}
+	r.closed = true
+	sessions := r.sessions
+	r.sessions = make(map[string]*builtinSession)
+	r.mu.Unlock()
+
+	for _, sess := range sessions {
+		sess.closeConversation()
+	}
+
+	return nil
+}
+
+func (r *BuiltinRunner) getOrCreateSession(sessionID string) (*builtinSession, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.closed {
+		return nil, agent.ErrClosed
+	}
+	if sess, ok := r.sessions[sessionID]; ok {
+		return sess, nil
+	}
+	sess := &builtinSession{}
+	r.sessions[sessionID] = sess
+
+	return sess, nil
+}
+
+func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSession, req *TurnRequest) (agent.Conversation, error) {
+	sess.mu.Lock()
+	existing := sess.conv
+	sess.mu.Unlock()
+	if existing != nil {
+		return existing, nil
+	}
+
+	var cfgCopy *config.Agent
+	if r.opts.Config != nil {
+		c := *r.opts.Config
+		if req.Model != "" {
+			c.Model = req.Model
+		}
+		cfgCopy = &c
+	}
+
+	nav := &sessionNavigator{sess: sess}
+	deps := agent.Deps{
+		Config:           cfgCopy,
+		Fleet:            r.opts.Fleet,
+		ReadOnly:         r.opts.ReadOnly,
+		Aliases:          r.opts.Aliases,
+		RootNS:           r.opts.RootNS,
+		Navigator:        nav,
+		WorkspaceContext: nav.WorkspaceContext,
+		Approver:         &sessionApprover{sess: sess},
+		Source:           r.opts.Source,
+		ExtraTools:       slices.Clone(r.opts.ExtraTools),
+		LightModel:       r.opts.LightModel,
+	}
+
+	conv, err := r.opener(ctx, deps)
+	if err != nil {
+		return nil, err
+	}
+
+	sess.mu.Lock()
+	sess.conv = conv
+	if req.Model != "" {
+		sess.model = req.Model
+	}
+	sess.mu.Unlock()
+
+	return conv, nil
+}
+
+func (r *BuiltinRunner) syncSessionSettings(sess *builtinSession, conv agent.Conversation, req *TurnRequest) {
+	sess.mu.Lock()
+	prevMode := sess.mode
+	prevModel := sess.model
+	sess.mu.Unlock()
+
+	if req.Mode != "" && req.Mode != prevMode {
+		if m, ok := agent.ParseMode(req.Mode); ok {
+			if err := conv.SetMode(m); err != nil {
+				slog.Debug("BuiltinRunner unable to apply session mode", slogs.Error, err)
+			} else {
+				sess.mu.Lock()
+				sess.mode = req.Mode
+				sess.mu.Unlock()
+			}
+		}
+	}
+
+	if req.Model != "" && req.Model != prevModel && r.opts.Config != nil {
+		c := *r.opts.Config
+		c.Model = req.Model
+		if err := conv.SetModel(agent.ModelOptions{
+			Config:     &c,
+			LightModel: r.opts.LightModel,
+		}); err != nil {
+			slog.Debug("BuiltinRunner unable to apply session model", slogs.Error, err)
+		} else {
+			sess.mu.Lock()
+			sess.model = req.Model
+			sess.mu.Unlock()
+		}
+	}
+}
+
+func (s *builtinSession) setActive(sink TurnSink, wsStore *workspace.Store) {
+	s.mu.Lock()
+	s.sink = sink
+	s.wsStore = wsStore
+	s.mu.Unlock()
+}
+
+func (s *builtinSession) clearActive() {
+	s.mu.Lock()
+	s.sink = nil
+	s.mu.Unlock()
+}
+
+func (s *builtinSession) currentSink() TurnSink {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.sink
+}
+
+func (s *builtinSession) currentWorkspaceStore() *workspace.Store {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.wsStore
+}
+
+func (s *builtinSession) closeConversation() {
+	s.mu.Lock()
+	conv := s.conv
+	s.conv = nil
+	s.mu.Unlock()
+
+	if conv != nil {
+		conv.Cancel()
+		_ = conv.Close()
+	}
+}
+
+type sessionNavigator struct {
+	sess *builtinSession
+}
+
+func (n *sessionNavigator) Navigate(ctx context.Context, target *agent.NavTarget) error {
+	store := n.sess.currentWorkspaceStore()
+	if store == nil {
+		return errors.New("workspace store is not available for this session")
+	}
+
+	return remote.NewStoreNavigator(store).Navigate(ctx, target)
+}
+
+func (n *sessionNavigator) WorkspaceContext(ctx context.Context) string {
+	store := n.sess.currentWorkspaceStore()
+	if store == nil {
+		return ""
+	}
+
+	return remote.NewStoreNavigator(store).WorkspaceContext(ctx)
+}
+
+type sessionApprover struct {
+	sess *builtinSession
+}
+
+func (a *sessionApprover) Approve(ctx context.Context, req *agent.Approval) (agent.Decision, error) {
+	sink := a.sess.currentSink()
+	if sink == nil {
+		return agent.Deny, errors.New("no active turn sink for approval")
+	}
+	if req == nil {
+		return agent.Deny, errors.New("approval request is nil")
+	}
+
+	summary := strings.TrimSpace(req.Summary)
+	if summary == "" {
+		summary = strings.TrimSpace(strings.Join([]string{req.Action.Verb, req.Action.Object}, " "))
+	}
+	if summary == "" {
+		summary = req.Tool
+	}
+
+	var clusters []string
+	if len(req.Action.Clusters) > 0 {
+		clusters = slices.Clone(req.Action.Clusters)
+	} else if req.Action.Cluster != "" {
+		clusters = []string{req.Action.Cluster}
+	}
+
+	dec, err := sink.RequestApproval(ctx, sessionlog.ApprovalRequestedPayload{
+		Summary:  summary,
+		Diff:     req.Detail,
+		Clusters: clusters,
+		CanTrust: req.CanTrust,
+	})
+	if err != nil {
+		return agent.Deny, err
+	}
+
+	return approvalDecisionToAgent(dec), nil
+}
+
+func approvalDecisionToAgent(dec bosunv1.ApprovalDecision) agent.Decision {
+	switch dec {
+	case bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE:
+		return agent.ApproveOnce
+	case bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT:
+		return agent.ApproveContext
+	default:
+		return agent.Deny
+	}
+}
+
+// eventQueue decouples Conversation.Subscribe (which must never block) from
+// durable TurnSink.Append calls while preserving exact FIFO delivery order.
+type eventQueue struct {
+	mu     sync.Mutex
+	items  []agent.Event
+	notify chan struct{}
+}
+
+func newEventQueue() *eventQueue {
+	return &eventQueue{notify: make(chan struct{}, 1)}
+}
+
+func (q *eventQueue) push(ev agent.Event) {
+	q.mu.Lock()
+	q.items = append(q.items, ev)
+	q.mu.Unlock()
+
+	select {
+	case q.notify <- struct{}{}:
+	default:
+	}
+}
+
+func (q *eventQueue) next() agent.Event {
+	for {
+		q.mu.Lock()
+		if len(q.items) > 0 {
+			ev := q.items[0]
+			q.items = q.items[1:]
+			q.mu.Unlock()
+			return ev
+		}
+		q.mu.Unlock()
+		<-q.notify
+	}
+}
+
+func drainTurnEvents(sink TurnSink, queue *eventQueue) error {
+	var (
+		assistantText      strings.Builder
+		emittedToolCalls   = make(map[int]bool)
+		emittedToolResults = make(map[int]bool)
+	)
+
+	appendEvent := func(kind sessionlog.EventKind, payload any) {
+		if sink == nil {
+			return
+		}
+		_, _ = sink.Append(kind, payload)
+	}
+
+	handleToolEntry := func(entry *agent.Entry) {
+		if entry == nil || entry.Tool == nil {
+			return
+		}
+		tool := entry.Tool
+		if !emittedToolCalls[entry.ID] {
+			emittedToolCalls[entry.ID] = true
+			appendEvent(sessionlog.EventToolCall, sessionlog.ToolCallPayload{
+				CallID: tool.CallID,
+				Name:   tool.Tool,
+			})
+		}
+		if isTerminalToolStatus(tool.Status) && !emittedToolResults[entry.ID] {
+			emittedToolResults[entry.ID] = true
+			output := tool.Detail
+			if output == "" {
+				output = tool.Note
+			}
+			appendEvent(sessionlog.EventToolResult, sessionlog.ToolResultPayload{
+				CallID:  tool.CallID,
+				Name:    tool.Tool,
+				Output:  output,
+				IsError: tool.Status != agent.ToolDone,
+			})
+		}
+	}
+
+	for {
+		ev := queue.next()
+		switch ev.Kind {
+		case agent.EventEntryAdded:
+			switch ev.Entry.Kind {
+			case agent.EntryAssistant:
+				if ev.Entry.Text != "" {
+					assistantText.WriteString(ev.Entry.Text)
+					appendEvent(sessionlog.EventAssistantDelta, sessionlog.AssistantDeltaPayload{
+						Text: ev.Entry.Text,
+					})
+				}
+			case agent.EntryTool:
+				handleToolEntry(&ev.Entry)
+			case agent.EntryUser, agent.EntryNotice:
+			}
+
+		case agent.EventTextAppended:
+			if ev.Text != "" {
+				assistantText.WriteString(ev.Text)
+				appendEvent(sessionlog.EventAssistantDelta, sessionlog.AssistantDeltaPayload{
+					Text: ev.Text,
+				})
+			}
+
+		case agent.EventEntryUpdated:
+			if ev.Entry.Kind == agent.EntryTool {
+				handleToolEntry(&ev.Entry)
+			}
+
+		case agent.EventTurnEnded:
+			if ev.Err != nil {
+				return ev.Err
+			}
+			if ev.Stop == agent.StopCanceled {
+				return context.Canceled
+			}
+			if ev.Stop == agent.StopError {
+				return errors.New("agent turn failed")
+			}
+			appendEvent(sessionlog.EventAssistantDone, sessionlog.AssistantDonePayload{
+				Text:       assistantText.String(),
+				StopReason: stopReasonString(ev.Stop),
+			})
+			return nil
+
+		case agent.EventTurnStarted, agent.EventReset, agent.EventInfoChanged:
+		}
+	}
+}
+
+func isTerminalToolStatus(st agent.ToolStatus) bool {
+	switch st {
+	case agent.ToolDone, agent.ToolFailed, agent.ToolDenied, agent.ToolRefused, agent.ToolCanceled:
+		return true
+	default:
+		return false
+	}
+}
+
+func stopReasonString(s agent.StopReason) string {
+	switch s {
+	case agent.StopEnd:
+		return "end_turn"
+	case agent.StopToolUse:
+		return "tool_use"
+	case agent.StopMaxTokens:
+		return "max_tokens"
+	case agent.StopMaxSteps:
+		return "max_steps"
+	case agent.StopCanceled:
+		return "canceled"
+	case agent.StopRefusal:
+		return "refusal"
+	case agent.StopError:
+		return "error"
+	default:
+		return ""
+	}
+}
