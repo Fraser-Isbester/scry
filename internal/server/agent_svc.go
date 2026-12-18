@@ -7,11 +7,13 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"io"
 	"sort"
 	"strings"
 	"sync"
 
+	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/sessionlog"
 	"github.com/fraser-isbester/bosun/internal/workspace"
@@ -53,6 +55,10 @@ type Runner interface {
 
 type sessionCloser interface {
 	CloseSession(sessionID string)
+}
+
+type watchFireBinder interface {
+	SetWatchFireHandler(func(watch.FireEvent))
 }
 
 type agentSessionMeta struct {
@@ -846,4 +852,48 @@ func (k *inProcessTurnSink) DispatchWorkspace(cmd workspace.Command) (workspace.
 
 func (k *inProcessTurnSink) WorkspaceStore() *workspace.Store {
 	return k.srv.Workspace(k.wsID)
+}
+
+func (s *Server) handleWatchFire(ev watch.FireEvent) {
+	if ev.SessionID == "" {
+		return
+	}
+	snap, ok := s.sessions.Snapshot(ev.SessionID)
+	if !ok || snap.Closed {
+		return
+	}
+
+	if ev.TimedOut || ev.Action == watch.ActionTriage {
+		verb := "fired"
+		if ev.TimedOut {
+			verb = "timed out"
+		}
+		prompt := fmt.Sprintf("Watch %q %s (%s). Investigate what happened and explain concisely.", ev.Label, verb, ev.Reason)
+		if ev.Cluster != "" {
+			prompt = fmt.Sprintf("Watch %q on cluster %s %s (%s). Investigate what happened there and explain concisely.", ev.Label, ev.Cluster, verb, ev.Reason)
+		}
+		wsID, runnerID := s.resolveSessionMeta(ev.SessionID, "")
+		ext, builtin, err := s.selectRunner(runnerID)
+		if err != nil || (ext == nil && builtin == nil) {
+			return
+		}
+		if _, err := s.sessions.Append(ev.SessionID, sessionlog.EventUserPrompt, sessionlog.UserPromptPayload{
+			Text:      prompt,
+			PromptGen: snap.PromptGen + 1,
+		}); err != nil {
+			return
+		}
+		s.dispatchTurn(ev.SessionID, wsID, prompt, &snap, ext, builtin)
+		return
+	}
+
+	notice := fmt.Sprintf("Watch fired: %s (%s)", ev.Label, ev.Reason)
+	_, _ = s.sessions.Append(ev.SessionID, sessionlog.EventAssistantDone, sessionlog.AssistantDonePayload{
+		Text:       notice,
+		StopReason: "end_turn",
+	})
+	_, _ = s.sessions.Append(ev.SessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+		Status: sessionlog.StatusIdle,
+		Unread: true,
+	})
 }

@@ -298,6 +298,9 @@ func New(opts Options) (*Server, error) {
 			s.broadcastFleetStatus()
 		})
 	}
+	if wb, ok := s.builtinRunner.(watchFireBinder); ok {
+		wb.SetWatchFireHandler(s.handleWatchFire)
+	}
 
 	grpcOpts := make([]grpc.ServerOption, 0, len(opts.GRPCServerOptions)+2)
 	grpcOpts = append(grpcOpts,

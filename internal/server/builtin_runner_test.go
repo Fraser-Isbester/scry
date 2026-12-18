@@ -15,6 +15,7 @@ import (
 	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
 	"github.com/fraser-isbester/bosun/internal/agent/loop"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/server"
@@ -538,4 +539,92 @@ func (*emptyToolSet) Specs() []agent.ToolSpec                { return nil }
 func (*emptyToolSet) Describe(c agent.ToolCall) agent.Action { return agent.Action{Verb: c.Name} }
 func (*emptyToolSet) Call(_ context.Context, c agent.ToolCall) agent.ToolResult {
 	return agent.ToolResult{CallID: c.ID, Text: "unknown tool", IsError: true}
+}
+
+type stubK8sEventSource struct{}
+
+func (stubK8sEventSource) Subscribe(ctx context.Context, _ *watch.Spec) (<-chan watch.K8sEvent, error) {
+	ch := make(chan watch.K8sEvent)
+	go func() {
+		<-ctx.Done()
+		close(ch)
+	}()
+	return ch, nil
+}
+
+func TestBuiltinRunnerWatchToolRouting(t *testing.T) {
+	wm := watch.NewManager(&watch.Options{
+		K8sEvents: stubK8sEventSource{},
+	})
+	t.Cleanup(wm.Close)
+
+	prov := agenttest.NewProvider(
+		agenttest.ToolUseStep(agenttest.Call("call-watch-1", "watch_condition", map[string]any{
+			"label":     "payments-oom",
+			"kind":      "k8s_event",
+			"namespace": "payments",
+			"reason":    "OOMKilled",
+			"on_fire":   "notify",
+		})),
+		agenttest.TextStep("Watch registered.", 10, agent.StopEnd),
+	)
+
+	runner := server.NewBuiltinRunner(server.BuiltinRunnerOptions{
+		Watches: wm,
+		Opener: func(_ context.Context, d agent.Deps) (agent.Conversation, error) {
+			var watchSet agent.ToolSet
+			for _, extra := range d.ExtraTools {
+				if extra.Prefix == "watch" {
+					watchSet = extra.Set
+					break
+				}
+			}
+			require.NotNil(t, watchSet, "expected BuiltinRunner to wire watch ExtraTools")
+			return loop.New(&loop.Options{
+				Provider: prov,
+				Tools:    watchSet,
+				Context:  d.WorkspaceContext,
+			}), nil
+		},
+	})
+
+	_, conn, _ := startBufconnServer(t, server.Options{
+		BuiltinRunner: runner,
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	client := bosunv1.NewAgentServiceClient(conn)
+	created, err := client.CreateSession(ctx, &bosunv1.CreateSessionRequest{
+		WorkspaceId: server.DefaultWorkspaceID,
+	})
+	require.NoError(t, err)
+	sid := created.GetSession().GetSessionId()
+
+	_, err = client.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+		SessionId: sid,
+		Text:      "watch payments for OOMKilled",
+	})
+	require.NoError(t, err)
+
+	txStream, err := client.WatchTranscript(ctx, &bosunv1.WatchTranscriptRequest{
+		SessionId: sid,
+		SinceSeq:  0,
+	})
+	require.NoError(t, err)
+
+	for {
+		ev, recvErr := txStream.Recv()
+		require.NoError(t, recvErr)
+		if d := ev.GetAssistantDone(); d != nil {
+			assert.Equal(t, "Watch registered.", d.GetText())
+			break
+		}
+	}
+
+	watches := runner.Watches().List()
+	require.Len(t, watches, 1)
+	assert.Equal(t, sid, watches[0].SessionID, "watch must be stamped with owning session ID")
+	assert.Equal(t, "payments-oom", watches[0].Label)
 }

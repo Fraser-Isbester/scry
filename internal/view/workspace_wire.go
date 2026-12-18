@@ -32,9 +32,17 @@ type workspaceState struct {
 	remoteClient  *remote.Client
 	remoteNav     *remote.WorkspaceNavigator
 	remoteWSID    string
+	remoteCtx     context.Context
 	remoteCancel  context.CancelFunc
 	lastProjected workspace.State
 	hasProjected  bool
+}
+
+func (a *App) remoteAttachment() (*remote.Client, string, context.Context) {
+	a.wsMu.RLock()
+	defer a.wsMu.RUnlock()
+
+	return a.remoteClient, a.remoteWSID, a.remoteCtx
 }
 
 // WorkspaceStore returns the App's local *workspace.Store, initializing it
@@ -73,9 +81,9 @@ func (a *App) WorkspaceCapabilities() workspace.CapabilitySet {
 }
 
 // AttachRemote attaches the TUI to a bosun core server workspace over gRPC and
-// starts a WatchWorkspace projection goroutine. The returned stop function
-// cancels the stream, waits for the watcher goroutine to exit, and detaches
-// the remote client.
+// starts WatchWorkspace and WatchSessions projection goroutines. The returned
+// stop function cancels the streams, waits for the watcher goroutines to exit,
+// and detaches the remote client without closing daemon-hosted agent sessions.
 func (a *App) AttachRemote(c *remote.Client, workspaceID string) func() {
 	if c == nil {
 		return func() {}
@@ -95,25 +103,34 @@ func (a *App) AttachRemote(c *remote.Client, workspaceID string) func() {
 	a.remoteClient = c
 	a.remoteNav = rnav
 	a.remoteWSID = wsID
+	a.remoteCtx = ctx
 	a.remoteCancel = cancel
 	a.wsMu.Unlock()
 
-	done := make(chan struct{})
+	wsDone := make(chan struct{})
 	go func() {
-		defer close(done)
+		defer close(wsDone)
 		a.watchRemoteWorkspace(ctx, c, rnav, wsID)
+	}()
+
+	agentDone := make(chan struct{})
+	go func() {
+		defer close(agentDone)
+		a.syncRemoteAgentSessions(ctx, c, wsID)
 	}()
 
 	var once sync.Once
 	return func() {
 		once.Do(func() {
 			cancel()
-			<-done
+			<-wsDone
+			<-agentDone
 			a.wsMu.Lock()
 			if a.remoteNav == rnav {
 				a.remoteClient = nil
 				a.remoteNav = nil
 				a.remoteWSID = ""
+				a.remoteCtx = nil
 				a.remoteCancel = nil
 			}
 			a.wsMu.Unlock()

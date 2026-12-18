@@ -100,13 +100,14 @@ func initServeRuntime(ctx context.Context) *serveRuntime {
 
 	rt.fleet = fl
 	rt.builtinRunner = server.NewBuiltinRunner(server.BuiltinRunnerOptions{
-		Opener:   loop.Open,
-		Config:   agentCfg,
-		Fleet:    agentFleet,
-		ReadOnly: bosunCfg.IsReadOnlyFor,
-		Aliases:  func() map[string]string { return bosunCfg.FleetSelection().Aliases },
-		RootNS:   bosunCfg.Bosun.IstioRootNamespace(),
-		Source:   "daemon",
+		Opener:       loop.Open,
+		Config:       agentCfg,
+		Fleet:        agentFleet,
+		FleetManager: fl,
+		ReadOnly:     bosunCfg.IsReadOnlyFor,
+		Aliases:      func() map[string]string { return bosunCfg.FleetSelection().Aliases },
+		RootNS:       bosunCfg.Bosun.IstioRootNamespace(),
+		Source:       "daemon",
 	})
 	rt.cleanup = func() {
 		if cancelFleet != nil {

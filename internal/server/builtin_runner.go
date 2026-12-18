@@ -14,8 +14,11 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/bosun/internal/fleet"
 	"github.com/fraser-isbester/bosun/internal/remote"
 	"github.com/fraser-isbester/bosun/internal/sessionlog"
 	"github.com/fraser-isbester/bosun/internal/slogs"
@@ -26,9 +29,10 @@ import (
 const DefaultBuiltinRunnerID = "builtin"
 
 var (
-	_ Runner        = (*BuiltinRunner)(nil)
-	_ sessionCloser = (*BuiltinRunner)(nil)
-	_ io.Closer     = (*BuiltinRunner)(nil)
+	_ Runner          = (*BuiltinRunner)(nil)
+	_ sessionCloser   = (*BuiltinRunner)(nil)
+	_ watchFireBinder = (*BuiltinRunner)(nil)
+	_ io.Closer       = (*BuiltinRunner)(nil)
 )
 
 // BuiltinRunnerOptions configures an in-process agent.Conversation runner
@@ -46,6 +50,18 @@ type BuiltinRunnerOptions struct {
 
 	// Fleet supplies the multi-cluster fleet passed in agent.Deps.Fleet.
 	Fleet agent.Fleet
+
+	// FleetManager optionally supplies the concrete *fleet.Fleet used to wire
+	// K8s event/condition and PromQL sources into the runner's watch.Manager.
+	FleetManager *fleet.Fleet
+
+	// Watches optionally supplies a shared watch.Manager. When nil,
+	// BuiltinRunner creates and owns its own watch.Manager.
+	Watches *watch.Manager
+
+	// OnWatchFire optionally handles fired watch events. Server.New also
+	// binds its session-routing handler via SetWatchFireHandler.
+	OnWatchFire func(watch.FireEvent)
 
 	// ReadOnly reports whether a cluster context is read-only.
 	ReadOnly func(contextName string) bool
@@ -69,12 +85,15 @@ type BuiltinRunnerOptions struct {
 // BuiltinRunner implements server.Runner backed by internal/agent/loop
 // conversations so server-hosted agent sessions persist across TUI disconnects.
 type BuiltinRunner struct {
-	opts   BuiltinRunnerOptions
-	opener agent.Opener
+	opts         BuiltinRunnerOptions
+	opener       agent.Opener
+	watchMgr     *watch.Manager
+	ownsWatchMgr bool
 
-	mu       sync.Mutex
-	closed   bool
-	sessions map[string]*builtinSession
+	mu          sync.Mutex
+	closed      bool
+	sessions    map[string]*builtinSession
+	onWatchFire func(watch.FireEvent)
 }
 
 type builtinSession struct {
@@ -104,11 +123,52 @@ func NewBuiltinRunner(opts BuiltinRunnerOptions) *BuiltinRunner {
 		opener = loop.Open
 	}
 
-	return &BuiltinRunner{
-		opts:     opts,
-		opener:   opener,
-		sessions: make(map[string]*builtinSession),
+	r := &BuiltinRunner{
+		opts:        opts,
+		opener:      opener,
+		sessions:    make(map[string]*builtinSession),
+		onWatchFire: opts.OnWatchFire,
 	}
+	if opts.Watches != nil {
+		r.watchMgr = opts.Watches
+	} else {
+		wopts := &watch.Options{
+			OnFire: r.handleWatchFire,
+		}
+		if opts.FleetManager != nil {
+			wopts.K8sEvents = watch.NewFleetK8sEventSource(opts.FleetManager)
+			wopts.K8sConditions = watch.NewFleetK8sConditionChecker(opts.FleetManager)
+			wopts.Prom = watch.NewFleetPromEvaluator(opts.FleetManager)
+		}
+		r.watchMgr = watch.NewManager(wopts)
+		r.ownsWatchMgr = true
+	}
+
+	return r
+}
+
+// Watches returns the watch.Manager used by sessions hosted in this runner.
+func (r *BuiltinRunner) Watches() *watch.Manager {
+	return r.watchMgr
+}
+
+// SetWatchFireHandler registers the callback invoked when a daemon-hosted watch
+// fires.
+func (r *BuiltinRunner) SetWatchFireHandler(fn func(watch.FireEvent)) {
+	r.mu.Lock()
+	r.onWatchFire = fn
+	r.mu.Unlock()
+}
+
+func (r *BuiltinRunner) handleWatchFire(ev watch.FireEvent) {
+	r.mu.Lock()
+	fn := r.onWatchFire
+	closed := r.closed
+	r.mu.Unlock()
+	if closed || fn == nil {
+		return
+	}
+	fn(ev)
 }
 
 // ID implements Runner.
@@ -200,6 +260,9 @@ func (r *BuiltinRunner) Close() error {
 	for _, sess := range sessions {
 		sess.closeConversation()
 	}
+	if r.ownsWatchMgr && r.watchMgr != nil {
+		r.watchMgr.Close()
+	}
 
 	return nil
 }
@@ -237,6 +300,14 @@ func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSes
 		cfgCopy = &c
 	}
 
+	extraTools := slices.Clone(r.opts.ExtraTools)
+	if r.watchMgr != nil {
+		extraTools = append(extraTools, agent.Named{
+			Prefix: "watch",
+			Set:    tools.WatchToolSpecsForSession(r.watchMgr, req.SessionID),
+		})
+	}
+
 	nav := &sessionNavigator{sess: sess}
 	deps := agent.Deps{
 		Config:           cfgCopy,
@@ -248,7 +319,7 @@ func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSes
 		WorkspaceContext: nav.WorkspaceContext,
 		Approver:         &sessionApprover{sess: sess},
 		Source:           r.opts.Source,
-		ExtraTools:       slices.Clone(r.opts.ExtraTools),
+		ExtraTools:       extraTools,
 		LightModel:       r.opts.LightModel,
 	}
 

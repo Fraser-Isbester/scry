@@ -44,16 +44,19 @@ const (
 
 // agentSession represents one concurrent agent conversation and its panel.
 type agentSession struct {
-	ID          string
-	Config      *config.Agent
-	Conv        agent.Conversation
-	Panel       *agentPanel
-	Cancel      context.CancelFunc
-	Summary     string
-	Unread      bool
-	PromptCount int
-	lastPrompt  string
-	summaryGen  int
+	ID                string
+	Config            *config.Agent
+	Conv              agent.Conversation
+	Panel             *agentPanel
+	Cancel            context.CancelFunc
+	Summary           string
+	Unread            bool
+	PromptCount       int
+	lastPrompt        string
+	summaryGen        int
+	remote            bool
+	seenOnWatch       bool
+	pendingApprovalID string
 }
 
 // agentState is what the app keeps of the agent panel. The panel and its
@@ -443,6 +446,9 @@ func (a *App) ensureAgent() bool {
 
 // createAgentSession spawns a new concurrent agentSession and makes it active.
 func (a *App) createAgentSession() bool {
+	if rc, wsID, rctx := a.remoteAttachment(); rc != nil && rc.Agent() != nil {
+		return a.createRemoteAgentSession(rctx, rc, wsID)
+	}
 	if a.agentOpen == nil {
 		a.agentFlash(model.FlashErr, errAgentMissing)
 
@@ -596,8 +602,25 @@ func (a *App) focusAgentSession(id string) error {
 	return nil
 }
 
-// closeAgentSession closes a single concurrent session by ID.
+// closeAgentSession closes a single concurrent session by ID. For remote
+// daemon-hosted sessions, it also closes the session on bosun serve.
 func (a *App) closeAgentSession(id string) error {
+	s := a.findAgentSession(id)
+	if s == nil {
+		return fmt.Errorf("agent session %q not found", id)
+	}
+	if s.remote {
+		if err := a.closeRemoteSessionOnDaemon(id); err != nil {
+			return err
+		}
+	}
+
+	return a.removeLocalAgentSession(id)
+}
+
+// removeLocalAgentSession tears down a single local session panel and its
+// conversation handle without closing the session on a remote daemon.
+func (a *App) removeLocalAgentSession(id string) error {
 	idx := -1
 	for i, s := range a.agentSessions {
 		if s.ID == id {
