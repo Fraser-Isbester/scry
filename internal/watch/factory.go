@@ -50,6 +50,9 @@ type Factory struct {
 	// reads holds the informers List read from, by resource and namespace:
 	// what was read of one that had not synced was not all of it.
 	reads map[readKey]informers.GenericInformer
+	// informers holds list-authorized informers by requested (gvr, ns),
+	// under mx: CachedInformer reads from it without an access check.
+	informers map[readKey]cachedInformer
 	// stops counts terminations, under mx: a dial that one overtakes must not
 	// leave informers behind it.
 	stops uint64
@@ -137,6 +140,7 @@ func (f *Factory) Terminate() {
 	}
 	f.nsLRU = nil
 	clear(f.reads)
+	clear(f.informers)
 	clear(f.factories)
 	f.forwarders.DeleteAll()
 }
@@ -151,6 +155,15 @@ func (f *Factory) canI(ns string, gvr *client.GVR, name string, verbs []string) 
 		return false, err
 	}
 	f.rbac.set(k, allowed)
+	if !allowed && name == "" && slices.Contains(verbs, "list") {
+		reqNS := ns
+		if client.IsAllNamespace(reqNS) || client.IsClusterWide(reqNS) || gvr == client.NsGVR {
+			reqNS = client.BlankNamespace
+		}
+		f.mx.Lock()
+		delete(f.informers, readKey{gvr: gvr.String(), ns: reqNS})
+		f.mx.Unlock()
+	}
 	return allowed, nil
 }
 
@@ -159,9 +172,18 @@ func (f *Factory) List(gvr *client.GVR, ns string, wait bool, lbls labels.Select
 	if client.IsAllNamespace(ns) {
 		ns = client.BlankNamespace
 	}
-	inf, err := f.readInformer(gvr, ns)
-	if err != nil {
-		return nil, err
+	var (
+		inf informers.GenericInformer
+		err error
+	)
+	if !wait {
+		inf = f.cachedReadInformer(gvr, ns)
+	}
+	if inf == nil {
+		inf, err = f.readInformer(gvr, ns)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Sampled before reading: a cache that syncs meanwhile has not been read
@@ -243,6 +265,65 @@ func (f *Factory) ReadState(gvr *client.GVR, ns string) (read any, synced bool) 
 	}
 
 	return inf, inf.Informer().HasSynced()
+}
+
+type cachedInformer struct {
+	inf     informers.GenericInformer
+	scopeNS string
+}
+
+func (f *Factory) noteListInformer(gvr *client.GVR, reqNS string, inf informers.GenericInformer, fact di.DynamicSharedInformerFactory, scopeNS string) {
+	f.mx.Lock()
+	defer f.mx.Unlock()
+	if f.factories[scopeNS] != fact {
+		return
+	}
+	if f.informers == nil {
+		f.informers = make(map[readKey]cachedInformer)
+	}
+	f.informers[readKey{gvr: gvr.String(), ns: reqNS}] = cachedInformer{
+		inf:     inf,
+		scopeNS: scopeNS,
+	}
+}
+
+// CachedInformer returns the list-authorized informer already made for ns and
+// gvr, without an access check or creating one. It reports false when none has
+// been authorized for this scope yet.
+func (f *Factory) CachedInformer(ns string, gvr *client.GVR) (informers.GenericInformer, bool) {
+	if client.IsAllNamespace(ns) || client.IsClusterWide(ns) || gvr == client.NsGVR {
+		ns = client.BlankNamespace
+	}
+	f.mx.RLock()
+	defer f.mx.RUnlock()
+	entry, ok := f.informers[readKey{gvr: gvr.String(), ns: ns}]
+	if !ok {
+		return nil, false
+	}
+	return entry.inf, true
+}
+
+// cachedReadInformer returns a list-authorized cached informer for (gvr, ns)
+// and notes it as read, without an access check. Returns nil if none is cached.
+func (f *Factory) cachedReadInformer(gvr *client.GVR, ns string) informers.GenericInformer {
+	lookupNS := ns
+	if client.IsAllNamespace(lookupNS) || client.IsClusterWide(lookupNS) || gvr == client.NsGVR {
+		lookupNS = client.BlankNamespace
+	}
+	f.mx.Lock()
+	defer f.mx.Unlock()
+	entry, ok := f.informers[readKey{gvr: gvr.String(), ns: lookupNS}]
+	if !ok {
+		return nil
+	}
+	if entry.scopeNS != client.BlankNamespace {
+		f.touchLRULocked(entry.scopeNS)
+	}
+	if f.reads == nil {
+		f.reads = make(map[readKey]informers.GenericInformer)
+	}
+	f.reads[readKey{gvr: gvr.String(), ns: ns}] = entry.inf
+	return entry.inf
 }
 
 // HasSynced checks if given informer is up to date.
@@ -424,11 +505,23 @@ func (f *Factory) CanForResource(ns string, gvr *client.GVR, verbs []string) (in
 	}
 
 	// Namespaces are cluster-scoped; always use cluster scope for the informer.
+	origNS := ns
 	if gvr == client.NsGVR {
 		ns = client.ClusterScope
 	}
-
-	return f.ForResource(ns, gvr)
+	reqNS := ns
+	if client.IsAllNamespace(reqNS) || client.IsClusterWide(reqNS) || gvr == client.NsGVR {
+		reqNS = client.BlankNamespace
+	}
+	inf, fact, scopeNS, err := f.forResource(ns, gvr)
+	if err != nil {
+		return nil, err
+	}
+	canCache := gvr != client.NsGVR || client.IsAllNamespace(origNS) || client.IsClusterWide(origNS)
+	if inf != nil && canCache && slices.Contains(verbs, "list") {
+		f.noteListInformer(gvr, reqNS, inf, fact, scopeNS)
+	}
+	return inf, nil
 }
 
 // CanForInstance returns an informer if the user has access.
@@ -465,6 +558,11 @@ func (f *Factory) CanForInstance(fqn string, gvr *client.GVR, verbs []string) (i
 // When cluster-wide list/watch is permitted, it prefers the shared
 // cluster-scoped informer so namespace switches never create new watches.
 func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInformer, error) {
+	inf, _, _, err := f.forResource(ns, gvr)
+	return inf, err
+}
+
+func (f *Factory) forResource(ns string, gvr *client.GVR) (informers.GenericInformer, di.DynamicSharedInformerFactory, string, error) {
 	if client.IsClusterWide(ns) {
 		ns = client.BlankNamespace
 	}
@@ -479,7 +577,7 @@ func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInfo
 
 	fact, stopCh, err := f.ensureFactory(ns)
 	if err != nil {
-		return nil, err
+		return nil, nil, ns, err
 	}
 	inf := fact.ForResource(gvr.GVR())
 	if inf == nil {
@@ -487,7 +585,7 @@ func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInfo
 			slogs.GVR, gvr,
 			slogs.Namespace, ns,
 		)
-		return inf, nil
+		return inf, fact, ns, nil
 	}
 
 	// One handler per informer counts what it sees, whoever else subscribes.
@@ -496,7 +594,7 @@ func (f *Factory) ForResource(ns string, gvr *client.GVR) (informers.GenericInfo
 		fact.Start(stopCh)
 	}
 
-	return inf, nil
+	return inf, fact, ns, nil
 }
 
 // stopChanForLocked returns the channel that stops the informers of ns. The
@@ -572,6 +670,11 @@ func (f *Factory) ensureFactory(ns string) (di.DynamicSharedInformerFactory, cha
 			for k := range f.reads {
 				if k.ns == evict {
 					delete(f.reads, k)
+				}
+			}
+			for k, entry := range f.informers {
+				if entry.scopeNS == evict {
+					delete(f.informers, k)
 				}
 			}
 			f.forgetCounted(evict)
