@@ -116,3 +116,38 @@ func TestAppNavigateSortWideAndGrouped(t *testing.T) {
 	assert.Equal(t, groupOn, e.app.groupPick.v.Load())
 	assert.True(t, e.app.agentFocused())
 }
+
+type nsTrackView struct {
+	ResourceViewer
+	switched []string
+}
+
+func (*nsTrackView) Name() string               { return "pods" }
+func (*nsTrackView) Start()                     {}
+func (*nsTrackView) Stop()                      {}
+func (v *nsTrackView) SwitchNamespace(ns string) { v.switched = append(v.switched, ns) }
+
+func TestAppNavigateNamespaceAll(t *testing.T) {
+	for _, raw := range []string{"all", "ALL", "-", "*", "all-namespaces"} {
+		t.Run(raw, func(t *testing.T) {
+			assert.Equal(t, client.NamespaceAll, normalizeNavNamespace(raw))
+		})
+	}
+	assert.Equal(t, "prod", normalizeNavNamespace(" prod "))
+	assert.Equal(t, "", normalizeNavNamespace("   "))
+
+	e := newWireEnv(t, true)
+	e.open()
+	e.size(160, 40)
+
+	v := &nsTrackView{ResourceViewer: NewBrowser(client.PodGVR)}
+	e.app.Content.Push(v)
+	e.app.showAgent(true)
+	require.True(t, e.app.agentFocused())
+
+	for _, raw := range []string{"all", "-", "*"} {
+		require.NoError(t, runNavSync(t, e, &agent.NavTarget{Namespace: raw}))
+		assert.True(t, e.app.agentFocused(), "agent panel should keep focus after namespace switch")
+	}
+	assert.Equal(t, []string{client.NamespaceAll, client.NamespaceAll, client.NamespaceAll}, v.switched)
+}

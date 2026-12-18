@@ -123,3 +123,30 @@ func TestNavigateToolsCall(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, res.Text, "unknown view")
 }
+
+func TestNavigateToolsNamespaceAllNormalization(t *testing.T) {
+	for _, raw := range []string{"all", "ALL", "-", "*", "all-namespaces"} {
+		t.Run(raw, func(t *testing.T) {
+			nav := &fakeNavigator{}
+			nt := tools.NewNavigateTools(nav)
+
+			args, err := json.Marshal(map[string]string{"view": "pods", "namespace": raw})
+			require.NoError(t, err)
+
+			res := nt.Call(context.Background(), agent.ToolCall{
+				ID:   "ns-" + raw,
+				Name: "navigate_view",
+				Args: args,
+			})
+			require.False(t, res.IsError, res.Text)
+			assert.Contains(t, res.Text, "view=pods")
+			assert.Contains(t, res.Text, "namespace=all")
+			require.Len(t, nav.got, 1)
+			assert.Equal(t, "pods", nav.got[0].View)
+			assert.Equal(t, "all", nav.got[0].Namespace)
+
+			act := nt.Describe(agent.ToolCall{Name: "navigate_view", Args: args})
+			assert.Equal(t, "pods all", act.Object)
+		})
+	}
+}
