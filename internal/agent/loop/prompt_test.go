@@ -21,6 +21,10 @@ func TestSystemPromptTUIAwarenessAndNavigateRule(t *testing.T) {
 	assert.Contains(t, p, "MUST call navigate_view")
 	assert.Contains(t, p, `namespace: "all"`)
 	assert.Contains(t, p, "show me all the pods")
+	assert.Contains(t, p, "faults_only: true")
+	assert.Contains(t, p, "status!=Running")
+	assert.Contains(t, p, `navigate_view(view: "logs", resource: "deployment/<name>", namespace: "<ns>")`)
+	assert.Contains(t, p, "state the limitation clearly")
 
 	// Concise Bosun TUI reference: keybindings, fleet command syntax, slash commands.
 	for _, want := range []string{
