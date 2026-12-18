@@ -38,13 +38,18 @@ func (r *RestartExtender) bindKeys(aa *ui.KeyActions) {
 		ui.ActionOpts{
 			Visible:   true,
 			Dangerous: true,
+			Groups:    ui.GroupFleet,
 		},
 	))
 }
 
 func (r *RestartExtender) restartCmd(*tcell.EventKey) *tcell.EventKey {
-	paths := r.GetTable().GetSelectedItems()
-	if len(paths) == 0 || paths[0] == "" {
+	orig := r.GetTable().GetSelectedItems()
+	if len(orig) == 0 || orig[0] == "" {
+		return nil
+	}
+	paths, clusters, ok := r.App().expandGroupSelections(r.GetTable().GetModel(), orig)
+	if !ok {
 		return nil
 	}
 	if r.App().refuseReadOnly("restart", paths...) {
@@ -53,9 +58,14 @@ func (r *RestartExtender) restartCmd(*tcell.EventKey) *tcell.EventKey {
 
 	r.Stop()
 	defer r.Start()
-	msg := fmt.Sprintf("Restart %s %s?", singularize(r.GVR().R()), r.App().displayPath(paths[0]))
-	if len(paths) > 1 {
+	var msg string
+	switch {
+	case len(clusters) > 0:
+		msg = groupConfirmMsg("Restart", singularize(r.GVR().R()), orig, paths, clusters)
+	case len(paths) > 1:
 		msg = fmt.Sprintf("Restart %d %s?", len(paths), r.GVR().R())
+	default:
+		msg = fmt.Sprintf("Restart %s %s?", singularize(r.GVR().R()), r.App().displayPath(paths[0]))
 	}
 	msg = r.App().appendDegradedWarning(msg, paths...)
 	d := r.App().Styles.Dialog()

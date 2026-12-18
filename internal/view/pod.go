@@ -104,6 +104,7 @@ func (p *Pod) bindDangerousKeys(aa *ui.KeyActions) {
 			ui.ActionOpts{
 				Visible:   true,
 				Dangerous: true,
+				Groups:    ui.GroupFleet,
 			}),
 		ui.KeyA: ui.NewKeyActionWithOpts(
 			"Attach",
@@ -255,22 +256,29 @@ func (p *Pod) shellCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if path == "" {
 		return evt
 	}
+	if client.IsGroupFQN(path) {
+		p.App().pickGroupCluster(p.GetTable().GetModel(), "shell", path, p.shellInto)
+		return nil
+	}
+	p.shellInto(path)
 
+	return nil
+}
+
+func (p *Pod) shellInto(path string) {
 	f, plain, err := p.App().factoryFor(path)
 	if err != nil {
 		p.App().Flash().Err(err)
-		return nil
+		return
 	}
 	if !podIsRunning(f, plain) {
 		p.App().Flash().Errf("%s is not in a running state", p.App().displayPath(path))
-		return nil
+		return
 	}
 
 	if err := containerShellIn(p.App(), p, path, ""); err != nil {
 		p.App().Flash().Err(err)
 	}
-
-	return nil
 }
 
 func (p *Pod) attachCmd(evt *tcell.EventKey) *tcell.EventKey {

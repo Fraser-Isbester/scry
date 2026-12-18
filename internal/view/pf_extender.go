@@ -37,7 +37,7 @@ func NewPortForwardExtender(r ResourceViewer) ResourceViewer {
 func (p *PortForwardExtender) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeyF:      ui.NewKeyActionWithOpts("Show PortForward", p.showPFCmd, ui.ActionOpts{Visible: true, Groups: ui.GroupFleet}),
-		ui.KeyShiftF: ui.NewKeyAction("Port-Forward", p.portFwdCmd, true),
+		ui.KeyShiftF: ui.NewKeyActionWithOpts("Port-Forward", p.portFwdCmd, ui.ActionOpts{Visible: true, Groups: ui.GroupFleet}),
 	})
 }
 
@@ -46,26 +46,34 @@ func (p *PortForwardExtender) portFwdCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if path == "" {
 		return evt
 	}
+	if client.IsGroupFQN(path) {
+		p.App().pickGroupCluster(p.GetTable().GetModel(), "port-forward", path, p.portFwdFor)
+		return nil
+	}
+	p.portFwdFor(path)
+
+	return nil
+}
+
+func (p *PortForwardExtender) portFwdFor(path string) {
 	r, err := p.App().ref(path)
 	if err != nil {
 		p.App().Flash().Err(err)
-		return nil
+		return
 	}
 
 	podName, err := p.fetchPodName(&r)
 	if err != nil {
 		p.App().Flash().Err(err)
-		return nil
+		return
 	}
 	if err := ensurePodPortFwdAllowed(r.Factory, podName); err != nil {
 		p.App().Flash().Err(err)
-		return nil
+		return
 	}
 	if err := showFwdDialog(p, client.ClusterFQN(r.Cluster, podName), startFwdCB); err != nil {
 		p.App().Flash().Err(err)
 	}
-
-	return nil
 }
 
 // forwardedMember returns the first cluster of a group that forwards a port of
