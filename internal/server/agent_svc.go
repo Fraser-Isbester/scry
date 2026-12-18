@@ -1,0 +1,837 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package server
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"io"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
+	"github.com/fraser-isbester/bosun/internal/sessionlog"
+	"github.com/fraser-isbester/bosun/internal/workspace"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+)
+
+const (
+	metaAuthorization = "authorization"
+	metaRunnerToken   = "x-bosun-runner-token"
+	bearerPrefix      = "Bearer "
+)
+
+// TurnRequest carries the prompt and workspace snapshot for an in-process Runner.
+type TurnRequest struct {
+	SessionID      string
+	WorkspaceID    string
+	Prompt         string
+	WorkspaceState workspace.State
+	Mode           string
+	Model          string
+}
+
+// TurnSink allows an in-process Runner to persist durable transcript events,
+// block on durable tool approvals, and dispatch workspace commands.
+type TurnSink interface {
+	Append(kind sessionlog.EventKind, payload any) (sessionlog.Event, error)
+	RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (bosunv1.ApprovalDecision, error)
+	DispatchWorkspace(cmd workspace.Command) (workspace.State, error)
+}
+
+// Runner executes agent turns in-process inside the Server.
+type Runner interface {
+	ID() string
+	RunTurn(ctx context.Context, req TurnRequest, sink TurnSink) error
+}
+
+type agentSessionMeta struct {
+	workspaceID string
+	runnerID    string
+}
+
+type approvalWaiter struct {
+	approvalID string
+	ch         chan bosunv1.ApprovalDecision
+}
+
+type activeTurn struct {
+	sessionID string
+	runnerID  string
+	external  bool
+	cancel    context.CancelFunc
+
+	mu     sync.Mutex
+	waiter *approvalWaiter
+	done   bool
+}
+
+type attachedRunner struct {
+	id           string
+	name         string
+	models       []string
+	capabilities []string
+	out          chan *bosunv1.DaemonMessage
+	done         chan struct{}
+}
+
+func (r *attachedRunner) send(msg *bosunv1.DaemonMessage) bool {
+	select {
+	case <-r.done:
+		return false
+	case r.out <- msg:
+		return true
+	}
+}
+
+type agentService struct {
+	bosunv1.UnimplementedAgentServiceServer
+	srv *Server
+}
+
+func (a *agentService) CreateSession(_ context.Context, req *bosunv1.CreateSessionRequest) (*bosunv1.CreateSessionResponse, error) {
+	sessionID := newRandomID("sess")
+	wsID := req.GetWorkspaceId()
+	if wsID == "" {
+		wsID = DefaultWorkspaceID
+	}
+	mode := AgentModeFromProto(req.GetMode())
+	if mode == "" {
+		mode = modeSafety
+	}
+
+	_, err := a.srv.sessions.Append(sessionID, sessionlog.EventSessionCreated, sessionlog.SessionCreatedPayload{
+		Title:  req.GetTitle(),
+		Mode:   mode,
+		Model:  req.GetModel(),
+		Runner: req.GetRunnerId(),
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "create session: %v", err)
+	}
+
+	a.srv.agentMu.Lock()
+	a.srv.sessionMeta[sessionID] = &agentSessionMeta{
+		workspaceID: wsID,
+		runnerID:    req.GetRunnerId(),
+	}
+	a.srv.agentMu.Unlock()
+
+	snap, _ := a.srv.sessions.Snapshot(sessionID)
+
+	return &bosunv1.CreateSessionResponse{
+		Session: SessionSnapshotToProto(&snap),
+	}, nil
+}
+
+func (a *agentService) CloseSession(_ context.Context, req *bosunv1.CloseSessionRequest) (*bosunv1.CloseSessionResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	if _, ok := a.srv.sessions.Snapshot(sessionID); !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+
+	a.srv.stopSessionTurn(sessionID)
+
+	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventSessionClosed, sessionlog.SessionClosedPayload{
+		Reason: "closed by client",
+	}); err != nil {
+		return nil, status.Errorf(codes.Internal, "close session: %v", err)
+	}
+
+	snap, _ := a.srv.sessions.Snapshot(sessionID)
+
+	return &bosunv1.CloseSessionResponse{
+		Session: SessionSnapshotToProto(&snap),
+	}, nil
+}
+
+func (a *agentService) SendPrompt(_ context.Context, req *bosunv1.SendPromptRequest) (*bosunv1.SendPromptResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	if req.GetText() == "" {
+		return nil, status.Error(codes.InvalidArgument, "prompt text must not be empty")
+	}
+	snap, ok := a.srv.sessions.Snapshot(sessionID)
+	if !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+	if snap.Closed {
+		return nil, status.Errorf(codes.FailedPrecondition, "session %q is closed", sessionID)
+	}
+
+	wsID, runnerID := a.srv.resolveSessionMeta(sessionID, req.GetWorkspaceId())
+	ext, builtin, err := a.srv.selectRunner(runnerID)
+	if err != nil {
+		return nil, err
+	}
+
+	ev, err := a.srv.sessions.Append(sessionID, sessionlog.EventUserPrompt, sessionlog.UserPromptPayload{
+		Text:      req.GetText(),
+		PromptGen: snap.PromptGen + 1,
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "append user prompt: %v", err)
+	}
+
+	if ext == nil && builtin == nil {
+		return &bosunv1.SendPromptResponse{Seq: ev.Seq}, nil
+	}
+
+	a.srv.dispatchTurn(sessionID, wsID, req.GetText(), &snap, ext, builtin)
+
+	return &bosunv1.SendPromptResponse{Seq: ev.Seq}, nil
+}
+
+func (a *agentService) StopTurn(_ context.Context, req *bosunv1.StopTurnRequest) (*bosunv1.StopTurnResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	if _, ok := a.srv.sessions.Snapshot(sessionID); !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+
+	stopped := a.srv.stopSessionTurn(sessionID)
+	if stopped {
+		_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+		})
+	}
+
+	return &bosunv1.StopTurnResponse{Stopped: stopped}, nil
+}
+
+func (a *agentService) ResolveApproval(_ context.Context, req *bosunv1.ResolveApprovalRequest) (*bosunv1.ResolveApprovalResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	decStr, err := ApprovalDecisionFromProto(req.GetDecision())
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+
+	snap, ok := a.srv.sessions.Snapshot(sessionID)
+	if !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+	if snap.PendingApproval == nil {
+		return nil, status.Errorf(codes.FailedPrecondition, "session %q has no pending approval", sessionID)
+	}
+	approvalID := req.GetApprovalId()
+	if approvalID == "" {
+		approvalID = snap.PendingApproval.ApprovalID
+	} else if snap.PendingApproval.ApprovalID != approvalID {
+		return nil, status.Errorf(codes.FailedPrecondition, "approval %q does not match pending approval %q", approvalID, snap.PendingApproval.ApprovalID)
+	}
+
+	ev, err := a.srv.sessions.Append(sessionID, sessionlog.EventApprovalResolved, sessionlog.ApprovalResolvedPayload{
+		ApprovalID: approvalID,
+		Decision:   decStr,
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "append approval resolved: %v", err)
+	}
+
+	a.srv.deliverApproval(sessionID, approvalID, req.GetDecision())
+
+	return &bosunv1.ResolveApprovalResponse{Seq: ev.Seq}, nil
+}
+
+func (a *agentService) SetMode(_ context.Context, req *bosunv1.SetModeRequest) (*bosunv1.SetModeResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	mode := AgentModeFromProto(req.GetMode())
+	if mode == "" {
+		return nil, status.Error(codes.InvalidArgument, "mode is required")
+	}
+	if _, ok := a.srv.sessions.Snapshot(sessionID); !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+
+	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventModeChanged, sessionlog.ModeChangedPayload{
+		Mode: mode,
+	}); err != nil {
+		return nil, status.Errorf(codes.Internal, "set mode: %v", err)
+	}
+
+	snap, _ := a.srv.sessions.Snapshot(sessionID)
+
+	return &bosunv1.SetModeResponse{Session: SessionSnapshotToProto(&snap)}, nil
+}
+
+func (a *agentService) SetModel(_ context.Context, req *bosunv1.SetModelRequest) (*bosunv1.SetModelResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	if req.GetModel() == "" {
+		return nil, status.Error(codes.InvalidArgument, "model is required")
+	}
+	if _, ok := a.srv.sessions.Snapshot(sessionID); !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+
+	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventModelChanged, sessionlog.ModelChangedPayload{
+		Model: req.GetModel(),
+	}); err != nil {
+		return nil, status.Errorf(codes.Internal, "set model: %v", err)
+	}
+
+	snap, _ := a.srv.sessions.Snapshot(sessionID)
+
+	return &bosunv1.SetModelResponse{Session: SessionSnapshotToProto(&snap)}, nil
+}
+
+func (a *agentService) WatchSessions(req *bosunv1.WatchSessionsRequest, stream bosunv1.AgentService_WatchSessionsServer) error {
+	ctx := stream.Context()
+	includeClosed := req.GetIncludeClosed()
+
+	ch := a.srv.sessions.SubscribeAll(ctx)
+	initial := a.srv.sessions.ListSnapshots()
+
+	byID := make(map[string]sessionlog.SessionSnapshot, len(initial))
+	for i := range initial {
+		byID[initial[i].ID] = initial[i]
+	}
+
+	if err := stream.Send(buildSessionsEvent(byID, includeClosed)); err != nil {
+		return err
+	}
+
+	for snap := range ch {
+		if prev, ok := byID[snap.ID]; ok && snap.LastSeq <= prev.LastSeq {
+			continue
+		}
+		byID[snap.ID] = snap
+		if err := stream.Send(buildSessionsEvent(byID, includeClosed)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func buildSessionsEvent(byID map[string]sessionlog.SessionSnapshot, includeClosed bool) *bosunv1.SessionsEvent {
+	snaps := make([]sessionlog.SessionSnapshot, 0, len(byID))
+	for _, snap := range byID {
+		if snap.Closed && !includeClosed {
+			continue
+		}
+		snaps = append(snaps, snap)
+	}
+	sort.Slice(snaps, func(i, j int) bool {
+		if c := snaps[i].CreatedAt.Compare(snaps[j].CreatedAt); c != 0 {
+			return c < 0
+		}
+		return snaps[i].ID < snaps[j].ID
+	})
+
+	out := make([]*bosunv1.SessionSnapshot, 0, len(snaps))
+	for i := range snaps {
+		out = append(out, SessionSnapshotToProto(&snaps[i]))
+	}
+
+	return &bosunv1.SessionsEvent{Sessions: out}
+}
+
+func (a *agentService) WatchTranscript(req *bosunv1.WatchTranscriptRequest, stream bosunv1.AgentService_WatchTranscriptServer) error {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return status.Error(codes.InvalidArgument, "session_id is required")
+	}
+
+	ch := a.srv.sessions.SubscribeSession(stream.Context(), sessionID, req.GetSinceSeq())
+	for ev := range ch {
+		pb, err := TranscriptEventToProto(&ev)
+		if err != nil {
+			return status.Errorf(codes.Internal, "encode transcript event: %v", err)
+		}
+		if err := stream.Send(pb); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (a *agentService) AttachRunner(stream bosunv1.AgentService_AttachRunnerServer) error {
+	ctx := stream.Context()
+
+	scopedRunnerID, err := a.srv.authenticateRunner(ctx)
+	if err != nil {
+		return err
+	}
+
+	first, err := stream.Recv()
+	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return status.Error(codes.InvalidArgument, "missing initial runner hello")
+		}
+		return err
+	}
+	hello := first.GetHello()
+	if hello == nil || hello.GetRunnerId() == "" {
+		return status.Error(codes.InvalidArgument, "initial runner message must be hello with runner_id")
+	}
+	runnerID := hello.GetRunnerId()
+	if scopedRunnerID != "" && scopedRunnerID != runnerID {
+		return status.Errorf(codes.PermissionDenied, "token is not scoped for runner %q", runnerID)
+	}
+
+	runner := &attachedRunner{
+		id:           runnerID,
+		name:         hello.GetName(),
+		models:       hello.GetModels(),
+		capabilities: hello.GetCapabilities(),
+		out:          make(chan *bosunv1.DaemonMessage, 64),
+		done:         make(chan struct{}),
+	}
+
+	a.srv.agentMu.Lock()
+	if prev, ok := a.srv.extRunners[runnerID]; ok {
+		close(prev.done)
+	}
+	a.srv.extRunners[runnerID] = runner
+	a.srv.agentMu.Unlock()
+
+	defer func() {
+		a.srv.detachRunner(runner)
+	}()
+
+	writeErrCh := make(chan error, 1)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				writeErrCh <- nil
+				return
+			case <-runner.done:
+				writeErrCh <- nil
+				return
+			case msg := <-runner.out:
+				if sendErr := stream.Send(msg); sendErr != nil {
+					writeErrCh <- sendErr
+					return
+				}
+			}
+		}
+	}()
+
+	for {
+		msg, recvErr := stream.Recv()
+		if recvErr != nil {
+			if errors.Is(recvErr, io.EOF) || errors.Is(recvErr, context.Canceled) {
+				return nil
+			}
+			return recvErr
+		}
+
+		switch payload := msg.Payload.(type) {
+		case *bosunv1.RunnerMessage_Heartbeat:
+			// Heartbeat keeps the runner stream alive; nothing to persist.
+		case *bosunv1.RunnerMessage_Event:
+			if handleErr := a.srv.handleRunnerEvent(payload.Event); handleErr != nil {
+				return handleErr
+			}
+		case *bosunv1.RunnerMessage_Hello:
+			// Ignore duplicate hello frames.
+		}
+
+		select {
+		case werr := <-writeErrCh:
+			return werr
+		default:
+		}
+	}
+}
+
+func (s *Server) authenticateRunner(ctx context.Context) (string, error) {
+	token := extractRunnerToken(ctx)
+	if token == "" {
+		if s.opts.RequireRunnerToken {
+			return "", status.Error(codes.Unauthenticated, "runner token is required")
+		}
+		return "", nil
+	}
+
+	s.agentMu.Lock()
+	defer s.agentMu.Unlock()
+
+	for stored, scopedID := range s.runnerTokens {
+		if subtle.ConstantTimeCompare([]byte(stored), []byte(token)) == 1 {
+			return scopedID, nil
+		}
+	}
+
+	return "", status.Error(codes.Unauthenticated, "invalid runner token")
+}
+
+func extractRunnerToken(ctx context.Context) string {
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok {
+		return ""
+	}
+	if vals := md.Get(metaRunnerToken); len(vals) > 0 && vals[0] != "" {
+		return vals[0]
+	}
+	if vals := md.Get(metaAuthorization); len(vals) > 0 {
+		v := vals[0]
+		if after, found := strings.CutPrefix(v, bearerPrefix); found {
+			return strings.TrimSpace(after)
+		}
+	}
+
+	return ""
+}
+
+func (s *Server) handleRunnerEvent(pb *bosunv1.TranscriptEvent) error {
+	if pb == nil || pb.GetSessionId() == "" {
+		return status.Error(codes.InvalidArgument, "runner transcript event requires session_id")
+	}
+	kind, payload, err := TranscriptEventFromProto(pb)
+	if err != nil {
+		return status.Errorf(codes.InvalidArgument, "invalid runner event: %v", err)
+	}
+	if _, err := s.sessions.Append(pb.GetSessionId(), kind, payload); err != nil {
+		return status.Errorf(codes.Internal, "append runner event: %v", err)
+	}
+
+	switch kind {
+	case sessionlog.EventAssistantDone, sessionlog.EventError:
+		s.finishTurnBySession(pb.GetSessionId())
+	case sessionlog.EventStatusChanged:
+		if p, ok := payload.(sessionlog.StatusChangedPayload); ok && p.Status == sessionlog.StatusIdle {
+			s.finishTurnBySession(pb.GetSessionId())
+		}
+	}
+
+	return nil
+}
+
+func (s *Server) detachRunner(runner *attachedRunner) {
+	var orphaned []string
+	s.agentMu.Lock()
+	if cur, ok := s.extRunners[runner.id]; ok && cur == runner {
+		delete(s.extRunners, runner.id)
+		close(runner.done)
+	}
+	for sid, turn := range s.activeTurns {
+		if turn.external && turn.runnerID == runner.id {
+			orphaned = append(orphaned, sid)
+		}
+	}
+	s.agentMu.Unlock()
+
+	for _, sid := range orphaned {
+		s.finishTurnBySession(sid)
+	}
+}
+
+func (s *Server) resolveSessionMeta(sessionID, overrideWS string) (wsID, runnerID string) {
+	s.agentMu.Lock()
+	meta := s.sessionMeta[sessionID]
+	if meta != nil {
+		wsID = meta.workspaceID
+		runnerID = meta.runnerID
+	}
+	s.agentMu.Unlock()
+
+	if overrideWS != "" {
+		wsID = overrideWS
+	}
+	if wsID == "" {
+		wsID = DefaultWorkspaceID
+	}
+
+	return wsID, runnerID
+}
+
+func (s *Server) selectRunner(runnerID string) (*attachedRunner, Runner, error) {
+	s.agentMu.Lock()
+	defer s.agentMu.Unlock()
+
+	if runnerID != "" {
+		if ext, ok := s.extRunners[runnerID]; ok {
+			return ext, nil, nil
+		}
+		if s.builtinRunner != nil && s.builtinRunner.ID() == runnerID {
+			return nil, s.builtinRunner, nil
+		}
+		return nil, nil, status.Errorf(codes.Unavailable, "runner %q is not attached", runnerID)
+	}
+
+	if s.builtinRunner != nil {
+		return nil, s.builtinRunner, nil
+	}
+	if len(s.extRunners) > 0 {
+		ids := make([]string, 0, len(s.extRunners))
+		for id := range s.extRunners {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		return s.extRunners[ids[0]], nil, nil
+	}
+
+	return nil, nil, nil
+}
+
+func (s *Server) dispatchTurn(
+	sessionID, wsID, prompt string,
+	snap *sessionlog.SessionSnapshot,
+	ext *attachedRunner,
+	builtin Runner,
+) {
+	s.stopSessionTurn(sessionID)
+
+	_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+		Status: sessionlog.StatusWorking,
+	})
+
+	wsEntry := s.getOrCreateWorkspace(wsID)
+	wsState := wsEntry.store.Snapshot()
+	wsCaps := wsEntry.store.Capabilities()
+
+	if ext != nil {
+		turn := &activeTurn{
+			sessionID: sessionID,
+			runnerID:  ext.id,
+			external:  true,
+		}
+		s.agentMu.Lock()
+		s.activeTurns[sessionID] = turn
+		s.agentMu.Unlock()
+		s.beginTurnActivity()
+
+		ok := ext.send(&bosunv1.DaemonMessage{
+			Payload: &bosunv1.DaemonMessage_AssignTurn{
+				AssignTurn: &bosunv1.RunnerAssignTurn{
+					SessionId:      sessionID,
+					Prompt:         prompt,
+					WorkspaceState: WorkspaceStateToProto(&wsState, wsCaps),
+					Mode:           AgentModeToProto(snap.Mode),
+					Model:          snap.Model,
+				},
+			},
+		})
+		if !ok {
+			s.finishTurn(turn)
+		}
+		return
+	}
+
+	turnCtx, cancel := context.WithCancel(context.Background())
+	turn := &activeTurn{
+		sessionID: sessionID,
+		runnerID:  builtin.ID(),
+		external:  false,
+		cancel:    cancel,
+	}
+	s.agentMu.Lock()
+	s.activeTurns[sessionID] = turn
+	s.agentMu.Unlock()
+	s.beginTurnActivity()
+
+	sink := &inProcessTurnSink{
+		srv:       s,
+		sessionID: sessionID,
+		wsID:      wsID,
+		turn:      turn,
+	}
+	req := TurnRequest{
+		SessionID:      sessionID,
+		WorkspaceID:    wsID,
+		Prompt:         prompt,
+		WorkspaceState: wsState,
+		Mode:           snap.Mode,
+		Model:          snap.Model,
+	}
+
+	go func() {
+		defer cancel()
+		defer s.finishTurn(turn)
+
+		runErr := builtin.RunTurn(turnCtx, req, sink)
+		if runErr != nil && !errors.Is(runErr, context.Canceled) {
+			_, _ = s.sessions.Append(sessionID, sessionlog.EventError, sessionlog.ErrorPayload{
+				Message: runErr.Error(),
+			})
+			return
+		}
+		_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+		})
+	}()
+}
+
+func (s *Server) stopSessionTurn(sessionID string) bool {
+	s.agentMu.Lock()
+	turn, ok := s.activeTurns[sessionID]
+	if !ok {
+		s.agentMu.Unlock()
+		return false
+	}
+	ext := s.extRunners[turn.runnerID]
+	s.agentMu.Unlock()
+
+	if turn.cancel != nil {
+		turn.cancel()
+	}
+	if turn.external && ext != nil {
+		ext.send(&bosunv1.DaemonMessage{
+			Payload: &bosunv1.DaemonMessage_CancelTurn{
+				CancelTurn: &bosunv1.RunnerCancelTurn{SessionId: sessionID},
+			},
+		})
+	}
+	s.finishTurn(turn)
+
+	return true
+}
+
+func (s *Server) finishTurnBySession(sessionID string) {
+	s.agentMu.Lock()
+	turn := s.activeTurns[sessionID]
+	s.agentMu.Unlock()
+	if turn != nil {
+		s.finishTurn(turn)
+	}
+}
+
+func (s *Server) finishTurn(turn *activeTurn) {
+	turn.mu.Lock()
+	if turn.done {
+		turn.mu.Unlock()
+		return
+	}
+	turn.done = true
+	turn.mu.Unlock()
+
+	s.agentMu.Lock()
+	if cur, ok := s.activeTurns[turn.sessionID]; ok && cur == turn {
+		delete(s.activeTurns, turn.sessionID)
+	}
+	s.agentMu.Unlock()
+
+	s.endTurnActivity()
+}
+
+func (s *Server) cancelAllTurns() {
+	s.agentMu.Lock()
+	turns := make([]*activeTurn, 0, len(s.activeTurns))
+	for _, t := range s.activeTurns {
+		turns = append(turns, t)
+	}
+	s.agentMu.Unlock()
+
+	for _, t := range turns {
+		if t.cancel != nil {
+			t.cancel()
+		}
+		s.finishTurn(t)
+	}
+}
+
+func (s *Server) deliverApproval(sessionID, approvalID string, decision bosunv1.ApprovalDecision) {
+	s.agentMu.Lock()
+	turn := s.activeTurns[sessionID]
+	var ext *attachedRunner
+	if turn != nil && turn.external {
+		ext = s.extRunners[turn.runnerID]
+	}
+	s.agentMu.Unlock()
+
+	if turn == nil {
+		return
+	}
+
+	if turn.external {
+		if ext != nil {
+			ext.send(&bosunv1.DaemonMessage{
+				Payload: &bosunv1.DaemonMessage_ApprovalResult{
+					ApprovalResult: &bosunv1.RunnerApprovalResult{
+						SessionId:  sessionID,
+						ApprovalId: approvalID,
+						Decision:   decision,
+					},
+				},
+			})
+		}
+		return
+	}
+
+	turn.mu.Lock()
+	w := turn.waiter
+	if w != nil && (w.approvalID == "" || w.approvalID == approvalID) {
+		turn.waiter = nil
+		select {
+		case w.ch <- decision:
+		default:
+		}
+	}
+	turn.mu.Unlock()
+}
+
+type inProcessTurnSink struct {
+	srv       *Server
+	sessionID string
+	wsID      string
+	turn      *activeTurn
+}
+
+func (k *inProcessTurnSink) Append(kind sessionlog.EventKind, payload any) (sessionlog.Event, error) {
+	return k.srv.sessions.Append(k.sessionID, kind, payload)
+}
+
+func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (bosunv1.ApprovalDecision, error) {
+	if req.ApprovalID == "" {
+		req.ApprovalID = newRandomID("appr")
+	}
+
+	w := &approvalWaiter{
+		approvalID: req.ApprovalID,
+		ch:         make(chan bosunv1.ApprovalDecision, 1),
+	}
+
+	k.turn.mu.Lock()
+	k.turn.waiter = w
+	k.turn.mu.Unlock()
+
+	if _, err := k.srv.sessions.Append(k.sessionID, sessionlog.EventApprovalRequested, req); err != nil {
+		k.turn.mu.Lock()
+		if k.turn.waiter == w {
+			k.turn.waiter = nil
+		}
+		k.turn.mu.Unlock()
+		return bosunv1.ApprovalDecision_APPROVAL_DECISION_UNSPECIFIED, err
+	}
+
+	select {
+	case dec := <-w.ch:
+		return dec, nil
+	case <-ctx.Done():
+		k.turn.mu.Lock()
+		if k.turn.waiter == w {
+			k.turn.waiter = nil
+		}
+		k.turn.mu.Unlock()
+		return bosunv1.ApprovalDecision_APPROVAL_DECISION_UNSPECIFIED, ctx.Err()
+	}
+}
+
+func (k *inProcessTurnSink) DispatchWorkspace(cmd workspace.Command) (workspace.State, error) {
+	st, _, err := k.srv.Workspace(k.wsID).Dispatch(cmd)
+	return st, err
+}
