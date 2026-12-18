@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/fleet"
@@ -34,6 +35,7 @@ var capabilityMap = []struct {
 	{workspace.CapPushView, bosunv1.Capability_CAPABILITY_PUSH_VIEW},
 	{workspace.CapPopView, bosunv1.Capability_CAPABILITY_POP_VIEW},
 	{workspace.CapFilter, bosunv1.Capability_CAPABILITY_FILTER},
+	{workspace.CapClearFilter, bosunv1.Capability_CAPABILITY_CLEAR_FILTER},
 	{workspace.CapFaultsOnly, bosunv1.Capability_CAPABILITY_FAULTS_ONLY},
 	{workspace.CapSort, bosunv1.Capability_CAPABILITY_SORT},
 	{workspace.CapWide, bosunv1.Capability_CAPABILITY_WIDE},
@@ -42,9 +44,12 @@ var capabilityMap = []struct {
 	{workspace.CapSetNamespace, bosunv1.Capability_CAPABILITY_SET_NAMESPACE},
 	{workspace.CapSelectRef, bosunv1.Capability_CAPABILITY_SELECT_REF},
 	{workspace.CapMark, bosunv1.Capability_CAPABILITY_MARK_REF},
+	{workspace.CapClearMarks, bosunv1.Capability_CAPABILITY_CLEAR_MARKS},
 	{workspace.CapOpenDetail, bosunv1.Capability_CAPABILITY_OPEN_DETAIL},
 	{workspace.CapOpenLogs, bosunv1.Capability_CAPABILITY_OPEN_LOGS},
 	{workspace.CapMutateSelected, bosunv1.Capability_CAPABILITY_MUTATE},
+	{workspace.CapSetDrawer, bosunv1.Capability_CAPABILITY_SET_DRAWER},
+	{workspace.CapSelectAgent, bosunv1.Capability_CAPABILITY_SELECT_AGENT},
 }
 
 // ResourceRefToProto converts a client.ResourceRef into its protobuf form.
@@ -185,6 +190,7 @@ func ViewStateToProto(v workspace.ViewState) *bosunv1.ViewState {
 				Detail: &bosunv1.DetailViewState{
 					Kind: DetailKindToProto(tv.Kind),
 					Ref:  ResourceRefToProto(tv.Ref),
+					Gvr:  tv.GVR.String(),
 				},
 			},
 		}
@@ -197,6 +203,7 @@ func ViewStateToProto(v workspace.ViewState) *bosunv1.ViewState {
 					Interleaved: tv.Interleaved,
 					Follow:      tv.Follow,
 					Filter:      tv.Filter,
+					Gvr:         tv.GVR.String(),
 				},
 			},
 		}
@@ -255,13 +262,23 @@ func ViewStateFromProto(pb *bosunv1.ViewState) (workspace.ViewState, error) {
 		if err != nil {
 			return nil, err
 		}
+		var gvr client.GVR
+		if v.Detail.GetGvr() != "" {
+			gvr = *client.NewGVR(v.Detail.GetGvr())
+		}
 		return workspace.DetailView{
 			Kind: kind,
 			Ref:  ResourceRefFromProto(v.Detail.GetRef()),
+			GVR:  gvr,
 		}, nil
 	case *bosunv1.ViewState_Log:
+		var gvr client.GVR
+		if v.Log.GetGvr() != "" {
+			gvr = *client.NewGVR(v.Log.GetGvr())
+		}
 		return workspace.LogView{
 			Ref:         ResourceRefFromProto(v.Log.GetRef()),
+			GVR:         gvr,
 			Container:   v.Log.GetContainer(),
 			Interleaved: v.Log.GetInterleaved(),
 			Follow:      v.Log.GetFollow(),
@@ -370,6 +387,7 @@ func WorkspaceCommandFromProto(pb *bosunv1.WorkspaceCommand) (workspace.Command,
 			Container:   c.OpenLogs.GetContainer(),
 			Interleaved: c.OpenLogs.GetInterleaved(),
 			Follow:      c.OpenLogs.GetFollow(),
+			Filter:      c.OpenLogs.GetFilter(),
 		}, nil
 	case *bosunv1.WorkspaceCommand_SetDrawer:
 		ds, err := DrawerStateFromProto(c.SetDrawer.GetDrawer())
@@ -503,6 +521,9 @@ func PendingApprovalToProto(p *sessionlog.PendingApproval) *bosunv1.PendingAppro
 		Diff:       p.Diff,
 		Clusters:   slices.Clone(p.Clusters),
 		CanTrust:   p.CanTrust,
+		Verb:       p.Verb,
+		Object:     p.Object,
+		Reason:     p.Reason,
 	}
 }
 
@@ -523,12 +544,40 @@ func SessionSnapshotToProto(snap *sessionlog.SessionSnapshot) *bosunv1.SessionSn
 		PendingApproval: PendingApprovalToProto(snap.PendingApproval),
 		Closed:          snap.Closed,
 		LastSeq:         snap.LastSeq,
+		WritesEnabled:   snap.WritesEnabled,
+		Provider:        snap.Provider,
+		AutoApproved:    slices.Clone(snap.AutoApproved),
 	}
 	if !snap.CreatedAt.IsZero() {
 		out.CreatedAt = timestamppb.New(snap.CreatedAt)
 	}
 	if !snap.UpdatedAt.IsZero() {
 		out.UpdatedAt = timestamppb.New(snap.UpdatedAt)
+	}
+
+	return out
+}
+
+// WatchInfoToProto converts a watch.WatchInfo into protobuf.
+func WatchInfoToProto(w *watch.WatchInfo) *bosunv1.WatchInfo {
+	if w == nil {
+		return nil
+	}
+	out := &bosunv1.WatchInfo{
+		Id:        w.ID,
+		SessionId: w.SessionID,
+		Label:     w.Label,
+		Kind:      string(w.Kind),
+		Cluster:   w.Cluster,
+		Namespace: w.Namespace,
+		Resource:  w.Resource,
+		Action:    string(w.OnFire),
+	}
+	if !w.CreatedAt.IsZero() {
+		out.CreatedAt = timestamppb.New(w.CreatedAt)
+	}
+	if !w.ExpiresAt.IsZero() {
+		out.ExpiresAt = timestamppb.New(w.ExpiresAt)
 	}
 
 	return out
@@ -582,7 +631,10 @@ func populateTranscriptOneof(ev *sessionlog.Event, out *bosunv1.TranscriptEvent)
 			return err
 		}
 		out.Event = &bosunv1.TranscriptEvent_UserPrompt{
-			UserPrompt: &bosunv1.UserPromptEvent{Text: p.Text},
+			UserPrompt: &bosunv1.UserPromptEvent{
+				Text:    p.Text,
+				IsEvent: p.IsEvent,
+			},
 		}
 	case sessionlog.EventAssistantDelta:
 		var p sessionlog.AssistantDeltaPayload
@@ -638,7 +690,13 @@ func populateTranscriptOneof(ev *sessionlog.Event, out *bosunv1.TranscriptEvent)
 					Diff:       p.Diff,
 					Clusters:   slices.Clone(p.Clusters),
 					CanTrust:   p.CanTrust,
+					Verb:       p.Verb,
+					Object:     p.Object,
+					Reason:     p.Reason,
 				},
+				Verb:   p.Verb,
+				Object: p.Object,
+				Reason: p.Reason,
 			},
 		}
 	case sessionlog.EventApprovalResolved:
@@ -690,6 +748,17 @@ func populateTranscriptOneof(ev *sessionlog.Event, out *bosunv1.TranscriptEvent)
 		out.Event = &bosunv1.TranscriptEvent_ModelChanged{
 			ModelChanged: &bosunv1.ModelChangedEvent{Model: p.Model},
 		}
+	case sessionlog.EventNotice:
+		var p sessionlog.NoticePayload
+		if err := ev.UnmarshalPayload(&p); err != nil {
+			return err
+		}
+		out.Event = &bosunv1.TranscriptEvent_Notice{
+			Notice: &bosunv1.NoticeEvent{
+				Level: p.Level,
+				Text:  p.Text,
+			},
+		}
 	case sessionlog.EventError:
 		var p sessionlog.ErrorPayload
 		if err := ev.UnmarshalPayload(&p); err != nil {
@@ -725,7 +794,8 @@ func TranscriptEventFromProto(pb *bosunv1.TranscriptEvent) (sessionlog.EventKind
 		}, nil
 	case *bosunv1.TranscriptEvent_UserPrompt:
 		return sessionlog.EventUserPrompt, sessionlog.UserPromptPayload{
-			Text: e.UserPrompt.GetText(),
+			Text:    e.UserPrompt.GetText(),
+			IsEvent: e.UserPrompt.GetIsEvent(),
 		}, nil
 	case *bosunv1.TranscriptEvent_AssistantDelta:
 		return sessionlog.EventAssistantDelta, sessionlog.AssistantDeltaPayload{
@@ -766,12 +836,27 @@ func TranscriptEventFromProto(pb *bosunv1.TranscriptEvent) (sessionlog.EventKind
 		if ap == nil {
 			return "", nil, errors.New("approval_requested event missing approval payload")
 		}
+		verb := ap.GetVerb()
+		if verb == "" {
+			verb = e.ApprovalRequested.GetVerb()
+		}
+		obj := ap.GetObject()
+		if obj == "" {
+			obj = e.ApprovalRequested.GetObject()
+		}
+		reason := ap.GetReason()
+		if reason == "" {
+			reason = e.ApprovalRequested.GetReason()
+		}
 		return sessionlog.EventApprovalRequested, sessionlog.ApprovalRequestedPayload{
 			ApprovalID: ap.GetApprovalId(),
 			Summary:    ap.GetSummary(),
 			Diff:       ap.GetDiff(),
 			Clusters:   slices.Clone(ap.GetClusters()),
 			CanTrust:   ap.GetCanTrust(),
+			Verb:       verb,
+			Object:     obj,
+			Reason:     reason,
 		}, nil
 	case *bosunv1.TranscriptEvent_ApprovalResolved:
 		dec, err := ApprovalDecisionFromProto(e.ApprovalResolved.GetDecision())
@@ -799,6 +884,11 @@ func TranscriptEventFromProto(pb *bosunv1.TranscriptEvent) (sessionlog.EventKind
 	case *bosunv1.TranscriptEvent_ModelChanged:
 		return sessionlog.EventModelChanged, sessionlog.ModelChangedPayload{
 			Model: e.ModelChanged.GetModel(),
+		}, nil
+	case *bosunv1.TranscriptEvent_Notice:
+		return sessionlog.EventNotice, sessionlog.NoticePayload{
+			Level: e.Notice.GetLevel(),
+			Text:  e.Notice.GetText(),
 		}, nil
 	case *bosunv1.TranscriptEvent_Error:
 		return sessionlog.EventError, sessionlog.ErrorPayload{

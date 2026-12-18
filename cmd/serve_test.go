@@ -247,3 +247,48 @@ func TestConnectOrSpawnTriggersSpawnAndWaits(t *testing.T) {
 		t.Fatal("spawned daemon did not exit on idle timeout")
 	}
 }
+
+func TestBuildServeArgsForwardsZeroIdleTimeoutAndReadOnly(t *testing.T) {
+	args := buildServeArgs(DaemonOptions{
+		SocketPath:  "/tmp/bosun.sock",
+		SessionsDir: "/tmp/sessions",
+		IdleTimeout: 0,
+		ReadOnly:    true,
+	})
+	assert.Equal(t, []string{
+		"serve",
+		"--socket", "/tmp/bosun.sock",
+		"--sessions-dir", "/tmp/sessions",
+		"--idle-timeout", "0s",
+		"--readonly",
+	}, args)
+
+	writeArgs := buildServeArgs(DaemonOptions{
+		SocketPath:  "/tmp/bosun.sock",
+		IdleTimeout: 5 * time.Minute,
+		Write:       true,
+	})
+	assert.Equal(t, []string{
+		"serve",
+		"--socket", "/tmp/bosun.sock",
+		"--idle-timeout", "5m0s",
+		"--write",
+	}, writeArgs)
+}
+
+func TestInitServeRuntimeAlwaysCreatesFleetAndReadOnlyEnv(t *testing.T) {
+	c := serveCmd()
+	assert.NotNil(t, c.Flags().Lookup("readonly"))
+	assert.NotNil(t, c.Flags().Lookup("write"))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	rt := initServeRuntime(ctx, true, false)
+	defer rt.cleanup()
+
+	assert.NotNil(t, rt.fleet, "fleet.Fleet must always be constructed even with 0 contexts")
+	assert.NotNil(t, rt.builtinRunner)
+	assert.NotNil(t, rt.envProvider)
+	assert.NotNil(t, rt.initialWorkspace)
+}

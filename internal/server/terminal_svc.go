@@ -112,7 +112,7 @@ func (t *terminalService) checkTargetGate(ref *bosunv1.ResourceRef, requireWrite
 		t.srv.fleetMu.RUnlock()
 	}
 	if cluster == "" {
-		return nil
+		return status.Error(codes.InvalidArgument, "target cluster is required")
 	}
 
 	env := t.srv.currentEnv()

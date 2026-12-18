@@ -22,26 +22,10 @@ type fleetService struct {
 
 func (f *fleetService) SetFleet(ctx context.Context, req *bosunv1.SetFleetRequest) (*bosunv1.SetFleetResponse, error) {
 	sel := FleetSelectionFromProto(req.GetSelection())
-	if len(sel.Contexts) == 0 {
-		return nil, status.Error(codes.InvalidArgument, "fleet selection must include at least one context")
+	ev, err := f.srv.reconcileFleet(ctx, sel, "")
+	if err != nil {
+		return nil, err
 	}
-	if sel.Primary == "" {
-		sel.Primary = sel.Contexts[0]
-	} else if !slices.Contains(sel.Contexts, sel.Primary) {
-		return nil, status.Errorf(codes.InvalidArgument, "primary context %q is not in fleet selection", sel.Primary)
-	}
-
-	if f.srv.fleet != nil {
-		if err := f.srv.fleet.Reconcile(ctx, sel.Contexts); err != nil {
-			return nil, status.Errorf(codes.InvalidArgument, "reconcile fleet: %v", err)
-		}
-	}
-
-	f.srv.fleetMu.Lock()
-	f.srv.fleetSelection = sel.Clone()
-	f.srv.fleetMu.Unlock()
-
-	ev := f.srv.broadcastFleetStatus()
 
 	return &bosunv1.SetFleetResponse{
 		Active:   ev.GetSelection(),
@@ -172,19 +156,70 @@ func (s *Server) snapshotFleetStatus() *bosunv1.FleetStatusEvent {
 	return s.buildFleetStatusEvent(rev, sel)
 }
 
+// FleetSelection returns a copy of the server's current active fleet selection.
+func (s *Server) FleetSelection() workspace.FleetSelection {
+	s.fleetMu.RLock()
+	defer s.fleetMu.RUnlock()
+
+	return s.fleetSelection.Clone()
+}
+
+func (s *Server) reconcileFleet(ctx context.Context, sel workspace.FleetSelection, excludeWorkspaceID string) (*bosunv1.FleetStatusEvent, error) {
+	if len(sel.Contexts) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "fleet selection must include at least one context")
+	}
+	if sel.Primary == "" {
+		sel.Primary = sel.Contexts[0]
+	} else if !slices.Contains(sel.Contexts, sel.Primary) {
+		return nil, status.Errorf(codes.InvalidArgument, "primary context %q is not in fleet selection", sel.Primary)
+	}
+
+	if s.fleet != nil {
+		if err := s.fleet.Reconcile(ctx, sel.Contexts); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "reconcile fleet: %v", err)
+		}
+	}
+
+	s.fleetMu.Lock()
+	s.fleetSelection = sel.Clone()
+	s.fleetMu.Unlock()
+
+	s.syncWorkspaceFleets(sel, excludeWorkspaceID)
+
+	return s.broadcastFleetStatus(), nil
+}
+
+func (s *Server) syncWorkspaceFleets(sel workspace.FleetSelection, excludeWorkspaceID string) {
+	s.wsMu.RLock()
+	entries := make([]*workspaceEntry, 0, len(s.workspaces))
+	for id, entry := range s.workspaces {
+		if id == excludeWorkspaceID {
+			continue
+		}
+		entries = append(entries, entry)
+	}
+	s.wsMu.RUnlock()
+
+	for _, entry := range entries {
+		cur := entry.store.Snapshot().Fleet
+		if cur.Primary == sel.Primary && slices.Equal(cur.Contexts, sel.Contexts) {
+			continue
+		}
+		_, _, _ = entry.store.Dispatch(workspace.SetFleet{Fleet: sel.Clone()})
+	}
+}
+
 func (s *Server) broadcastFleetStatus() *bosunv1.FleetStatusEvent {
 	s.fleetMu.Lock()
 	s.fleetRev++
 	rev := s.fleetRev
 	sel := s.fleetSelection.Clone()
-	watchers := make([]chan *bosunv1.FleetStatusEvent, 0, len(s.fleetWatchers))
-	for _, ch := range s.fleetWatchers {
-		watchers = append(watchers, ch)
-	}
 	s.fleetMu.Unlock()
 
 	ev := s.buildFleetStatusEvent(rev, sel)
-	for _, ch := range watchers {
+
+	s.fleetMu.Lock()
+	for _, ch := range s.fleetWatchers {
 		cloned := proto.Clone(ev).(*bosunv1.FleetStatusEvent)
 		select {
 		case ch <- cloned:
@@ -199,6 +234,7 @@ func (s *Server) broadcastFleetStatus() *bosunv1.FleetStatusEvent {
 			}
 		}
 	}
+	s.fleetMu.Unlock()
 
 	return ev
 }

@@ -30,6 +30,8 @@ type DaemonOptions struct {
 	IdleTimeout time.Duration
 	Ephemeral   bool
 	Workspace   string
+	ReadOnly    bool
+	Write       bool
 }
 
 // daemonSpawner is overridden in tests to observe or intercept daemon spawns.
@@ -76,12 +78,20 @@ func ConnectOrSpawn(ctx context.Context, opts DaemonOptions) (*remote.Client, fu
 }
 
 func connectEphemeral(ctx context.Context, opts DaemonOptions) (*remote.Client, func(), error) {
+	rt := initServeRuntime(ctx, opts.ReadOnly, opts.Write)
+
 	srv, err := server.New(server.Options{
-		SessionDir: opts.SessionsDir,
+		SessionDir:       opts.SessionsDir,
+		Fleet:            rt.fleet,
+		BuiltinRunner:    rt.builtinRunner,
+		EnvProvider:      rt.envProvider,
+		InitialWorkspace: rt.initialWorkspace,
 	})
 	if err != nil {
+		rt.cleanup()
 		return nil, nil, fmt.Errorf("start ephemeral bosun server: %w", err)
 	}
+	rt.bindServer(srv)
 
 	lis, dialer := server.ListenBufconn(0)
 	serveDone := make(chan struct{})
@@ -90,27 +100,28 @@ func connectEphemeral(ctx context.Context, opts DaemonOptions) (*remote.Client, 
 		_ = srv.Serve(lis)
 	}()
 
-	client, err := remote.DialBufconn(dialer)
-	if err != nil {
+	stopAll := func() {
 		gracefulStopWithTimeout(srv, serveShutdownTimeout)
 		_ = lis.Close()
 		<-serveDone
+		rt.cleanup()
+	}
+
+	client, err := remote.DialBufconn(dialer)
+	if err != nil {
+		stopAll()
 		return nil, nil, fmt.Errorf("dial ephemeral bosun server: %w", err)
 	}
 
 	if err := pingDaemon(ctx, client, opts.Workspace); err != nil {
 		_ = client.Close()
-		gracefulStopWithTimeout(srv, serveShutdownTimeout)
-		_ = lis.Close()
-		<-serveDone
+		stopAll()
 		return nil, nil, fmt.Errorf("ping ephemeral bosun server: %w", err)
 	}
 
 	cleanup := func() {
 		_ = client.Close()
-		gracefulStopWithTimeout(srv, serveShutdownTimeout)
-		_ = lis.Close()
-		<-serveDone
+		stopAll()
 	}
 
 	return client, cleanup, nil
@@ -175,8 +186,14 @@ func buildServeArgs(opts DaemonOptions) []string {
 	if opts.SessionsDir != "" {
 		args = append(args, "--sessions-dir", opts.SessionsDir)
 	}
-	if opts.IdleTimeout > 0 {
+	if opts.IdleTimeout >= 0 {
 		args = append(args, "--idle-timeout", opts.IdleTimeout.String())
+	}
+	if opts.ReadOnly {
+		args = append(args, "--readonly")
+	}
+	if opts.Write {
+		args = append(args, "--write")
 	}
 
 	return args

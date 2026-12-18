@@ -138,6 +138,7 @@ func run(c *cobra.Command, _ []string) error {
 	daemonOpts := resolveDaemonOptions(c, daemonFlags)
 	remoteClient, cleanup, err := ConnectOrSpawn(ctx, daemonOpts)
 	if err != nil {
+		app.Halt()
 		return err
 	}
 	defer cleanup()
@@ -356,6 +357,14 @@ func resolveDaemonOptions(c *cobra.Command, opts DaemonOptions) DaemonOptions {
 	if !opts.Ephemeral && (c == nil || !c.Flags().Changed("ephemeral")) {
 		if v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(envBosunEphemeral))); err == nil && v {
 			opts.Ephemeral = true
+		}
+	}
+	if bosunFlags != nil {
+		if !opts.ReadOnly && bosunFlags.ReadOnly != nil && *bosunFlags.ReadOnly {
+			opts.ReadOnly = true
+		}
+		if !opts.Write && bosunFlags.Write != nil && *bosunFlags.Write {
+			opts.Write = true
 		}
 	}
 

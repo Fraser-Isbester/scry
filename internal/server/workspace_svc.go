@@ -19,13 +19,24 @@ type workspaceService struct {
 	srv *Server
 }
 
-func (w *workspaceService) Dispatch(_ context.Context, req *bosunv1.DispatchRequest) (*bosunv1.DispatchResponse, error) {
+func (w *workspaceService) Dispatch(ctx context.Context, req *bosunv1.DispatchRequest) (*bosunv1.DispatchResponse, error) {
 	cmd, err := WorkspaceCommandFromProto(req.GetCommand())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
-	entry := w.srv.getOrCreateWorkspace(req.GetWorkspaceId())
+	wsID := req.GetWorkspaceId()
+	if wsID == "" {
+		wsID = DefaultWorkspaceID
+	}
+	entry := w.srv.getOrCreateWorkspace(wsID)
+
+	if sf, ok := cmd.(workspace.SetFleet); ok {
+		if _, err := w.srv.reconcileFleet(ctx, sf.Fleet, wsID); err != nil {
+			return nil, err
+		}
+	}
+
 	next, _, err := entry.store.Dispatch(cmd)
 	if err != nil {
 		return nil, mapWorkspaceErr(err)

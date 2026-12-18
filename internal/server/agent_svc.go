@@ -36,6 +36,7 @@ type TurnRequest struct {
 	WorkspaceState workspace.State
 	Mode           string
 	Model          string
+	IsEvent        bool
 }
 
 // TurnSink allows an in-process Runner to persist durable transcript events,
@@ -59,6 +60,19 @@ type sessionCloser interface {
 
 type watchFireBinder interface {
 	SetWatchFireHandler(func(watch.FireEvent))
+}
+
+type watchProvider interface {
+	Watches() *watch.Manager
+}
+
+type autoApprover interface {
+	SetAutoApprove(sessionID, cluster string, approved bool) error
+}
+
+type queuedTurn struct {
+	prompt  string
+	isEvent bool
 }
 
 type agentSessionMeta struct {
@@ -149,10 +163,22 @@ func (a *agentService) CloseSession(_ context.Context, req *bosunv1.CloseSession
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
+	a.srv.agentMu.Lock()
+	delete(a.srv.pendingTriage, sessionID)
+	a.srv.agentMu.Unlock()
+
 	a.srv.stopSessionTurn(sessionID)
 	if closer, ok := a.srv.builtinRunner.(sessionCloser); ok {
 		closer.CloseSession(sessionID)
 	}
+	if mgr := a.srv.watchManager(); mgr != nil {
+		for _, w := range mgr.List() {
+			if w.SessionID == sessionID {
+				mgr.Cancel(w.ID)
+			}
+		}
+	}
+	a.srv.rearmIdleTimer()
 
 	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventSessionClosed, sessionlog.SessionClosedPayload{
 		Reason: "closed by client",
@@ -188,20 +214,20 @@ func (a *agentService) SendPrompt(_ context.Context, req *bosunv1.SendPromptRequ
 	if err != nil {
 		return nil, err
 	}
+	if ext == nil && builtin == nil {
+		return nil, status.Error(codes.FailedPrecondition, "no agent runner configured")
+	}
 
 	ev, err := a.srv.sessions.Append(sessionID, sessionlog.EventUserPrompt, sessionlog.UserPromptPayload{
 		Text:      req.GetText(),
 		PromptGen: snap.PromptGen + 1,
+		IsEvent:   req.GetIsEvent(),
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "append user prompt: %v", err)
 	}
 
-	if ext == nil && builtin == nil {
-		return &bosunv1.SendPromptResponse{Seq: ev.Seq}, nil
-	}
-
-	a.srv.dispatchTurn(sessionID, wsID, req.GetText(), &snap, ext, builtin)
+	a.srv.dispatchTurn(sessionID, wsID, req.GetText(), req.GetIsEvent(), &snap, ext, builtin)
 
 	return &bosunv1.SendPromptResponse{Seq: ev.Seq}, nil
 }
@@ -211,12 +237,13 @@ func (a *agentService) StopTurn(_ context.Context, req *bosunv1.StopTurnRequest)
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
 	}
-	if _, ok := a.srv.sessions.Snapshot(sessionID); !ok {
+	snap, ok := a.srv.sessions.Snapshot(sessionID)
+	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
 	stopped := a.srv.stopSessionTurn(sessionID)
-	if stopped {
+	if stopped || snap.PendingApproval != nil || snap.Status != sessionlog.StatusIdle {
 		_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
 			Status: sessionlog.StatusIdle,
 		})
@@ -309,6 +336,104 @@ func (a *agentService) SetModel(_ context.Context, req *bosunv1.SetModelRequest)
 	return &bosunv1.SetModelResponse{Session: SessionSnapshotToProto(&snap)}, nil
 }
 
+func (a *agentService) MarkRead(_ context.Context, req *bosunv1.MarkReadRequest) (*bosunv1.MarkReadResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	snap, ok := a.srv.sessions.Snapshot(sessionID)
+	if !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+	if snap.Unread {
+		st := snap.Status
+		if st == "" {
+			st = sessionlog.StatusIdle
+		}
+		if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: st,
+			Unread: false,
+		}); err != nil {
+			return nil, status.Errorf(codes.Internal, "mark read: %v", err)
+		}
+		snap, _ = a.srv.sessions.Snapshot(sessionID)
+	}
+
+	return &bosunv1.MarkReadResponse{Session: SessionSnapshotToProto(&snap)}, nil
+}
+
+func (a *agentService) SetAutoApprove(_ context.Context, req *bosunv1.SetAutoApproveRequest) (*bosunv1.SetAutoApproveResponse, error) {
+	sessionID := req.GetSessionId()
+	if sessionID == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	cluster := req.GetCluster()
+	if cluster == "" {
+		return nil, status.Error(codes.InvalidArgument, "cluster is required")
+	}
+	snap, ok := a.srv.sessions.Snapshot(sessionID)
+	if !ok {
+		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
+	}
+	if snap.Closed {
+		return nil, status.Errorf(codes.FailedPrecondition, "session %q is closed", sessionID)
+	}
+
+	if aa, ok := a.srv.builtinRunner.(autoApprover); ok {
+		if err := aa.SetAutoApprove(sessionID, cluster, req.GetApproved()); err != nil {
+			return nil, status.Errorf(codes.FailedPrecondition, "set auto-approve: %v", err)
+		}
+	}
+
+	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventAutoApproveChanged, sessionlog.AutoApprovePayload{
+		Cluster:  cluster,
+		Approved: req.GetApproved(),
+	}); err != nil {
+		return nil, status.Errorf(codes.Internal, "persist auto-approve: %v", err)
+	}
+
+	snap, _ = a.srv.sessions.Snapshot(sessionID)
+
+	return &bosunv1.SetAutoApproveResponse{Session: SessionSnapshotToProto(&snap)}, nil
+}
+
+func (a *agentService) ListWatches(_ context.Context, req *bosunv1.ListWatchesRequest) (*bosunv1.ListWatchesResponse, error) {
+	mgr := a.srv.watchManager()
+	if mgr == nil {
+		return &bosunv1.ListWatchesResponse{}, nil
+	}
+
+	filterSession := req.GetSessionId()
+	infos := mgr.List()
+	out := make([]*bosunv1.WatchInfo, 0, len(infos))
+	for i := range infos {
+		if filterSession != "" && infos[i].SessionID != filterSession {
+			continue
+		}
+		out = append(out, WatchInfoToProto(&infos[i]))
+	}
+
+	return &bosunv1.ListWatchesResponse{Watches: out}, nil
+}
+
+func (a *agentService) CancelWatch(_ context.Context, req *bosunv1.CancelWatchRequest) (*bosunv1.CancelWatchResponse, error) {
+	watchID := req.GetWatchId()
+	if watchID == "" {
+		return nil, status.Error(codes.InvalidArgument, "watch_id is required")
+	}
+	mgr := a.srv.watchManager()
+	if mgr == nil {
+		return &bosunv1.CancelWatchResponse{Canceled: false}, nil
+	}
+
+	canceled := mgr.Cancel(watchID)
+	if canceled {
+		a.srv.rearmIdleTimer()
+	}
+
+	return &bosunv1.CancelWatchResponse{Canceled: canceled}, nil
+}
+
 func (a *agentService) WatchSessions(req *bosunv1.WatchSessionsRequest, stream bosunv1.AgentService_WatchSessionsServer) error {
 	ctx := stream.Context()
 	includeClosed := req.GetIncludeClosed()
@@ -369,6 +494,9 @@ func (a *agentService) WatchTranscript(req *bosunv1.WatchTranscriptRequest, stre
 
 	ch := a.srv.sessions.SubscribeSession(stream.Context(), sessionID, req.GetSinceSeq())
 	for ev := range ch {
+		if ev.Kind == sessionlog.EventAutoApproveChanged {
+			continue
+		}
 		pb, err := TranscriptEventToProto(&ev)
 		if err != nil {
 			return status.Errorf(codes.Internal, "encode transcript event: %v", err)
@@ -604,6 +732,7 @@ func (s *Server) selectRunner(runnerID string) (*attachedRunner, Runner, error) 
 
 func (s *Server) dispatchTurn(
 	sessionID, wsID, prompt string,
+	isEvent bool,
 	snap *sessionlog.SessionSnapshot,
 	ext *attachedRunner,
 	builtin Runner,
@@ -671,23 +800,82 @@ func (s *Server) dispatchTurn(
 		WorkspaceState: wsState,
 		Mode:           snap.Mode,
 		Model:          snap.Model,
+		IsEvent:        isEvent,
 	}
 
+	s.turnWG.Add(1)
 	go func() {
+		defer s.turnWG.Done()
 		defer cancel()
-		defer s.finishTurn(turn)
 
 		runErr := builtin.RunTurn(turnCtx, req, sink)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			_, _ = s.sessions.Append(sessionID, sessionlog.EventError, sessionlog.ErrorPayload{
 				Message: runErr.Error(),
 			})
+			s.finishTurn(turn)
+			s.drainPendingTriage(sessionID)
 			return
 		}
-		_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
-			Status: sessionlog.StatusIdle,
-		})
+		if runErr == nil {
+			_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+				Status: sessionlog.StatusIdle,
+				Unread: true,
+			})
+		}
+		s.finishTurn(turn)
+		if runErr == nil {
+			s.drainPendingTriage(sessionID)
+		}
 	}()
+}
+
+func (s *Server) isClosed() bool {
+	s.idleMu.Lock()
+	defer s.idleMu.Unlock()
+
+	return s.closed
+}
+
+func (s *Server) drainPendingTriage(sessionID string) {
+	if s.isClosed() {
+		return
+	}
+	s.agentMu.Lock()
+	if _, busy := s.activeTurns[sessionID]; busy {
+		s.agentMu.Unlock()
+		return
+	}
+	queue := s.pendingTriage[sessionID]
+	if len(queue) == 0 {
+		s.agentMu.Unlock()
+		return
+	}
+	next := queue[0]
+	if len(queue) == 1 {
+		delete(s.pendingTriage, sessionID)
+	} else {
+		s.pendingTriage[sessionID] = queue[1:]
+	}
+	s.agentMu.Unlock()
+
+	snap, ok := s.sessions.Snapshot(sessionID)
+	if !ok || snap.Closed {
+		return
+	}
+	wsID, runnerID := s.resolveSessionMeta(sessionID, "")
+	ext, builtin, err := s.selectRunner(runnerID)
+	if err != nil || (ext == nil && builtin == nil) {
+		return
+	}
+	if _, err := s.sessions.Append(sessionID, sessionlog.EventUserPrompt, sessionlog.UserPromptPayload{
+		Text:      next.prompt,
+		PromptGen: snap.PromptGen + 1,
+		IsEvent:   next.isEvent,
+	}); err != nil {
+		return
+	}
+	s.dispatchTurn(sessionID, wsID, next.prompt, next.isEvent, &snap, ext, builtin)
 }
 
 func (s *Server) stopSessionTurn(sessionID string) bool {
@@ -721,6 +909,7 @@ func (s *Server) finishTurnBySession(sessionID string) {
 	s.agentMu.Unlock()
 	if turn != nil {
 		s.finishTurn(turn)
+		s.drainPendingTriage(sessionID)
 	}
 }
 
@@ -744,6 +933,7 @@ func (s *Server) finishTurn(turn *activeTurn) {
 
 func (s *Server) cancelAllTurns() {
 	s.agentMu.Lock()
+	clear(s.pendingTriage)
 	turns := make([]*activeTurn, 0, len(s.activeTurns))
 	for _, t := range s.activeTurns {
 		turns = append(turns, t)
@@ -855,6 +1045,8 @@ func (k *inProcessTurnSink) WorkspaceStore() *workspace.Store {
 }
 
 func (s *Server) handleWatchFire(ev watch.FireEvent) {
+	defer s.rearmIdleTimer()
+
 	if ev.SessionID == "" {
 		return
 	}
@@ -872,6 +1064,20 @@ func (s *Server) handleWatchFire(ev watch.FireEvent) {
 		if ev.Cluster != "" {
 			prompt = fmt.Sprintf("Watch %q on cluster %s %s (%s). Investigate what happened there and explain concisely.", ev.Label, ev.Cluster, verb, ev.Reason)
 		}
+
+		// Queue triage if a turn is already running on this session rather than
+		// preempting an active user turn.
+		s.agentMu.Lock()
+		if _, busy := s.activeTurns[ev.SessionID]; busy {
+			s.pendingTriage[ev.SessionID] = append(s.pendingTriage[ev.SessionID], queuedTurn{
+				prompt:  prompt,
+				isEvent: true,
+			})
+			s.agentMu.Unlock()
+			return
+		}
+		s.agentMu.Unlock()
+
 		wsID, runnerID := s.resolveSessionMeta(ev.SessionID, "")
 		ext, builtin, err := s.selectRunner(runnerID)
 		if err != nil || (ext == nil && builtin == nil) {
@@ -880,20 +1086,25 @@ func (s *Server) handleWatchFire(ev watch.FireEvent) {
 		if _, err := s.sessions.Append(ev.SessionID, sessionlog.EventUserPrompt, sessionlog.UserPromptPayload{
 			Text:      prompt,
 			PromptGen: snap.PromptGen + 1,
+			IsEvent:   true,
 		}); err != nil {
 			return
 		}
-		s.dispatchTurn(ev.SessionID, wsID, prompt, &snap, ext, builtin)
+		s.dispatchTurn(ev.SessionID, wsID, prompt, true, &snap, ext, builtin)
 		return
 	}
 
 	notice := fmt.Sprintf("Watch fired: %s (%s)", ev.Label, ev.Reason)
-	_, _ = s.sessions.Append(ev.SessionID, sessionlog.EventAssistantDone, sessionlog.AssistantDonePayload{
-		Text:       notice,
-		StopReason: "end_turn",
+	_, _ = s.sessions.Append(ev.SessionID, sessionlog.EventNotice, sessionlog.NoticePayload{
+		Level: "info",
+		Text:  notice,
 	})
+	st := snap.Status
+	if st == "" {
+		st = sessionlog.StatusIdle
+	}
 	_, _ = s.sessions.Append(ev.SessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
-		Status: sessionlog.StatusIdle,
+		Status: st,
 		Unread: true,
 	})
 }

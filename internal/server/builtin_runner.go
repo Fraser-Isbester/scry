@@ -13,7 +13,9 @@ import (
 	"sync"
 
 	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/agent/discover"
 	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/bosun/internal/agent/provider"
 	"github.com/fraser-isbester/bosun/internal/agent/tools"
 	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
@@ -32,6 +34,8 @@ var (
 	_ Runner          = (*BuiltinRunner)(nil)
 	_ sessionCloser   = (*BuiltinRunner)(nil)
 	_ watchFireBinder = (*BuiltinRunner)(nil)
+	_ watchProvider   = (*BuiltinRunner)(nil)
+	_ autoApprover    = (*BuiltinRunner)(nil)
 	_ io.Closer       = (*BuiltinRunner)(nil)
 )
 
@@ -47,6 +51,23 @@ type BuiltinRunnerOptions struct {
 
 	// Config supplies the agent configuration passed in agent.Deps.Config.
 	Config *config.Agent
+
+	// ConfigErr carries any configuration error (e.g. from config.yaml) so it
+	// is surfaced explicitly on turn start instead of being swallowed.
+	ConfigErr error
+
+	// DiscoverFind optionally overrides zero-config credential discovery.
+	// When Config is nil and Opener is nil (default loop.Open), BuiltinRunner
+	// discovers credentials from the environment via discover.Find.
+	DiscoverFind func(ctx context.Context) []discover.Candidate
+
+	// DiscoverResolve optionally overrides model resolution for a discovered
+	// candidate. Defaults to DiscoverCatalog.Pick.
+	DiscoverResolve func(ctx context.Context, c *discover.Candidate, retry bool) (discover.Choice, error)
+
+	// DiscoverCatalog optionally supplies a shared discover.Catalog for model
+	// resolution and LightModel lookup.
+	DiscoverCatalog *discover.Catalog
 
 	// Fleet supplies the multi-cluster fleet passed in agent.Deps.Fleet.
 	Fleet agent.Fleet
@@ -85,26 +106,30 @@ type BuiltinRunnerOptions struct {
 // BuiltinRunner implements server.Runner backed by internal/agent/loop
 // conversations so server-hosted agent sessions persist across TUI disconnects.
 type BuiltinRunner struct {
-	opts         BuiltinRunnerOptions
-	opener       agent.Opener
-	watchMgr     *watch.Manager
-	ownsWatchMgr bool
+	opts            BuiltinRunnerOptions
+	opener          agent.Opener
+	discoverEnabled bool
+	watchMgr        *watch.Manager
+	ownsWatchMgr    bool
 
-	mu          sync.Mutex
-	closed      bool
-	sessions    map[string]*builtinSession
-	onWatchFire func(watch.FireEvent)
+	mu            sync.Mutex
+	closed        bool
+	sessions      map[string]*builtinSession
+	onWatchFire   func(watch.FireEvent)
+	catalog       *discover.Catalog
+	discoveredCfg *config.Agent
 }
 
 type builtinSession struct {
 	turnMu sync.Mutex
 
-	mu      sync.Mutex
-	conv    agent.Conversation
-	sink    TurnSink
-	wsStore *workspace.Store
-	mode    string
-	model   string
+	mu           sync.Mutex
+	conv         agent.Conversation
+	sink         TurnSink
+	wsStore      *workspace.Store
+	mode         string
+	model        string
+	autoApproved map[string]bool
 }
 
 // NewBuiltinRunner constructs an in-process Runner backed by opts.Opener
@@ -118,16 +143,19 @@ func NewBuiltinRunner(opts BuiltinRunnerOptions) *BuiltinRunner {
 	if opts.Source == "" {
 		opts.Source = "daemon"
 	}
+	discoverEnabled := opts.Opener == nil || opts.DiscoverFind != nil || opts.DiscoverResolve != nil
 	opener := opts.Opener
 	if opener == nil {
 		opener = loop.Open
 	}
 
 	r := &BuiltinRunner{
-		opts:        opts,
-		opener:      opener,
-		sessions:    make(map[string]*builtinSession),
-		onWatchFire: opts.OnWatchFire,
+		opts:            opts,
+		opener:          opener,
+		discoverEnabled: discoverEnabled,
+		sessions:        make(map[string]*builtinSession),
+		onWatchFire:     opts.OnWatchFire,
+		catalog:         opts.DiscoverCatalog,
 	}
 	if opts.Watches != nil {
 		r.watchMgr = opts.Watches
@@ -208,14 +236,20 @@ func (r *BuiltinRunner) RunTurn(ctx context.Context, req TurnRequest, sink TurnS
 	if err != nil {
 		return err
 	}
-	r.syncSessionSettings(sess, conv, &req)
+	r.syncSessionSettings(ctx, sess, conv, &req)
 
 	queue := newEventQueue()
 	unsub := conv.Subscribe(queue.push)
 	defer unsub()
 
-	if err := conv.Submit(req.Prompt); err != nil {
-		return err
+	if req.IsEvent {
+		if err := conv.SubmitEvent(req.Prompt); err != nil {
+			return err
+		}
+	} else {
+		if err := conv.Submit(req.Prompt); err != nil {
+			return err
+		}
 	}
 
 	turnDone := make(chan struct{})
@@ -228,10 +262,42 @@ func (r *BuiltinRunner) RunTurn(ctx context.Context, req TurnRequest, sink TurnS
 		}
 	}()
 
-	return drainTurnEvents(sink, queue)
+	return drainTurnEvents(ctx, sink, queue)
 }
 
-// CloseSession closes and removes the conversation associated with sessionID.
+// SetAutoApprove enables or disables per-cluster write auto-approval on the
+// session's conversation.
+func (r *BuiltinRunner) SetAutoApprove(sessionID, cluster string, approved bool) error {
+	if r.opts.ReadOnly != nil && approved && r.opts.ReadOnly(cluster) {
+		return errors.New("cannot auto-approve writes on read-only context")
+	}
+	sess, err := r.getOrCreateSession(sessionID)
+	if err != nil {
+		return err
+	}
+
+	sess.mu.Lock()
+	conv := sess.conv
+	sess.mu.Unlock()
+
+	if conv != nil {
+		if err := conv.SetAutoApprove(cluster, approved); err != nil {
+			return err
+		}
+	}
+
+	sess.mu.Lock()
+	if sess.autoApproved == nil {
+		sess.autoApproved = make(map[string]bool)
+	}
+	sess.autoApproved[cluster] = approved
+	sess.mu.Unlock()
+
+	return nil
+}
+
+// CloseSession closes and removes the conversation associated with sessionID
+// and cancels any watches owned by that session.
 func (r *BuiltinRunner) CloseSession(sessionID string) {
 	r.mu.Lock()
 	sess, ok := r.sessions[sessionID]
@@ -239,6 +305,14 @@ func (r *BuiltinRunner) CloseSession(sessionID string) {
 		delete(r.sessions, sessionID)
 	}
 	r.mu.Unlock()
+
+	if r.watchMgr != nil {
+		for _, w := range r.watchMgr.List() {
+			if w.SessionID == sessionID {
+				r.watchMgr.Cancel(w.ID)
+			}
+		}
+	}
 
 	if ok {
 		sess.closeConversation()
@@ -283,6 +357,104 @@ func (r *BuiltinRunner) getOrCreateSession(sessionID string) (*builtinSession, e
 	return sess, nil
 }
 
+func (r *BuiltinRunner) discoverCatalog() *discover.Catalog {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.catalog == nil {
+		e := discover.System()
+		e.Key, e.Check = provider.Key, provider.Check
+		r.catalog = discover.NewCatalog(e)
+	}
+
+	return r.catalog
+}
+
+func (r *BuiltinRunner) lightModelFor(cfg *config.Agent) func(context.Context) (string, error) {
+	if r.opts.LightModel != nil {
+		return r.opts.LightModel
+	}
+	if cfg == nil {
+		return nil
+	}
+	cat := r.discoverCatalog()
+	cand := discover.Candidate{
+		ID:     "gatekeeper:" + cfg.Provider + ":" + cfg.APIKeyEnv + ":" + cfg.APIKeyCommand,
+		Label:  cfg.Provider,
+		Config: *cfg,
+	}
+
+	return func(ctx context.Context) (string, error) {
+		id, err := cat.Light(ctx, &cand)
+		if errors.Is(err, discover.ErrNoModel) {
+			return "", nil
+		}
+
+		return id, err
+	}
+}
+
+func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*config.Agent, error) {
+	if r.opts.ConfigErr != nil {
+		return nil, r.opts.ConfigErr
+	}
+	if r.opts.Config != nil {
+		c := *r.opts.Config
+		if reqModel != "" {
+			c.Model = reqModel
+		}
+		return &c, nil
+	}
+
+	r.mu.Lock()
+	cached := r.discoveredCfg
+	r.mu.Unlock()
+	if cached != nil {
+		c := *cached
+		if reqModel != "" {
+			c.Model = reqModel
+		}
+		return &c, nil
+	}
+
+	if !r.discoverEnabled {
+		return nil, nil
+	}
+
+	find := r.opts.DiscoverFind
+	if find == nil {
+		find = func(fctx context.Context) []discover.Candidate {
+			return discover.Find(fctx, discover.System())
+		}
+	}
+	cc := find(ctx)
+	if len(cc) == 0 {
+		return nil, nil
+	}
+
+	cand := cc[0]
+	if reqModel != "" {
+		cand.Config.Model = reqModel
+	} else if cand.Config.Model == "" {
+		resolve := r.opts.DiscoverResolve
+		if resolve == nil {
+			resolve = r.discoverCatalog().Pick
+		}
+		choice, err := resolve(ctx, &cand, false)
+		if err != nil {
+			return nil, err
+		}
+		cand.Config.Model = choice.Model
+	}
+
+	resolved := cand.Config
+	r.mu.Lock()
+	r.discoveredCfg = &resolved
+	r.mu.Unlock()
+
+	c := resolved
+	return &c, nil
+}
+
 func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSession, req *TurnRequest) (agent.Conversation, error) {
 	sess.mu.Lock()
 	existing := sess.conv
@@ -291,13 +463,9 @@ func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSes
 		return existing, nil
 	}
 
-	var cfgCopy *config.Agent
-	if r.opts.Config != nil {
-		c := *r.opts.Config
-		if req.Model != "" {
-			c.Model = req.Model
-		}
-		cfgCopy = &c
+	cfgCopy, err := r.resolveConfig(ctx, req.Model)
+	if err != nil {
+		return nil, err
 	}
 
 	extraTools := slices.Clone(r.opts.ExtraTools)
@@ -320,7 +488,7 @@ func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSes
 		Approver:         &sessionApprover{sess: sess},
 		Source:           r.opts.Source,
 		ExtraTools:       extraTools,
-		LightModel:       r.opts.LightModel,
+		LightModel:       r.lightModelFor(cfgCopy),
 	}
 
 	conv, err := r.opener(ctx, deps)
@@ -333,12 +501,25 @@ func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSes
 	if req.Model != "" {
 		sess.model = req.Model
 	}
+	var pendingAuto map[string]bool
+	if len(sess.autoApproved) > 0 {
+		pendingAuto = make(map[string]bool, len(sess.autoApproved))
+		for k, v := range sess.autoApproved {
+			pendingAuto[k] = v
+		}
+	}
 	sess.mu.Unlock()
+
+	for cluster, approved := range pendingAuto {
+		if err := conv.SetAutoApprove(cluster, approved); err != nil {
+			slog.Debug("BuiltinRunner unable to apply session auto-approve", slogs.Context, cluster, slogs.Error, err)
+		}
+	}
 
 	return conv, nil
 }
 
-func (r *BuiltinRunner) syncSessionSettings(sess *builtinSession, conv agent.Conversation, req *TurnRequest) {
+func (r *BuiltinRunner) syncSessionSettings(ctx context.Context, sess *builtinSession, conv agent.Conversation, req *TurnRequest) {
 	sess.mu.Lock()
 	prevMode := sess.mode
 	prevModel := sess.model
@@ -356,18 +537,19 @@ func (r *BuiltinRunner) syncSessionSettings(sess *builtinSession, conv agent.Con
 		}
 	}
 
-	if req.Model != "" && req.Model != prevModel && r.opts.Config != nil {
-		c := *r.opts.Config
-		c.Model = req.Model
-		if err := conv.SetModel(agent.ModelOptions{
-			Config:     &c,
-			LightModel: r.opts.LightModel,
-		}); err != nil {
-			slog.Debug("BuiltinRunner unable to apply session model", slogs.Error, err)
-		} else {
-			sess.mu.Lock()
-			sess.model = req.Model
-			sess.mu.Unlock()
+	if req.Model != "" && req.Model != prevModel {
+		cfgCopy, err := r.resolveConfig(ctx, req.Model)
+		if err == nil && cfgCopy != nil {
+			if err := conv.SetModel(agent.ModelOptions{
+				Config:     cfgCopy,
+				LightModel: r.lightModelFor(cfgCopy),
+			}); err != nil {
+				slog.Debug("BuiltinRunner unable to apply session model", slogs.Error, agent.ErrorKind(err))
+			} else {
+				sess.mu.Lock()
+				sess.model = req.Model
+				sess.mu.Unlock()
+			}
 		}
 	}
 }
@@ -466,6 +648,9 @@ func (a *sessionApprover) Approve(ctx context.Context, req *agent.Approval) (age
 		Diff:     req.Detail,
 		Clusters: clusters,
 		CanTrust: req.CanTrust,
+		Verb:     req.Action.Verb,
+		Object:   req.Action.Object,
+		Reason:   req.Reason,
 	})
 	if err != nil {
 		return agent.Deny, err
@@ -508,21 +693,25 @@ func (q *eventQueue) push(ev agent.Event) {
 	}
 }
 
-func (q *eventQueue) next() agent.Event {
+func (q *eventQueue) next(ctx context.Context) (agent.Event, bool) {
 	for {
 		q.mu.Lock()
 		if len(q.items) > 0 {
 			ev := q.items[0]
 			q.items = q.items[1:]
 			q.mu.Unlock()
-			return ev
+			return ev, true
 		}
 		q.mu.Unlock()
-		<-q.notify
+		select {
+		case <-q.notify:
+		case <-ctx.Done():
+			return agent.Event{}, false
+		}
 	}
 }
 
-func drainTurnEvents(sink TurnSink, queue *eventQueue) error {
+func drainTurnEvents(ctx context.Context, sink TurnSink, queue *eventQueue) error {
 	var (
 		assistantText      strings.Builder
 		emittedToolCalls   = make(map[int]bool)
@@ -543,6 +732,9 @@ func drainTurnEvents(sink TurnSink, queue *eventQueue) error {
 		tool := entry.Tool
 		if !emittedToolCalls[entry.ID] {
 			emittedToolCalls[entry.ID] = true
+			// Reset accumulated text on tool-call boundaries so AssistantDone
+			// only carries text from the final segment after the last tool call.
+			assistantText.Reset()
 			appendEvent(sessionlog.EventToolCall, sessionlog.ToolCallPayload{
 				CallID: tool.CallID,
 				Name:   tool.Tool,
@@ -564,7 +756,10 @@ func drainTurnEvents(sink TurnSink, queue *eventQueue) error {
 	}
 
 	for {
-		ev := queue.next()
+		ev, ok := queue.next(ctx)
+		if !ok {
+			return ctx.Err()
+		}
 		switch ev.Kind {
 		case agent.EventEntryAdded:
 			switch ev.Entry.Kind {
@@ -577,7 +772,14 @@ func drainTurnEvents(sink TurnSink, queue *eventQueue) error {
 				}
 			case agent.EntryTool:
 				handleToolEntry(&ev.Entry)
-			case agent.EntryUser, agent.EntryNotice:
+			case agent.EntryNotice:
+				if ev.Entry.Text != "" {
+					appendEvent(sessionlog.EventNotice, sessionlog.NoticePayload{
+						Level: "info",
+						Text:  ev.Entry.Text,
+					})
+				}
+			case agent.EntryUser:
 			}
 
 		case agent.EventTextAppended:

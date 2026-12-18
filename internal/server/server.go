@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fraser-isbester/bosun/internal/agent/watch"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/client"
 	"github.com/fraser-isbester/bosun/internal/fleet"
@@ -219,11 +220,13 @@ type Server struct {
 	fleetWatchers  map[uint64]chan *bosunv1.FleetStatusEvent
 	nextFleetSub   uint64
 
-	agentMu      sync.Mutex
-	sessionMeta  map[string]*agentSessionMeta
-	activeTurns  map[string]*activeTurn
-	extRunners   map[string]*attachedRunner
-	runnerTokens map[string]string // token -> scoped runnerID ("" means any)
+	agentMu       sync.Mutex
+	sessionMeta   map[string]*agentSessionMeta
+	activeTurns   map[string]*activeTurn
+	pendingTriage map[string][]queuedTurn
+	extRunners    map[string]*attachedRunner
+	runnerTokens  map[string]string // token -> scoped runnerID ("" means any)
+	turnWG        sync.WaitGroup
 
 	idleMu        sync.Mutex
 	idleTimeout   time.Duration
@@ -280,6 +283,7 @@ func New(opts Options) (*Server, error) {
 		fleetWatchers: make(map[uint64]chan *bosunv1.FleetStatusEvent),
 		sessionMeta:   make(map[string]*agentSessionMeta),
 		activeTurns:   make(map[string]*activeTurn),
+		pendingTriage: make(map[string][]queuedTurn),
 		extRunners:    make(map[string]*attachedRunner),
 		runnerTokens:  make(map[string]string),
 		idleTimeout:   opts.IdleTimeout,
@@ -370,6 +374,7 @@ func (s *Server) Close() error {
 	}
 
 	s.cancelAllTurns()
+	s.turnWG.Wait()
 	if closer, ok := s.builtinRunner.(io.Closer); ok {
 		_ = closer.Close()
 	}
@@ -448,6 +453,9 @@ func (s *Server) getOrCreateWorkspace(id string) *workspaceEntry {
 			},
 			Drawer: workspace.DrawerClosed,
 		}
+	}
+	if sel := s.FleetSelection(); len(sel.Contexts) > 0 {
+		initState.Fleet = sel
 	}
 	initState.WorkspaceID = id
 
@@ -538,6 +546,28 @@ func (s *Server) endTurnActivity() {
 	s.idleMu.Unlock()
 }
 
+func (s *Server) watchManager() *watch.Manager {
+	if wp, ok := s.builtinRunner.(watchProvider); ok {
+		return wp.Watches()
+	}
+
+	return nil
+}
+
+func (s *Server) activeWatchCount() int {
+	if mgr := s.watchManager(); mgr != nil {
+		return mgr.Count()
+	}
+
+	return 0
+}
+
+func (s *Server) rearmIdleTimer() {
+	s.idleMu.Lock()
+	s.rearmIdleTimerLocked()
+	s.idleMu.Unlock()
+}
+
 func (s *Server) stopIdleTimerLocked() {
 	if s.idleTimer != nil {
 		s.idleTimer.Stop()
@@ -549,7 +579,7 @@ func (s *Server) rearmIdleTimerLocked() {
 	if s.closed || s.idleFired || s.idleTimeout <= 0 {
 		return
 	}
-	if s.activeRPCs > 0 || s.activeStreams > 0 || s.activeTurnCnt > 0 {
+	if s.activeRPCs > 0 || s.activeStreams > 0 || s.activeTurnCnt > 0 || s.activeWatchCount() > 0 {
 		s.stopIdleTimerLocked()
 		return
 	}
@@ -560,7 +590,7 @@ func (s *Server) rearmIdleTimerLocked() {
 		if s.closed || s.idleFired {
 			return
 		}
-		if s.activeRPCs > 0 || s.activeStreams > 0 || s.activeTurnCnt > 0 {
+		if s.activeRPCs > 0 || s.activeStreams > 0 || s.activeTurnCnt > 0 || s.activeWatchCount() > 0 {
 			return
 		}
 		s.idleFired = true
