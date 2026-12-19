@@ -43,6 +43,11 @@ type Options struct {
 	// fake clusters, e.g. "--contexts", ContextList(3).
 	Args []string
 
+	// Env overrides or adds environment variables for the bosun process.
+	// By default the harness sets BOSUN_EPHEMERAL=1 and an isolated
+	// XDG_RUNTIME_DIR inside the harness temp dir.
+	Env map[string]string
+
 	// Cols and Rows size the terminal. Defaults to 200x50.
 	Cols, Rows int
 
@@ -174,7 +179,7 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 		// the exit of its child proved intermittent.
 		"--", "sh", "-c", `status=$1; shift; env "$@"; echo $? > "$status"`, "sh", filepath.Join(h.Dir, "status"),
 	}
-	args = append(args, h.env()...)
+	args = append(args, h.env(opts.Env)...)
 	args = append(args, bin, "--kubeconfig", lab.Kubeconfig, "--splashless")
 	args = append(args, opts.Args...)
 	if out, err := h.tmux(args...); err != nil {
@@ -184,21 +189,26 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 	return h
 }
 
-func (h *Harness) env() []string {
+func (h *Harness) env(overrides map[string]string) []string {
 	cfg := filepath.Join(h.Dir, "config")
 	env := map[string]string{
 		"HOME":             filepath.Join(h.Dir, "home"),
 		"XDG_CONFIG_HOME":  filepath.Join(h.Dir, "xdg", "config"),
 		"XDG_DATA_HOME":    filepath.Join(h.Dir, "xdg", "data"),
 		"XDG_STATE_HOME":   filepath.Join(h.Dir, "xdg", "state"),
+		"XDG_RUNTIME_DIR":  filepath.Join(h.Dir, "run"),
 		"BOSUN_CONFIG_DIR": cfg,
 		"BOSUN_LOGS_DIR":   filepath.Join(h.Dir, "logs"),
+		"BOSUN_EPHEMERAL":  "1",
 		"KUBECACHEDIR":     filepath.Join(h.Dir, "kubecache"),
 		"TERM":             "xterm-256color",
 		"LC_ALL":           "C.UTF-8",
 		"NO_PROXY":         "127.0.0.1,localhost",
 		"no_proxy":         "127.0.0.1,localhost",
 		"KUBECONFIG":       h.Lab.Kubeconfig,
+	}
+	for k, v := range overrides {
+		env[k] = v
 	}
 	out := make([]string, 0, len(env))
 	// What the agent finds credentials in must not leak in from the machine
@@ -255,6 +265,9 @@ func (h *Harness) writeFiles(opts Options) string { //nolint:gocritic // options
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o750); err != nil {
 			h.t.Fatalf("e2e: %v", err)
 		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "run"), 0o700); err != nil {
+		h.t.Fatalf("e2e: %v", err)
 	}
 
 	return dir

@@ -337,6 +337,12 @@ func initDaemonFlags() {
 		"Unix domain socket path for the bosun daemon",
 	)
 	rootCmd.Flags().StringVar(
+		&daemonFlags.SessionsDir,
+		"sessions-dir",
+		"",
+		"Directory for durable agent session logs",
+	)
+	rootCmd.Flags().StringVar(
 		&daemonFlags.Workspace,
 		"workspace",
 		defaultWorkspaceName,

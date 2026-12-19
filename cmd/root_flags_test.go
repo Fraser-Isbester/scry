@@ -67,6 +67,10 @@ func TestRootRegistersServeSubcommandAndDaemonFlags(t *testing.T) {
 	require.NotNil(t, socketFlag)
 	assert.Equal(t, "", socketFlag.DefValue)
 
+	sessionsDirFlag := rootCmd.Flags().Lookup("sessions-dir")
+	require.NotNil(t, sessionsDirFlag)
+	assert.Equal(t, "", sessionsDirFlag.DefValue)
+
 	workspaceFlag := rootCmd.Flags().Lookup("workspace")
 	require.NotNil(t, workspaceFlag)
 	assert.Equal(t, defaultWorkspaceName, workspaceFlag.DefValue)
@@ -92,12 +96,14 @@ func TestDaemonFlagsParsingAndEnv(t *testing.T) {
 			args: []string{
 				"--ephemeral",
 				"--socket", "/tmp/custom.sock",
+				"--sessions-dir", "/tmp/custom-sessions",
 				"--workspace", "prod-ops",
 				"--idle-timeout", "5m",
 			},
 			want: DaemonOptions{
 				Ephemeral:   true,
 				SocketPath:  "/tmp/custom.sock",
+				SessionsDir: "/tmp/custom-sessions",
 				Workspace:   "prod-ops",
 				IdleTimeout: 5 * time.Minute,
 			},
