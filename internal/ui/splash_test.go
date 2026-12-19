@@ -16,12 +16,12 @@ import (
 
 func TestLogoBigArt(t *testing.T) {
 	assert.Equal(t, []string{
-		"██████╗  ██████╗ ███████╗██╗   ██╗███╗   ██╗",
-		"██╔══██╗██╔═══██╗██╔════╝██║   ██║████╗  ██║",
-		"██████╔╝██║   ██║███████╗██║   ██║██╔██╗ ██║",
-		"██╔══██╗██║   ██║╚════██║██║   ██║██║╚██╗██║",
-		"██████╔╝╚██████╔╝███████║╚██████╔╝██║ ╚████║",
-		"╚═════╝  ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝",
+		"███████╗ ██████╗██████╗ ██╗   ██╗",
+		"██╔════╝██╔════╝██╔══██╗╚██╗ ██╔╝",
+		"███████╗██║     ██████╔╝ ╚████╔╝ ",
+		"╚════██║██║     ██╔══██╗  ╚██╔╝  ",
+		"███████║╚██████╗██║  ██║   ██║   ",
+		"╚══════╝ ╚═════╝╚═╝  ╚═╝   ╚═╝   ",
 	}, ui.LogoBig)
 }
 
@@ -79,7 +79,7 @@ func TestSplashBigCentred(t *testing.T) {
 
 func TestSplashFallsBackToSmall(t *testing.T) {
 	// Too narrow for the big art, wide enough for the small.
-	rows := drawSplash(t, 40, 20)
+	rows := drawSplash(t, 30, 20)
 	by, _ := find(rows, ui.LogoBig[0])
 	assert.Equal(t, -1, by)
 	sy, _ := find(rows, strings.TrimSpace(ui.LogoSmall[2]))
