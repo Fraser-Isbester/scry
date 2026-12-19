@@ -431,24 +431,36 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 		return nil, nil
 	}
 
-	cand := cc[0]
-	if reqModel != "" {
-		cand.Config.Model = reqModel
-	} else if cand.Config.Model == "" {
-		resolve := r.opts.DiscoverResolve
-		if resolve == nil {
-			resolve = r.discoverCatalog().Pick
+	var (
+		resolved config.Agent
+		picked   bool
+		lastErr  error
+	)
+	for _, cand := range cc {
+		if reqModel != "" {
+			cand.Config.Model = reqModel
+		} else if cand.Config.Model == "" {
+			resolve := r.opts.DiscoverResolve
+			if resolve == nil {
+				resolve = r.discoverCatalog().Pick
+			}
+			choice, err := resolve(ctx, &cand, false)
+			if err != nil {
+				lastErr = err
+				continue
+			}
+			cand.Config.Model = choice.Model
 		}
-		choice, err := resolve(ctx, &cand, false)
-		if err != nil {
-			return nil, err
+		if err := cand.Config.Validate(); err != nil {
+			lastErr = err
+			continue
 		}
-		cand.Config.Model = choice.Model
+		resolved = cand.Config
+		picked = true
+		break
 	}
-
-	resolved := cand.Config
-	if err := resolved.Validate(); err != nil {
-		return nil, err
+	if !picked {
+		return nil, lastErr
 	}
 	r.mu.Lock()
 	r.discoveredCfg = &resolved

@@ -146,7 +146,7 @@ func TestFindVertex(t *testing.T) {
 				assert.Empty(t, cc)
 				return
 			}
-			require.Equal(t, []string{VertexClaude, VertexGemini}, ids(cc))
+			require.Equal(t, []string{VertexGemini, VertexClaude}, ids(cc))
 			for _, c := range cc {
 				require.NotNil(t, c.Config.Vertex)
 				assert.Equal(t, u.project, c.Config.Vertex.Project)
@@ -154,7 +154,8 @@ func TestFindVertex(t *testing.T) {
 				assert.Empty(t, c.Config.APIKeyEnv)
 			}
 			assert.Empty(t, cc[0].Config.Model)
-			assert.Equal(t, config.AgentProviderOpenAI, cc[1].Config.Provider)
+			assert.Equal(t, config.AgentProviderOpenAI, cc[0].Config.Provider)
+			assert.Equal(t, config.AgentProviderAnthropic, cc[1].Config.Provider)
 		})
 	}
 }

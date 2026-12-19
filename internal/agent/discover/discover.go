@@ -218,12 +218,12 @@ func (e *Env) vertex() []Candidate {
 
 	return []Candidate{
 		{
-			ID: VertexClaude, Label: "Claude on Vertex AI", Via: via,
-			Config: config.Agent{Provider: config.AgentProviderAnthropic, Model: e.claudeModel(), Vertex: v()},
-		},
-		{
 			ID: VertexGemini, Label: "Gemini on Vertex AI", Via: via,
 			Config: config.Agent{Provider: config.AgentProviderOpenAI, Model: gm, Vertex: v()},
+		},
+		{
+			ID: VertexClaude, Label: "Claude on Vertex AI", Via: via,
+			Config: config.Agent{Provider: config.AgentProviderAnthropic, Model: e.claudeModel(), Vertex: v()},
 		},
 	}
 }
