@@ -447,6 +447,9 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 	}
 
 	resolved := cand.Config
+	if err := resolved.Validate(); err != nil {
+		return nil, err
+	}
 	r.mu.Lock()
 	r.discoveredCfg = &resolved
 	r.mu.Unlock()

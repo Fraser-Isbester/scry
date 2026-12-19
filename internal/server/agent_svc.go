@@ -130,11 +130,19 @@ func (a *agentService) CreateSession(_ context.Context, req *bosunv1.CreateSessi
 		mode = modeSafety
 	}
 
+	writesEnabled := true
+	if a.srv.builtinRunner != nil {
+		if br, ok := a.srv.builtinRunner.(*BuiltinRunner); ok && br.opts.Config != nil && !br.opts.Config.WritesEnabled() {
+			writesEnabled = false
+		}
+	}
+
 	_, err := a.srv.sessions.Append(sessionID, sessionlog.EventSessionCreated, sessionlog.SessionCreatedPayload{
-		Title:  req.GetTitle(),
-		Mode:   mode,
-		Model:  req.GetModel(),
-		Runner: req.GetRunnerId(),
+		Title:         req.GetTitle(),
+		Mode:          mode,
+		Model:         req.GetModel(),
+		Runner:        req.GetRunnerId(),
+		WritesEnabled: writesEnabled,
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "create session: %v", err)

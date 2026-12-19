@@ -43,6 +43,8 @@ type workspaceState struct {
 	remoteCancel     context.CancelFunc
 	remoteCmdCh      chan workspace.Command
 	remoteWatchCnt   atomic.Int32
+	pendingLocalCmds int
+	localAckedRev    uint64
 	lastProjected    workspace.State
 	lastProjectedRev uint64
 	hasProjected     bool
@@ -238,10 +240,20 @@ func (a *App) drainRemoteWorkspaceCmds(
 			return
 		case cmd := <-ch:
 			if cmd == nil {
+				a.wsMu.Lock()
+				if a.pendingLocalCmds > 0 {
+					a.pendingLocalCmds--
+				}
+				a.wsMu.Unlock()
 				continue
 			}
 			pbCmd, err := remote.CommandToProto(cmd)
 			if err != nil {
+				a.wsMu.Lock()
+				if a.pendingLocalCmds > 0 {
+					a.pendingLocalCmds--
+				}
+				a.wsMu.Unlock()
 				continue
 			}
 			callCtx, cancel := context.WithTimeout(ctx, remoteFleetSyncTimeout)
@@ -250,8 +262,29 @@ func (a *App) drainRemoteWorkspaceCmds(
 				Command:     pbCmd,
 			})
 			cancel()
+			var ackState *workspace.State
+			a.wsMu.Lock()
 			if err == nil && resp != nil && resp.GetState() != nil {
 				rnav.UpdateState(resp.GetState())
+				if rev := resp.GetState().GetRevision(); rev > a.localAckedRev {
+					a.localAckedRev = rev
+				}
+				st := remote.WorkspaceStateFromProto(resp.GetState())
+				ackState = &st
+			}
+			if a.pendingLocalCmds > 0 {
+				a.pendingLocalCmds--
+			}
+			a.wsMu.Unlock()
+			if ackState != nil {
+				snap := ackState.Clone()
+				a.agentOnUI(func() {
+					if snap.Revision >= a.lastProjectedRev {
+						a.lastProjected = snap
+						a.lastProjectedRev = snap.Revision
+						a.hasProjected = true
+					}
+				})
 			}
 		}
 	}
@@ -282,35 +315,17 @@ func (a *App) currentFleetSelection() workspace.FleetSelection {
 	return workspace.FleetSelection{}
 }
 
-// syncRemoteFleet pushes the TUI's active fleet selection to bosun serve's
-// FleetService (async, non-blocking) and WorkspaceService so the daemon's Fleet
-// always matches the TUI's active clusters.
+// syncRemoteFleet pushes the TUI's active fleet selection to bosun serve via
+// WorkspaceService.Dispatch(SetFleet), which reconciles the server's Fleet and
+// Workspace in strict FIFO order with subsequent view commands.
 func (a *App) syncRemoteFleet() {
-	rc, _, rctx := a.remoteAttachment()
+	rc, _, _ := a.remoteAttachment()
 	if rc == nil {
 		return
 	}
 	sel := a.currentFleetSelection()
 	if len(sel.Contexts) == 0 {
 		return
-	}
-	if fl := rc.Fleet(); fl != nil {
-		parent := rctx
-		if parent == nil {
-			parent = context.Background()
-		}
-		contexts := slices.Clone(sel.Contexts)
-		primary := sel.Primary
-		go func() {
-			callCtx, cancel := context.WithTimeout(parent, remoteFleetSyncTimeout)
-			defer cancel()
-			_, _ = fl.SetFleet(callCtx, &bosunv1.SetFleetRequest{
-				Selection: &bosunv1.FleetSelection{
-					Contexts: contexts,
-					Primary:  primary,
-				},
-			})
-		}()
 	}
 	a.syncWorkspaceCmd(workspace.SetFleet{Fleet: sel})
 }
@@ -322,26 +337,19 @@ func (a *App) syncWorkspaceCmd(wsCmd workspace.Command) {
 	if wsCmd == nil || a.projecting {
 		return
 	}
-	a.wsMu.RLock()
+	a.wsMu.Lock()
 	cmdCh := a.remoteCmdCh
 	st := a.wsStore
-	a.wsMu.RUnlock()
-
 	if cmdCh != nil {
-		// Mirror the manual change in lastProjected so when WatchWorkspace
-		// echoes the updated state back, projectWorkspaceState recognizes it as
-		// already applied and avoids tearing down the active view.
-		if a.hasProjected {
-			if next, _, err := workspace.Reduce(a.lastProjected, wsCmd, a.workspaceEnv()); err == nil {
-				a.lastProjected = next
-			}
-		}
 		select {
 		case cmdCh <- wsCmd:
+			a.pendingLocalCmds++
 		default:
 		}
+		a.wsMu.Unlock()
 		return
 	}
+	a.wsMu.Unlock()
 	if st != nil {
 		_, _, _ = st.Dispatch(wsCmd)
 	}
@@ -604,6 +612,16 @@ func (a *App) applyWorkspaceStateSync(ctx context.Context, st workspace.State, h
 //
 //nolint:gocritic // Value signature matches workspace.State snapshots.
 func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) error {
+	if hint == nil {
+		a.wsMu.RLock()
+		pending := a.pendingLocalCmds
+		acked := a.localAckedRev
+		a.wsMu.RUnlock()
+		if pending > 0 || (st.Revision > 0 && st.Revision <= acked) {
+			return nil
+		}
+	}
+
 	prev := a.lastProjected
 	hasPrev := a.hasProjected
 
