@@ -214,8 +214,12 @@ func (c *Catalog) check(ctx context.Context, cfg *config.Agent) error {
 	if c.env.Check == nil {
 		return errors.New("no way to check the access to a model")
 	}
+	cp := *cfg
+	if err := cp.Validate(); err != nil {
+		return err
+	}
 
-	return c.env.Check(ctx, cfg)
+	return c.env.Check(ctx, &cp)
 }
 
 // refused tells an error about one model from one about the account, the
