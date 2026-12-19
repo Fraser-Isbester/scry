@@ -175,10 +175,32 @@ func prefixed(first, rest span, body []row) []row {
 }
 
 func renderUser(e *agent.Entry, th *agentTheme, o *renderOpts) []row {
-	body := wrapPlain(ui.PlainText(e.Text), th.bold, o.width-2)
+	body := wrapPlain(ui.PlainText(compactUserPrompt(e.Text)), th.bold, o.width-2)
 	mark := o.icon("❯ ", "> ")
 
 	return prefixed(span{mark, th.user}, span{twoSpaces, th.base}, body)
+}
+
+// compactUserPrompt collapses internal slash-command meta-prompts (such as
+// /report-bug) into their compact user-typed form when rendering transcripts
+// or deriving tab summaries, while the full instructions are sent to the LLM.
+func compactUserPrompt(text string) string {
+	rest, ok := strings.CutPrefix(text, reportBugPromptPrefix)
+	if !ok {
+		return text
+	}
+	if strings.HasPrefix(rest, ".\n\nPlease:\n") {
+		return "/report-bug"
+	}
+	if notePart, ok := strings.CutPrefix(rest, " with note: "); ok {
+		if quoted, _, ok := strings.Cut(notePart, ".\n\nPlease:\n"); ok {
+			if note, err := strconv.Unquote(quoted); err == nil {
+				return "/report-bug " + note
+			}
+		}
+	}
+
+	return text
 }
 
 func renderNotice(e *agent.Entry, th *agentTheme, o *renderOpts) []row {

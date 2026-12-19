@@ -135,6 +135,8 @@ func TestModeCommands(t *testing.T) {
 		assert.Equal(t, u.want, m.convs[0].Info().Mode.String())
 		assert.Contains(t, m.lastFlash(), u.flash)
 	}
+	assert.Contains(t, panelTranscriptText(m.app.agentPanel), "Mode: auto")
+	assert.Contains(t, panelTranscriptText(m.app.agentPanel), "Mode: danger")
 }
 
 func TestAModeHoldsForEverySession(t *testing.T) {

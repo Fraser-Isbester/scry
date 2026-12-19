@@ -450,10 +450,14 @@ func (a *App) ensureAgent() bool {
 
 // createAgentSession spawns a new concurrent agentSession and makes it active.
 func (a *App) createAgentSession() bool {
-	if rc, wsID, rctx := a.remoteAttachment(); rc != nil && rc.Agent() != nil {
-		return a.createRemoteAgentSession(rctx, rc, wsID)
+	rc, wsID, rctx := a.remoteAttachment()
+	hasRemote := rc != nil && rc.Agent() != nil
+	if hasRemote {
+		if cfg, err := a.agentConfig(); err == nil && cfg != nil {
+			return a.createRemoteAgentSession(rctx, rc, wsID)
+		}
 	}
-	if a.agentOpen == nil {
+	if !hasRemote && a.agentOpen == nil {
 		a.agentFlash(model.FlashErr, errAgentMissing)
 
 		return false
@@ -533,7 +537,13 @@ func (a *App) newAgentSession() {
 	}
 	a.agentBody.shown = true
 	a.focusAgent()
-	a.agentFlash(model.FlashInfo, "agent: started "+a.activeSessionID)
+	label := a.activeSessionID
+	if sess := a.activeAgentSession(); sess != nil {
+		if idx, _ := a.agentSessionTabInfo(sess); idx > 0 {
+			label = fmt.Sprintf("Agent #%d", idx)
+		}
+	}
+	a.agentFlash(model.FlashInfo, "agent: started "+label)
 }
 
 // listAgentSessions returns a snapshot of all concurrent agent sessions
@@ -1039,13 +1049,15 @@ func (a *App) agentReportBugCmd(note string) {
 	a.agentPanel.submit(buildReportBugPrompt(note, a.version))
 }
 
+const reportBugPromptPrefix = "The user ran /report-bug"
+
 func buildReportBugPrompt(note, version string) string {
 	ver := strings.TrimSpace(version)
 	if ver == "" {
 		ver = "unknown"
 	}
 	var b strings.Builder
-	b.WriteString("The user ran /report-bug")
+	b.WriteString(reportBugPromptPrefix)
 	if n := strings.TrimSpace(note); n != "" {
 		fmt.Fprintf(&b, " with note: %q", n)
 	}
@@ -1934,7 +1946,7 @@ func onAgentPrompt(sess *agentSession, prompt string) {
 	sess.PromptCount++
 	sess.lastPrompt = prompt
 	if sess.Summary == "" {
-		sess.Summary = truncatePromptSummary(prompt)
+		sess.Summary = truncatePromptSummary(compactUserPrompt(prompt))
 	}
 }
 
@@ -1989,8 +2001,10 @@ func (a *App) onAgentTurnEnd(sess *agentSession, stop agent.StopReason) {
 		return
 	}
 	drawerOpen := a.agentBody != nil && a.agentBody.shown
-	isFocused := drawerOpen && a.activeSessionID == sess.ID && sess.Panel != nil && sess.Panel.HasFocus()
-	if !isFocused {
+	if drawerOpen && a.activeSessionID == sess.ID {
+		sess.Unread = false
+		a.markRemoteSessionRead(sess)
+	} else {
 		sess.Unread = true
 	}
 	if stop != agent.StopError {

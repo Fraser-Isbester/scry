@@ -22,6 +22,9 @@ const cmdMode = "mode"
 // agentModeCmd runs `mode [safety|auto|danger]`. It returns false if there is no such mode.
 func (a *App) agentModeCmd(name string) bool {
 	if name == "" {
+		if a.agentPanel != nil {
+			a.agentPanel.addNotice(agent.NoticeInfo, "Mode: "+a.agentMode.String()+" — "+modeText(a.agentMode))
+		}
 		a.agentFlash(model.FlashInfo, "agent: the mode is "+a.agentMode.String()+": "+modeText(a.agentMode))
 
 		return true

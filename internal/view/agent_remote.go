@@ -397,18 +397,18 @@ func (c *remoteConversation) SetModel(opts agent.ModelOptions) error {
 
 // Close cancels only the local transcript watch stream. It never calls
 // CloseSession on the daemon so quitting the TUI leaves the session alive.
+// It does not block on watchLoop exiting because Close is called on the UI
+// goroutine while watchLoop may be blocked waiting to dispatch a UI callback
+// via QueueUpdateDraw.
 func (c *remoteConversation) Close() error {
 	c.mu.Lock()
 	alreadyClosed := c.closed
-	started := c.started
 	c.closed = true
+	c.subs = make(map[int]func(agent.Event))
 	c.mu.Unlock()
 
 	if !alreadyClosed {
 		c.cancel()
-	}
-	if started {
-		<-c.done
 	}
 
 	return nil
@@ -473,6 +473,10 @@ func (c *remoteConversation) updateFromSnapshot(snap *bosunv1.SessionSnapshot) {
 
 func (c *remoteConversation) emit(ev agent.Event) { //nolint:gocritic // matches agent.Event value semantics
 	c.mu.Lock()
+	if c.closed || c.ctx.Err() != nil {
+		c.mu.Unlock()
+		return
+	}
 	subs := make([]func(agent.Event), 0, len(c.subs))
 	for _, fn := range c.subs {
 		subs = append(subs, fn)
@@ -506,6 +510,10 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 	)
 
 	c.mu.Lock()
+	if c.closed || c.ctx.Err() != nil {
+		c.mu.Unlock()
+		return
+	}
 	if pb.GetSeq() > c.lastSeq {
 		c.lastSeq = pb.GetSeq()
 	}
@@ -555,7 +563,7 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 		}
 		c.entries = append(c.entries, entry)
 		events = append(events, agent.Event{Kind: agent.EventEntryAdded, Entry: cloneAgentEntry(&entry), Replay: replay})
-		summaryFallback = truncatePromptSummary(p.UserPrompt.GetText())
+		summaryFallback = truncatePromptSummary(compactUserPrompt(p.UserPrompt.GetText()))
 
 	case *bosunv1.TranscriptEvent_StatusChanged:
 		switch p.StatusChanged.GetStatus() {
@@ -777,8 +785,14 @@ func (c *remoteConversation) handleTranscriptEvent(pb *bosunv1.TranscriptEvent) 
 	}
 	c.mu.Unlock()
 
+	if c.ctx.Err() != nil {
+		return
+	}
 	for i := range events {
 		c.emit(events[i])
+	}
+	if c.ctx.Err() != nil {
+		return
 	}
 	if modeChanged && c.onModeChanged != nil {
 		c.onModeChanged(newMode)
@@ -878,8 +892,10 @@ func (a *App) applyRemoteSessions(ctx context.Context, c *remote.Client, wsID st
 			}
 			if snap.GetUnread() {
 				drawerOpen := a.agentBody != nil && a.agentBody.shown
-				isFocused := drawerOpen && a.activeSessionID == existing.ID && existing.Panel != nil && existing.Panel.HasFocus()
-				if !isFocused {
+				if drawerOpen && a.activeSessionID == existing.ID {
+					existing.Unread = false
+					a.markRemoteSessionRead(existing)
+				} else {
 					existing.Unread = true
 				}
 			}
@@ -968,6 +984,9 @@ func (a *App) hydrateRemoteSession(
 
 	conv.onSummary = func(s string) {
 		a.agentOnUI(func() {
+			if conv.ctx.Err() != nil {
+				return
+			}
 			if sess.Summary == "" {
 				sess.Summary = s
 			}
@@ -975,6 +994,9 @@ func (a *App) hydrateRemoteSession(
 	}
 	conv.onSummaryUpdate = func(s string) {
 		a.agentOnUI(func() {
+			if conv.ctx.Err() != nil {
+				return
+			}
 			if s != "" {
 				sess.Summary = s
 			}
@@ -982,16 +1004,25 @@ func (a *App) hydrateRemoteSession(
 	}
 	conv.onApproval = func(ap *bosunv1.PendingApproval) {
 		a.agentOnUI(func() {
+			if conv.ctx.Err() != nil {
+				return
+			}
 			a.handleRemoteApproval(sess, ap)
 		})
 	}
 	conv.onApprovalResolved = func(approvalID string) {
 		a.agentOnUI(func() {
+			if conv.ctx.Err() != nil {
+				return
+			}
 			a.clearRemoteApproval(sess, approvalID)
 		})
 	}
 	conv.onModeChanged = func(mode agent.Mode) {
 		a.agentOnUI(func() {
+			if conv.ctx.Err() != nil {
+				return
+			}
 			if a.activeSessionID == sess.ID {
 				a.agentMode = mode
 			}
@@ -1004,6 +1035,9 @@ func (a *App) hydrateRemoteSession(
 	}
 	conv.onError = func(msg string) {
 		a.agentOnUI(func() {
+			if conv.ctx.Err() != nil {
+				return
+			}
 			a.agentFlash(model.FlashErr, "agent: "+msg)
 		})
 	}
@@ -1101,7 +1135,14 @@ func (a *App) markSessionRead(sess *agentSession) {
 	}
 	wasUnread := sess.Unread
 	sess.Unread = false
-	if !sess.remote || !wasUnread {
+	if !wasUnread {
+		return
+	}
+	a.markRemoteSessionRead(sess)
+}
+
+func (a *App) markRemoteSessionRead(sess *agentSession) {
+	if sess == nil || !sess.remote {
 		return
 	}
 	rc, _, rctx := a.remoteAttachment()

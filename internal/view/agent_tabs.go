@@ -130,6 +130,15 @@ func getRailRunes(noIcons bool) railRunes {
 	}
 }
 
+func getDoubleRailRunes() railRunes {
+	return railRunes{
+		hBar: '═', vBar: '║',
+		topRight: '╗', botRight: '╝',
+		topTee: '╦', midTee: '╠', botTee: '╩',
+		openTopCorner: '╚', openBotCorner: '╔',
+	}
+}
+
 // visibleTabWindow returns the [start, end) slice of tabs that fit in paneH
 // while keeping the active tab visible and reserving 1 row for the '+' button.
 func visibleTabWindow(tabs []agentTab, paneH int) (start, end int) {
@@ -230,9 +239,11 @@ func (r *agentTabRail) Draw(screen tcell.Screen, paneX, paneY, paneW, paneH int)
 	}
 	focusBorder := tcell.StyleDefault.Foreground(focusFg).Background(bg)
 	activeBorder := focusBorder
+	doubleActive := false
 	if open {
 		if sr, _, st, _ := screen.GetContent(spineX, paneY); isPaneBorderRune(sr) {
 			activeBorder = st
+			doubleActive = !noIcons && isDoubleBorderRune(sr)
 		}
 	}
 
@@ -243,12 +254,16 @@ func (r *agentTabRail) Draw(screen tcell.Screen, paneX, paneY, paneW, paneH int)
 	}
 
 	rr := getRailRunes(noIcons)
+	activeRR := rr
+	if doubleActive {
+		activeRR = getDoubleRailRunes()
+	}
 	start, end := visibleTabWindow(tabs, paneH)
 	visible := tabs[start:end]
 
 	curY := paneY
 	for i := range visible {
-		drawTabEar(screen, spineX, railX, curY, paneY, paneH, &visible[i], open, noIcons, s, baseStyle, activeBorder, rr)
+		drawTabEar(screen, spineX, railX, curY, paneY, paneH, &visible[i], open, noIcons, s, baseStyle, activeBorder, rr, activeRR)
 		curY += tabEarHeight
 	}
 
@@ -280,6 +295,15 @@ func isPaneBorderRune(r rune) bool {
 	}
 }
 
+func isDoubleBorderRune(r rune) bool {
+	switch r {
+	case '╗', '║', '═':
+		return true
+	default:
+		return false
+	}
+}
+
 func drawTabEar(
 	screen tcell.Screen,
 	spineX, railX, curY, paneY, paneH int,
@@ -287,14 +311,16 @@ func drawTabEar(
 	open, noIcons bool,
 	s *config.Styles,
 	baseStyle, focusBorder tcell.Style,
-	rr railRunes,
+	rr, activeRR railRunes,
 ) {
 	active := open && tab.Active
 	glyph, glyphSt := tabGlyphAndStyle(tab.State, tab.Spin, noIcons, s)
 
+	earRR := rr
 	earBorder := baseStyle
 	numStyle := baseStyle
 	if active {
+		earRR = activeRR
 		earBorder = focusBorder
 		numStyle = focusBorder.Bold(true)
 	} else if tab.State != tabStateIdle {
@@ -302,27 +328,27 @@ func drawTabEar(
 		numStyle = glyphSt
 	}
 
-	topSpine := rr.midTee
+	topSpine := earRR.midTee
 	if curY == paneY {
-		topSpine = rr.topTee
+		topSpine = earRR.topTee
 	}
 	if active {
 		if curY == paneY {
-			topSpine = rr.hBar
+			topSpine = earRR.hBar
 		} else {
-			topSpine = rr.openTopCorner
+			topSpine = earRR.openTopCorner
 		}
 	}
 	screen.SetContent(spineX, curY, topSpine, nil, earBorder)
-	screen.SetContent(railX, curY, rr.hBar, nil, earBorder)
-	screen.SetContent(railX+1, curY, rr.hBar, nil, earBorder)
-	screen.SetContent(railX+2, curY, rr.topRight, nil, earBorder)
+	screen.SetContent(railX, curY, earRR.hBar, nil, earBorder)
+	screen.SetContent(railX+1, curY, earRR.hBar, nil, earBorder)
+	screen.SetContent(railX+2, curY, earRR.topRight, nil, earBorder)
 
 	numStr := strconv.Itoa(tab.Index)
 	if active {
 		screen.SetContent(spineX, curY+1, ' ', nil, earBorder)
 	} else {
-		screen.SetContent(spineX, curY+1, rr.vBar, nil, baseStyle)
+		screen.SetContent(spineX, curY+1, earRR.vBar, nil, baseStyle)
 	}
 	r0, r1 := ' ', ' '
 	nrr := []rune(numStr)
@@ -334,33 +360,33 @@ func drawTabEar(
 	}
 	screen.SetContent(railX, curY+1, r0, nil, numStyle)
 	screen.SetContent(railX+1, curY+1, r1, nil, numStyle)
-	screen.SetContent(railX+2, curY+1, rr.vBar, nil, earBorder)
+	screen.SetContent(railX+2, curY+1, earRR.vBar, nil, earBorder)
 
 	if active {
 		screen.SetContent(spineX, curY+2, ' ', nil, earBorder)
 	} else {
-		screen.SetContent(spineX, curY+2, rr.vBar, nil, baseStyle)
+		screen.SetContent(spineX, curY+2, earRR.vBar, nil, baseStyle)
 	}
 	screen.SetContent(railX, curY+2, firstRune(glyph), nil, glyphSt)
 	screen.SetContent(railX+1, curY+2, ' ', nil, glyphSt)
-	screen.SetContent(railX+2, curY+2, rr.vBar, nil, earBorder)
+	screen.SetContent(railX+2, curY+2, earRR.vBar, nil, earBorder)
 
 	botY := curY + 3
-	botSpine := rr.midTee
+	botSpine := earRR.midTee
 	if botY == paneY+paneH-1 {
-		botSpine = rr.botTee
+		botSpine = earRR.botTee
 	}
 	if active {
 		if botY == paneY+paneH-1 {
-			botSpine = rr.hBar
+			botSpine = earRR.hBar
 		} else {
-			botSpine = rr.openBotCorner
+			botSpine = earRR.openBotCorner
 		}
 	}
 	screen.SetContent(spineX, botY, botSpine, nil, earBorder)
-	screen.SetContent(railX, botY, rr.hBar, nil, earBorder)
-	screen.SetContent(railX+1, botY, rr.hBar, nil, earBorder)
-	screen.SetContent(railX+2, botY, rr.botRight, nil, earBorder)
+	screen.SetContent(railX, botY, earRR.hBar, nil, earBorder)
+	screen.SetContent(railX+1, botY, earRR.hBar, nil, earBorder)
+	screen.SetContent(railX+2, botY, earRR.botRight, nil, earBorder)
 }
 
 func drawPreviewPill(screen tcell.Screen, paneX, paneY, paneW int, tab *agentTab, idx int, s *config.Styles, noIcons bool) {

@@ -71,6 +71,10 @@ type HeaderData struct {
 	AgentMode string
 	// AgentDanger shows AgentMode as a warning: nothing asks before a change.
 	AgentDanger bool
+	// AgentOpen is set while the agent drawer is shown. The agent panel pins
+	// more shortcut hints than a resource table, so cutting keys on line 3
+	// must not force line 1 to drop the BOSUN wordmark when row 0 has room.
+	AgentOpen bool
 	// Message replaces the keys for a while, in MessageColor.
 	Message, MessageColor string
 	// Wordmark is the tagged text of the name at the right edge, five columns
@@ -137,7 +141,7 @@ func layoutHeader(s *config.Styles, d *HeaderData, width int) [HeaderLines]strin
 	// are cut only once the graphs are numbers and the wordmark is gone.
 	l3 := pick(line3(&p, d), width, 0)
 	from1, from2 := 0, 0
-	if l3.cut {
+	if l3.cut && !d.AgentOpen {
 		from1, from2 = 2, 1
 	}
 	l1 := pick(line1(&p, d, width), width, from1)

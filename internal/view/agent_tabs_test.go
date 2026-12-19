@@ -321,27 +321,63 @@ func TestAgentTabRailActiveBorderMatchesDrawerOutline(t *testing.T) {
 	drawerFg, _, _ := drawerOutlineStyle.Decompose()
 	assert.Equal(t, focusColor, drawerFg, "focused drawer outline should use focusColor")
 
-	// Active tab #2 sits at rows 4..7: ╰──╮ /  2 │ /  · │ / ╭──╯.
+	// Active tab #2 sits at rows 4..7: ╚══╗ /  2 ║ /  · ║ / ╔══╝.
 	earCells := []struct {
 		x, y int
 		want rune
 	}{
-		{spineX, 4, '╰'},
-		{railX, 4, '─'},
-		{railX + 1, 4, '─'},
-		{railX + 2, 4, '╮'},
-		{railX + 2, 5, '│'},
-		{railX + 2, 6, '│'},
-		{spineX, 7, '╭'},
-		{railX, 7, '─'},
-		{railX + 1, 7, '─'},
-		{railX + 2, 7, '╯'},
+		{spineX, 4, '╚'},
+		{railX, 4, '═'},
+		{railX + 1, 4, '═'},
+		{railX + 2, 4, '╗'},
+		{railX + 2, 5, '║'},
+		{railX + 2, 6, '║'},
+		{spineX, 7, '╔'},
+		{railX, 7, '═'},
+		{railX + 1, 7, '═'},
+		{railX + 2, 7, '╝'},
 	}
 	for _, c := range earCells {
 		gotRune, _, gotStyle, _ := screen.GetContent(c.x, c.y)
 		assert.Equal(t, c.want, gotRune, "cell (%d,%d)", c.x, c.y)
 		assert.Equal(t, drawerOutlineStyle, gotStyle, "active tab ear border at (%d,%d) must match drawer outline style", c.x, c.y)
 	}
+
+	// Active tab #1 at paneY sits at rows 0..3: ═══╗ /  1 ║ /  · ║ / ╔══╝.
+	rail.tabs = func() []agentTab {
+		return []agentTab{
+			{Index: 1, Summary: "first", State: tabStateIdle, Active: true},
+			{Index: 2, Summary: "second", State: tabStateIdle, Active: false},
+		}
+	}
+	split.Draw(screen)
+	assert.Equal(t, "═══╗", screenRowText(screen, 0, spineX, railX+3))
+	assert.Equal(t, " 1 ║", screenRowText(screen, 1, spineX, railX+3))
+	assert.Equal(t, " · ║", screenRowText(screen, 2, spineX, railX+3))
+	assert.Equal(t, "╔══╝", screenRowText(screen, 3, spineX, railX+3))
+}
+
+func TestHeaderWordmarkVisibleWhenAgentDrawerOpen(t *testing.T) {
+	e := newWireEnv(t, true)
+	e.open()
+	e.push("pods")
+	e.size(120, 40)
+
+	e.ctrlX()
+	require.True(t, e.app.agentFocused())
+	assert.True(t, e.app.headerData().AgentOpen)
+
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	defer screen.Fini()
+	screen.SetSize(120, 6)
+
+	h := e.app.slimHeader()
+	h.SetRect(0, 0, 120, 3)
+	h.Draw(screen)
+
+	row0 := strings.TrimRight(screenRowText(screen, 0, 0, 120), " ")
+	assert.True(t, strings.HasSuffix(row0, "BOSUN"), "header row 0 must keep BOSUN wordmark visible when agent drawer is open: %q", row0)
 }
 
 func TestAgentTabCycleKeybindingsAndStatusHint(t *testing.T) {

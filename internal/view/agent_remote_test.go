@@ -14,6 +14,7 @@ import (
 
 	"github.com/fraser-isbester/bosun/internal/agent"
 	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
+	"github.com/fraser-isbester/bosun/internal/agent/discover"
 	"github.com/fraser-isbester/bosun/internal/agent/loop"
 	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
 	"github.com/fraser-isbester/bosun/internal/config"
@@ -712,3 +713,276 @@ func TestAgentRemoteResolveApprovalErrorSurfaced(t *testing.T) {
 	})
 }
 
+type deadlockTestAgentServer struct {
+	bosunv1.UnimplementedAgentServiceServer
+
+	closedCh    chan struct{}
+	inUIQueueCh chan struct{}
+	closeOnce   sync.Once
+	streamReady chan struct{}
+	readyOnce   sync.Once
+}
+
+func (s *deadlockTestAgentServer) WatchTranscript(_ *bosunv1.WatchTranscriptRequest, stream grpc.ServerStreamingServer[bosunv1.TranscriptEvent]) error {
+	s.readyOnce.Do(func() { close(s.streamReady) })
+	select {
+	case <-s.closedCh:
+		return stream.Send(&bosunv1.TranscriptEvent{
+			Seq:   1,
+			Event: &bosunv1.TranscriptEvent_SessionClosed{SessionClosed: &bosunv1.SessionClosedEvent{}},
+		})
+	case <-stream.Context().Done():
+		return stream.Context().Err()
+	}
+}
+
+func (s *deadlockTestAgentServer) CloseSession(ctx context.Context, _ *bosunv1.CloseSessionRequest) (*bosunv1.CloseSessionResponse, error) {
+	s.closeOnce.Do(func() { close(s.closedCh) })
+	// Wait until watchLoop has received SESSION_CLOSED and entered QueueUpdateDraw
+	// before returning, deterministically triggering the exact Ctrl-W interleaving.
+	select {
+	case <-s.inUIQueueCh:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return &bosunv1.CloseSessionResponse{}, nil
+}
+
+func TestAgentRemoteCtrlWNoDeadlockOnSessionClosed(t *testing.T) {
+	srv := &deadlockTestAgentServer{
+		closedCh:    make(chan struct{}),
+		inUIQueueCh: make(chan struct{}),
+		streamReady: make(chan struct{}),
+	}
+	gs := grpc.NewServer()
+	bosunv1.RegisterAgentServiceServer(gs, srv)
+	lis := bufconn.Listen(1024 * 1024)
+	t.Cleanup(func() {
+		gs.Stop()
+		_ = lis.Close()
+	})
+	go func() { _ = gs.Serve(lis) }()
+
+	rc, err := remote.DialBufconn(func(ctx context.Context, _ string) (net.Conn, error) {
+		return lis.DialContext(ctx)
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = rc.Close() })
+
+	e := newRemoteWireEnv(t, "prod-us")
+	e.app.wsMu.Lock()
+	e.app.remoteClient = rc
+	e.app.remoteWSID = "default"
+	e.app.remoteCtx = context.Background()
+	e.app.wsMu.Unlock()
+
+	// Simulate real tview.Application.QueueUpdateDraw: an unbuffered channel
+	// drained by a single UI goroutine, blocking callers while the UI goroutine
+	// is busy inside closeActiveAgentTab().
+	uiCh := make(chan func())
+	stopUI := make(chan struct{})
+	uiDone := make(chan struct{})
+	var notifyOnce sync.Once
+	enqueueBlocking := func(fn func()) {
+		notifyOnce.Do(func() { close(srv.inUIQueueCh) })
+		done := make(chan struct{})
+		select {
+		case uiCh <- func() {
+			defer close(done)
+			fn()
+		}:
+		case <-stopUI:
+			return
+		}
+		select {
+		case <-done:
+		case <-stopUI:
+		}
+	}
+	e.app.agentUI = enqueueBlocking
+	e.app.agentQueue = enqueueBlocking
+
+	go func() {
+		defer close(uiDone)
+		for {
+			select {
+			case fn := <-uiCh:
+				fn()
+			case <-stopUI:
+				return
+			}
+		}
+	}()
+	t.Cleanup(func() {
+		close(stopUI)
+		<-uiDone
+	})
+
+	// Hydrate a remote session on the UI goroutine and wait for WatchTranscript.
+	var conv *remoteConversation
+	initDone := make(chan struct{})
+	uiCh <- func() {
+		defer close(initDone)
+		sess := e.app.hydrateRemoteSession(context.Background(), rc, "default", &bosunv1.SessionSnapshot{
+			SessionId:     "sess-deadlock",
+			WritesEnabled: true,
+		})
+		conv = sess.Conv.(*remoteConversation)
+		e.app.agentSessions = []*agentSession{sess}
+		e.app.activeSessionID = sess.ID
+		e.app.agentPanel = sess.Panel
+		e.app.agentBody.panel = sess.Panel
+		e.app.agentBody.shown = true
+	}
+	<-initDone
+
+	select {
+	case <-srv.streamReady:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for WatchTranscript stream")
+	}
+
+	// Trigger Ctrl-W (closeActiveAgentTab) ON the UI goroutine. While it is
+	// running, CloseSession releases SESSION_CLOSED and blocks until watchLoop
+	// is stuck inside enqueueBlocking (QueueUpdateDraw). Close() must NOT block
+	// on <-conv.done or this deadlocks immediately.
+	closeDone := make(chan struct{})
+	uiCh <- func() {
+		defer close(closeDone)
+		e.app.closeActiveAgentTab()
+	}
+
+	select {
+	case <-closeDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("deadlock: closeActiveAgentTab blocked on watchLoop's QueueUpdateDraw")
+	}
+
+	// watchLoop must also exit promptly once the UI goroutine drains the queued callback.
+	select {
+	case <-conv.done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for remoteConversation watchLoop to exit")
+	}
+}
+
+func TestAgentRemoteNoCredentialsShowsSetupInstructions(t *testing.T) {
+	opener := func(_ context.Context, _ agent.Deps) (agent.Conversation, error) {
+		t.Fatal("opener must not be called when no credentials exist")
+		return nil, errors.New("unexpected")
+	}
+	_, dialer := startRemoteAgentServer(t, opener)
+
+	rc, err := remote.DialBufconn(dialer)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = rc.Close() })
+
+	cfg := mock.NewMockConfig(t)
+	// No cfg.Bosun.Agent configured.
+	pump := &uiPump{ch: make(chan func(), 256)}
+	a := NewApp(cfg)
+	a.agentQueue = pump.post
+	a.agentUI = pump.post
+	a.agentFind = func(context.Context) []discover.Candidate { return nil }
+	a.SetAgentOpener(opener)
+	require.NoError(t, a.Init("v0.0.0", 10))
+	a.agentBody.SetRect(0, 0, 160, 40)
+	t.Cleanup(a.closeAgent)
+
+	e := &wireEnv{t: t, app: a, pump: pump}
+	attachFakeCluster(t, e, "remote-nocreds")
+	stop := a.AttachRemote(rc, "default")
+	t.Cleanup(stop)
+
+	a.showAgent(true)
+	require.NotNil(t, a.agentPanel)
+	assert.Nil(t, a.agentPanel.Conversation(), "must not silently open an empty remote session")
+
+	pumpUntil(t, e, "no credentials notice shown", func() bool {
+		return a.agentPanel.host.problem == agentNoCredentials
+	})
+	assert.Contains(t, a.agentPanel.host.fix, "ANTHROPIC_API_KEY")
+}
+
+func TestAgentRemoteActiveTurnEndMarksReadAndCtrlLFlashesTabLabel(t *testing.T) {
+	opener := func(_ context.Context, d agent.Deps) (agent.Conversation, error) {
+		prov := agenttest.NewProvider(
+			agenttest.TextStep("Cluster looks healthy.", 10, agent.StopEnd),
+		)
+		return loop.New(&loop.Options{
+			Provider: prov,
+			Tools:    &remoteTestToolSet{},
+			Context:  d.WorkspaceContext,
+		}), nil
+	}
+	_, dialer := startRemoteAgentServer(t, opener)
+
+	rc, err := remote.DialBufconn(dialer)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = rc.Close() })
+
+	e := newRemoteWireEnv(t, "remote-unread")
+	var flashes []string
+	var fmu sync.Mutex
+	e.app.flashFn = func(_ model.FlashLevel, msg string) {
+		fmu.Lock()
+		flashes = append(flashes, msg)
+		fmu.Unlock()
+	}
+	stop := e.app.AttachRemote(rc, "default")
+	t.Cleanup(stop)
+
+	// Open Tab #1 and run a turn to completion while Tab #1 is active and drawer is open.
+	e.app.showAgent(true)
+	require.Len(t, e.app.agentSessions, 1)
+	sess1 := e.app.agentSessions[0]
+
+	sess1.Panel.submit("check pods")
+	pumpUntil(t, e, "tab 1 turn completes", func() bool {
+		return !sess1.Panel.Busy() &&
+			strings.Contains(panelTranscriptText(sess1.Panel), "Cluster looks healthy.")
+	})
+	assert.False(t, sess1.Unread, "active open tab must stay read when its turn finishes")
+
+	// Wait for the server snapshot to reflect Unread=false after MarkRead.
+	require.Eventually(t, func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		stream, err := rc.Agent().WatchSessions(ctx, &bosunv1.WatchSessionsRequest{})
+		if err != nil {
+			return false
+		}
+		ev, err := stream.Recv()
+		if err != nil {
+			return false
+		}
+		for _, s := range ev.GetSessions() {
+			if s.GetSessionId() == sess1.ID {
+				return !s.GetUnread()
+			}
+		}
+		return false
+	}, 2*time.Second, 20*time.Millisecond, "server must mark active open tab read")
+
+	// Open Tab #2 (Ctrl-L): must flash "Agent #2" (not raw sess-...) and Tab #1 must stay read.
+	e.app.newAgentSession()
+	require.Len(t, e.app.agentSessions, 2)
+
+	fmu.Lock()
+	lastFlash := ""
+	if len(flashes) > 0 {
+		lastFlash = flashes[len(flashes)-1]
+	}
+	fmu.Unlock()
+	assert.Equal(t, "agent: started Agent #2", lastFlash)
+
+	// Drain any WatchSessions updates triggered by creating Tab #2.
+	for i := 0; i < 5; i++ {
+		select {
+		case fn := <-e.pump.ch:
+			fn()
+		case <-time.After(30 * time.Millisecond):
+		}
+	}
+	assert.False(t, sess1.Unread, "opening Tab #2 must not flip Tab #1 to unread")
+}

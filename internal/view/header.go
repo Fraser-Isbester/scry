@@ -38,6 +38,7 @@ func (a *App) headerData() ui.HeaderData {
 		Keys:      a.headerKeys(),
 		AskAgent:  a.agentBody != nil,
 		Agent:     a.headerAgent(),
+		AgentOpen: a.agentBody != nil && a.agentBody.shown,
 	}
 	if d.Agent != ui.AgentNone && a.agentMode != agent.ModeSafety {
 		d.AgentMode, d.AgentDanger = a.agentMode.String(), a.agentMode == agent.ModeDanger

@@ -6,6 +6,8 @@ package view
 import (
 	"testing"
 
+	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/bosun/internal/config"
 	"github.com/fraser-isbester/bosun/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -56,4 +58,23 @@ func TestAgentReportBugSlashDispatch(t *testing.T) {
 		assert.Contains(t, submitted, "STRICTLY REDACT ALL USER PRIVATE CONTEXT")
 		assert.Contains(t, submitted, "report_bug")
 	})
+}
+
+func TestAgentReportBugCompactUserTranscript(t *testing.T) {
+	th := newAgentTheme(config.NewStyles())
+	o := &renderOpts{width: 80}
+
+	withNote := renderEntry(&agent.Entry{
+		Kind: agent.EntryUser,
+		Text: buildReportBugPrompt("pods view froze", "v0.9.0"),
+	}, th, o)
+	require.Len(t, withNote, 1)
+	assert.Equal(t, "❯ /report-bug pods view froze", withNote[0].String())
+
+	noNote := renderEntry(&agent.Entry{
+		Kind: agent.EntryUser,
+		Text: buildReportBugPrompt("", "v0.9.0"),
+	}, th, o)
+	require.Len(t, noNote, 1)
+	assert.Equal(t, "❯ /report-bug", noNote[0].String())
 }
