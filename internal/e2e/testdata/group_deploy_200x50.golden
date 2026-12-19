@@ -1,4 +1,4 @@
- ad-hoc [RW] · ns default                                                                                                                                                                         BOSUN
+ ad-hoc [RW] · ns default                                                                                                                                                                         SCRY
  3/3 reachable  ⇣ ~in
  <d> describe  <l> logs  <r> restart  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                                                                                                 agent: idle
 ┌─────────────────────────────────────────────────────────────────────────────── deployments(default)[5] live · 3/3 ────────────────────────────────────────────────────────────────────────────────┬──╮

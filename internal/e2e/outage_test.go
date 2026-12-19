@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/e2e"
 	"github.com/stretchr/testify/assert"
 )
 
 // outageConfig refreshes fast, so that a view follows a cluster going down in
 // seconds, and fails a cluster at its first failed health check.
-const outageConfig = `bosun:
+const outageConfig = `scry:
   skipLatestRevCheck: true
   refreshRate: 2
   maxConnRetry: 1

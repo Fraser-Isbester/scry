@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -119,8 +119,8 @@ func TestAgentServerDefaults(t *testing.T) {
 	assert.Equal(t, 2*time.Minute, a.MCPServers[1].CallTimeout())
 }
 
-func TestBosunAgentConfig(t *testing.T) {
-	k := new(config.Bosun)
+func TestScryAgentConfig(t *testing.T) {
+	k := new(config.Scry)
 	assert.Nil(t, k.AgentConfig())
 	require.NoError(t, k.AgentError())
 
@@ -144,8 +144,8 @@ func TestBosunAgentConfig(t *testing.T) {
 	assert.True(t, *k.Agent.Writes)
 }
 
-func TestBosunAgentValidateKeepsError(t *testing.T) {
-	k := mock.NewMockConfig(t).Bosun
+func TestScryAgentValidateKeepsError(t *testing.T) {
+	k := mock.NewMockConfig(t).Scry
 	k.Agent = &config.Agent{Provider: "other", Model: "test-model"}
 	k.Validate(mock.NewMockConnection(), "", "")
 
@@ -159,9 +159,9 @@ func TestBosunAgentValidateKeepsError(t *testing.T) {
 	assert.Equal(t, config.DefaultAgentMaxSteps, k.AgentConfig().MaxSteps)
 }
 
-func TestBosunAgentMerge(t *testing.T) {
-	a := new(config.Bosun)
-	b := new(config.Bosun)
+func TestScryAgentMerge(t *testing.T) {
+	a := new(config.Scry)
+	b := new(config.Scry)
 	a.Merge(b)
 	assert.Nil(t, a.Agent)
 
@@ -183,7 +183,7 @@ agent:
       command: /bin/true
       passEnv: [HOME]
 `
-	var k config.Bosun
+	var k config.Scry
 	require.NoError(t, yaml.Unmarshal([]byte(doc), &k))
 	require.NotNil(t, k.Agent)
 	assert.Equal(t, "pass show agent/key", k.Agent.APIKeyCommand)

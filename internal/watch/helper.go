@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 )
 
 func namespaced(n string) (ns, res string) {

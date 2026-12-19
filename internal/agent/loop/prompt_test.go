@@ -6,16 +6,16 @@ package loop_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestSystemPromptTUIAwarenessAndNavigateRule(t *testing.T) {
 	p := loop.SystemPrompt("")
 
-	// Identity: built-in Bosun fleet agent in TUI or headless via bosun mcp.
-	assert.Contains(t, p, "Bosun's built-in fleet agent")
-	assert.Contains(t, p, "bosun mcp")
+	// Identity: built-in Scry fleet agent in TUI or headless via scry mcp.
+	assert.Contains(t, p, "Scry's built-in fleet agent")
+	assert.Contains(t, p, "scry mcp")
 
 	// Mandatory navigate_view rule for UI show/open/view/filter requests.
 	assert.Contains(t, p, "MUST call navigate_view")
@@ -28,7 +28,7 @@ func TestSystemPromptTUIAwarenessAndNavigateRule(t *testing.T) {
 	assert.Contains(t, p, "only invoke UI actions that are legal for the current view")
 	assert.Contains(t, p, "state the limitation clearly")
 
-	// Concise Bosun TUI reference: keybindings, fleet command syntax, slash commands.
+	// Concise Scry TUI reference: keybindings, fleet command syntax, slash commands.
 	for _, want := range []string{
 		"Ctrl-X",
 		"Ctrl-L",

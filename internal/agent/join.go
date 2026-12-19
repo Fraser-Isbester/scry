@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 var prefixRX = regexp.MustCompile(`^[a-z0-9-]{1,24}$`)

@@ -1,4 +1,4 @@
-bosun:
+scry:
   cluster: cl-test
   namespace:
     active: default

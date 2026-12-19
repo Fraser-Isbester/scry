@@ -6,8 +6,8 @@ package render
 import (
 	"fmt"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/model1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,7 +24,7 @@ func (l *captureListener) ClusterInfoChanged(_, curr *model.ClusterMeta) { l.las
 func (l *captureListener) ClusterInfoUpdated(curr *model.ClusterMeta)    { l.last = curr }
 
 func TestClusterInfoZeroLiveClustersGracefulDegradation(t *testing.T) {
-	cfg := &config.Bosun{SkipLatestRevCheck: true}
+	cfg := &config.Scry{SkipLatestRevCheck: true}
 
 	// Nil factory must not panic on Refresh.
 	ci := model.NewClusterInfo(nil, "v0.0.0", cfg)

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/cache"

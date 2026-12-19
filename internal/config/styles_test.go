@@ -8,7 +8,7 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,9 +16,9 @@ import (
 func TestNewStyle(t *testing.T) {
 	s := config.NewStyles()
 
-	assert.Equal(t, config.Color("#141414"), s.Bosun.Body.BgColor)
-	assert.Equal(t, config.Color("#e6e6e6"), s.Bosun.Body.FgColor)
-	assert.Equal(t, config.Color("#72b58e"), s.Bosun.Frame.Status.NewColor)
+	assert.Equal(t, config.Color("#141414"), s.Scry.Body.BgColor)
+	assert.Equal(t, config.Color("#e6e6e6"), s.Scry.Body.FgColor)
+	assert.Equal(t, config.Color("#72b58e"), s.Scry.Frame.Status.NewColor)
 }
 
 func TestColor(t *testing.T) {

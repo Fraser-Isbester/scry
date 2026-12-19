@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/e2e"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -20,7 +20,7 @@ func TestSingleClusterLook(t *testing.T) {
 	h := e2e.Start(t, e2e.Options{Args: []string{"--context", "alpha"}, Seed: seedWorkloads})
 
 	s := h.WaitFor("web-alpha-3")
-	assert.Contains(t, s, "BOSUN")
+	assert.Contains(t, s, "SCRY")
 	assert.NotContains(t, s, "CLUSTER")
 	assert.NotContains(t, s, "Fleet:")
 	assert.NotContains(t, s, "ad-hoc")
@@ -45,7 +45,7 @@ func TestFleetLook(t *testing.T) {
 			h.WaitFor("web-charlie-3")
 			// The clusters fill the table in as they answer.
 			s := h.WaitFor("live · 3/3")
-			assert.Contains(t, s, "BOSUN")
+			assert.Contains(t, s, "SCRY")
 			assert.Contains(t, s, "CLUSTER")
 			assert.Contains(t, s, "ad-hoc [RW]")
 			h.Golden(sz.name)

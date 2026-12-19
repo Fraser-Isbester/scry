@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/stretchr/testify/assert"
 )
 

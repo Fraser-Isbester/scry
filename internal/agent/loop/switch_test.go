@@ -10,10 +10,10 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -232,7 +232,7 @@ func TestContextOverflowNotice(t *testing.T) {
 	require.NoError(t, c.Submit("hello"))
 	end := r.waitEnd(t)
 	assert.Equal(t, agent.StopError, end.Stop)
-	assert.Equal(t, "small-model", c.Info().Model, "bosun never switches models on its own")
+	assert.Equal(t, "small-model", c.Info().Model, "scry never switches models on its own")
 
 	notices := entries(c, agent.EntryNotice)
 	require.NotEmpty(t, notices)

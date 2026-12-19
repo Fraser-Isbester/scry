@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -29,31 +29,31 @@ func TestDirLoad(t *testing.T) {
 		cfg   *data.Config
 	}{
 		"happy-cl-1-ct-1": {
-			dir:   "testdata/data/bosun",
+			dir:   "testdata/data/scry",
 			flags: makeFlags("cl-1", "ct-1-1"),
 			cfg:   mustLoadConfig("testdata/configs/ct-1-1.yaml"),
 		},
 
 		"happy-cl-1-ct2": {
-			dir:   "testdata/data/bosun",
+			dir:   "testdata/data/scry",
 			flags: makeFlags("cl-1", "ct-1-2"),
 			cfg:   mustLoadConfig("testdata/configs/ct-1-2.yaml"),
 		},
 
 		"happy-cl-2": {
-			dir:   "testdata/data/bosun",
+			dir:   "testdata/data/scry",
 			flags: makeFlags("cl-2", "ct-2-1"),
 			cfg:   mustLoadConfig("testdata/configs/ct-2-1.yaml"),
 		},
 
 		"toast": {
-			dir:   "/tmp/data/bosun",
+			dir:   "/tmp/data/scry",
 			flags: makeFlags("cl-test", "ct-test-1"),
 			cfg:   mustLoadConfig("testdata/configs/def_ct.yaml"),
 		},
 
 		"non-sanitized-path": {
-			dir:   "/tmp/data/bosun",
+			dir:   "/tmp/data/scry",
 			flags: makeFlags("arn:aws:eks:eu-central-1:xxx:cluster/fred-blee", "fred-blee"),
 			cfg:   mustLoadConfig("testdata/configs/aws_ct.yaml"),
 		},

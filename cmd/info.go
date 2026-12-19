@@ -8,10 +8,10 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/fraser-isbester/bosun/internal/color"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/color"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -19,7 +19,7 @@ import (
 func infoCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "info",
-		Short: "List Bosun configurations info",
+		Short: "List Scry configurations info",
 		RunE:  printInfo,
 	}
 }
@@ -53,7 +53,7 @@ func printLogo(c color.Paint) {
 	_, _ = fmt.Fprintln(out)
 }
 
-// getScreenDumpDirForInfo get default screen dump config dir or from config.BosunConfigFile configuration.
+// getScreenDumpDirForInfo get default screen dump config dir or from config.ScryConfigFile configuration.
 func getScreenDumpDirForInfo() string {
 	if config.AppConfigFile == "" {
 		return config.AppDumpsDir
@@ -61,18 +61,18 @@ func getScreenDumpDirForInfo() string {
 
 	f, err := os.ReadFile(config.AppConfigFile)
 	if err != nil {
-		slog.Error("Unable to reads bosun config file", slogs.Error, err)
+		slog.Error("Unable to reads scry config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
 
 	var cfg config.Config
 	if err := yaml.Unmarshal(f, &cfg); err != nil {
-		slog.Error("Unable to unmarshal bosun config file", slogs.Error, err)
+		slog.Error("Unable to unmarshal scry config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
-	if cfg.Bosun == nil {
+	if cfg.Scry == nil {
 		return config.AppDumpsDir
 	}
 
-	return cfg.Bosun.AppScreenDumpDir()
+	return cfg.Scry.AppScreenDumpDir()
 }

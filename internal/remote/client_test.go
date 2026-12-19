@@ -10,11 +10,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/remote"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/remote"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -337,27 +337,27 @@ func TestFormatWorkspaceContext(t *testing.T) {
 func TestFormatProtoWorkspaceContext(t *testing.T) {
 	assert.Empty(t, remote.FormatProtoWorkspaceContext(nil))
 
-	pb := &bosunv1.WorkspaceState{
+	pb := &scryv1.WorkspaceState{
 		Revision:    4,
 		WorkspaceId: "default",
-		Fleet:       &bosunv1.FleetSelection{Contexts: []string{"east"}, Primary: "east"},
-		Stack: []*bosunv1.ViewState{
-			{View: &bosunv1.ViewState_Detail{
-				Detail: &bosunv1.DetailViewState{
-					Kind: bosunv1.DetailKind_DETAIL_KIND_YAML,
-					Ref:  &bosunv1.ResourceRef{Cluster: "east", Namespace: "prod", Name: "api"},
+		Fleet:       &scryv1.FleetSelection{Contexts: []string{"east"}, Primary: "east"},
+		Stack: []*scryv1.ViewState{
+			{View: &scryv1.ViewState_Detail{
+				Detail: &scryv1.DetailViewState{
+					Kind: scryv1.DetailKind_DETAIL_KIND_YAML,
+					Ref:  &scryv1.ResourceRef{Cluster: "east", Namespace: "prod", Name: "api"},
 				},
 			}},
 		},
-		Drawer: bosunv1.DrawerState_DRAWER_STATE_TAKEOVER,
-		Capabilities: &bosunv1.CapabilitySet{
-			Allowed: []bosunv1.Capability{
-				bosunv1.Capability_CAPABILITY_PUSH_VIEW,
-				bosunv1.Capability_CAPABILITY_SET_FLEET,
+		Drawer: scryv1.DrawerState_DRAWER_STATE_TAKEOVER,
+		Capabilities: &scryv1.CapabilitySet{
+			Allowed: []scryv1.Capability{
+				scryv1.Capability_CAPABILITY_PUSH_VIEW,
+				scryv1.Capability_CAPABILITY_SET_FLEET,
 			},
-			Denied: []*bosunv1.DeniedCapability{
-				{Capability: bosunv1.Capability_CAPABILITY_FILTER, Reason: "not supported on detail view"},
-				{Capability: bosunv1.Capability_CAPABILITY_POP_VIEW, Reason: "cannot pop the root view from the stack"},
+			Denied: []*scryv1.DeniedCapability{
+				{Capability: scryv1.Capability_CAPABILITY_FILTER, Reason: "not supported on detail view"},
+				{Capability: scryv1.Capability_CAPABILITY_POP_VIEW, Reason: "cannot pop the root view from the stack"},
 			},
 		},
 	}
@@ -372,14 +372,14 @@ func TestFormatProtoWorkspaceContext(t *testing.T) {
 }
 
 type fakeWorkspaceServer struct {
-	bosunv1.UnimplementedWorkspaceServiceServer
+	scryv1.UnimplementedWorkspaceServiceServer
 	mu       sync.Mutex
-	requests []*bosunv1.DispatchRequest
-	state    *bosunv1.WorkspaceState
+	requests []*scryv1.DispatchRequest
+	state    *scryv1.WorkspaceState
 	failNext error
 }
 
-func (f *fakeWorkspaceServer) Dispatch(_ context.Context, req *bosunv1.DispatchRequest) (*bosunv1.DispatchResponse, error) {
+func (f *fakeWorkspaceServer) Dispatch(_ context.Context, req *scryv1.DispatchRequest) (*scryv1.DispatchResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, req)
@@ -389,32 +389,32 @@ func (f *fakeWorkspaceServer) Dispatch(_ context.Context, req *bosunv1.DispatchR
 		return nil, err
 	}
 	if f.state == nil {
-		f.state = &bosunv1.WorkspaceState{
+		f.state = &scryv1.WorkspaceState{
 			WorkspaceId: req.GetWorkspaceId(),
 			Revision:    1,
 		}
 	} else {
 		f.state.Revision++
 	}
-	return &bosunv1.DispatchResponse{State: f.state}, nil
+	return &scryv1.DispatchResponse{State: f.state}, nil
 }
 
 func TestClientDialBufconnAndWorkspaceNavigator(t *testing.T) {
 	lis := bufconn.Listen(1024 * 1024)
 	srv := grpc.NewServer()
 	fake := &fakeWorkspaceServer{
-		state: &bosunv1.WorkspaceState{
+		state: &scryv1.WorkspaceState{
 			WorkspaceId: "team-a",
 			Revision:    2,
-			Fleet:       &bosunv1.FleetSelection{Contexts: []string{"east"}, Primary: "east"},
-			Stack: []*bosunv1.ViewState{
-				{View: &bosunv1.ViewState_Table{
-					Table: &bosunv1.TableViewState{Gvr: "v1/pods", Namespace: "prod"},
+			Fleet:       &scryv1.FleetSelection{Contexts: []string{"east"}, Primary: "east"},
+			Stack: []*scryv1.ViewState{
+				{View: &scryv1.ViewState_Table{
+					Table: &scryv1.TableViewState{Gvr: "v1/pods", Namespace: "prod"},
 				}},
 			},
 		},
 	}
-	bosunv1.RegisterWorkspaceServiceServer(srv, fake)
+	scryv1.RegisterWorkspaceServiceServer(srv, fake)
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(func() {
 		srv.Stop()
@@ -467,13 +467,13 @@ func TestClientDialBufconnAndWorkspaceNavigator(t *testing.T) {
 }
 
 func TestClientDialUnix(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "bosun.sock")
+	sock := filepath.Join(t.TempDir(), "scry.sock")
 	lis, err := net.Listen("unix", sock)
 	require.NoError(t, err)
 
 	srv := grpc.NewServer()
 	fake := &fakeWorkspaceServer{}
-	bosunv1.RegisterWorkspaceServiceServer(srv, fake)
+	scryv1.RegisterWorkspaceServiceServer(srv, fake)
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(func() {
 		srv.Stop()
@@ -529,8 +529,8 @@ func TestTranslateDetailAndLogGVRAndOpenLogsFilter(t *testing.T) {
 
 	pbView, err := remote.ViewStateToProto(dv)
 	require.NoError(t, err)
-	roundTrip := remote.WorkspaceStateFromProto(&bosunv1.WorkspaceState{
-		Stack: []*bosunv1.ViewState{pbView},
+	roundTrip := remote.WorkspaceStateFromProto(&scryv1.WorkspaceState{
+		Stack: []*scryv1.ViewState{pbView},
 	})
 	rtDV, ok := roundTrip.Top().(workspace.DetailView)
 	require.True(t, ok)
@@ -554,8 +554,8 @@ func TestTranslateDetailAndLogGVRAndOpenLogsFilter(t *testing.T) {
 
 	pbLog, err := remote.ViewStateToProto(lv)
 	require.NoError(t, err)
-	roundTripLog := remote.WorkspaceStateFromProto(&bosunv1.WorkspaceState{
-		Stack: []*bosunv1.ViewState{pbLog},
+	roundTripLog := remote.WorkspaceStateFromProto(&scryv1.WorkspaceState{
+		Stack: []*scryv1.ViewState{pbLog},
 	})
 	rtLV, ok := roundTripLog.Top().(workspace.LogView)
 	require.True(t, ok)
@@ -579,17 +579,17 @@ func TestTranslateDetailAndLogGVRAndOpenLogsFilter(t *testing.T) {
 }
 
 func TestCapabilitySetFromProtoAllCapabilities(t *testing.T) {
-	pbCaps := &bosunv1.CapabilitySet{
-		Allowed: []bosunv1.Capability{
-			bosunv1.Capability_CAPABILITY_PUSH_VIEW,
-			bosunv1.Capability_CAPABILITY_CLEAR_FILTER,
-			bosunv1.Capability_CAPABILITY_CLEAR_MARKS,
-			bosunv1.Capability_CAPABILITY_SET_DRAWER,
-			bosunv1.Capability_CAPABILITY_SELECT_AGENT,
+	pbCaps := &scryv1.CapabilitySet{
+		Allowed: []scryv1.Capability{
+			scryv1.Capability_CAPABILITY_PUSH_VIEW,
+			scryv1.Capability_CAPABILITY_CLEAR_FILTER,
+			scryv1.Capability_CAPABILITY_CLEAR_MARKS,
+			scryv1.Capability_CAPABILITY_SET_DRAWER,
+			scryv1.Capability_CAPABILITY_SELECT_AGENT,
 		},
-		Denied: []*bosunv1.DeniedCapability{
+		Denied: []*scryv1.DeniedCapability{
 			{
-				Capability: bosunv1.Capability_CAPABILITY_FAULTS_ONLY,
+				Capability: scryv1.Capability_CAPABILITY_FAULTS_ONLY,
 				Reason:     "not supported on log view",
 			},
 		},
@@ -604,7 +604,7 @@ func TestCapabilitySetFromProtoAllCapabilities(t *testing.T) {
 	assert.False(t, cs.Has(workspace.CapFaultsOnly))
 	assert.Equal(t, "not supported on log view", cs.DenyReason(workspace.CapFaultsOnly))
 
-	ctxText := remote.FormatProtoWorkspaceContext(&bosunv1.WorkspaceState{
+	ctxText := remote.FormatProtoWorkspaceContext(&scryv1.WorkspaceState{
 		WorkspaceId:  "default",
 		Capabilities: pbCaps,
 	})

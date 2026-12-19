@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/scry/internal/flow"
 )
 
 const (

@@ -6,8 +6,8 @@ package dao_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
 	"github.com/stretchr/testify/assert"
 )
 

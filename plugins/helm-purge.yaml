@@ -1,4 +1,4 @@
-# $XDG_CONFIG_HOME/bosun/plugins.yaml
+# $XDG_CONFIG_HOME/scry/plugins.yaml
 plugins:
   # Issues a helm delete --purge for the resource associated with the selected pod
   # Requires plugins/kubectl/kubectl-purge

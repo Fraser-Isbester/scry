@@ -10,8 +10,8 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 // eagerRows is the number of rows up to which a table builds the cells of all

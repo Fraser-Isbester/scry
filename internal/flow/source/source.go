@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/flow"
 )
 
 // Querier runs the queries of one cluster's metrics source. It is implemented

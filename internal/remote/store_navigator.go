@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/workspace"
 )
 
 var _ agent.Navigator = (*StoreNavigator)(nil)
@@ -58,7 +58,7 @@ func (n *StoreNavigator) Navigate(ctx context.Context, target *agent.NavTarget) 
 }
 
 // WorkspaceContext returns a formatted summary of the store's current ViewState
-// and exact legal Capabilities for the <bosun> prompt block.
+// and exact legal Capabilities for the <scry> prompt block.
 func (n *StoreNavigator) WorkspaceContext(_ context.Context) string {
 	if n == nil || n.store == nil {
 		return ""

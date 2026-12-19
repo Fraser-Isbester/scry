@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 )
 
 var (

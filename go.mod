@@ -1,4 +1,4 @@
-module github.com/fraser-isbester/bosun
+module github.com/fraser-isbester/scry
 
 go 1.26.10
 

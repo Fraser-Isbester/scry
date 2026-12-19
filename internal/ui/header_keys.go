@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/model"
 )
 
 // HeaderKeyCount is the number of keys the header offers for a view.

@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/client/prom"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -23,19 +23,19 @@ func metricsConfig(t *testing.T, y string) *config.Config {
 	t.Helper()
 	cfg := mock.NewMockConfig(t)
 	var m struct {
-		Bosun struct {
+		Scry struct {
 			Metrics *config.Metrics          `yaml:"metrics"`
 			Fleets  map[string]*config.Fleet `yaml:"fleets"`
-		} `yaml:"bosun"`
+		} `yaml:"scry"`
 	}
 	require.NoError(t, yaml.Unmarshal([]byte(y), &m))
-	cfg.Bosun.Metrics, cfg.Bosun.Fleets = m.Bosun.Metrics, m.Bosun.Fleets
+	cfg.Scry.Metrics, cfg.Scry.Fleets = m.Scry.Metrics, m.Scry.Fleets
 
 	return cfg
 }
 
 const metricsYAML = `
-bosun:
+scry:
   metrics:
     sources:
       thanos:
@@ -59,8 +59,8 @@ bosun:
 func TestMetricsSpecForNothingConfigured(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 
-	assert.Nil(t, cfg.Bosun.MetricsSpecFor("ct-1-1", ""))
-	assert.Nil(t, cfg.Bosun.MetricsSpecFor("ct-1-2", "any"))
+	assert.Nil(t, cfg.Scry.MetricsSpecFor("ct-1-1", ""))
+	assert.Nil(t, cfg.Scry.MetricsSpecFor("ct-1-2", "any"))
 }
 
 func TestMetricsSpecForResolutionOrder(t *testing.T) {
@@ -76,32 +76,32 @@ func TestMetricsSpecForResolutionOrder(t *testing.T) {
 	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath(cl, "ct-1-2"), data.MainConfigFile)
 	require.NoError(t, data.NewDir(config.AppContextsDir).Save(path, stored))
 
-	s := cfg.Bosun.MetricsSpecFor("ct-1-2", "f")
+	s := cfg.Scry.MetricsSpecFor("ct-1-2", "f")
 	require.NotNil(t, s)
 	assert.Equal(t, "thanos", s.Name)
 	assert.Equal(t, `cluster="own"`, s.Matchers)
 
-	// Then bosun.metrics.contexts, ahead of the fleet's binding.
+	// Then scry.metrics.contexts, ahead of the fleet's binding.
 	cfg = metricsConfig(t, metricsYAML)
-	s = cfg.Bosun.MetricsSpecFor("ct-1-2", "")
+	s = cfg.Scry.MetricsSpecFor("ct-1-2", "")
 	require.NotNil(t, s)
 	assert.Equal(t, "direct", s.Name)
-	s = cfg.Bosun.MetricsSpecFor("ct-1-2", "f")
+	s = cfg.Scry.MetricsSpecFor("ct-1-2", "f")
 	assert.Equal(t, "direct", s.Name)
 
 	// The fleet's binding, only for that fleet.
-	s = cfg.Bosun.MetricsSpecFor("ct-1-1", "f")
+	s = cfg.Scry.MetricsSpecFor("ct-1-1", "f")
 	require.NotNil(t, s)
 	assert.Equal(t, "thanos", s.Name)
-	assert.Nil(t, cfg.Bosun.MetricsSpecFor("ct-1-1", ""))
-	assert.Nil(t, cfg.Bosun.MetricsSpecFor("ct-1-1", "other"))
+	assert.Nil(t, cfg.Scry.MetricsSpecFor("ct-1-1", ""))
+	assert.Nil(t, cfg.Scry.MetricsSpecFor("ct-1-1", "other"))
 
 	// Then the default, then discovery.
-	cfg.Bosun.Metrics.Default = "direct"
-	assert.Equal(t, "direct", cfg.Bosun.MetricsSpecFor("ct-1-1", "").Name)
-	cfg.Bosun.Metrics.Default = ""
-	cfg.Bosun.Metrics.Discover = true
-	s = cfg.Bosun.MetricsSpecFor("ct-1-1", "")
+	cfg.Scry.Metrics.Default = "direct"
+	assert.Equal(t, "direct", cfg.Scry.MetricsSpecFor("ct-1-1", "").Name)
+	cfg.Scry.Metrics.Default = ""
+	cfg.Scry.Metrics.Discover = true
+	s = cfg.Scry.MetricsSpecFor("ct-1-1", "")
 	require.NotNil(t, s)
 	assert.True(t, s.Discover)
 	assert.Equal(t, "discover", s.Name)
@@ -111,16 +111,16 @@ func TestMetricsSpecForResolutionOrder(t *testing.T) {
 
 func TestMetricsSpecForMetricsServerIsExplicit(t *testing.T) {
 	cfg := metricsConfig(t, metricsYAML)
-	cfg.Bosun.Metrics.Default = "thanos"
+	cfg.Scry.Metrics.Default = "thanos"
 
-	assert.Nil(t, cfg.Bosun.MetricsSpecFor("ct-1-3", "f"), "bound to metrics-server")
-	assert.NotNil(t, cfg.Bosun.MetricsSpecFor("ct-1-1", ""))
+	assert.Nil(t, cfg.Scry.MetricsSpecFor("ct-1-3", "f"), "bound to metrics-server")
+	assert.NotNil(t, cfg.Scry.MetricsSpecFor("ct-1-1", ""))
 }
 
 func TestMetricsSpecForBuildsTheSpec(t *testing.T) {
 	cfg := metricsConfig(t, metricsYAML)
 
-	s := cfg.Bosun.MetricsSpecFor("ct-1-1", "f")
+	s := cfg.Scry.MetricsSpecFor("ct-1-1", "f")
 	require.NotNil(t, s)
 	require.NoError(t, s.Err)
 	assert.Equal(t, client.PrometheusKind, s.Kind)
@@ -132,7 +132,7 @@ func TestMetricsSpecForBuildsTheSpec(t *testing.T) {
 	assert.Equal(t, prom.DefaultLabels(), s.Labels)
 	assert.Equal(t, prom.DefaultGPUMetrics(), s.GPU.Metrics)
 
-	s = cfg.Bosun.MetricsSpecFor("ct-1-2", "")
+	s = cfg.Scry.MetricsSpecFor("ct-1-2", "")
 	require.NotNil(t, s)
 	require.NoError(t, s.Err)
 	assert.Equal(t, "https://prom.example.com", s.URL)
@@ -144,7 +144,7 @@ func TestMetricsSpecForBuildsTheSpec(t *testing.T) {
 
 func TestMetricsSpecForOverridesQueriesLabelsAndGPU(t *testing.T) {
 	cfg := metricsConfig(t, `
-bosun:
+scry:
   metrics:
     default: p
     gpu:
@@ -161,7 +161,7 @@ bosun:
           temp: {critical: 95}
 `)
 
-	s := cfg.Bosun.MetricsSpecFor("ct-1-1", "")
+	s := cfg.Scry.MetricsSpecFor("ct-1-1", "")
 	require.NotNil(t, s)
 	require.NoError(t, s.Err)
 	assert.Equal(t, "my_cpu{${matchers}}", s.Queries.PodCPU)
@@ -195,13 +195,13 @@ func TestMetricsSpecForMisconfigurationFailsVisibly(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			y := "bosun:\n  metrics:\n    default: " + u.binding + "\n    sources:\n      p:\n        url: https://p\n"
+			y := "scry:\n  metrics:\n    default: " + u.binding + "\n    sources:\n      p:\n        url: https://p\n"
 			if u.sources != "" {
 				y += "        " + u.sources + "\n"
 			}
 			cfg := metricsConfig(t, y)
 
-			s := cfg.Bosun.MetricsSpecFor("ct-1-1", "")
+			s := cfg.Scry.MetricsSpecFor("ct-1-1", "")
 			require.NotNil(t, s, "never silently metrics-server")
 			require.Error(t, s.Err)
 			assert.Contains(t, s.Err.Error(), u.err)
@@ -222,11 +222,11 @@ func TestMergeCopiesMetrics(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 	other := metricsConfig(t, metricsYAML)
 
-	cfg.Bosun.Merge(other.Bosun)
-	assert.Equal(t, other.Bosun.Metrics, cfg.Bosun.Metrics)
+	cfg.Scry.Merge(other.Scry)
+	assert.Equal(t, other.Scry.Metrics, cfg.Scry.Metrics)
 
-	cfg.Bosun.Merge(mock.NewMockConfig(t).Bosun)
-	assert.NotNil(t, cfg.Bosun.Metrics, "a config without metrics does not erase them")
+	cfg.Scry.Merge(mock.NewMockConfig(t).Scry)
+	assert.NotNil(t, cfg.Scry.Metrics, "a config without metrics does not erase them")
 }
 
 func TestSaveFleetKeepsItsMetricsBinding(t *testing.T) {
@@ -244,20 +244,20 @@ func TestSaveFleetKeepsItsMetricsBinding(t *testing.T) {
 func TestTrafficSettingsDefaults(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 
-	s := cfg.Bosun.TrafficSettings()
+	s := cfg.Scry.TrafficSettings()
 	require.NoError(t, s.Err)
 	var zero client.TrafficSpec
 	assert.Equal(t, zero.Normalized(), s)
 	assert.Equal(t, 5*time.Second, s.Interval)
 	assert.Equal(t, prom.DefaultTrafficMetrics(), s.Metrics)
 
-	cfg = metricsConfig(t, "bosun:\n  metrics: {default: metrics-server}\n")
-	assert.Equal(t, s, cfg.Bosun.TrafficSettings(), "metrics without traffic settings")
+	cfg = metricsConfig(t, "scry:\n  metrics: {default: metrics-server}\n")
+	assert.Equal(t, s, cfg.Scry.TrafficSettings(), "metrics without traffic settings")
 }
 
 func TestTrafficSettingsOverride(t *testing.T) {
 	cfg := metricsConfig(t, `
-bosun:
+scry:
   metrics:
     traffic:
       interval: 1s
@@ -269,7 +269,7 @@ bosun:
       labels: {pod: [kubernetes_pod_name]}
 `)
 
-	s := cfg.Bosun.TrafficSettings()
+	s := cfg.Scry.TrafficSettings()
 	require.NoError(t, s.Err)
 	assert.Equal(t, time.Second, s.Interval)
 	assert.Equal(t, 30*time.Second, s.Window)
@@ -294,9 +294,9 @@ func TestTrafficSettingsMisconfigurationFailsVisibly(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			cfg := metricsConfig(t, "bosun:\n  metrics:\n    traffic: {"+u.traffic+"}\n")
+			cfg := metricsConfig(t, "scry:\n  metrics:\n    traffic: {"+u.traffic+"}\n")
 
-			s := cfg.Bosun.TrafficSettings()
+			s := cfg.Scry.TrafficSettings()
 			require.Error(t, s.Err)
 			assert.Contains(t, s.Err.Error(), u.err)
 			assert.Equal(t, 5*time.Second, s.Interval, "defaults stay applied")

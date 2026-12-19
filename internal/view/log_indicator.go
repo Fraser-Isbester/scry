@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 )
 
 const spacer = "     "
@@ -33,14 +33,14 @@ func NewLogIndicator(cfg *config.Config, styles *config.Styles, allContainers bo
 	l := LogIndicator{
 		styles:                     styles,
 		TextView:                   tview.NewTextView(),
-		fullScreen:                 cfg.Bosun.UI.DefaultsToFullScreen,
-		textWrap:                   cfg.Bosun.Logger.TextWrap,
-		showTime:                   cfg.Bosun.Logger.ShowTime,
+		fullScreen:                 cfg.Scry.UI.DefaultsToFullScreen,
+		textWrap:                   cfg.Scry.Logger.TextWrap,
+		showTime:                   cfg.Scry.Logger.ShowTime,
 		shouldDisplayAllContainers: allContainers,
-		columnLock:                 cfg.Bosun.Logger.ColumnLock,
+		columnLock:                 cfg.Scry.Logger.ColumnLock,
 	}
 
-	l.scroll.Store(!cfg.Bosun.Logger.DisableAutoscroll)
+	l.scroll.Store(!cfg.Scry.Logger.DisableAutoscroll)
 
 	l.StylesChanged(styles)
 	styles.AddListener(&l)
@@ -52,8 +52,8 @@ func NewLogIndicator(cfg *config.Config, styles *config.Styles, allContainers bo
 
 // StylesChanged notifies listener the skin changed.
 func (l *LogIndicator) StylesChanged(styles *config.Styles) {
-	l.SetBackgroundColor(styles.Bosun.Views.Log.Indicator.BgColor.Color())
-	l.SetTextColor(styles.Bosun.Views.Log.Indicator.FgColor.Color())
+	l.SetBackgroundColor(styles.Scry.Views.Log.Indicator.BgColor.Color())
+	l.SetTextColor(styles.Scry.Views.Log.Indicator.FgColor.Color())
 	l.Refresh()
 }
 
@@ -122,8 +122,8 @@ func (l *LogIndicator) Refresh() {
 
 	var (
 		toggleFmt    = "[::b]%s:["
-		toggleOnFmt  = toggleFmt + string(l.styles.Bosun.Views.Log.Indicator.ToggleOnColor) + "::b]On[-::] %s"
-		toggleOffFmt = toggleFmt + string(l.styles.Bosun.Views.Log.Indicator.ToggleOffColor) + "::d]Off[-::]%s"
+		toggleOnFmt  = toggleFmt + string(l.styles.Scry.Views.Log.Indicator.ToggleOnColor) + "::b]On[-::] %s"
+		toggleOffFmt = toggleFmt + string(l.styles.Scry.Views.Log.Indicator.ToggleOffColor) + "::d]Off[-::]%s"
 		b            strings.Builder
 	)
 	toggle := func(label string, on bool, tail string) {

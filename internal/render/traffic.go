@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/scry/internal/model1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )

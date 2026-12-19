@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/cache"

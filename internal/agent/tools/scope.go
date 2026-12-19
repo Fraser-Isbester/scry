@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 

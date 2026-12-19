@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/e2e"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-const coloredFleet = `bosun:
+const coloredFleet = `scry:
   skipLatestRevCheck: true
   refreshRate: 2
   fleets:

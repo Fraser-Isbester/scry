@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Bosun Gruvbox Dark Skin
+# Scry Gruvbox Dark Skin
 # Author: [@indiebrain](https://github.com/indiebrain)
 # -----------------------------------------------------------------------------
 
@@ -16,7 +16,7 @@ magenta: &magenta "#b16185"
 blue: &blue "#448488"
 red: &red "#cc231c"
 
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

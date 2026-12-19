@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 )
 

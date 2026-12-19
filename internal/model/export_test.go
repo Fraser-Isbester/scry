@@ -7,7 +7,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/fleet"
 )
 
 // SetRetryBound overrides the backoff give-up bound for tests.

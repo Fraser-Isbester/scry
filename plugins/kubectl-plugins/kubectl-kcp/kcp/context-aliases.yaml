@@ -1,6 +1,6 @@
 # Aliases for the kubectl-ws contexts (workspace.kcp.io/current and /previous),
-# linked into bosun's context dirs by bosun-kcp. kcp serves no pods, so the pods
-# view bosun opens after a context switch shows the workspaces instead.
+# linked into scry's context dirs by scry-kcp. kcp serves no pods, so the pods
+# view scry opens after a context switch shows the workspaces instead.
 aliases:
   po: tenancy.kcp.io/v1alpha1/workspaces
   v1/pods: tenancy.kcp.io/v1alpha1/workspaces

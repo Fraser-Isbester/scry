@@ -6,11 +6,11 @@ package model_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 	"github.com/stretchr/testify/assert"
 )
 
-// Tables bosun makes up are not merged across clusters, but for the few each
+// Tables scry makes up are not merged across clusters, but for the few each
 // cluster's session holds.
 func TestFleetFansOutClusterResourcesOnly(t *testing.T) {
 	e := newFanEnv(t, "east", "west")

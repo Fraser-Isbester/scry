@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/labels"
@@ -122,7 +122,7 @@ func newFleetAppOf(t *testing.T, fleetMode bool, edit func(*api.Config), names .
 
 	a := NewApp(cfg)
 	a.factory = watch.NewFactory(conn)
-	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Bosun)
+	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Scry)
 	a.command = NewCommand(a)
 	log := new(flashLog)
 	a.flashFn = log.add
@@ -285,7 +285,7 @@ func TestFleetMemberGoesDown(t *testing.T) {
 	b, _ := a.Fleet().Get("beta")
 
 	e.clusters["beta"].SetReachable(false)
-	for range int(a.Config.Bosun.MaxConnRetry) + 2 {
+	for range int(a.Config.Scry.MaxConnRetry) + 2 {
 		a.checkFleet(t.Context())
 	}
 	assert.NotEqual(t, fleet.Live, b.Health())

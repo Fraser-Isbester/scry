@@ -6,8 +6,8 @@ package ui
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/stretchr/testify/assert"
 )
 

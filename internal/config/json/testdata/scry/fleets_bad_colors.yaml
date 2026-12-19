@@ -1,0 +1,5 @@
+scry:
+  fleets:
+    prod:
+      contexts: [a]
+      colors: [red]

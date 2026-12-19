@@ -17,7 +17,7 @@ import (
 
 	"cloud.google.com/go/auth"
 	"cloud.google.com/go/auth/credentials"
-	"github.com/fraser-isbester/bosun/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/client/prom"
 )
 
 const (

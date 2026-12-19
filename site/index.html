@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scry — Kubernetes fleet terminal UI &amp; operator agent</title>
+    <meta
+      name="description"
+      content="Keyboard-first Kubernetes terminal UI for single clusters and multi-cluster fleets, with a persistent local daemon, Istio drift inspection, GPU visibility, and an approval-gated operator agent."
+    />
+    <link rel="canonical" href="https://fraser.isbester.com/labs/scry" />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="scry" />
+    <meta property="og:title" content="scry — Kubernetes fleet terminal UI &amp; operator agent" />
+    <meta
+      property="og:description"
+      content="Operate one cluster or hundreds from one terminal table. Strict per-cluster routing, persistent UDS daemon, Istio/Flow/GPU views, and an approval-gated operator agent."
+    />
+    <meta property="og:url" content="https://fraser.isbester.com/labs/scry" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="scry — Kubernetes fleet terminal UI &amp; operator agent" />
+    <meta
+      name="twitter:description"
+      content="Operate one cluster or hundreds from one terminal table. Strict per-cluster routing, persistent UDS daemon, and an approval-gated operator agent."
+    />
+
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a class="wordmark" href="#top">SCRY</a>
+        <nav class="nav" aria-label="Primary">
+          <a href="#install">Install</a>
+          <a href="#capabilities">Capabilities</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#guarantees">Guarantees</a>
+          <a href="https://github.com/Fraser-Isbester/scry">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="container">
+          <p class="eyebrow">APACHE-2.0 · SINGLE GO BINARY · LINUX / MACOS / WINDOWS</p>
+          <h1>Kubernetes fleet operations from one keyboard-first terminal.</h1>
+          <p class="lead">
+            <code>scry</code> connects to one cluster or merges an entire fleet into a single live table.
+            Every read and mutation routes strictly to the owning cluster. Beside the table runs an
+            approval-gated operator agent backed by a persistent local daemon.
+          </p>
+
+          <div class="actions">
+            <a class="btn btn-primary" href="#install">brew install fraser-isbester/tap/scry</a>
+            <a class="btn" href="https://github.com/Fraser-Isbester/scry">Source &amp; Docs</a>
+          </div>
+
+          <figure class="terminal" aria-label="scry terminal header and fleet table preview">
+            <div class="terminal-bar">
+              <span>scry --fleet prod -n payments</span>
+              <span class="terminal-meta">124 clusters · UDS daemon attached</span>
+            </div>
+            <pre><code><span class="t-info">prod-east</span> <span class="t-ok">[RW]</span> <span class="t-faint">·</span> ns <span class="t-bright">payments</span>                    cpu <span class="t-ok">━━━━</span><span class="t-faint">────────</span>  41%   mem <span class="t-warn">━━━━━━━</span><span class="t-faint">─────</span>  63%          <span class="t-warn">SCRY</span>
+<span class="t-ok">118/124 reachable</span> <span class="t-faint">·</span> <span class="t-warn">4 syncing</span> <span class="t-faint">·</span> <span class="t-err">2 offline</span>    nodes <span class="t-ok">━━━━━━━━━━━</span><span class="t-faint">─</span> 2391/2410 ready               <span class="t-ok">⇣ 42/s live</span>
+<span class="t-muted">&lt;l&gt; logs  &lt;s&gt; shell  &lt;d&gt; describe  &lt;y&gt; yaml  &lt;e&gt; edit  &lt;ctrl-y&gt; ask agent  &lt;ctrl-e&gt; more</span>         <span class="t-muted">agent: idle</span>
+<span class="t-faint">─────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
+<span class="t-muted">NAME                            READY   STATUS             RESTARTS   CLUSTER        AGE</span>
+<span class="t-select"><span class="t-info">▌</span>ledger-api-7d9c6b4f8-2k9lm     2/2     <span class="t-ok">Running</span>            0          prod-use1      4d</span>
+ ledger-api-7d9c6b4f8-9x4qp     2/2     <span class="t-ok">Running</span>            0          prod-euw1      4d
+ settlement-worker-6b5f8-m7n2r  1/2     <span class="t-err">CrashLoopBackOff</span>   14         prod-use1      22m
+ payout-router-5c8d9f4-p3v8k    2/2     <span class="t-ok">Running</span>            0          prod-apse2     11d</code></pre>
+          </figure>
+        </div>
+      </section>
+
+      <section id="install" class="section">
+        <div class="container">
+          <h2>Install</h2>
+          <div class="grid-3">
+            <div class="card">
+              <h3>Homebrew</h3>
+              <pre><code>brew install fraser-isbester/tap/scry</code></pre>
+              <p>Installs prebuilt release binaries for macOS and Linux (arm64 and amd64).</p>
+            </div>
+            <div class="card">
+              <h3>Container</h3>
+              <pre><code>docker run --rm -it \
+  -v ~/.kube/config:/root/.kube/config \
+  ghcr.io/fraser-isbester/scry</code></pre>
+              <p>Multi-arch Alpine image with <code>kubectl</code> bundled. Tagged per release and <code>edge</code>.</p>
+            </div>
+            <div class="card">
+              <h3>From source</h3>
+              <pre><code>git clone https://github.com/Fraser-Isbester/scry.git
+cd scry &amp;&amp; make build
+./execs/scry</code></pre>
+              <p>Single static Go binary (<code>CGO_ENABLED=0</code>). Requires Go 1.26.10+.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="capabilities" class="section">
+        <div class="container">
+          <h2>Capabilities</h2>
+          <div class="grid-2">
+            <article class="card">
+              <h3>Fleet-native tables</h3>
+              <p>
+                Connect to one context or hundreds via <code>--contexts</code>, <code>--fleet</code>,
+                or <code>@istio</code>. Group identical objects across clusters with <code>Shift-G</code>,
+                expand per-cluster divergence with <code>Ctrl-W</code>, and act on any row with strict
+                cluster affinity.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Built-in agent &amp; MCP server</h3>
+              <p>
+                Open the side panel with <code>Ctrl-Y</code> to query live fleet state, correlate
+                failures, or run background watches across tabs. Mutations require explicit approval
+                under your own RBAC. Run <code>scry mcp</code> to expose the same tools over stdio.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Istio multi-cluster &amp; Flow</h3>
+              <p>
+                Discover mesh peers with <code>@istio</code>, inspect east-west gateways in
+                <code>:mesh</code>, diff configuration across clusters in <code>:drift</code>, and
+                follow service-to-service traffic in <code>:flow</code> using sidecar or Prometheus data.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Metrics sources &amp; GPU visibility</h3>
+              <p>
+                Query CPU and memory from Prometheus, Thanos, or VictoriaMetrics per context or fleet
+                without requiring <code>metrics-server</code>. Inspect GPU requests, utilization, and
+                idle accelerators in <code>:gpu</code>.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="architecture" class="section">
+        <div class="container">
+          <h2>Three-tier architecture</h2>
+          <p class="section-intro">
+            <code>scry</code> separates terminal rendering from cluster informers and agent sessions
+            over a local Unix domain socket (<code>scry.sock</code>). Closing or restarting the TUI
+            does not drop active watches or interrupt running agent sessions.
+          </p>
+          <div class="arch-diagram" role="img" aria-label="TUI to UDS Daemon to Kubernetes Fleet architecture">
+            <div class="arch-box">
+              <div class="arch-label">TERMINAL CLIENT</div>
+              <div class="arch-title">scry TUI / scry mcp</div>
+              <p>Stateless viewport, keymaps, skins, approval prompts</p>
+            </div>
+            <div class="arch-arrow" aria-hidden="true">── gRPC / UDS ──&gt;</div>
+            <div class="arch-box">
+              <div class="arch-label">LOCAL DAEMON</div>
+              <div class="arch-title">scry serve</div>
+              <p>Workspace FSM, peer-cred auth, JSONL session log, agent runner</p>
+            </div>
+            <div class="arch-arrow" aria-hidden="true">── client-go ──&gt;</div>
+            <div class="arch-box">
+              <div class="arch-label">CLUSTER FLEET</div>
+              <div class="arch-title">1..N Kubernetes APIs</div>
+              <p>Per-context informers, RBAC-scoped writes, Prometheus/Istio</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="guarantees" class="section">
+        <div class="container">
+          <h2>Operational guarantees</h2>
+          <table class="spec-table">
+            <tbody>
+              <tr>
+                <th>Fail visibly</th>
+                <td>Unreachable or unresolved clusters are named and refused. <code>scry</code> never falls back to another cluster or mistakes a warming cache for an empty namespace.</td>
+              </tr>
+              <tr>
+                <th>Per-context write gating</th>
+                <td>Read-only contexts block all mutations at the client boundary. Grouped multi-cluster rows never dispatch write operations.</td>
+              </tr>
+              <tr>
+                <th>Zero credential leakage</th>
+                <td>Cluster secrets (including Istio remote secrets) are never stored, logged, or rendered. Only API server URLs are matched against your kubeconfig.</td>
+              </tr>
+              <tr>
+                <th>Agent key isolation</th>
+                <td>Model API keys load only from <code>apiKeyEnv</code> or <code>apiKeyCommand</code>, are redacted from session logs, and are stripped from child MCP processes. Tool output never approves a write.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>scry · Apache-2.0 · Fraser Isbester</span>
+        <span class="footer-links">
+          <a href="https://github.com/Fraser-Isbester/scry">Repository</a>
+          <a href="https://github.com/Fraser-Isbester/scry/blob/master/SECURITY.md">Security</a>
+          <a href="https://github.com/Fraser-Isbester/scry/blob/master/CONTRIBUTING.md">Contributing</a>
+          <a href="https://github.com/Fraser-Isbester/homebrew-tap/releases">Releases</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -14,8 +14,8 @@ iris: &iris "#c4a7e7"
 love: &love "#eb6f92"
 
 # Skin...
-bosun:
-  # General Bosun styles
+scry:
+  # General Scry styles
   body:
     fgColor: *text
     bgColor: *base

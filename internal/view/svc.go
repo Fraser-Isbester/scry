@@ -4,9 +4,9 @@
 package view
 
 import (
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/ui"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/labels"
 )

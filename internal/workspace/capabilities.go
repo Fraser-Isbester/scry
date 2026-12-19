@@ -8,7 +8,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 )
 
 // Capability identifies an action that may be legal in a given (State, Env).

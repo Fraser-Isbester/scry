@@ -2,7 +2,7 @@
 // Copyright Authors of K9s
 
 // Command fleetlab starts in-process fake Kubernetes clusters with seed data
-// and prints how to point bosun at them, so fleet and GPU features can be
+// and prints how to point scry at them, so fleet and GPU features can be
 // exercised locally without real clusters.
 //
 //	go run ./hack/fleetlab                     # 3 generic clusters with pods & deployments
@@ -93,7 +93,7 @@ func main() {
 	profile := flag.String("profile", "fleet", "simulator profile: fleet or gpu")
 	clusters := flag.Int("clusters", 3, "number of fake clusters (fleet profile)")
 	pods := flag.Int("pods", 20, "pods seeded in each cluster (fleet profile)")
-	dir := flag.String("dir", "", "optional base directory for kubeconfig and bosun config")
+	dir := flag.String("dir", "", "optional base directory for kubeconfig and scry config")
 	flag.Parse()
 
 	if err := run(*profile, *clusters, *pods, *dir, os.Stdout); err != nil {
@@ -137,9 +137,9 @@ func run(profile string, clusters, pods int, baseDir string, out io.Writer) erro
 }
 
 func makeConfigDir(kubeconfig string) (string, error) {
-	dir := filepath.Join(filepath.Dir(kubeconfig), "bosun")
+	dir := filepath.Join(filepath.Dir(kubeconfig), "scry")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return "", fmt.Errorf("unable to create bosun config dir: %w", err)
+		return "", fmt.Errorf("unable to create scry config dir: %w", err)
 	}
 	return dir, nil
 }

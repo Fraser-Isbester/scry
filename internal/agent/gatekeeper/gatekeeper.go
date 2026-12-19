@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/tools"
 )
 
 const (

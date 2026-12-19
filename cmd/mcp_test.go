@@ -15,18 +15,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-const envRunMain = "BOSUN_TEST_RUN_MAIN"
+const envRunMain = "SCRY_TEST_RUN_MAIN"
 
-// TestMain lets the test binary be the bosun program of the subprocess tests.
+// TestMain lets the test binary be the scry program of the subprocess tests.
 func TestMain(m *testing.M) {
 	if args := os.Getenv(envRunMain); args != "" {
-		os.Args = append([]string{"bosun"}, strings.Split(args, "\n")...)
+		os.Args = append([]string{"scry"}, strings.Split(args, "\n")...)
 		Execute()
 		os.Exit(0)
 	}
@@ -63,15 +63,15 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// mcpSubprocess re-runs the test binary as bosun with args, its state kept under dir.
+// mcpSubprocess re-runs the test binary as scry with args, its state kept under dir.
 func mcpSubprocess(t *testing.T, dir string, args ...string) *exec.Cmd {
 	t.Helper()
 
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$") //nolint:gosec // the test runs its own binary.
 	cmd.Env = append(os.Environ(),
 		envRunMain+"="+strings.Join(args, "\n"),
-		"BOSUN_CONFIG_DIR="+filepath.Join(dir, "config"),
-		"BOSUN_LOGS_DIR="+filepath.Join(dir, "logs"),
+		"SCRY_CONFIG_DIR="+filepath.Join(dir, "config"),
+		"SCRY_LOGS_DIR="+filepath.Join(dir, "logs"),
 		"KUBECACHEDIR="+filepath.Join(dir, "cache"),
 	)
 
@@ -204,7 +204,7 @@ func TestMCPServesReadToolsOverStdio(t *testing.T) {
 	p := startMCP(t, fakeFleet(t, "east", "west", "north"), "--contexts", "east,west")
 
 	init := p.init()
-	assert.Equal(t, "bosun", init["serverInfo"].(map[string]any)["name"])
+	assert.Equal(t, "scry", init["serverInfo"].(map[string]any)["name"])
 	assert.Contains(t, init["instructions"], "list_clusters")
 
 	names := p.toolNames()

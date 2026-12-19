@@ -13,14 +13,14 @@ import (
 	"sync/atomic"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleetgroup"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleetgroup"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/workspace"
 )
 
 const (
@@ -59,7 +59,7 @@ func (a *App) grouping() bool {
 	case groupOff:
 		return false
 	default:
-		return a.Config.Bosun.FleetGrouped()
+		return a.Config.Scry.FleetGrouped()
 	}
 }
 
@@ -68,7 +68,7 @@ func (a *App) grouping() bool {
 // others stay a row per cluster, with their actions.
 func (a *App) groupable(gvr *client.GVR) bool {
 	return a.isFleet() && dao.FleetScope(gvr) == dao.Merged && model.HasGroupSpec(gvr) &&
-		fleetgroup.Groupable(gvr, a.Config.Bosun.FleetUngrouped())
+		fleetgroup.Groupable(gvr, a.Config.Scry.FleetUngrouped())
 }
 
 // setGrouping makes the views of the session show a row per object, or per

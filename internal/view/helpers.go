@@ -14,14 +14,14 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/sahilm/fuzzy"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -228,11 +228,11 @@ func decorateCpuMemHeaderRows(app *App, data *model1.TableData) {
 			if n > 100 {
 				n = 100
 			}
-			severity := app.Config.Bosun.Thresholds.LevelFor(check, n)
+			severity := app.Config.Scry.Thresholds.LevelFor(check, n)
 			if severity == config.SeverityLow {
 				return true
 			}
-			color := app.Config.Bosun.Thresholds.SeverityColor(check, n)
+			color := app.Config.Scry.Thresholds.SeverityColor(check, n)
 			if color != "" {
 				data.SetField(i, colIndex, "["+color+"::b]"+re.Row.Fields[colIndex])
 			}

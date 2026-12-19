@@ -8,11 +8,11 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 var _ model.ClusterInfoListener = (*ClusterInfo)(nil)
@@ -66,8 +66,8 @@ func (c *ClusterInfo) layoutSections(sections []string) {
 	}
 }
 
-// revCol is the section of the version of bosun.
-const revCol = "Bosun Rev"
+// revCol is the section of the version of scry.
+const revCol = "Scry Rev"
 
 var (
 	clusterSections = []string{"Context", "Cluster", "User", revCol, "K8s Rev", cpuCol, memCol}
@@ -86,7 +86,7 @@ func (c *ClusterInfo) sectionCell(t string) *tview.TableCell {
 func (c *ClusterInfo) infoCell(t string) *tview.TableCell {
 	cell := tview.NewTableCell(t)
 	cell.SetExpansion(2)
-	cell.SetTextColor(c.styles.Bosun.Info.FgColor.Color())
+	cell.SetTextColor(c.styles.Scry.Info.FgColor.Color())
 	cell.SetBackgroundColor(c.app.Styles.BgColor())
 
 	return cell
@@ -110,7 +110,7 @@ func (c *ClusterInfo) warnCell(s string) string {
 }
 
 func (c *ClusterInfo) mutedNA() string {
-	return fmt.Sprintf("[%s::-]—", c.styles.Bosun.Info.FgColor)
+	return fmt.Sprintf("[%s::-]—", c.styles.Scry.Info.FgColor)
 }
 
 // ClusterInfoChanged notifies the cluster meta was changed.
@@ -134,7 +134,7 @@ func (c *ClusterInfo) render(prev, curr *model.ClusterMeta) {
 	}
 
 	context := curr.Context
-	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.Bosun.UI.NoIcons); ic != "" {
+	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.Scry.UI.NoIcons); ic != "" {
 		context += " " + ic
 	}
 	row := c.setCell(0, context)
@@ -142,10 +142,10 @@ func (c *ClusterInfo) render(prev, curr *model.ClusterMeta) {
 		row = c.setCell(row, curr.Cluster)
 	}
 	row = c.setCell(row, curr.User)
-	if curr.BosunLatest != "" {
-		row = c.setCell(row, fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.BosunVer, curr.BosunLatest))
+	if curr.ScryLatest != "" {
+		row = c.setCell(row, fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.ScryVer, curr.ScryLatest))
 	} else {
-		row = c.setCell(row, curr.BosunVer)
+		row = c.setCell(row, curr.ScryVer)
 	}
 	row = c.setCell(row, curr.K8sVer)
 	if c.hasMetrics() {
@@ -176,12 +176,12 @@ const defconFmt = "%s %s level!"
 // is not, unless a flash is up that must not be wiped out.
 func (c *ClusterInfo) setDefCon(cpu, mem int, keepFlash bool) {
 	var set bool
-	l := c.app.Config.Bosun.Thresholds.LevelFor(config.CPU, cpu)
+	l := c.app.Config.Scry.Thresholds.LevelFor(config.CPU, cpu)
 	if l > config.SeverityLow {
 		c.app.Status(flashLevel(l), fmt.Sprintf(defconFmt, flashMessage(l), "CPU"))
 		set = true
 	}
-	l = c.app.Config.Bosun.Thresholds.LevelFor(config.MEM, mem)
+	l = c.app.Config.Scry.Thresholds.LevelFor(config.MEM, mem)
 	if l > config.SeverityLow {
 		c.app.Status(flashLevel(l), fmt.Sprintf(defconFmt, flashMessage(l), "Memory"))
 		set = true
@@ -193,11 +193,11 @@ func (c *ClusterInfo) setDefCon(cpu, mem int, keepFlash bool) {
 
 func (c *ClusterInfo) updateStyle() {
 	for row := range c.GetRowCount() {
-		c.GetCell(row, 0).SetTextColor(c.styles.Bosun.Info.FgColor.Color())
+		c.GetCell(row, 0).SetTextColor(c.styles.Scry.Info.FgColor.Color())
 		c.GetCell(row, 0).SetBackgroundColor(c.styles.BgColor())
 		var s tcell.Style
 		s = s.Bold(true)
-		s = s.Foreground(c.styles.Bosun.Info.SectionColor.Color())
+		s = s.Foreground(c.styles.Scry.Info.SectionColor.Color())
 		s = s.Background(c.styles.BgColor())
 		c.GetCell(row, 1).SetStyle(s)
 	}

@@ -5,8 +5,8 @@ package dialog
 
 import (
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/ui"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 

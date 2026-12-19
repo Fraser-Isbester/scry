@@ -7,11 +7,11 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/render"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -1,0 +1,6 @@
+scry:
+  agent:
+    provider: openai
+    model: test-model
+    headers:
+      Authorization: not-a-real-key

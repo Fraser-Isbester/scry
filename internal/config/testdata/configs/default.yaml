@@ -1,7 +1,7 @@
-bosun:
+scry:
   liveViewAutoRefresh: false
   gpuVendors: {}
-  screenDumpDir: /tmp/bosun-test/screen-dumps
+  screenDumpDir: /tmp/scry-test/screen-dumps
   refreshRate: 2
   apiServerTimeout: 2m0s
   maxConnRetry: 5

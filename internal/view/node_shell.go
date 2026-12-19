@@ -6,7 +6,7 @@ package view
 import (
 	"fmt"
 
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/fleet"
 )
 
 // sessionRefs returns every cluster the app can act on. An app without a
@@ -40,15 +40,15 @@ func (a *App) sessionRefs() []rowRef {
 // nodeShellAvailable tells if a node shell may be opened on a cluster of the
 // fleet, which is up to the feature gate of its context.
 func (a *App) nodeShellAvailable() bool {
-	if a.Config.Bosun.ShellPod == nil {
+	if a.Config.Scry.ShellPod == nil {
 		return false
 	}
 	contexts := a.Config.FleetSelection().Contexts
 	if len(contexts) == 0 {
-		contexts = []string{a.Config.Bosun.ActiveContextName()}
+		contexts = []string{a.Config.Scry.ActiveContextName()}
 	}
 	for _, c := range contexts {
-		if ct, err := a.Config.Bosun.ContextFor(c); err == nil && ct.FeatureGates.NodeShell {
+		if ct, err := a.Config.Scry.ContextFor(c); err == nil && ct.FeatureGates.NodeShell {
 			return true
 		}
 	}
@@ -59,11 +59,11 @@ func (a *App) nodeShellAvailable() bool {
 // nodeShellErr refuses a node shell on a cluster whose context has no node
 // shells: each context opts in on its own.
 func (a *App) nodeShellErr(r *rowRef) error {
-	ct, err := a.Config.Bosun.ContextFor(r.Context)
+	ct, err := a.Config.Scry.ContextFor(r.Context)
 	if err != nil {
 		return fmt.Errorf("node shell refused: context %q: %w", r.Context, err)
 	}
-	if !ct.FeatureGates.NodeShell || a.Config.Bosun.ShellPod == nil {
+	if !ct.FeatureGates.NodeShell || a.Config.Scry.ShellPod == nil {
 		return fmt.Errorf("node shell refused: context %q has no node shell, enable its nodeShell feature gate", r.Context)
 	}
 

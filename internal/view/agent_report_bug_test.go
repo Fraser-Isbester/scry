@@ -6,9 +6,9 @@ package view
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -54,7 +54,7 @@ func TestAgentReportBugSlashDispatch(t *testing.T) {
 		assert.True(t, handled)
 		require.NotEmpty(t, submitted)
 		assert.Contains(t, submitted, "pods view froze")
-		assert.Contains(t, submitted, "Bosun v0.9.0")
+		assert.Contains(t, submitted, "Scry v0.9.0")
 		assert.Contains(t, submitted, "STRICTLY REDACT ALL USER PRIVATE CONTEXT")
 		assert.Contains(t, submitted, "report_bug")
 	})

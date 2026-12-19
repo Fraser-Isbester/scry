@@ -9,8 +9,8 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 )
 
 const (
@@ -90,7 +90,7 @@ func (f *Flash) SetMessage(m model.LevelMessage) {
 }
 
 func (f *Flash) flashGlyph(l model.FlashLevel) string {
-	if f.app.Config.Bosun.UI.NoIcons {
+	if f.app.Config.Scry.UI.NoIcons {
 		return ""
 	}
 	//nolint:exhaustive

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	cfg "github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/render"
+	cfg "github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/render"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

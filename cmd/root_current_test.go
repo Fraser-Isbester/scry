@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,7 +30,7 @@ func withCurrentContext(t *testing.T, kubeconfig, current string) string {
 }
 
 func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
-	fleetCfg := "bosun:\n  fleets:\n    prod:\n      contexts:\n        - west\n        - east\n"
+	fleetCfg := "scry:\n  fleets:\n    prod:\n      contexts:\n        - west\n        - east\n"
 
 	uu := map[string]struct {
 		current string
@@ -88,19 +88,19 @@ func TestLoadConfigurationDialsTheCurrentContext(t *testing.T) {
 			require.NoError(t, config.InitLocs())
 			require.NoError(t, os.WriteFile(config.AppConfigFile, []byte(fleetCfg), 0o600))
 
-			// Parse the flags the way bosun does, into fresh persistent kube flags.
-			oldBosun, oldK8s, oldRoot := bosunFlags, k8sFlags, rootCmd
-			defer func() { bosunFlags, k8sFlags, rootCmd = oldBosun, oldK8s, oldRoot }()
-			bosunFlags = config.NewFlags()
+			// Parse the flags the way scry does, into fresh persistent kube flags.
+			oldScry, oldK8s, oldRoot := scryFlags, k8sFlags, rootCmd
+			defer func() { scryFlags, k8sFlags, rootCmd = oldScry, oldK8s, oldRoot }()
+			scryFlags = config.NewFlags()
 			var (
 				cfg     *config.Config
 				loadErr error
 			)
-			rootCmd = &cobra.Command{Use: "bosun", RunE: func(*cobra.Command, []string) error {
+			rootCmd = &cobra.Command{Use: "scry", RunE: func(*cobra.Command, []string) error {
 				cfg, loadErr = loadConfiguration()
 				return nil
 			}}
-			initBosunFlags()
+			initScryFlags()
 			initK8sFlags()
 			rootCmd.SetArgs(append([]string{"--kubeconfig", kc}, u.args...))
 			require.NoError(t, rootCmd.Execute())

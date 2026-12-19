@@ -6,8 +6,8 @@ package view
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/fleetgroup"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/fleetgroup"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -45,7 +45,7 @@ func TestExpandGroupSelections(t *testing.T) {
 
 func TestExpandGroupSelectionsReadOnlyGatedPerCluster(t *testing.T) {
 	e := newRouteEnv(t)
-	e.app.Config.Bosun.ReadOnly = true
+	e.app.Config.Scry.ReadOnly = true
 
 	id := groupIDOf("default/api")
 	tm := stubGroupModel{

@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 const (
@@ -111,7 +111,7 @@ func (t *turn) end(stop agent.StopReason, err error) {
 }
 
 // contextOverflowNotice turns a provider's context-window rejection into a clear
-// message naming the model and what the user can do. Bosun never switches models
+// message naming the model and what the user can do. Scry never switches models
 // on its own.
 func contextOverflowNotice(model string, err error) (string, bool) {
 	var pe *agent.ProviderError

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 	runewidth "github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -141,7 +141,7 @@ func TestPulseFlutterThenSettle(t *testing.T) {
 	require.Less(t, len(frames), 20, "the run must end")
 	assert.GreaterOrEqual(t, len(frames), 8, "about 13 frames a second for 650ms")
 	for i, f := range frames {
-		assert.Equal(t, 5, runewidth.StringWidth(f), "frame %d %q keeps the width", i, f)
+		assert.Equal(t, len(WordmarkText), runewidth.StringWidth(f), "frame %d %q keeps the width", i, f)
 		assert.Equal(t, PulseError, kinds[i])
 		assert.False(t, strings.ContainsAny(f, "[]"), "no tag in %q", f)
 	}
@@ -340,7 +340,7 @@ func TestHeaderPulseColours(t *testing.T) {
 		require.Eventually(t, func() bool { return running(h.pulse) }, 5*time.Second, time.Millisecond)
 		got := h.wordmark()
 		assert.True(t, strings.HasPrefix(got, "["+want+"::b]"), "kind %d: %q", k, got)
-		assert.Equal(t, 5, textWidth(got))
+		assert.Equal(t, len(WordmarkText), textWidth(got))
 		h.Stop()
 		gone(t, h.pulse)
 		assert.Equal(t, h.plainWordmark(), h.wordmark(), "normal after")

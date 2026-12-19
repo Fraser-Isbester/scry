@@ -1,4 +1,4 @@
-name: Bosun End-to-End
+name: Scry End-to-End
 
 on:
   workflow_dispatch:

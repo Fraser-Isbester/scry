@@ -38,7 +38,7 @@
     },
     "gcePersistentDisk": {
       "fsType": "ext4",
-      "pdName": "gke-bosun-fd5bf60e-pvc-a4d86f51-916c-476b-83af-b551c91a8ac0"
+      "pdName": "gke-scry-fd5bf60e-pvc-a4d86f51-916c-476b-83af-b551c91a8ac0"
     },
     "nodeAffinity": {
       "required": {

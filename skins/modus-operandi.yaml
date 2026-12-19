@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Operandi skin for bosun
+# Modus Operandi skin for scry
 #
 # Protesilaos Stavrou's main light theme (WCAG AAA contrast).
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#884900"
 killColor: &kill "#721045"
 
 # Skin...
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

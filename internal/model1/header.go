@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"reflect"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"k8s.io/apimachinery/pkg/util/sets"
 )
 

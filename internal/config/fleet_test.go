@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -197,7 +197,7 @@ func TestResolveFleet(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
-			cfg.Bosun.Fleets = fleets
+			cfg.Scry.Fleets = fleets
 
 			kc, ctx := kubeCfg, u.context
 			k8sFlags := &genericclioptions.ConfigFlags{KubeConfig: &kc, Context: &ctx}
@@ -240,8 +240,8 @@ func TestConfigFleetsRoundTrip(t *testing.T) {
 		f      string
 		fleets int
 	}{
-		"without": {f: "testdata/configs/bosun.yaml"},
-		"with":    {f: "testdata/configs/bosun_fleets.yaml", fleets: 2},
+		"without": {f: "testdata/configs/scry.yaml"},
+		"with":    {f: "testdata/configs/scry_fleets.yaml", fleets: 2},
 	}
 
 	for k := range uu {
@@ -249,10 +249,10 @@ func TestConfigFleetsRoundTrip(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
 			require.NoError(t, cfg.Load(u.f, true))
-			assert.Len(t, cfg.Bosun.Fleets, u.fleets)
+			assert.Len(t, cfg.Scry.Fleets, u.fleets)
 			cfg.Validate("ct-1-1", "cl-1")
 
-			path := filepath.Join(t.TempDir(), "bosun.yaml")
+			path := filepath.Join(t.TempDir(), "scry.yaml")
 			require.NoError(t, cfg.SaveFile(path))
 
 			got, err := os.ReadFile(path)
@@ -266,14 +266,14 @@ func TestConfigFleetsRoundTrip(t *testing.T) {
 
 func TestConfigFleetsLoaded(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	require.NoError(t, cfg.Load("testdata/configs/bosun_fleets.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/scry_fleets.yaml", true))
 
 	assert.Equal(t, &config.Fleet{
 		Contexts: []string{"ct-1-1", "ct-1-2", "ct-2-1"},
 		Aliases:  map[string]string{"ct-1-1": "one"},
 		Colors:   map[string]string{"ct-1-1": "orange"},
-	}, cfg.Bosun.Fleets["prod"])
-	assert.Equal(t, []string{"dev", "prod"}, config.FleetNames("testdata/configs/bosun_fleets.yaml"))
-	assert.Empty(t, config.FleetNames("testdata/configs/bosun.yaml"))
+	}, cfg.Scry.Fleets["prod"])
+	assert.Equal(t, []string{"dev", "prod"}, config.FleetNames("testdata/configs/scry_fleets.yaml"))
+	assert.Empty(t, config.FleetNames("testdata/configs/scry.yaml"))
 	assert.Empty(t, config.FleetNames("testdata/configs/nope.yaml"))
 }

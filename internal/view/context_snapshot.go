@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/client"
 )
 
 const (
@@ -19,7 +19,7 @@ const (
 )
 
 // ContextSnapshot captures what the user is currently looking at across any
-// bosun view (tables, logs, YAML/describe, GPU, Drift, Flow).
+// scry view (tables, logs, YAML/describe, GPU, Drift, Flow).
 type ContextSnapshot struct {
 	Kind      string // "table", "logs", "yaml", "text", "gpu", "drift", "flow"
 	Command   string // e.g. "pods", "logs", "yaml", "describe", "gpu", "drift", "flow"
@@ -166,7 +166,7 @@ func (a *App) tableContextSnapshot(rv ResourceViewer, kind string) ContextSnapsh
 // agentExcerpt is the one place that decides whether a view's text may reach
 // the agent: secret content is withheld unless the user opted into revealing it.
 func agentExcerpt(app *App, isSecret bool, text func() string) string {
-	if isSecret && (app == nil || app.Config == nil || !app.Config.Bosun.Agent.RevealSecrets) {
+	if isSecret && (app == nil || app.Config == nil || !app.Config.Scry.Agent.RevealSecrets) {
 		return "[redacted: secret content]"
 	}
 

@@ -10,10 +10,10 @@ import (
 	"regexp"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
 )
 
 // PortForward presents active portforward viewer.
@@ -21,7 +21,7 @@ type PortForward struct {
 	ResourceViewer
 }
 
-// NewPortForward returns a new viewer. Port forwards are local to this bosun,
+// NewPortForward returns a new viewer. Port forwards are local to this scry,
 // each held by the session of the cluster it was made against: with a fleet the
 // view lists those of every cluster.
 func NewPortForward(gvr *client.GVR) ResourceViewer {

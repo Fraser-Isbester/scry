@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-// Package istio holds the logic behind bosun's Istio multi-cluster features:
+// Package istio holds the logic behind scry's Istio multi-cluster features:
 // discovering the clusters of a mesh, resolving the mesh identity of a cluster
 // and feeding the mesh and drift views.
 //
@@ -19,9 +19,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"

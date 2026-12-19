@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/client/prom"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -56,7 +56,7 @@ func TestDeviceSamplesFromRealShapes(t *testing.T) {
 	require.Len(t, dd, 1)
 	d := dd[0]
 	// Without honor_labels the pod is the exporter's own: it is reported as is,
-	// bosun verifies holders against the API.
+	// scry verifies holders against the API.
 	assert.Equal(t, "gpu-node-1", d.Node) // from Hostname
 	assert.Equal(t, "0", d.Index)
 	assert.Equal(t, "GPU-aaaa", d.UUID)

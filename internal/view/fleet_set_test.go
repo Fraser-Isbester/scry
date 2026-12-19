@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,7 +26,7 @@ func init() {
 	// Switching context loads the aliases, and generates their file in the
 	// config dir: keep it out of the source tree.
 	if config.AppConfigDir == "" {
-		config.AppConfigDir = filepath.Join(os.TempDir(), "bosun-view-test-config")
+		config.AppConfigDir = filepath.Join(os.TempDir(), "scry-view-test-config")
 	}
 }
 

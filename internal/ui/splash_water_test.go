@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/ui/splash"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/ui/splash"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -114,7 +114,7 @@ func TestSplashWaterAnySize(t *testing.T) {
 
 func TestSplashPaletteWithTerminalColors(t *testing.T) {
 	styles := config.NewStyles()
-	styles.Bosun.Body.FgColor = config.DefaultColor
+	styles.Scry.Body.FgColor = config.DefaultColor
 	p := newSplashPalette(styles)
 	assert.Equal(t, p.logo, p.fg, "no glint toward a color that is not known")
 }

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 )
 
 var (

@@ -2,7 +2,7 @@ plugins:
 # Author: Pavan Gudiwada
 # Investigate incidents in your cluster to quickly find the root cause using HolmesGPT 
 # Requires HolmesGPT to be installed and configured (https://github.com/robusta-dev/holmesgpt) on your system
-# Open any Bosun view, then:
+# Open any Scry view, then:
 # Shift+H to run an investigation with default ask command
 # Shift+O to customize the question before running an investigation.
   holmesgpt:

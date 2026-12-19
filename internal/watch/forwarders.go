@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/port"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/port"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"k8s.io/client-go/tools/portforward"
 )
 

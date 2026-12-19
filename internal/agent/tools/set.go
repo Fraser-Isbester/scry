@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 )
 
 var (
@@ -66,7 +66,7 @@ func (c *change) end(res agent.ToolResult) {
 	}
 }
 
-// safely runs a step of the change. A panic ends the change, not bosun.
+// safely runs a step of the change. A panic ends the change, not scry.
 func (c *change) safely(f func()) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -524,7 +524,7 @@ func (r *Registry) settle(ss []*staged, failed map[string]bool) (denied bool) {
 		if !c.do() {
 			failed[c.lane()] = true
 		}
-		// Now, not at the end of the set: bosun may be closed before that.
+		// Now, not at the end of the set: scry may be closed before that.
 		c.record()
 	}
 

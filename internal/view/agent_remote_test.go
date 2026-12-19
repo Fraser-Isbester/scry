@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/discover"
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/remote"
-	"github.com/fraser-isbester/bosun/internal/server"
-	"github.com/fraser-isbester/bosun/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/discover"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/remote"
+	"github.com/fraser-isbester/scry/internal/server"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -33,7 +33,7 @@ import (
 func newRemoteWireEnv(t *testing.T, clusterName string) *wireEnv {
 	t.Helper()
 	cfg := mock.NewMockConfig(t)
-	cfg.Bosun.Agent = &config.Agent{Provider: config.AgentProviderAnthropic, Model: "fake-model"}
+	cfg.Scry.Agent = &config.Agent{Provider: config.AgentProviderAnthropic, Model: "fake-model"}
 	pump := &uiPump{ch: make(chan func(), 256)}
 	a := NewApp(cfg)
 	a.agentQueue = pump.post
@@ -232,7 +232,7 @@ func TestAgentRemoteExplicitCloseDoesNotResurrect(t *testing.T) {
 	require.Len(t, e1.app.agentSessions, 2)
 	closedID := e1.app.agentSessions[1].ID
 
-	// Explicit Ctrl-W / closeAgentSession must close the session on bosun serve.
+	// Explicit Ctrl-W / closeAgentSession must close the session on scry serve.
 	require.NoError(t, e1.app.closeAgentSession(closedID))
 	assert.Len(t, e1.app.agentSessions, 1)
 
@@ -308,27 +308,27 @@ func TestAgentRemoteSetModePersistsAcrossReattach(t *testing.T) {
 
 // fakeAgentServiceClient is a lightweight test double for AgentServiceClient.
 type fakeAgentServiceClient struct {
-	bosunv1.AgentServiceClient
+	scryv1.AgentServiceClient
 
 	mu                 sync.Mutex
-	sendPromptReqs     []*bosunv1.SendPromptRequest
-	setAutoApproveReqs []*bosunv1.SetAutoApproveRequest
+	sendPromptReqs     []*scryv1.SendPromptRequest
+	setAutoApproveReqs []*scryv1.SetAutoApproveRequest
 	markReadIDs        []string
 	resolveErr         error
-	stopResp           *bosunv1.StopTurnResponse
+	stopResp           *scryv1.StopTurnResponse
 	stopErr            error
-	watches            []*bosunv1.WatchInfo
+	watches            []*scryv1.WatchInfo
 	canceledWatches    []string
 }
 
-func (f *fakeAgentServiceClient) SendPrompt(_ context.Context, in *bosunv1.SendPromptRequest, _ ...grpc.CallOption) (*bosunv1.SendPromptResponse, error) {
+func (f *fakeAgentServiceClient) SendPrompt(_ context.Context, in *scryv1.SendPromptRequest, _ ...grpc.CallOption) (*scryv1.SendPromptResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sendPromptReqs = append(f.sendPromptReqs, in)
-	return &bosunv1.SendPromptResponse{}, nil
+	return &scryv1.SendPromptResponse{}, nil
 }
 
-func (f *fakeAgentServiceClient) StopTurn(_ context.Context, _ *bosunv1.StopTurnRequest, _ ...grpc.CallOption) (*bosunv1.StopTurnResponse, error) {
+func (f *fakeAgentServiceClient) StopTurn(_ context.Context, _ *scryv1.StopTurnRequest, _ ...grpc.CallOption) (*scryv1.StopTurnResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.stopErr != nil {
@@ -337,19 +337,19 @@ func (f *fakeAgentServiceClient) StopTurn(_ context.Context, _ *bosunv1.StopTurn
 	if f.stopResp != nil {
 		return f.stopResp, nil
 	}
-	return &bosunv1.StopTurnResponse{Stopped: false}, nil
+	return &scryv1.StopTurnResponse{Stopped: false}, nil
 }
 
-func (f *fakeAgentServiceClient) ResolveApproval(_ context.Context, _ *bosunv1.ResolveApprovalRequest, _ ...grpc.CallOption) (*bosunv1.ResolveApprovalResponse, error) {
+func (f *fakeAgentServiceClient) ResolveApproval(_ context.Context, _ *scryv1.ResolveApprovalRequest, _ ...grpc.CallOption) (*scryv1.ResolveApprovalResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.resolveErr != nil {
 		return nil, f.resolveErr
 	}
-	return &bosunv1.ResolveApprovalResponse{}, nil
+	return &scryv1.ResolveApprovalResponse{}, nil
 }
 
-func (f *fakeAgentServiceClient) SetAutoApprove(_ context.Context, in *bosunv1.SetAutoApproveRequest, _ ...grpc.CallOption) (*bosunv1.SetAutoApproveResponse, error) {
+func (f *fakeAgentServiceClient) SetAutoApprove(_ context.Context, in *scryv1.SetAutoApproveRequest, _ ...grpc.CallOption) (*scryv1.SetAutoApproveResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.setAutoApproveReqs = append(f.setAutoApproveReqs, in)
@@ -357,8 +357,8 @@ func (f *fakeAgentServiceClient) SetAutoApprove(_ context.Context, in *bosunv1.S
 	if in.GetApproved() {
 		approved = []string{in.GetCluster()}
 	}
-	return &bosunv1.SetAutoApproveResponse{
-		Session: &bosunv1.SessionSnapshot{
+	return &scryv1.SetAutoApproveResponse{
+		Session: &scryv1.SessionSnapshot{
 			SessionId:     in.GetSessionId(),
 			WritesEnabled: true,
 			Provider:      "anthropic",
@@ -367,30 +367,30 @@ func (f *fakeAgentServiceClient) SetAutoApprove(_ context.Context, in *bosunv1.S
 	}, nil
 }
 
-func (f *fakeAgentServiceClient) MarkRead(_ context.Context, in *bosunv1.MarkReadRequest, _ ...grpc.CallOption) (*bosunv1.MarkReadResponse, error) {
+func (f *fakeAgentServiceClient) MarkRead(_ context.Context, in *scryv1.MarkReadRequest, _ ...grpc.CallOption) (*scryv1.MarkReadResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.markReadIDs = append(f.markReadIDs, in.GetSessionId())
-	return &bosunv1.MarkReadResponse{}, nil
+	return &scryv1.MarkReadResponse{}, nil
 }
 
-func (f *fakeAgentServiceClient) ListWatches(_ context.Context, _ *bosunv1.ListWatchesRequest, _ ...grpc.CallOption) (*bosunv1.ListWatchesResponse, error) {
+func (f *fakeAgentServiceClient) ListWatches(_ context.Context, _ *scryv1.ListWatchesRequest, _ ...grpc.CallOption) (*scryv1.ListWatchesResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return &bosunv1.ListWatchesResponse{Watches: f.watches}, nil
+	return &scryv1.ListWatchesResponse{Watches: f.watches}, nil
 }
 
-func (f *fakeAgentServiceClient) CancelWatch(_ context.Context, in *bosunv1.CancelWatchRequest, _ ...grpc.CallOption) (*bosunv1.CancelWatchResponse, error) {
+func (f *fakeAgentServiceClient) CancelWatch(_ context.Context, in *scryv1.CancelWatchRequest, _ ...grpc.CallOption) (*scryv1.CancelWatchResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i, w := range f.watches {
 		if w.GetId() == in.GetWatchId() {
 			f.watches = append(f.watches[:i], f.watches[i+1:]...)
 			f.canceledWatches = append(f.canceledWatches, in.GetWatchId())
-			return &bosunv1.CancelWatchResponse{Canceled: true}, nil
+			return &scryv1.CancelWatchResponse{Canceled: true}, nil
 		}
 	}
-	return &bosunv1.CancelWatchResponse{Canceled: false}, nil
+	return &scryv1.CancelWatchResponse{Canceled: false}, nil
 }
 
 func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
@@ -398,7 +398,7 @@ func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
 	e := newRemoteWireEnv(t, "prod-us")
 
 	// Build two remote sessions without opening the drawer (simulating startup reattach).
-	conv1 := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+	conv1 := newRemoteConversation(context.Background(), fake, "default", &scryv1.SessionSnapshot{
 		SessionId:     "sess-1",
 		WritesEnabled: true,
 		Provider:      "anthropic",
@@ -406,7 +406,7 @@ func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
 	p1 := newAgentPanel(e.app.newAgentHost(), conv1)
 	s1 := &agentSession{ID: "sess-1", Conv: conv1, Panel: p1, remote: true}
 
-	conv2 := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+	conv2 := newRemoteConversation(context.Background(), fake, "default", &scryv1.SessionSnapshot{
 		SessionId:     "sess-2",
 		WritesEnabled: true,
 		Provider:      "anthropic",
@@ -422,7 +422,7 @@ func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
 
 	// Approval arriving on background tab s2 while drawer is closed must attach
 	// to s2.Panel (not s1.Panel) and must NOT pop a global modal over startup.
-	e.app.handleRemoteApproval(s2, &bosunv1.PendingApproval{
+	e.app.handleRemoteApproval(s2, &scryv1.PendingApproval{
 		ApprovalId: "ap-2",
 		Tool:       "scale_deployment",
 		Verb:       "scale",
@@ -455,9 +455,9 @@ func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
 
 func TestAgentRemoteTranscriptDedupeNoticeCloseReplayAndStopReconcile(t *testing.T) {
 	fake := &fakeAgentServiceClient{
-		stopResp: &bosunv1.StopTurnResponse{Stopped: false},
+		stopResp: &scryv1.StopTurnResponse{Stopped: false},
 	}
-	conv := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+	conv := newRemoteConversation(context.Background(), fake, "default", &scryv1.SessionSnapshot{
 		SessionId:     "sess-dedupe",
 		Model:         "claude-4",
 		Provider:      "anthropic",
@@ -502,25 +502,25 @@ func TestAgentRemoteTranscriptDedupeNoticeCloseReplayAndStopReconcile(t *testing
 	})
 	defer unsub()
 
-	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+	conv.handleTranscriptEvent(&scryv1.TranscriptEvent{
 		Seq:   1,
-		Event: &bosunv1.TranscriptEvent_UserPrompt{UserPrompt: &bosunv1.UserPromptEvent{Text: "check pods"}},
+		Event: &scryv1.TranscriptEvent_UserPrompt{UserPrompt: &scryv1.UserPromptEvent{Text: "check pods"}},
 	})
-	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+	conv.handleTranscriptEvent(&scryv1.TranscriptEvent{
 		Seq:   2,
-		Event: &bosunv1.TranscriptEvent_AssistantDelta{AssistantDelta: &bosunv1.AssistantDeltaEvent{Text: "Checking pods now."}},
+		Event: &scryv1.TranscriptEvent_AssistantDelta{AssistantDelta: &scryv1.AssistantDeltaEvent{Text: "Checking pods now."}},
 	})
-	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+	conv.handleTranscriptEvent(&scryv1.TranscriptEvent{
 		Seq:   3,
-		Event: &bosunv1.TranscriptEvent_ToolCall{ToolCall: &bosunv1.ToolCallEvent{CallId: "c1", Name: "list_pods"}},
+		Event: &scryv1.TranscriptEvent_ToolCall{ToolCall: &scryv1.ToolCallEvent{CallId: "c1", Name: "list_pods"}},
 	})
-	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+	conv.handleTranscriptEvent(&scryv1.TranscriptEvent{
 		Seq:   4,
-		Event: &bosunv1.TranscriptEvent_AssistantDone{AssistantDone: &bosunv1.AssistantDoneEvent{Text: "Checking pods now.", StopReason: "end_turn"}},
+		Event: &scryv1.TranscriptEvent_AssistantDone{AssistantDone: &scryv1.AssistantDoneEvent{Text: "Checking pods now.", StopReason: "end_turn"}},
 	})
-	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+	conv.handleTranscriptEvent(&scryv1.TranscriptEvent{
 		Seq:   5,
-		Event: &bosunv1.TranscriptEvent_Notice{Notice: &bosunv1.NoticeEvent{Level: "warn", Text: "max steps reached"}},
+		Event: &scryv1.TranscriptEvent_Notice{Notice: &scryv1.NoticeEvent{Level: "warn", Text: "max steps reached"}},
 	})
 
 	assistantCount := 0
@@ -550,9 +550,9 @@ func TestAgentRemoteTranscriptDedupeNoticeCloseReplayAndStopReconcile(t *testing
 	conv.mu.Lock()
 	conv.busy = true
 	conv.mu.Unlock()
-	conv.handleTranscriptEvent(&bosunv1.TranscriptEvent{
+	conv.handleTranscriptEvent(&scryv1.TranscriptEvent{
 		Seq:   6,
-		Event: &bosunv1.TranscriptEvent_SessionClosed{SessionClosed: &bosunv1.SessionClosedEvent{}},
+		Event: &scryv1.TranscriptEvent_SessionClosed{SessionClosed: &scryv1.SessionClosedEvent{}},
 	})
 	assert.True(t, closedCalled)
 	assert.False(t, conv.Busy())
@@ -567,7 +567,7 @@ func TestAgentRemoteTranscriptDedupeNoticeCloseReplayAndStopReconcile(t *testing
 
 func TestAgentRemoteWatchesAndMarkRead(t *testing.T) {
 	fake := &fakeAgentServiceClient{
-		watches: []*bosunv1.WatchInfo{
+		watches: []*scryv1.WatchInfo{
 			{
 				Id:        "w-1",
 				Label:     "crashloop",
@@ -584,7 +584,7 @@ func TestAgentRemoteWatchesAndMarkRead(t *testing.T) {
 	// Wire a bufconn gRPC server exposing our fake AgentServiceClient via a thin
 	// AgentServiceServer adapter so remote.Client talks over real gRPC.
 	gs := grpc.NewServer()
-	bosunv1.RegisterAgentServiceServer(gs, &fakeAgentServiceServerAdapter{fake: fake})
+	scryv1.RegisterAgentServiceServer(gs, &fakeAgentServiceServerAdapter{fake: fake})
 	lis := bufconn.Listen(1024 * 1024)
 	t.Cleanup(func() {
 		gs.Stop()
@@ -629,26 +629,26 @@ func TestAgentRemoteWatchesAndMarkRead(t *testing.T) {
 }
 
 type fakeAgentServiceServerAdapter struct {
-	bosunv1.UnimplementedAgentServiceServer
+	scryv1.UnimplementedAgentServiceServer
 	fake *fakeAgentServiceClient
 }
 
-func (a *fakeAgentServiceServerAdapter) ListWatches(ctx context.Context, req *bosunv1.ListWatchesRequest) (*bosunv1.ListWatchesResponse, error) {
+func (a *fakeAgentServiceServerAdapter) ListWatches(ctx context.Context, req *scryv1.ListWatchesRequest) (*scryv1.ListWatchesResponse, error) {
 	return a.fake.ListWatches(ctx, req)
 }
 
-func (a *fakeAgentServiceServerAdapter) CancelWatch(ctx context.Context, req *bosunv1.CancelWatchRequest) (*bosunv1.CancelWatchResponse, error) {
+func (a *fakeAgentServiceServerAdapter) CancelWatch(ctx context.Context, req *scryv1.CancelWatchRequest) (*scryv1.CancelWatchResponse, error) {
 	return a.fake.CancelWatch(ctx, req)
 }
 
-func (a *fakeAgentServiceServerAdapter) MarkRead(ctx context.Context, req *bosunv1.MarkReadRequest) (*bosunv1.MarkReadResponse, error) {
+func (a *fakeAgentServiceServerAdapter) MarkRead(ctx context.Context, req *scryv1.MarkReadRequest) (*scryv1.MarkReadResponse, error) {
 	return a.fake.MarkRead(ctx, req)
 }
 
 func TestAgentRemoteReplaySuppressesPanelLiveSideEffects(t *testing.T) {
 	e := newRemoteWireEnv(t, "prod-us")
 	fake := &fakeAgentServiceClient{}
-	conv := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+	conv := newRemoteConversation(context.Background(), fake, "default", &scryv1.SessionSnapshot{
 		SessionId: "sess-replay",
 		LastSeq:   2,
 	})
@@ -687,7 +687,7 @@ func TestAgentRemoteResolveApprovalErrorSurfaced(t *testing.T) {
 		resolveErr: errors.New("daemon unavailable"),
 	}
 	e := newRemoteWireEnv(t, "prod-us")
-	conv := newRemoteConversation(context.Background(), fake, "default", &bosunv1.SessionSnapshot{
+	conv := newRemoteConversation(context.Background(), fake, "default", &scryv1.SessionSnapshot{
 		SessionId: "sess-err",
 	})
 	p := newAgentPanel(e.app.newAgentHost(), conv)
@@ -699,7 +699,7 @@ func TestAgentRemoteResolveApprovalErrorSurfaced(t *testing.T) {
 	e.app.agentBody.panel = p
 	e.app.agentBody.shown = true
 
-	e.app.handleRemoteApproval(sess, &bosunv1.PendingApproval{
+	e.app.handleRemoteApproval(sess, &scryv1.PendingApproval{
 		ApprovalId: "ap-err",
 		Verb:       "delete",
 		Object:     "pod/web-0",
@@ -714,7 +714,7 @@ func TestAgentRemoteResolveApprovalErrorSurfaced(t *testing.T) {
 }
 
 type deadlockTestAgentServer struct {
-	bosunv1.UnimplementedAgentServiceServer
+	scryv1.UnimplementedAgentServiceServer
 
 	closedCh    chan struct{}
 	inUIQueueCh chan struct{}
@@ -723,20 +723,20 @@ type deadlockTestAgentServer struct {
 	readyOnce   sync.Once
 }
 
-func (s *deadlockTestAgentServer) WatchTranscript(_ *bosunv1.WatchTranscriptRequest, stream grpc.ServerStreamingServer[bosunv1.TranscriptEvent]) error {
+func (s *deadlockTestAgentServer) WatchTranscript(_ *scryv1.WatchTranscriptRequest, stream grpc.ServerStreamingServer[scryv1.TranscriptEvent]) error {
 	s.readyOnce.Do(func() { close(s.streamReady) })
 	select {
 	case <-s.closedCh:
-		return stream.Send(&bosunv1.TranscriptEvent{
+		return stream.Send(&scryv1.TranscriptEvent{
 			Seq:   1,
-			Event: &bosunv1.TranscriptEvent_SessionClosed{SessionClosed: &bosunv1.SessionClosedEvent{}},
+			Event: &scryv1.TranscriptEvent_SessionClosed{SessionClosed: &scryv1.SessionClosedEvent{}},
 		})
 	case <-stream.Context().Done():
 		return stream.Context().Err()
 	}
 }
 
-func (s *deadlockTestAgentServer) CloseSession(ctx context.Context, _ *bosunv1.CloseSessionRequest) (*bosunv1.CloseSessionResponse, error) {
+func (s *deadlockTestAgentServer) CloseSession(ctx context.Context, _ *scryv1.CloseSessionRequest) (*scryv1.CloseSessionResponse, error) {
 	s.closeOnce.Do(func() { close(s.closedCh) })
 	// Wait until watchLoop has received SESSION_CLOSED and entered QueueUpdateDraw
 	// before returning, deterministically triggering the exact Ctrl-W interleaving.
@@ -745,7 +745,7 @@ func (s *deadlockTestAgentServer) CloseSession(ctx context.Context, _ *bosunv1.C
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return &bosunv1.CloseSessionResponse{}, nil
+	return &scryv1.CloseSessionResponse{}, nil
 }
 
 func TestAgentRemoteCtrlWNoDeadlockOnSessionClosed(t *testing.T) {
@@ -755,7 +755,7 @@ func TestAgentRemoteCtrlWNoDeadlockOnSessionClosed(t *testing.T) {
 		streamReady: make(chan struct{}),
 	}
 	gs := grpc.NewServer()
-	bosunv1.RegisterAgentServiceServer(gs, srv)
+	scryv1.RegisterAgentServiceServer(gs, srv)
 	lis := bufconn.Listen(1024 * 1024)
 	t.Cleanup(func() {
 		gs.Stop()
@@ -823,7 +823,7 @@ func TestAgentRemoteCtrlWNoDeadlockOnSessionClosed(t *testing.T) {
 	initDone := make(chan struct{})
 	uiCh <- func() {
 		defer close(initDone)
-		sess := e.app.hydrateRemoteSession(context.Background(), rc, "default", &bosunv1.SessionSnapshot{
+		sess := e.app.hydrateRemoteSession(context.Background(), rc, "default", &scryv1.SessionSnapshot{
 			SessionId:     "sess-deadlock",
 			WritesEnabled: true,
 		})
@@ -878,7 +878,7 @@ func TestAgentRemoteNoCredentialsShowsSetupInstructions(t *testing.T) {
 	t.Cleanup(func() { _ = rc.Close() })
 
 	cfg := mock.NewMockConfig(t)
-	// No cfg.Bosun.Agent configured.
+	// No cfg.Scry.Agent configured.
 	pump := &uiPump{ch: make(chan func(), 256)}
 	a := NewApp(cfg)
 	a.agentQueue = pump.post
@@ -948,7 +948,7 @@ func TestAgentRemoteActiveTurnEndMarksReadAndCtrlLFlashesTabLabel(t *testing.T) 
 	require.Eventually(t, func() bool {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		stream, err := rc.Agent().WatchSessions(ctx, &bosunv1.WatchSessionsRequest{})
+		stream, err := rc.Agent().WatchSessions(ctx, &scryv1.WatchSessionsRequest{})
 		if err != nil {
 			return false
 		}

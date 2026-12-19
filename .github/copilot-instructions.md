@@ -1,6 +1,6 @@
 # Review instructions
 
-bosun is a terminal UI for operating fleets of Kubernetes clusters, with a
+scry is a terminal UI for operating fleets of Kubernetes clusters, with a
 built-in agent. `AGENTS.md` at the root holds the full working rules; what
 follows is what to check in review.
 
@@ -35,7 +35,7 @@ follows is what to check in review.
   steps and what runs between them.
 - Do not report style that the linter owns, naming preferences, or missing
   comments.
-- Config keys and cluster-side identifiers use Bosun naming (`bosun:`,
-  `bosun.io/*`, `bosun-agent`).
+- Config keys and cluster-side identifiers use Scry naming (`scry:`,
+  `scry.io/*`, `scry-agent`).
 - Do not name or link the project this one grew out of; it is "the base
   project".

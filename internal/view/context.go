@@ -11,15 +11,15 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 )
 
 const (
@@ -227,8 +227,8 @@ func useFleet(app *App, sel config.FleetSelection) (err error) {
 		}()
 	}
 
-	app.Config.Bosun.ToggleContextSwitch(true)
-	defer app.Config.Bosun.ToggleContextSwitch(false)
+	app.Config.Scry.ToggleContextSwitch(true)
+	defer app.Config.Scry.ToggleContextSwitch(false)
 
 	// Save config prior to context switch...
 	if err := app.Config.Save(true); err != nil {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/scry/internal/render"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 

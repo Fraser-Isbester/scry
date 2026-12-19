@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -91,7 +91,7 @@ func TestDrift(t *testing.T) {
 	assert.Contains(t, s, "+  - image: api:2")
 }
 
-const readOnlyBravo = `bosun:
+const readOnlyBravo = `scry:
   cluster: bravo
   readOnly: true
 `

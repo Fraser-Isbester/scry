@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 // Wire protocols an agent provider can speak.
@@ -302,7 +302,7 @@ func (s *MCPServer) CallTimeout() time.Duration {
 
 // AgentConfig returns a copy of the agent settings, or nil when none are set.
 // Use AgentError to learn whether they are usable.
-func (k *Bosun) AgentConfig() *Agent {
+func (k *Scry) AgentConfig() *Agent {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
@@ -327,14 +327,14 @@ func (k *Bosun) AgentConfig() *Agent {
 }
 
 // AgentError returns why the agent settings are unusable, as found by the last Validate.
-func (k *Bosun) AgentError() error {
+func (k *Scry) AgentError() error {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
 	return k.agentErr
 }
 
-func (k *Bosun) validateAgent() {
+func (k *Scry) validateAgent() {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 

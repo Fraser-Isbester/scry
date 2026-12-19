@@ -12,19 +12,19 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/discover"
-	"github.com/fraser-isbester/bosun/internal/agent/tools"
-	"github.com/fraser-isbester/bosun/internal/agent/watch"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/remote"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/discover"
+	"github.com/fraser-isbester/scry/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/agent/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/remote"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 )
 
 const (
@@ -39,7 +39,7 @@ const (
 	agentHowToSetUp    = "Set one of ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY,\n" +
 		"sign in with `ant auth login`, or with `gcloud auth application-default login`\n" +
 		"and a project in GOOGLE_CLOUD_PROJECT for Vertex AI.\n" +
-		"Then :agent use. Or configure bosun.agent in config.yaml."
+		"Then :agent use. Or configure scry.agent in config.yaml."
 )
 
 // agentSession represents one concurrent agent conversation and its panel.
@@ -112,7 +112,7 @@ type agentState struct {
 }
 
 // SetAgentOpener sets how conversations are made. Without one the app has no
-// agent panel and no key for it. With one, the panel works without bosun.agent
+// agent panel and no key for it. With one, the panel works without scry.agent
 // in the configuration: it looks for credentials in the environment.
 func (a *App) SetAgentOpener(op agent.Opener) {
 	a.agentOpen = op
@@ -131,7 +131,7 @@ func (a *App) bindAgentKeys() {
 
 // bodyView returns what takes the room between the header and the crumbs.
 func (a *App) bodyView() tview.Primitive {
-	if a.agentOpen == nil && a.Config.Bosun.AgentConfig() == nil && a.Config.Bosun.AgentError() == nil {
+	if a.agentOpen == nil && a.Config.Scry.AgentConfig() == nil && a.Config.Scry.AgentError() == nil {
 		return a.Content
 	}
 	a.agentBody = newAgentSplit(a.Content, nil)
@@ -139,7 +139,7 @@ func (a *App) bodyView() tview.Primitive {
 	a.agentBody.focusColor = func() tcell.Color { return a.Styles.Frame().Status.HighlightColor.Color() }
 	rail := newAgentTabRail()
 	rail.styles = func() *config.Styles { return a.Styles }
-	rail.noIcons = func() bool { return a.Config != nil && a.Config.Bosun != nil && a.Config.Bosun.UI.NoIcons }
+	rail.noIcons = func() bool { return a.Config != nil && a.Config.Scry != nil && a.Config.Scry.UI.NoIcons }
 	rail.tabs = a.agentTabs
 	rail.drawerOpen = func() bool { return a.agentBody != nil && a.agentBody.shown }
 	rail.focusColor = a.agentBody.focusColor
@@ -318,8 +318,8 @@ func (a *App) restoreMouse() {
 	if a.agentBody != nil && a.agentBody.rail != nil {
 		return
 	}
-	if a.Config != nil && a.Config.Bosun != nil {
-		a.EnableMouse(a.Config.Bosun.UI.EnableMouse)
+	if a.Config != nil && a.Config.Scry != nil {
+		a.EnableMouse(a.Config.Scry.UI.EnableMouse)
 	}
 }
 
@@ -383,7 +383,7 @@ func (a *App) handleWatchFire(ev watch.FireEvent) {
 	case ev.TimedOut, ev.Action == watch.ActionTriage:
 		a.agentFlash(model.FlashWarn, "watch triage: "+msg)
 		divider := fmt.Sprintf("── ◉ Watch fired: %s (%s) ──", ev.Label, ev.Reason)
-		if a.Config.Bosun.UI.NoIcons {
+		if a.Config.Scry.UI.NoIcons {
 			divider = fmt.Sprintf("-- * Watch fired: %s (%s) --", ev.Label, ev.Reason)
 		}
 		verb := "fired"
@@ -399,7 +399,7 @@ func (a *App) handleWatchFire(ev watch.FireEvent) {
 	default:
 		a.agentFlash(model.FlashInfo, msg)
 		notice := fmt.Sprintf("◉ Watch fired: %s (%s)", ev.Label, ev.Reason)
-		if a.Config.Bosun.UI.NoIcons {
+		if a.Config.Scry.UI.NoIcons {
 			notice = fmt.Sprintf("* Watch fired: %s (%s)", ev.Label, ev.Reason)
 		}
 		targetPanel.addNotice(agent.NoticeInfo, notice)
@@ -620,7 +620,7 @@ func (a *App) focusAgentSession(id string) error {
 }
 
 // closeAgentSession closes a single concurrent session by ID. For remote
-// daemon-hosted sessions, it also closes the session on bosun serve.
+// daemon-hosted sessions, it also closes the session on scry serve.
 func (a *App) closeAgentSession(id string) error {
 	s := a.findAgentSession(id)
 	if s == nil {
@@ -793,7 +793,7 @@ func (a *App) closeAgent() {
 func (a *App) newAgentHost() *agentHost {
 	h := &agentHost{
 		styles:    a.Styles,
-		noIcons:   a.Config.Bosun.UI.NoIcons,
+		noIcons:   a.Config.Scry.UI.NoIcons,
 		cluster:   a.agentTag,
 		flash:     a.agentFlash,
 		queue:     a.agentQ,
@@ -823,11 +823,11 @@ func (a *App) agentConfig() (*config.Agent, error) {
 		c := *a.agentCfg
 		return &c, nil
 	}
-	if err := a.Config.Bosun.AgentError(); err != nil {
+	if err := a.Config.Scry.AgentError(); err != nil {
 		return nil, err
 	}
 
-	return a.Config.Bosun.AgentConfig(), nil
+	return a.Config.Scry.AgentConfig(), nil
 }
 
 // agentTag tells how a cluster is shown in the panel: as everywhere else, by
@@ -1063,8 +1063,8 @@ func buildReportBugPrompt(note, version string) string {
 	}
 	b.WriteString(".\n\n")
 	b.WriteString("Please:\n")
-	b.WriteString("1. Analyze the recent conversation, any errors, and the current Bosun context to understand the bug.\n")
-	fmt.Fprintf(&b, "2. Draft a concise bug report with: Title, Summary, Steps to Reproduce, Expected vs Actual behavior, and Environment (Bosun %s, %s/%s).\n", ver, runtime.GOOS, runtime.GOARCH)
+	b.WriteString("1. Analyze the recent conversation, any errors, and the current Scry context to understand the bug.\n")
+	fmt.Fprintf(&b, "2. Draft a concise bug report with: Title, Summary, Steps to Reproduce, Expected vs Actual behavior, and Environment (Scry %s, %s/%s).\n", ver, runtime.GOOS, runtime.GOARCH)
 	b.WriteString("3. STRICTLY REDACT ALL USER PRIVATE CONTEXT before filing: replace every real cluster name, kube context, namespace, pod/service/deployment/resource name, IP address, hostname, URL, secret, token, email address, and local file path with generic placeholders such as <cluster>, <namespace>, <workload>, <ip>, <host>, <url>, <path>.\n")
 	b.WriteString("4. Call the `report_bug` tool with the redacted `title` and `body`. If filing fails or `gh` is unavailable, display the full formatted markdown report in your response so the user can copy it.")
 
@@ -1235,7 +1235,7 @@ func (a *App) viewSnapshot() agent.ViewSnapshot {
 	return snap.ViewSnapshot()
 }
 
-// Navigate implements agent.Navigator. When attached to a remote bosun core
+// Navigate implements agent.Navigator. When attached to a remote scry core
 // server, it dispatches through remote.WorkspaceNavigator over gRPC so the
 // server's Workspace FSM transitions and projects back via WatchWorkspace.
 // Otherwise it validates and transitions through the local WorkspaceStore via
@@ -2076,7 +2076,7 @@ func (a *App) anyAgentBusy() bool {
 	return false
 }
 
-// requestQuit exits Bosun immediately if no agent turn is running, or prompts
+// requestQuit exits Scry immediately if no agent turn is running, or prompts
 // for confirmation when an agent turn is in progress.
 func (a *App) requestQuit() {
 	if !a.anyAgentBusy() {
@@ -2090,11 +2090,11 @@ func (a *App) requestQuit() {
 	a.quitConfirming = true
 	before := a.GetFocus()
 	d := a.Styles.Dialog()
-	msg := "An agent turn is still running. Quit Bosun?"
+	msg := "An agent turn is still running. Quit Scry?"
 	if rc, _, _ := a.remoteAttachment(); rc != nil {
-		msg = "An agent turn is still running on the daemon. Detach and quit Bosun? (The turn will keep running.)"
+		msg = "An agent turn is still running on the daemon. Detach and quit Scry? (The turn will keep running.)"
 	}
-	dialog.ShowConfirm(&d, a.Main, "Quit Bosun", msg, func() {
+	dialog.ShowConfirm(&d, a.Main, "Quit Scry", msg, func() {
 		a.quitConfirming = false
 		a.BailOut(0)
 	}, func() {

@@ -10,10 +10,10 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/apimachinery/pkg/labels"
 )
@@ -29,7 +29,7 @@ func TestNewCrumbs(t *testing.T) {
 	v.StackPushed(makeComponent("c2"))
 	v.StackPushed(makeComponent("c3"))
 
-	muted := styles.Bosun.Info.FgColor.String()
+	muted := styles.Scry.Info.FgColor.String()
 	active := styles.Frame().Crumb.FgColor.String()
 	bg := styles.Body().BgColor.String()
 	want := "[" + muted + ":" + bg + ":-]c1 › " +

@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/config"
 )
 
 const (
@@ -184,7 +184,7 @@ func (c *Catalog) pick(ctx context.Context, cand *Candidate, retry bool) (Choice
 		return Choice{}, err
 	}
 	if ll.ranked == 0 {
-		return Choice{}, fmt.Errorf("%w for %s: it lists none that bosun knows", ErrNoModel, cand.Label)
+		return Choice{}, fmt.Errorf("%w for %s: it lists none that scry knows", ErrNoModel, cand.Label)
 	}
 	var (
 		ch   Choice

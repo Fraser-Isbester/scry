@@ -20,18 +20,18 @@ import (
 	"github.com/cenkalti/backoff/v4"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
-	"github.com/fraser-isbester/bosun/internal/watch"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/watch"
+	"github.com/fraser-isbester/scry/internal/workspace"
 )
 
 // ExitStatus indicates UI exit conditions.
@@ -78,10 +78,10 @@ type App struct {
 	workspaceState
 }
 
-// NewApp returns a Bosun app instance.
+// NewApp returns a Scry app instance.
 func NewApp(cfg *config.Config) *App {
 	a := App{
-		App:           ui.NewApp(cfg, cfg.Bosun.ActiveContextName()),
+		App:           ui.NewApp(cfg, cfg.Scry.ActiveContextName()),
 		cmdHistory:    model.NewHistory(model.MaxHistory),
 		filterHistory: model.NewHistory(model.MaxHistory),
 		Content:       NewPageStack(),
@@ -91,7 +91,7 @@ func NewApp(cfg *config.Config) *App {
 	a.Views()["statusIndicator"] = ui.NewStatusIndicator(a.App, a.Styles)
 	hd := ui.NewHeader(a.App, a.Styles, a.headerData)
 	hd.SetAccessFn(a.headerAccess)
-	hd.SetAnimations(func() bool { return a.Config.Bosun.HasAnimations() })
+	hd.SetAnimations(func() bool { return a.Config.Scry.HasAnimations() })
 	a.Views()["slimHeader"] = hd
 	a.Views()["clusterInfo"] = NewClusterInfo(&a)
 	a.OnWidth(a.fitHeader)
@@ -158,7 +158,7 @@ func (a *App) Init(version string, _ int) error {
 		a.initFleet()
 		a.initFactory(ns)
 
-		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.Bosun)
+		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.Scry)
 		a.clusterModel.SetFleetSource(a.headerFleetView)
 		a.clusterModel.AddListener(a.clusterInfo())
 		a.clusterModel.AddListener(a.statusIndicator())
@@ -199,17 +199,17 @@ func (a *App) layout(ctx context.Context) {
 	main.AddItem(a.statusIndicator(), 1, 1, false)
 	a.body = a.bodyView()
 	main.AddItem(a.body, 0, 10, true)
-	if !a.Config.Bosun.IsCrumbsless() {
+	if !a.Config.Scry.IsCrumbsless() {
 		main.AddItem(a.Crumbs(), 1, 1, false)
 	}
 	main.AddItem(flash, 1, 1, false)
 
 	a.Main.AddPage("main", main, true, false)
 	// Headless picks the form the app starts in, oneLine the compact one.
-	a.toggleHeader(!a.Config.Bosun.IsHeadless(), !a.Config.Bosun.IsLogoless())
-	if !a.Config.Bosun.IsSplashless() {
+	a.toggleHeader(!a.Config.Scry.IsHeadless(), !a.Config.Scry.IsLogoless())
+	if !a.Config.Scry.IsSplashless() {
 		a.splash = ui.NewSplash(a.Styles, a.version)
-		if a.Config.Bosun.HasAnimations() {
+		if a.Config.Scry.HasAnimations() {
 			a.splash.Animate()
 		}
 		a.Main.AddPage("splash", a.splash, true, true)
@@ -343,7 +343,7 @@ func itemIndex(flex *tview.Flex, p tview.Primitive) int {
 // compactHeader is the header shown when the full one is not: the three lines,
 // or the one-line bar if the user wants that one.
 func (a *App) compactHeader() (header tview.Primitive, rows int) {
-	if a.Config.Bosun.IsOneLine() {
+	if a.Config.Scry.IsOneLine() {
 		return a.statusIndicator(), 1
 	}
 
@@ -446,7 +446,7 @@ func (a *App) Resume() {
 		a.refreshWhenDialed(ctx)
 	}()
 
-	if a.Config.Bosun.UI.Reactive {
+	if a.Config.Scry.UI.Reactive {
 		if err := a.ConfigWatcher(ctx, a); err != nil {
 			slog.Warn("ConfigWatcher failed", slogs.Error, err)
 		}
@@ -516,7 +516,7 @@ func (a *App) refreshCluster(ctx context.Context) error {
 	c := a.Content.Top()
 	prev := sess.Health()
 	state := sess.Check()
-	maxConnRetry := a.Config.Bosun.MaxConnRetry
+	maxConnRetry := a.Config.Scry.MaxConnRetry
 	count := sess.Failures()
 
 	switch state {
@@ -560,7 +560,7 @@ func (a *App) refreshCluster(ctx context.Context) error {
 			if state == fleet.Offline {
 				if prev != fleet.Offline {
 					slog.Error("K8s cluster unreachable", slogs.Retry, count, slogs.MaxRetries, maxConnRetry)
-					a.Flash().Errf("K8s cluster unreachable after %d attempts. bosun will keep retrying", count)
+					a.Flash().Errf("K8s cluster unreachable after %d attempts. scry will keep retrying", count)
 				}
 				a.Status(model.FlashErr, "K8s unreachable, retrying")
 			} else {
@@ -633,8 +633,8 @@ func (a *App) BailOut(exitCode int) {
 		}
 	}()
 
-	if err := nukeBosunShell(a); err != nil {
-		slog.Error("Unable to nuke bosun shell pod", slogs.Error, err)
+	if err := nukeScryShell(a); err != nil {
+		slog.Error("Unable to nuke scry shell pod", slogs.Error, err)
 	}
 
 	a.closeAgent()
@@ -686,7 +686,7 @@ func (a *App) showStatus(l model.FlashLevel, msg string) {
 	switch {
 	case a.showHeader:
 		setStatus(a.Logo(), l, msg)
-	case a.Config.Bosun.IsOneLine():
+	case a.Config.Scry.IsOneLine():
 		setStatus(a.statusIndicator(), l, msg)
 	default:
 		setStatus(a.slimHeader(), l, msg)
@@ -777,7 +777,7 @@ func (a *App) cowCmd(msg string) {
 }
 
 func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {
-	noExit := a.Config.Bosun.NoExitOnCtrlC
+	noExit := a.Config.Scry.NoExitOnCtrlC
 	if a.InCmdMode() {
 		if isBailoutEvt(evt) && noExit {
 			return nil

@@ -1,23 +1,23 @@
-# Bosun Skins
+# Scry Skins
 
-Bosun ships with a built-in charcoal default skin ([`skins/bosun.yaml`](skins/bosun.yaml)), grounded in the design tokens defined in [`assets/design/DESIGN.md`](assets/design/DESIGN.md).
+Scry ships with a built-in charcoal default skin ([`skins/scry.yaml`](skins/scry.yaml)), grounded in the design tokens defined in [`assets/design/DESIGN.md`](assets/design/DESIGN.md).
 
 ## Using a skin
 
-1. Copy a skin file from [`skins/`](skins/) into `$XDG_CONFIG_HOME/bosun/skins/` (default `~/.config/bosun/skins/`).
-2. Select it in `$XDG_CONFIG_HOME/bosun/config.yaml` under the `bosun:` root key:
+1. Copy a skin file from [`skins/`](skins/) into `$XDG_CONFIG_HOME/scry/skins/` (default `~/.config/scry/skins/`).
+2. Select it in `$XDG_CONFIG_HOME/scry/config.yaml` under the `scry:` root key:
 
 ```yaml
-bosun:
+scry:
   ui:
-    skin: bosun
+    skin: scry
 ```
 
-You can also override the skin per context in `$XDG_DATA_HOME/bosun/clusters/<cluster>/<context>/config.yaml` (`bosun.skin`), or for a single session via `BOSUN_SKIN=<name>`.
+You can also override the skin per context in `$XDG_DATA_HOME/scry/clusters/<cluster>/<context>/config.yaml` (`scry.skin`), or for a single session via `SCRY_SKIN=<name>`.
 
-Every skin file uses `bosun:` as its root key. See [`skins/bosun.yaml`](skins/bosun.yaml) for the complete reference schema.
+Every skin file uses `scry:` as its root key. See [`skins/scry.yaml`](skins/scry.yaml) for the complete reference schema.
 
-## Default Palette (`bosun`)
+## Default Palette (`scry`)
 
 | Role | Name | Hex | Usage |
 | :--- | :--- | :--- | :--- |
@@ -40,7 +40,7 @@ background, so any skin gets a tint that suits it. Set `markColor` under
 
 ## Gallery
 
-- [bosun](#bosun) (default)
+- [scry](#scry) (default)
 - [911](#911)
 - [axual](#axual)
 - [black-and-wtf](#black-and-wtf)
@@ -86,9 +86,9 @@ background, so any skin gets a tint that suits it. Set `markColor` under
 - [transparent](#transparent)
 - [vercel](#vercel)
 
-## bosun
+## scry
 
-[`bosun.yaml`](skins/bosun.yaml) — Built-in default charcoal skin. See [`assets/design/DESIGN.md`](assets/design/DESIGN.md) for the full design system.
+[`scry.yaml`](skins/scry.yaml) — Built-in default charcoal skin. See [`assets/design/DESIGN.md`](assets/design/DESIGN.md) for the full design system.
 
 ## 911
 

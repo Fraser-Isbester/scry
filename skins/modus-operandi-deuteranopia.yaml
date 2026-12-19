@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Operandi Deuteranopia skin for bosun
+# Modus Operandi Deuteranopia skin for scry
 #
 # Light theme tuned for red-green color deficiency (blue/yellow axis).
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#973300"
 killColor: &kill "#721045"
 
 # Skin...
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

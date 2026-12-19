@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/render"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

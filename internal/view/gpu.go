@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/gpu"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/gpu"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/mattn/go-runewidth"
 )
 

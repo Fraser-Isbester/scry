@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent/discover"
-	"github.com/fraser-isbester/bosun/internal/agent/provider"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal/agent/discover"
+	"github.com/fraser-isbester/scry/internal/agent/provider"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
 )
 
 const (
@@ -88,8 +88,8 @@ func (a *App) agentPickModel() {
 		}
 	}
 	var own *config.Agent
-	if a.Config.Bosun.AgentError() == nil {
-		own = a.Config.Bosun.AgentConfig()
+	if a.Config.Scry.AgentError() == nil {
+		own = a.Config.Scry.AgentConfig()
 	}
 	go func() {
 		cc := withConfigured(find(context.Background()), own)
@@ -198,7 +198,7 @@ func (a *App) questionOpen() bool {
 // section, if there is one: the rest of the section, such as writes: false,
 // holds whichever provider is picked.
 func (a *App) withOwnSettings(cfg *config.Agent) *config.Agent {
-	c := a.Config.Bosun.AgentConfig()
+	c := a.Config.Scry.AgentConfig()
 	if c == nil {
 		cp := *cfg
 		return &cp
@@ -215,7 +215,7 @@ func (a *App) withOwnSettings(cfg *config.Agent) *config.Agent {
 func (a *App) agentChoose(ee []modelEntry) {
 	if len(ee) == 0 {
 		msg := "agent: " + agentNoCredentials
-		if err := a.Config.Bosun.AgentError(); err != nil {
+		if err := a.Config.Scry.AgentError(); err != nil {
 			msg = err.Error()
 		}
 		a.agentFlash(model.FlashErr, msg)

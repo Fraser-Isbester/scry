@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/scry/internal/model1"
 )
 
 // rowOrder is the rows a table shows, in the order it shows them: the rows of

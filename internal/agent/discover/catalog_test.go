@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -198,7 +198,7 @@ func TestModelsListsUnknownOnesLast(t *testing.T) {
 
 	_, err = ce.Pick(context.Background(), &ce.cand, false)
 	require.ErrorIs(t, err, ErrNoModel)
-	assert.Equal(t, []string{"gpt-6-sol"}, ce.checks, "a model bosun does not know is not tried by itself")
+	assert.Equal(t, []string{"gpt-6-sol"}, ce.checks, "a model scry does not know is not tried by itself")
 }
 
 func TestPickShowsWhyEveryModelWasRefused(t *testing.T) {

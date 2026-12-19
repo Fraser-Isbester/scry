@@ -19,12 +19,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/gpu"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/gpu"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"k8s.io/apimachinery/pkg/util/cache"
 )
 
@@ -44,10 +44,10 @@ const (
 	// released there, among those of other tools.
 	releasesURL = "https://api.github.com/repos/Fraser-Isbester/homebrew-tap/releases?per_page=30"
 	// releaseTagPrefix marks the releases that are of this tool.
-	releaseTagPrefix  = "bosun-"
+	releaseTagPrefix  = "scry-"
 	cacheSize         = 10
 	cacheExpiry       = 1 * time.Hour
-	bosunLatestRevKey = "bosunRev"
+	scryLatestRevKey = "scryRev"
 )
 
 // ClusterInfoListener registers a listener for model changes.
@@ -63,7 +63,7 @@ type ClusterInfoListener interface {
 type ClusterMeta struct {
 	Context, Cluster      string
 	User                  string
-	BosunVer, BosunLatest string
+	ScryVer, ScryLatest string
 	K8sVer                string
 	Cpu, Mem, Ephemeral   int
 	// MetricsAvailable reports whether CPU and memory figures came from a
@@ -263,7 +263,7 @@ func NewClusterMeta() *ClusterMeta {
 		Context:   client.NA,
 		Cluster:   client.NA,
 		User:      client.NA,
-		BosunVer:  client.NA,
+		ScryVer:  client.NA,
 		K8sVer:    client.NA,
 		Cpu:       0,
 		Mem:       0,
@@ -288,8 +288,8 @@ func (c *ClusterMeta) Deltas(n *ClusterMeta) bool {
 		c.Cluster != n.Cluster ||
 		c.User != n.User ||
 		c.K8sVer != n.K8sVer ||
-		c.BosunVer != n.BosunVer ||
-		c.BosunLatest != n.BosunLatest
+		c.ScryVer != n.ScryVer ||
+		c.ScryLatest != n.ScryLatest
 }
 
 // ClusterInfo models cluster metadata.
@@ -298,7 +298,7 @@ type ClusterInfo struct {
 	factory   dao.Factory
 	data      *ClusterMeta
 	version   string
-	cfg       *config.Bosun
+	cfg       *config.Scry
 	listeners []ClusterInfoListener
 	cache     *cache.LRUExpireCache
 	mx        sync.RWMutex
@@ -378,7 +378,7 @@ type refreshWait struct {
 }
 
 // NewClusterInfo returns a new instance.
-func NewClusterInfo(f dao.Factory, v string, cfg *config.Bosun) *ClusterInfo {
+func NewClusterInfo(f dao.Factory, v string, cfg *config.Scry) *ClusterInfo {
 	c := ClusterInfo{
 		factory: f,
 		cluster: NewCluster(f),
@@ -391,17 +391,17 @@ func NewClusterInfo(f dao.Factory, v string, cfg *config.Bosun) *ClusterInfo {
 	return &c
 }
 
-func (c *ClusterInfo) fetchBosunLatestRev() string {
-	rev, ok := c.cache.Get(bosunLatestRevKey)
+func (c *ClusterInfo) fetchScryLatestRev() string {
+	rev, ok := c.cache.Get(scryLatestRevKey)
 	if ok {
 		return rev.(string)
 	}
 
 	latestRev, err := fetchLatestRev()
 	if err != nil {
-		slog.Warn("bosun latest rev fetch failed", slogs.Error, err)
+		slog.Warn("scry latest rev fetch failed", slogs.Error, err)
 	} else {
-		c.cache.Add(bosunLatestRevKey, latestRev, cacheExpiry)
+		c.cache.Add(scryLatestRevKey, latestRev, cacheExpiry)
 	}
 
 	return latestRev
@@ -1013,18 +1013,18 @@ func (c *ClusterInfo) refresh() {
 		data.Nodes, data.Inbound = data.Fleet.Nodes, data.Fleet.Inbound
 		data.State = fleetState(data.Fleet)
 	}
-	data.BosunVer = c.version
-	v1 := NewSemVer(data.BosunVer)
+	data.ScryVer = c.version
+	v1 := NewSemVer(data.ScryVer)
 
 	var latestRev string
 	if c.cfg != nil && !c.cfg.SkipLatestRevCheck {
-		latestRev = c.fetchBosunLatestRev()
+		latestRev = c.fetchScryLatestRev()
 	}
 	v2 := NewSemVer(latestRev)
 
-	data.BosunVer, data.BosunLatest = v1.String(), v2.String()
+	data.ScryVer, data.ScryLatest = v1.String(), v2.String()
 	if v1.IsCurrent(v2) {
-		data.BosunLatest = ""
+		data.ScryLatest = ""
 	}
 
 	c.mx.RLock()
@@ -1106,7 +1106,7 @@ func (c *ClusterInfo) fireNoMetaChanged(data *ClusterMeta) {
 // Helpers...
 
 func fetchLatestRev() (string, error) {
-	slog.Debug("Fetching latest bosun rev...")
+	slog.Debug("Fetching latest scry rev...")
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
@@ -1130,7 +1130,7 @@ func fetchLatestRev() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	slog.Debug("Bosun latest rev", slogs.Revision, v)
+	slog.Debug("Scry latest rev", slogs.Revision, v)
 
 	return v, nil
 }

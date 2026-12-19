@@ -1,5 +1,5 @@
 plugins:
-  # See https://github.com/Fraser-Isbester/bosun#plugins
+  # See https://github.com/Fraser-Isbester/scry#plugins
   raw-logs-follow:
     shortCut: Ctrl-G
     description: logs -f

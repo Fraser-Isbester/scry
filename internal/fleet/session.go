@@ -9,17 +9,17 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/watch"
 )
 
 // ClusterName identifies a cluster within a fleet. It is opaque and unique.
 // For now it equals the kube context name.
 type ClusterName string
 
-// Session bundles everything bosun knows about one cluster: its connection, the
+// Session bundles everything scry knows about one cluster: its connection, the
 // informer factory feeding on it, the resource metadata discovered on it and
 // its health.
 //

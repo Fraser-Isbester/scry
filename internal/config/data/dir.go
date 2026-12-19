@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/config/json"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/config/json"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"gopkg.in/yaml.v3"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
@@ -108,7 +108,7 @@ func (d *Dir) loadConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("context-config yaml load failed: %w\n%s", err, string(bb))
 	}
 	if cfg.Context == nil {
-		return nil, fmt.Errorf("context-config %q missing required \"bosun\" root key", path)
+		return nil, fmt.Errorf("context-config %q missing required \"scry\" root key", path)
 	}
 	if err := CheckReadOnly(bb); err != nil {
 		return nil, fmt.Errorf("context-config %q: %w", path, err)

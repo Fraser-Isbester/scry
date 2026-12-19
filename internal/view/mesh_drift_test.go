@@ -9,13 +9,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -62,7 +62,7 @@ func TestMeshView(t *testing.T) {
 	e.clusters["beta"].Add(remoteSecretFor(t, "istio-system", "r-a", "alpha", e.clusters["alpha"].URL()))
 	e.clusters["gamma"].SetReachable(false)
 	a.Config.SetFleetSelection(a.Config.FleetSelection())
-	a.Config.Bosun.Istio = nil
+	a.Config.Scry.Istio = nil
 
 	v := NewMesh(client.MeshGVR)
 	require.NoError(t, v.Init(istioCtx(a)))

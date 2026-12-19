@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/flow/source"
+	"github.com/fraser-isbester/scry/internal/flow/source"
 	"github.com/stretchr/testify/assert"
 )
 

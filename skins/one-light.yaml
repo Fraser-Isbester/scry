@@ -16,7 +16,7 @@ cyan: &cyan "#0184bc"
 highlight: &highlight "#e5e5e6"
 
 # Skin...
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

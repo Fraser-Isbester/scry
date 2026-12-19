@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
-// Env represent Bosun and K8s available environment variables.
+// Env represent Scry and K8s available environment variables.
 type Env map[string]string
 
 // EnvRX match $XXX, $!XXX, ${XXX} or ${!XXX} custom arg.
@@ -51,7 +51,7 @@ func (e Env) Substitute(arg string) (string, error) {
 		key, inverse := keyFromSubmatch(m)
 		v, ok := e[strings.ToUpper(key)]
 		if !ok {
-			slog.Warn("No bosun environment matching key",
+			slog.Warn("No scry environment matching key",
 				slogs.Matches, matches,
 				slogs.Key, key,
 			)

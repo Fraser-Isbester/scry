@@ -13,14 +13,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/gatekeeper"
-	"github.com/fraser-isbester/bosun/internal/agent/mcp"
-	"github.com/fraser-isbester/bosun/internal/agent/provider"
-	"github.com/fraser-isbester/bosun/internal/agent/tools"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/gatekeeper"
+	"github.com/fraser-isbester/scry/internal/agent/mcp"
+	"github.com/fraser-isbester/scry/internal/agent/provider"
+	"github.com/fraser-isbester/scry/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 // viewTimeout bounds how long the current view is asked for.
@@ -143,7 +143,7 @@ func openAudit(path string, writes bool) (*tools.FileAuditor, error) {
 // expect it.
 func clusterContext(ctx context.Context, d *agent.Deps) string {
 	var b strings.Builder
-	b.WriteString("<bosun>\n")
+	b.WriteString("<scry>\n")
 	if d.Fleet != nil {
 		aliases := map[string]string{}
 		if d.Aliases != nil {
@@ -183,7 +183,7 @@ func clusterContext(ctx context.Context, d *agent.Deps) string {
 			b.WriteString("\n")
 		}
 	}
-	b.WriteString("</bosun>")
+	b.WriteString("</scry>")
 
 	return b.String()
 }

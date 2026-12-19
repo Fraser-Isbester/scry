@@ -1,6 +1,6 @@
-# Bosun community plugins
+# Scry community plugins
 
-Bosun plugins extend the tool to provide additional functionality via actions to further help you observe or administer
+Scry plugins extend the tool to provide additional functionality via actions to further help you observe or administer
 your Kubernetes clusters.
 
 Following is an example of some plugin files in this directory. Other files are not listed in this table.
@@ -34,7 +34,7 @@ Following is an example of some plugin files in this directory. Other files are 
 | scale-daemonsets.yaml          | Toggle DaemonSet scale to 0 by adding/removing artificial nodeSelector                     | daemonsets                          | Shift-s     |
 | szero.yaml                     | Temporarily scale down/up all deployments, statefulsets, and daemonsets                   | namespaces                          | Shift-d/u   | [szero](https://github.com/jadolg/szero)                                              |
 | trace-dns.yaml                 | Trace DNS resolution using Inspektor Gadget (4)                                           | containers/pods/nodes               | Shift-d     |                                                                                       |
-| tmux.yaml                      | Split the current tmux pane and open bosun in the new pane                                  | all                                  | Shift-H/V   | [tmux](https://github.com/tmux/tmux)                                                  |
+| tmux.yaml                      | Split the current tmux pane and open scry in the new pane                                  | all                                  | Shift-H/V   | [tmux](https://github.com/tmux/tmux)                                                  |
 | vector-dev-top.yaml            | Run `vector top` in vector.dev container                                                  | pods/container                      | h           | [vector top](https://vector.dev/highlights/2020-12-23-vector-top/)                    |
 | start-alpine.yaml              | Starts a deployment for the `alpine:latest` docker image in the current namespace/context | deployments/pods                    | Ctrl-T      |                                                                                       |
 | pvc-resize.yaml                | Resize a PVC using plugin inputs to prompt for the new size                               | pvc                                 | r           |                                                                                       |

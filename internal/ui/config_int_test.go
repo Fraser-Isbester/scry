@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -45,7 +45,7 @@ func Test_activeConfig(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			cfg := u.cfg
 			if cfg.Config != nil {
-				_, err := cfg.Config.Bosun.ActivateContext(ct)
+				_, err := cfg.Config.Scry.ActivateContext(ct)
 				require.NoError(t, err)
 			}
 			cl, ct, ok := cfg.activeConfig()

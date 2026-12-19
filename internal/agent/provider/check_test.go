@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -54,8 +54,8 @@ func TestCheckDoesNotRetry(t *testing.T) {
 }
 
 func TestKey(t *testing.T) {
-	t.Setenv("BOSUN_TEST_KEY", "k")
-	k, err := Key(context.Background(), &config.Agent{APIKeyEnv: "BOSUN_TEST_KEY"}) //nolint:gosec // G101: names a variable, holds no credential
+	t.Setenv("SCRY_TEST_KEY", "k")
+	k, err := Key(context.Background(), &config.Agent{APIKeyEnv: "SCRY_TEST_KEY"}) //nolint:gosec // G101: names a variable, holds no credential
 	require.NoError(t, err)
 	assert.Equal(t, "k", k)
 }
@@ -78,13 +78,13 @@ func TestStreamedErrorsDoNotCarryTheKey(t *testing.T) {
 		config.AgentProviderOpenAI:    "data: {\"error\":{\"type\":\"bad_KEY\",\"message\":\"no access for KEY\"}}\n\n",
 	} {
 		t.Run(p, func(t *testing.T) {
-			t.Setenv("BOSUN_TEST_KEY", "sk-echoed")
+			t.Setenv("SCRY_TEST_KEY", "sk-echoed")
 			rp := newReplay(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "text/event-stream")
 				_, _ = w.Write([]byte(strings.ReplaceAll(event, "KEY", "sk-echoed")))
 			})
 			c := cfgFor(t, p, rp.srv.URL)
-			c.APIKeyEnv = "BOSUN_TEST_KEY"
+			c.APIKeyEnv = "SCRY_TEST_KEY"
 			err := Check(context.Background(), c)
 			require.ErrorContains(t, err, "no access for [redacted]")
 			var pe *agent.ProviderError
@@ -95,7 +95,7 @@ func TestStreamedErrorsDoNotCarryTheKey(t *testing.T) {
 }
 
 func TestRefusalsDoNotCarryTheKey(t *testing.T) {
-	t.Setenv("BOSUN_TEST_KEY", "sk-echoed")
+	t.Setenv("SCRY_TEST_KEY", "sk-echoed")
 	for name, body := range map[string]string{
 		"type": `{"error":{"type":"bad_sk-echoed","message":"no access for sk-echoed"}}`,
 		"code": `{"error":{"code":"bad_sk-echoed","message":"no access for sk-echoed"}}`,
@@ -107,7 +107,7 @@ func TestRefusalsDoNotCarryTheKey(t *testing.T) {
 				_, _ = w.Write([]byte(body))
 			})
 			c := cfgFor(t, config.AgentProviderAnthropic, rp.srv.URL)
-			c.APIKeyEnv = "BOSUN_TEST_KEY"
+			c.APIKeyEnv = "SCRY_TEST_KEY"
 			err := Check(context.Background(), c)
 			require.ErrorContains(t, err, "no access for [redacted]")
 			assert.NotContains(t, err.Error(), "sk-echoed")

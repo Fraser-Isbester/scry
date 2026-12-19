@@ -1,4 +1,4 @@
- alpha [RW] · ns default                                                                                                                                                                          BOSUN
+ alpha [RW] · ns default                                                                                                                                                                          SCRY
  live · ~ver  ⇣ ~in
  <l> logs  <s> shell  <d> describe  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                                                                                                   agent: idle
 ┌──────────────────────────────────────────────────────────────────────────────────────── pods(default)[3] ─────────────────────────────────────────────────────────────────────────────────────────┬──╮

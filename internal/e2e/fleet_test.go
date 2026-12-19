@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -33,7 +33,7 @@ const fleetSize = 3
 // that waiting for the next check does not pass.
 const startupReady = 10 * time.Second
 
-// startFleet starts bosun on a fleet of fleetSize clusters and waits for the pods
+// startFleet starts scry on a fleet of fleetSize clusters and waits for the pods
 // of seedWorkloads and for the header to count every cluster ready.
 func startFleet(t *testing.T, opts e2e.Options) *e2e.Harness { //nolint:gocritic // options are a value type by design.
 	t.Helper()
@@ -168,7 +168,7 @@ func TestDeleteOnOtherCluster(t *testing.T) {
 	assert.False(t, ok)
 }
 
-// An outage of one cluster leaves bosun running, shows in the header and title,
+// An outage of one cluster leaves scry running, shows in the header and title,
 // and heals when the cluster is back.
 func TestClusterOutage(t *testing.T) {
 	t.Parallel()
@@ -219,7 +219,7 @@ const touchPlugin = `plugins:
 // A slow refresh keeps the rows of a cluster that went down for a long while,
 // stale, instead of dropping them. A cluster is Failed, rather than Degraded,
 // at its first failed health check.
-const slowRefresh = `bosun:
+const slowRefresh = `scry:
   skipLatestRevCheck: true
   refreshRate: 30
   maxConnRetry: 1

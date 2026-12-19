@@ -1,4 +1,4 @@
-bosun:
+scry:
   cluster: arn:aws:eks:eu-central-1:xxx:cluster/fred-blee
   namespace:
     active: default

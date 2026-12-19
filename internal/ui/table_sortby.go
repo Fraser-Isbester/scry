@@ -3,7 +3,7 @@
 
 package ui
 
-import "github.com/fraser-isbester/bosun/internal/model1"
+import "github.com/fraser-isbester/scry/internal/model1"
 
 // SortBy sorts by a column, as the sort keys do: the choice is the user's, so
 // a view's default does not take it back on the next update, and the rows are

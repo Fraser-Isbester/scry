@@ -12,7 +12,7 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -377,7 +377,7 @@ func TestHeaderWordmarkVisibleWhenAgentDrawerOpen(t *testing.T) {
 	h.Draw(screen)
 
 	row0 := strings.TrimRight(screenRowText(screen, 0, 0, 120), " ")
-	assert.True(t, strings.HasSuffix(row0, "BOSUN"), "header row 0 must keep BOSUN wordmark visible when agent drawer is open: %q", row0)
+	assert.True(t, strings.HasSuffix(row0, "SCRY"), "header row 0 must keep SCRY wordmark visible when agent drawer is open: %q", row0)
 }
 
 func TestAgentTabCycleKeybindingsAndStatusHint(t *testing.T) {

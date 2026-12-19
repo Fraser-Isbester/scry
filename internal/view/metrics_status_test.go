@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -71,14 +71,14 @@ func bindProm(a *App, ctxs, noFallback []string) {
 	for _, c := range noFallback {
 		m.Contexts[c] = &data.MetricsBinding{Source: "pn"}
 	}
-	a.Config.Bosun.Metrics = m
+	a.Config.Scry.Metrics = m
 	a.applyMetricsSpecs()
 }
 
 func fleetHeaderOf(t *testing.T, a *App) (*ClusterInfo, *metaListener) {
 	t.Helper()
 
-	a.Config.Bosun.SkipLatestRevCheck = true
+	a.Config.Scry.SkipLatestRevCheck = true
 	l := new(metaListener)
 	a.clusterModel.AddListener(l)
 	a.clusterModel.SetFleetSource(a.fleetView)
@@ -128,7 +128,7 @@ func TestFleetHeaderCountsEveryKindOfSource(t *testing.T) {
 	prev, _ := singleMeta()
 	ci.render(prev, meta)
 	got := texts(ci)
-	require.Len(t, got, 6, "fleet, current context, bosun, cpu, mem, metrics")
+	require.Len(t, got, 6, "fleet, current context, scry, cpu, mem, metrics")
 	assert.Contains(t, got[3], "37%")
 	assert.Contains(t, got[3], "(2/3)", "how many members the figure is about")
 	assert.Contains(t, got[4], "(2/3)")

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -104,7 +104,7 @@ func headerMeta(t *testing.T, e *fleetEnv) *model.ClusterMeta {
 	t.Helper()
 
 	a := e.app
-	a.Config.Bosun.SkipLatestRevCheck = true
+	a.Config.Scry.SkipLatestRevCheck = true
 	l := new(metaListener)
 	a.clusterModel.AddListener(l)
 	a.clusterModel.SetFleetSource(a.headerFleetView)
@@ -127,7 +127,7 @@ func TestHeaderGPUOfFleet(t *testing.T) {
 
 	t.Run("a cluster that is down is not counted, and said so", func(t *testing.T) {
 		e.clusters["gamma"].SetReachable(false)
-		for range int(e.app.Config.Bosun.MaxConnRetry) + 1 {
+		for range int(e.app.Config.Scry.MaxConnRetry) + 1 {
 			e.app.checkFleet(t.Context())
 		}
 		meta := headerMeta(t, e)

@@ -10,8 +10,8 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 )
 
 const (
@@ -192,8 +192,8 @@ func (p *Prompt) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 // StylesChanged notifies skin changed.
 func (p *Prompt) StylesChanged(s *config.Styles) {
 	p.styles = s
-	p.SetBackgroundColor(s.Bosun.Prompt.BgColor.Color())
-	p.SetTextColor(s.Bosun.Prompt.FgColor.Color())
+	p.SetBackgroundColor(s.Scry.Prompt.BgColor.Color())
+	p.SetTextColor(s.Scry.Prompt.FgColor.Color())
 }
 
 // InCmdMode returns true if command is active, false otherwise.

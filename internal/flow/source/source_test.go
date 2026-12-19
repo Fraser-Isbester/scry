@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/client/prom"
-	"github.com/fraser-isbester/bosun/internal/flow"
-	"github.com/fraser-isbester/bosun/internal/flow/source"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/flow"
+	"github.com/fraser-isbester/scry/internal/flow/source"
 )
 
 var (

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/e2e"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -62,7 +62,7 @@ func TestDriftKeys(t *testing.T) {
 	assert.Contains(t, s, "api")
 }
 
-// Without bosun.agent the panel still opens: it looks for model credentials, and
+// Without scry.agent the panel still opens: it looks for model credentials, and
 // without any says how to set one up. Esc gives the keyboard back to the views.
 // The harness keeps the host's own model credentials out of the child.
 func TestAgentWithoutConfigOrCredentials(t *testing.T) {

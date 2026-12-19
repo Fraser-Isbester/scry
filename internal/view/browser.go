@@ -16,18 +16,18 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -130,8 +130,8 @@ func (b *Browser) Init(ctx context.Context) error {
 		b.app.CmdBuff().Reset()
 	}
 	b.SetReadOnly(b.app.Config.IsReadOnly())
-	b.SetNoIcon(b.app.Config.Bosun.UI.NoIcons)
-	b.SetFullGVR(b.app.Config.Bosun.UI.UseFullGVRTitle)
+	b.SetNoIcon(b.app.Config.Scry.UI.NoIcons)
+	b.SetFullGVR(b.app.Config.Scry.UI.UseFullGVRTitle)
 	if dao.FleetScope(b.GVR()) == dao.PerCluster {
 		b.SetClusterTag(b.clusterTag)
 	}
@@ -154,7 +154,7 @@ func (b *Browser) Init(ctx context.Context) error {
 	if row == 0 && b.GetRowCount() > 0 {
 		b.Select(1, 0)
 	}
-	b.GetModel().SetRefreshRate(b.App().Config.Bosun.RefreshDuration())
+	b.GetModel().SetRefreshRate(b.App().Config.Scry.RefreshDuration())
 
 	b.CmdBuff().SetSuggestionFn(b.suggestFilter())
 
@@ -996,7 +996,7 @@ func (b *Browser) refreshActions() {
 			b.Actions().ClearDanger()
 		}
 	}
-	if !dao.IsBosunMeta(b.meta) {
+	if !dao.IsScryMeta(b.meta) {
 		aa.Add(ui.KeyY, ui.NewKeyActionWithOpts(yamlAction, b.viewCmd, ui.ActionOpts{Visible: true, Groups: ui.GroupFirst}))
 		aa.Add(ui.KeyD, ui.NewKeyActionWithOpts("Describe", b.describeCmd, ui.ActionOpts{Visible: true, Groups: ui.GroupFirst}))
 	}

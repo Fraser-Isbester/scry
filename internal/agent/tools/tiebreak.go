@@ -6,7 +6,7 @@ package tools
 import (
 	"slices"
 
-	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/scry/internal/dao"
 	"k8s.io/apimachinery/pkg/version"
 )
 

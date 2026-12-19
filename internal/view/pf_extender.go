@@ -10,13 +10,13 @@ import (
 	"strings"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/port"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/port"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/watch"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/tools/portforward"
 )
@@ -296,13 +296,13 @@ func showFwdDialog(v ResourceViewer, path string, cb PortForwardCB) error {
 			ports = append(ports, port.NewPortSpec(co.Name, p.Name, p.ContainerPort))
 		}
 	}
-	if spec, ok := anns[port.BosunAutoPortForwardsKey]; ok {
+	if spec, ok := anns[port.ScryAutoPortForwardsKey]; ok {
 		pfs, err := port.ParsePFs(spec)
 		if err != nil {
 			return err
 		}
 
-		pts, err := pfs.ToTunnels(v.App().Config.Bosun.PortForwardAddress, port.IsPortFree)
+		pts, err := pfs.ToTunnels(v.App().Config.Scry.PortForwardAddress, port.IsPortFree)
 		if err != nil {
 			return err
 		}

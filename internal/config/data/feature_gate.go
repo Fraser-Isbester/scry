@@ -3,7 +3,7 @@
 
 package data
 
-// FeatureGates represents Bosun opt-in features.
+// FeatureGates represents Scry opt-in features.
 type FeatureGates struct {
 	NodeShell bool `yaml:"nodeShell"`
 }

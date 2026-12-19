@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Vivendi Tinted skin for bosun
+# Modus Vivendi Tinted skin for scry
 #
 # Dark theme with slightly warmer, tinted backgrounds.
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#fec43f"
 killColor: &kill "#b6a0ff"
 
 # Skin...
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

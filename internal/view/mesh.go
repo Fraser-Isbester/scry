@@ -6,10 +6,10 @@ package view
 import (
 	"context"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/istio"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/istio"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 // Mesh presents the clusters of the fleet and what they are to the Istio mesh.
@@ -49,7 +49,7 @@ func (*Mesh) showIstiod(app *App, _ ui.Tabular, _ *client.GVR, cluster string) {
 	}
 }
 
-// hasSynced tells if what the view lists is ready to be. What bosun makes up
+// hasSynced tells if what the view lists is ready to be. What scry makes up
 // does not come from informers: it always is.
 func (b *Browser) hasSynced() (bool, error) {
 	b.mx.RLock()

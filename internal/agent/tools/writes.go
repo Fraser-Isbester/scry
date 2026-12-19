@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	fieldManager = "bosun-agent"
+	fieldManager = "scry-agent"
 	restartedAt  = "kubectl.kubernetes.io/restartedAt"
 
 	patchMerge     = "merge"

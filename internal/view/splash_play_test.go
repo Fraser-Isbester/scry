@@ -9,14 +9,14 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestStepSplashUncoversMainThenLeaves(t *testing.T) {
 	a := newSplashApp(t, false)
-	require.True(t, a.Config.Bosun.HasAnimations())
+	require.True(t, a.Config.Scry.HasAnimations())
 	screen := tcell.NewSimulationScreen("UTF-8")
 	require.NoError(t, screen.Init())
 	t.Cleanup(screen.Fini)
@@ -58,7 +58,7 @@ func TestStepSplashAfterSkip(t *testing.T) {
 
 func TestSplashStillWithoutAnimations(t *testing.T) {
 	a := NewApp(mock.NewMockConfig(t))
-	a.Config.Bosun.UI.Splashless, a.Config.Bosun.UI.Animations = false, false
+	a.Config.Scry.UI.Splashless, a.Config.Scry.UI.Animations = false, false
 	a.layout(t.Context())
 	assert.True(t, a.splash.Revealed(), "nothing to play")
 }

@@ -1,9 +1,9 @@
 # -----------------------------------------------------------------------------
-# Bosun stock skin — terminal-native dark neutral palette with restrained
+# Scry stock skin — terminal-native dark neutral palette with restrained
 # golden-yellow and burnt-orange attention accents
 # -----------------------------------------------------------------------------
 
-bosun:
+scry:
   body:
     fgColor: "#e6e6e6"
     bgColor: "#141414"
@@ -58,7 +58,7 @@ bosun:
     fgColor: "#a8a8a8"
     cpuColor: "#e6e6e6"
     memColor: "#e6e6e6"
-    bosunRevColor: "#717171"
+    scryRevColor: "#717171"
   views:
     table:
       fgColor: "#e6e6e6"

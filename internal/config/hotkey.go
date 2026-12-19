@@ -9,9 +9,9 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/json"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/json"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"gopkg.in/yaml.v3"
 )
 
@@ -20,7 +20,7 @@ type HotKeys struct {
 	HotKey map[string]HotKey `yaml:"hotKeys"`
 }
 
-// HotKey describes a Bosun hotkey.
+// HotKey describes a Scry hotkey.
 type HotKey struct {
 	ShortCut    string `yaml:"shortCut"`
 	Override    bool   `yaml:"override"`

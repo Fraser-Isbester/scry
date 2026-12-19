@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,10 +23,10 @@ func Test_initXDGLocs(t *testing.T) {
 	require.NoError(t, os.Unsetenv("XDG_STATE_HOME"))
 	require.NoError(t, os.Unsetenv("XDG_DATA_HOME"))
 
-	require.NoError(t, os.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "bosun-xdg", "config")))
-	require.NoError(t, os.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "bosun-xdg", "cache")))
-	require.NoError(t, os.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "bosun-xdg", "state")))
-	require.NoError(t, os.Setenv("XDG_DATA_HOME", filepath.Join(tmp, "bosun-xdg", "data")))
+	require.NoError(t, os.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "scry-xdg", "config")))
+	require.NoError(t, os.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "scry-xdg", "cache")))
+	require.NoError(t, os.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "scry-xdg", "state")))
+	require.NoError(t, os.Setenv("XDG_DATA_HOME", filepath.Join(tmp, "scry-xdg", "data")))
 	xdg.Reload()
 
 	uu := map[string]struct {
@@ -37,11 +37,11 @@ func Test_initXDGLocs(t *testing.T) {
 		contextConfig      string
 	}{
 		"check-env": {
-			configDir:          filepath.Join(tmp, "bosun-xdg", "config", "bosun"),
-			configFile:         filepath.Join(tmp, "bosun-xdg", "config", "bosun", data.MainConfigFile),
-			contextsDir:        filepath.Join(tmp, "bosun-xdg", "data", "bosun", "clusters"),
-			contextHotkeysFile: filepath.Join(tmp, "bosun-xdg", "data", "bosun", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
-			contextConfig:      filepath.Join(tmp, "bosun-xdg", "data", "bosun", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
+			configDir:          filepath.Join(tmp, "scry-xdg", "config", "scry"),
+			configFile:         filepath.Join(tmp, "scry-xdg", "config", "scry", data.MainConfigFile),
+			contextsDir:        filepath.Join(tmp, "scry-xdg", "data", "scry", "clusters"),
+			contextHotkeysFile: filepath.Join(tmp, "scry-xdg", "data", "scry", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
+			contextConfig:      filepath.Join(tmp, "scry-xdg", "data", "scry", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
 		},
 	}
 

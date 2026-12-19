@@ -11,8 +11,8 @@ grey: &grey "#A99688"
 light: &light "#F1EFE4"
 
 # Skin...
-bosun:
-  # General Bosun styles
+scry:
+  # General Scry styles
   body:
     fgColor: *yellow
     bgColor: *blue

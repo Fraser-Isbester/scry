@@ -16,16 +16,16 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/color"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/color"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/watch"
 	"k8s.io/apimachinery/pkg/labels"
 )
 
@@ -113,7 +113,7 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	l.model.Configure(l.app.Config.Bosun.Logger)
+	l.model.Configure(l.app.Config.Scry.Logger)
 
 	l.SetBorder(true)
 	l.SetDirection(tview.FlexRow)
@@ -131,8 +131,8 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	}
 	l.logs.SetBorderPadding(0, 0, 1, 1)
 	l.logs.SetText("[orange::d]" + logMessage)
-	l.logs.SetWrap(l.app.Config.Bosun.Logger.TextWrap)
-	l.logs.SetMaxLines(l.app.Config.Bosun.Logger.BufferSize)
+	l.logs.SetWrap(l.app.Config.Scry.Logger.TextWrap)
+	l.logs.SetMaxLines(l.app.Config.Scry.Logger.BufferSize)
 
 	l.ansiWriter = tview.ANSIWriter(l.logs, l.app.Styles.Views().Log.FgColor.String(), l.app.Styles.Views().Log.BgColor.String())
 	l.AddItem(l.logs, 0, 1, true)
@@ -144,10 +144,10 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	l.model.Init(f)
 	l.updateTitle()
 
-	l.follow = !l.app.Config.Bosun.Logger.DisableAutoscroll
-	l.columnLock = l.app.Config.Bosun.Logger.ColumnLock
+	l.follow = !l.app.Config.Scry.Logger.DisableAutoscroll
+	l.columnLock = l.app.Config.Scry.Logger.ColumnLock
 
-	l.model.ToggleShowTimestamp(l.app.Config.Bosun.Logger.ShowTime)
+	l.model.ToggleShowTimestamp(l.app.Config.Scry.Logger.ShowTime)
 
 	return nil
 }
@@ -476,7 +476,7 @@ func (l *Log) filterCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 // SaveCmd dumps the logs to file.
 func (l *Log) SaveCmd(*tcell.EventKey) *tcell.EventKey {
-	path, err := saveData(l.app.Config.Bosun.ContextScreenDumpDir(), l.logName(), l.logs.GetText(true))
+	path, err := saveData(l.app.Config.Scry.ContextScreenDumpDir(), l.logName(), l.logs.GetText(true))
 	if err != nil {
 		l.app.Flash().Err(err)
 		return nil

@@ -10,10 +10,10 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,8 +21,8 @@ import (
 func newSlimApp(t *testing.T, headless, oneLine bool) (*App, *tview.Flex) {
 	t.Helper()
 	a := NewApp(mock.NewMockConfig(t))
-	a.Config.Bosun.UI.Headless = headless
-	a.Config.Bosun.UI.OneLine = oneLine
+	a.Config.Scry.UI.Headless = headless
+	a.Config.Scry.UI.OneLine = oneLine
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)
@@ -145,7 +145,7 @@ func TestSlimHeaderDataFollowsTheApp(t *testing.T) {
 	assert.False(t, d.AskAgent, "no agent, no ask")
 	assert.Equal(t, ui.AgentNone, d.Agent)
 
-	a.Config.Bosun.ReadOnly = true
+	a.Config.Scry.ReadOnly = true
 	assert.Equal(t, ui.AccessRO, a.headerData().Access)
 }
 
@@ -153,7 +153,7 @@ func TestHeaderAccessIsPerContext(t *testing.T) {
 	a, _ := newSlimApp(t, true, false)
 	m := &model.ClusterMeta{Fleet: &model.FleetMeta{Members: []model.FleetMember{{Name: "a"}, {Name: "b"}}}}
 	assert.Equal(t, ui.AccessRW, a.headerAccess(m))
-	a.Config.Bosun.ReadOnly = true
+	a.Config.Scry.ReadOnly = true
 	assert.Equal(t, ui.AccessRO, a.headerAccess(m), "all read-only")
 	assert.Equal(t, ui.AccessRO, a.headerAccess(nil))
 }
@@ -227,8 +227,8 @@ func TestSlimHeaderOnTheLayoutWithAFleet(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta", "gamma")
 	e.dial(t)
 	a := e.app
-	a.Config.Bosun.UI.Headless = true
-	a.Config.Bosun.UI.OneLine = false
+	a.Config.Scry.UI.Headless = true
+	a.Config.Scry.UI.OneLine = false
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)
@@ -254,7 +254,7 @@ func TestSlimHeaderOnTheLayoutWithAFleet(t *testing.T) {
 		assert.NotContains(t, txt[2], "<ctrl-y>", "no agent in this app: nothing to ask")
 	}
 
-	a.Config.Bosun.ReadOnly = true
+	a.Config.Scry.ReadOnly = true
 	a.clusterModel.Refresh()
 	txt := strings.Split(screenText(t, main, 200), "\n")
 	assert.Contains(t, txt[0], "[RO]")

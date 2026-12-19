@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 	runewidth "github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -176,7 +176,7 @@ func TestHeaderThreeLinesAt120(t *testing.T) {
 	assert.Contains(t, s[0], "cpu")
 	assert.Contains(t, s[0], "41%")
 	assert.Contains(t, s[0], "118/124 reporting")
-	assert.True(t, strings.HasSuffix(s[0], "BOSUN"), "wordmark at the right edge: %q", s[0])
+	assert.True(t, strings.HasSuffix(s[0], "SCRY"), "wordmark at the right edge: %q", s[0])
 	assert.Contains(t, s[1], "118/124 reachable · 4 syncing · 2 offline")
 	assert.NotContains(t, s[1], "connecting", "zero counts are left out")
 	assert.NotContains(t, s[1], "stale ·")
@@ -282,7 +282,7 @@ func TestHeaderNarrowsInOrder(t *testing.T) {
 	graph := func(l string) bool { return strings.ContainsAny(l, meterFull+meterRest) }
 	for w := 200; w >= 60; w-- {
 		s := rows(t, d, w)
-		hasGraph, hasMark := graph(s[0]), strings.Contains(s[0], "BOSUN")
+		hasGraph, hasMark := graph(s[0]), strings.Contains(s[0], "SCRY")
 		keys := strings.Count(s[2], "<") - 2
 		cut := keys < len(d.Keys)
 		if cut {
@@ -415,7 +415,7 @@ func TestHeaderGraphsBecomeNumbersThenTheWordmarkGoes(t *testing.T) {
 		l := rows(t, d, w)[0]
 		state := "full"
 		switch {
-		case !strings.ContainsAny(l, meterFull+meterRest) && strings.Contains(l, "BOSUN"):
+		case !strings.ContainsAny(l, meterFull+meterRest) && strings.Contains(l, "SCRY"):
 			state = "numbers"
 		case !strings.ContainsAny(l, meterFull+meterRest):
 			state = "no wordmark"

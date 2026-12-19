@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 )
 
 const (
-	reportBugRepo    = "Fraser-Isbester/bosun"
+	reportBugRepo    = "Fraser-Isbester/scry"
 	reportBugTimeout = 15 * time.Second
 )
 
@@ -25,7 +25,7 @@ var _ agent.ToolSet = (*ReportBugTools)(nil)
 // ReportBugRunner executes the gh issue create invocation and returns stdout or an error.
 type ReportBugRunner func(ctx context.Context, title, body string) (string, error)
 
-// ReportBugTools exposes the report_bug tool for filing GitHub issues on Fraser-Isbester/bosun.
+// ReportBugTools exposes the report_bug tool for filing GitHub issues on Fraser-Isbester/scry.
 type ReportBugTools struct {
 	run   ReportBugRunner
 	specs []agent.ToolSpec

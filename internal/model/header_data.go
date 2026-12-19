@@ -6,7 +6,7 @@ package model
 import (
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/fleet"
 )
 
 // labelStale is how a state that is out of date is told.
@@ -63,7 +63,7 @@ func (s InboundState) String() string {
 // refresh period, so that no change falls between two readings.
 const inboundWindow = 20 * time.Second
 
-// InboundMeta is the rate of changes the informers of Bosun see, summed over
+// InboundMeta is the rate of changes the informers of Scry see, summed over
 // the clusters it watches.
 type InboundMeta struct {
 	// Changes is the number of changes in Window.

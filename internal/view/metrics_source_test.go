@@ -6,10 +6,10 @@ package view
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/fleet"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -25,7 +25,7 @@ func bindContexts(a *App, ctxs ...string) {
 	for _, c := range ctxs {
 		m.Contexts[c] = &data.MetricsBinding{Source: "p"}
 	}
-	a.Config.Bosun.Metrics = m
+	a.Config.Scry.Metrics = m
 }
 
 func specOf(t *testing.T, a *App, name string) *client.MetricsSpec {
@@ -110,10 +110,10 @@ func TestMetricsSpecOfAContextSwitch(t *testing.T) {
 func TestFleetBindingFollowsTheNamedFleet(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta")
 	a := e.app
-	a.Config.Bosun.Metrics = &config.Metrics{Sources: map[string]*config.MetricsSource{
+	a.Config.Scry.Metrics = &config.Metrics{Sources: map[string]*config.MetricsSource{
 		"p": {URL: "https://prom.example.com"},
 	}}
-	a.Config.Bosun.Fleets = map[string]*config.Fleet{
+	a.Config.Scry.Fleets = map[string]*config.Fleet{
 		"prod": {Contexts: []string{"alpha", "beta"}, Metrics: &data.MetricsBinding{Source: "p"}},
 	}
 	sel := a.Config.FleetSelection()

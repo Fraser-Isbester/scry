@@ -1,4 +1,4 @@
-# ArgoCD Application operations from inside bosun.
+# ArgoCD Application operations from inside scry.
 #
 # Everything goes through the Kubernetes API with your normal kubeconfig: no
 # `argocd` CLI and no `argocd login` per instance. This is the same
@@ -8,17 +8,17 @@
 # Dependencies: kubectl, jq, column, less.
 #
 # Every command passes `--context $CONTEXT`, and that is load-bearing:
-# switching context inside bosun only changes bosun's in-process flags, it never
+# switching context inside scry only changes scry's in-process flags, it never
 # rewrites the kubeconfig `current-context`. A plugin without `--context`
 # therefore runs against whatever the kubeconfig happens to point at, not the
 # cluster on screen. With more than one ArgoCD instance that is a "synced prod
 # thinking I was on staging" waiting to happen.
 #
-# The mutating actions are `dangerous: true`, so bosun hides them entirely on a
+# The mutating actions are `dangerous: true`, so scry hides them entirely on a
 # context marked read-only, which is worth doing for production:
 #
-#   # <bosun config dir>/clusters/<cluster>/<context>/config.yaml
-#   bosun:
+#   # <scry config dir>/clusters/<cluster>/<context>/config.yaml
+#   scry:
 #     cluster: <cluster>
 #     readOnly: true
 #
@@ -143,7 +143,7 @@ plugins:
   # syncs to the resolved target revision, i.e. the branch HEAD.
   #
   # `initiatedBy.username` comes from `kubectl auth whoami` so the history entry
-  # names a person. Do NOT use bosun's own $USER here: it resolves to the
+  # names a person. Do NOT use scry's own $USER here: it resolves to the
   # kubeconfig *user* entry name, not to a human.
   argocd-sync:
     shortCut: Shift-Z
@@ -174,11 +174,11 @@ plugins:
   # an Application that already has auto-sync off, where a JSON-patch `remove`
   # would fail.
   #
-  # Avoid Shift-J and Shift-N/A/S/O here: bosun already binds them. A plugin that
+  # Avoid Shift-J and Shift-N/A/S/O here: scry already binds them. A plugin that
   # claims a bound key is rejected and the whole file fails to load.
   #
   # prune and selfHeal are the two knobs people genuinely disagree on, and prune
-  # deletes live resources, so they are inputs rather than baked-in values. bosun
+  # deletes live resources, so they are inputs rather than baked-in values. scry
   # shows the resolved command in the confirm dialog, so you see what you are
   # about to apply.
   argocd-disable-auto-sync:

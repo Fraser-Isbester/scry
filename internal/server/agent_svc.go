@@ -13,10 +13,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/agent/watch"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/sessionlog"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent/watch"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
@@ -24,7 +24,7 @@ import (
 
 const (
 	metaAuthorization = "authorization"
-	metaRunnerToken   = "x-bosun-runner-token"
+	metaRunnerToken   = "x-scry-runner-token"
 	bearerPrefix      = "Bearer "
 )
 
@@ -43,7 +43,7 @@ type TurnRequest struct {
 // block on durable tool approvals, and dispatch workspace commands.
 type TurnSink interface {
 	Append(kind sessionlog.EventKind, payload any) (sessionlog.Event, error)
-	RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (bosunv1.ApprovalDecision, error)
+	RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (scryv1.ApprovalDecision, error)
 	DispatchWorkspace(cmd workspace.Command) (workspace.State, error)
 	WorkspaceStore() *workspace.Store
 }
@@ -82,7 +82,7 @@ type agentSessionMeta struct {
 
 type approvalWaiter struct {
 	approvalID string
-	ch         chan bosunv1.ApprovalDecision
+	ch         chan scryv1.ApprovalDecision
 }
 
 type activeTurn struct {
@@ -101,11 +101,11 @@ type attachedRunner struct {
 	name         string
 	models       []string
 	capabilities []string
-	out          chan *bosunv1.DaemonMessage
+	out          chan *scryv1.DaemonMessage
 	done         chan struct{}
 }
 
-func (r *attachedRunner) send(msg *bosunv1.DaemonMessage) bool {
+func (r *attachedRunner) send(msg *scryv1.DaemonMessage) bool {
 	select {
 	case <-r.done:
 		return false
@@ -115,11 +115,11 @@ func (r *attachedRunner) send(msg *bosunv1.DaemonMessage) bool {
 }
 
 type agentService struct {
-	bosunv1.UnimplementedAgentServiceServer
+	scryv1.UnimplementedAgentServiceServer
 	srv *Server
 }
 
-func (a *agentService) CreateSession(_ context.Context, req *bosunv1.CreateSessionRequest) (*bosunv1.CreateSessionResponse, error) {
+func (a *agentService) CreateSession(_ context.Context, req *scryv1.CreateSessionRequest) (*scryv1.CreateSessionResponse, error) {
 	sessionID := newRandomID("sess")
 	wsID := req.GetWorkspaceId()
 	if wsID == "" {
@@ -157,12 +157,12 @@ func (a *agentService) CreateSession(_ context.Context, req *bosunv1.CreateSessi
 
 	snap, _ := a.srv.sessions.Snapshot(sessionID)
 
-	return &bosunv1.CreateSessionResponse{
+	return &scryv1.CreateSessionResponse{
 		Session: SessionSnapshotToProto(&snap),
 	}, nil
 }
 
-func (a *agentService) CloseSession(_ context.Context, req *bosunv1.CloseSessionRequest) (*bosunv1.CloseSessionResponse, error) {
+func (a *agentService) CloseSession(_ context.Context, req *scryv1.CloseSessionRequest) (*scryv1.CloseSessionResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -196,12 +196,12 @@ func (a *agentService) CloseSession(_ context.Context, req *bosunv1.CloseSession
 
 	snap, _ := a.srv.sessions.Snapshot(sessionID)
 
-	return &bosunv1.CloseSessionResponse{
+	return &scryv1.CloseSessionResponse{
 		Session: SessionSnapshotToProto(&snap),
 	}, nil
 }
 
-func (a *agentService) SendPrompt(_ context.Context, req *bosunv1.SendPromptRequest) (*bosunv1.SendPromptResponse, error) {
+func (a *agentService) SendPrompt(_ context.Context, req *scryv1.SendPromptRequest) (*scryv1.SendPromptResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -237,10 +237,10 @@ func (a *agentService) SendPrompt(_ context.Context, req *bosunv1.SendPromptRequ
 
 	a.srv.dispatchTurn(sessionID, wsID, req.GetText(), req.GetIsEvent(), &snap, ext, builtin)
 
-	return &bosunv1.SendPromptResponse{Seq: ev.Seq}, nil
+	return &scryv1.SendPromptResponse{Seq: ev.Seq}, nil
 }
 
-func (a *agentService) StopTurn(_ context.Context, req *bosunv1.StopTurnRequest) (*bosunv1.StopTurnResponse, error) {
+func (a *agentService) StopTurn(_ context.Context, req *scryv1.StopTurnRequest) (*scryv1.StopTurnResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -257,10 +257,10 @@ func (a *agentService) StopTurn(_ context.Context, req *bosunv1.StopTurnRequest)
 		})
 	}
 
-	return &bosunv1.StopTurnResponse{Stopped: stopped}, nil
+	return &scryv1.StopTurnResponse{Stopped: stopped}, nil
 }
 
-func (a *agentService) ResolveApproval(_ context.Context, req *bosunv1.ResolveApprovalRequest) (*bosunv1.ResolveApprovalResponse, error) {
+func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApprovalRequest) (*scryv1.ResolveApprovalResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -294,10 +294,10 @@ func (a *agentService) ResolveApproval(_ context.Context, req *bosunv1.ResolveAp
 
 	a.srv.deliverApproval(sessionID, approvalID, req.GetDecision())
 
-	return &bosunv1.ResolveApprovalResponse{Seq: ev.Seq}, nil
+	return &scryv1.ResolveApprovalResponse{Seq: ev.Seq}, nil
 }
 
-func (a *agentService) SetMode(_ context.Context, req *bosunv1.SetModeRequest) (*bosunv1.SetModeResponse, error) {
+func (a *agentService) SetMode(_ context.Context, req *scryv1.SetModeRequest) (*scryv1.SetModeResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -318,10 +318,10 @@ func (a *agentService) SetMode(_ context.Context, req *bosunv1.SetModeRequest) (
 
 	snap, _ := a.srv.sessions.Snapshot(sessionID)
 
-	return &bosunv1.SetModeResponse{Session: SessionSnapshotToProto(&snap)}, nil
+	return &scryv1.SetModeResponse{Session: SessionSnapshotToProto(&snap)}, nil
 }
 
-func (a *agentService) SetModel(_ context.Context, req *bosunv1.SetModelRequest) (*bosunv1.SetModelResponse, error) {
+func (a *agentService) SetModel(_ context.Context, req *scryv1.SetModelRequest) (*scryv1.SetModelResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -341,10 +341,10 @@ func (a *agentService) SetModel(_ context.Context, req *bosunv1.SetModelRequest)
 
 	snap, _ := a.srv.sessions.Snapshot(sessionID)
 
-	return &bosunv1.SetModelResponse{Session: SessionSnapshotToProto(&snap)}, nil
+	return &scryv1.SetModelResponse{Session: SessionSnapshotToProto(&snap)}, nil
 }
 
-func (a *agentService) MarkRead(_ context.Context, req *bosunv1.MarkReadRequest) (*bosunv1.MarkReadResponse, error) {
+func (a *agentService) MarkRead(_ context.Context, req *scryv1.MarkReadRequest) (*scryv1.MarkReadResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -367,10 +367,10 @@ func (a *agentService) MarkRead(_ context.Context, req *bosunv1.MarkReadRequest)
 		snap, _ = a.srv.sessions.Snapshot(sessionID)
 	}
 
-	return &bosunv1.MarkReadResponse{Session: SessionSnapshotToProto(&snap)}, nil
+	return &scryv1.MarkReadResponse{Session: SessionSnapshotToProto(&snap)}, nil
 }
 
-func (a *agentService) SetAutoApprove(_ context.Context, req *bosunv1.SetAutoApproveRequest) (*bosunv1.SetAutoApproveResponse, error) {
+func (a *agentService) SetAutoApprove(_ context.Context, req *scryv1.SetAutoApproveRequest) (*scryv1.SetAutoApproveResponse, error) {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
@@ -402,18 +402,18 @@ func (a *agentService) SetAutoApprove(_ context.Context, req *bosunv1.SetAutoApp
 
 	snap, _ = a.srv.sessions.Snapshot(sessionID)
 
-	return &bosunv1.SetAutoApproveResponse{Session: SessionSnapshotToProto(&snap)}, nil
+	return &scryv1.SetAutoApproveResponse{Session: SessionSnapshotToProto(&snap)}, nil
 }
 
-func (a *agentService) ListWatches(_ context.Context, req *bosunv1.ListWatchesRequest) (*bosunv1.ListWatchesResponse, error) {
+func (a *agentService) ListWatches(_ context.Context, req *scryv1.ListWatchesRequest) (*scryv1.ListWatchesResponse, error) {
 	mgr := a.srv.watchManager()
 	if mgr == nil {
-		return &bosunv1.ListWatchesResponse{}, nil
+		return &scryv1.ListWatchesResponse{}, nil
 	}
 
 	filterSession := req.GetSessionId()
 	infos := mgr.List()
-	out := make([]*bosunv1.WatchInfo, 0, len(infos))
+	out := make([]*scryv1.WatchInfo, 0, len(infos))
 	for i := range infos {
 		if filterSession != "" && infos[i].SessionID != filterSession {
 			continue
@@ -421,17 +421,17 @@ func (a *agentService) ListWatches(_ context.Context, req *bosunv1.ListWatchesRe
 		out = append(out, WatchInfoToProto(&infos[i]))
 	}
 
-	return &bosunv1.ListWatchesResponse{Watches: out}, nil
+	return &scryv1.ListWatchesResponse{Watches: out}, nil
 }
 
-func (a *agentService) CancelWatch(_ context.Context, req *bosunv1.CancelWatchRequest) (*bosunv1.CancelWatchResponse, error) {
+func (a *agentService) CancelWatch(_ context.Context, req *scryv1.CancelWatchRequest) (*scryv1.CancelWatchResponse, error) {
 	watchID := req.GetWatchId()
 	if watchID == "" {
 		return nil, status.Error(codes.InvalidArgument, "watch_id is required")
 	}
 	mgr := a.srv.watchManager()
 	if mgr == nil {
-		return &bosunv1.CancelWatchResponse{Canceled: false}, nil
+		return &scryv1.CancelWatchResponse{Canceled: false}, nil
 	}
 
 	canceled := mgr.Cancel(watchID)
@@ -439,10 +439,10 @@ func (a *agentService) CancelWatch(_ context.Context, req *bosunv1.CancelWatchRe
 		a.srv.rearmIdleTimer()
 	}
 
-	return &bosunv1.CancelWatchResponse{Canceled: canceled}, nil
+	return &scryv1.CancelWatchResponse{Canceled: canceled}, nil
 }
 
-func (a *agentService) WatchSessions(req *bosunv1.WatchSessionsRequest, stream bosunv1.AgentService_WatchSessionsServer) error {
+func (a *agentService) WatchSessions(req *scryv1.WatchSessionsRequest, stream scryv1.AgentService_WatchSessionsServer) error {
 	ctx := stream.Context()
 	includeClosed := req.GetIncludeClosed()
 
@@ -471,7 +471,7 @@ func (a *agentService) WatchSessions(req *bosunv1.WatchSessionsRequest, stream b
 	return nil
 }
 
-func buildSessionsEvent(byID map[string]sessionlog.SessionSnapshot, includeClosed bool) *bosunv1.SessionsEvent {
+func buildSessionsEvent(byID map[string]sessionlog.SessionSnapshot, includeClosed bool) *scryv1.SessionsEvent {
 	snaps := make([]sessionlog.SessionSnapshot, 0, len(byID))
 	for _, snap := range byID {
 		if snap.Closed && !includeClosed {
@@ -486,15 +486,15 @@ func buildSessionsEvent(byID map[string]sessionlog.SessionSnapshot, includeClose
 		return snaps[i].ID < snaps[j].ID
 	})
 
-	out := make([]*bosunv1.SessionSnapshot, 0, len(snaps))
+	out := make([]*scryv1.SessionSnapshot, 0, len(snaps))
 	for i := range snaps {
 		out = append(out, SessionSnapshotToProto(&snaps[i]))
 	}
 
-	return &bosunv1.SessionsEvent{Sessions: out}
+	return &scryv1.SessionsEvent{Sessions: out}
 }
 
-func (a *agentService) WatchTranscript(req *bosunv1.WatchTranscriptRequest, stream bosunv1.AgentService_WatchTranscriptServer) error {
+func (a *agentService) WatchTranscript(req *scryv1.WatchTranscriptRequest, stream scryv1.AgentService_WatchTranscriptServer) error {
 	sessionID := req.GetSessionId()
 	if sessionID == "" {
 		return status.Error(codes.InvalidArgument, "session_id is required")
@@ -517,7 +517,7 @@ func (a *agentService) WatchTranscript(req *bosunv1.WatchTranscriptRequest, stre
 	return nil
 }
 
-func (a *agentService) AttachRunner(stream bosunv1.AgentService_AttachRunnerServer) error {
+func (a *agentService) AttachRunner(stream scryv1.AgentService_AttachRunnerServer) error {
 	ctx := stream.Context()
 
 	scopedRunnerID, err := a.srv.authenticateRunner(ctx)
@@ -546,7 +546,7 @@ func (a *agentService) AttachRunner(stream bosunv1.AgentService_AttachRunnerServ
 		name:         hello.GetName(),
 		models:       hello.GetModels(),
 		capabilities: hello.GetCapabilities(),
-		out:          make(chan *bosunv1.DaemonMessage, 64),
+		out:          make(chan *scryv1.DaemonMessage, 64),
 		done:         make(chan struct{}),
 	}
 
@@ -590,13 +590,13 @@ func (a *agentService) AttachRunner(stream bosunv1.AgentService_AttachRunnerServ
 		}
 
 		switch payload := msg.Payload.(type) {
-		case *bosunv1.RunnerMessage_Heartbeat:
+		case *scryv1.RunnerMessage_Heartbeat:
 			// Heartbeat keeps the runner stream alive; nothing to persist.
-		case *bosunv1.RunnerMessage_Event:
+		case *scryv1.RunnerMessage_Event:
 			if handleErr := a.srv.handleRunnerEvent(payload.Event); handleErr != nil {
 				return handleErr
 			}
-		case *bosunv1.RunnerMessage_Hello:
+		case *scryv1.RunnerMessage_Hello:
 			// Ignore duplicate hello frames.
 		}
 
@@ -647,7 +647,7 @@ func extractRunnerToken(ctx context.Context) string {
 	return ""
 }
 
-func (s *Server) handleRunnerEvent(pb *bosunv1.TranscriptEvent) error {
+func (s *Server) handleRunnerEvent(pb *scryv1.TranscriptEvent) error {
 	if pb == nil || pb.GetSessionId() == "" {
 		return status.Error(codes.InvalidArgument, "runner transcript event requires session_id")
 	}
@@ -766,9 +766,9 @@ func (s *Server) dispatchTurn(
 		s.agentMu.Unlock()
 		s.beginTurnActivity()
 
-		ok := ext.send(&bosunv1.DaemonMessage{
-			Payload: &bosunv1.DaemonMessage_AssignTurn{
-				AssignTurn: &bosunv1.RunnerAssignTurn{
+		ok := ext.send(&scryv1.DaemonMessage{
+			Payload: &scryv1.DaemonMessage_AssignTurn{
+				AssignTurn: &scryv1.RunnerAssignTurn{
 					SessionId:      sessionID,
 					Prompt:         prompt,
 					WorkspaceState: WorkspaceStateToProto(&wsState, wsCaps),
@@ -900,9 +900,9 @@ func (s *Server) stopSessionTurn(sessionID string) bool {
 		turn.cancel()
 	}
 	if turn.external && ext != nil {
-		ext.send(&bosunv1.DaemonMessage{
-			Payload: &bosunv1.DaemonMessage_CancelTurn{
-				CancelTurn: &bosunv1.RunnerCancelTurn{SessionId: sessionID},
+		ext.send(&scryv1.DaemonMessage{
+			Payload: &scryv1.DaemonMessage_CancelTurn{
+				CancelTurn: &scryv1.RunnerCancelTurn{SessionId: sessionID},
 			},
 		})
 	}
@@ -956,7 +956,7 @@ func (s *Server) cancelAllTurns() {
 	}
 }
 
-func (s *Server) deliverApproval(sessionID, approvalID string, decision bosunv1.ApprovalDecision) {
+func (s *Server) deliverApproval(sessionID, approvalID string, decision scryv1.ApprovalDecision) {
 	s.agentMu.Lock()
 	turn := s.activeTurns[sessionID]
 	var ext *attachedRunner
@@ -971,9 +971,9 @@ func (s *Server) deliverApproval(sessionID, approvalID string, decision bosunv1.
 
 	if turn.external {
 		if ext != nil {
-			ext.send(&bosunv1.DaemonMessage{
-				Payload: &bosunv1.DaemonMessage_ApprovalResult{
-					ApprovalResult: &bosunv1.RunnerApprovalResult{
+			ext.send(&scryv1.DaemonMessage{
+				Payload: &scryv1.DaemonMessage_ApprovalResult{
+					ApprovalResult: &scryv1.RunnerApprovalResult{
 						SessionId:  sessionID,
 						ApprovalId: approvalID,
 						Decision:   decision,
@@ -1007,14 +1007,14 @@ func (k *inProcessTurnSink) Append(kind sessionlog.EventKind, payload any) (sess
 	return k.srv.sessions.Append(k.sessionID, kind, payload)
 }
 
-func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (bosunv1.ApprovalDecision, error) {
+func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (scryv1.ApprovalDecision, error) {
 	if req.ApprovalID == "" {
 		req.ApprovalID = newRandomID("appr")
 	}
 
 	w := &approvalWaiter{
 		approvalID: req.ApprovalID,
-		ch:         make(chan bosunv1.ApprovalDecision, 1),
+		ch:         make(chan scryv1.ApprovalDecision, 1),
 	}
 
 	k.turn.mu.Lock()
@@ -1027,7 +1027,7 @@ func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.
 			k.turn.waiter = nil
 		}
 		k.turn.mu.Unlock()
-		return bosunv1.ApprovalDecision_APPROVAL_DECISION_UNSPECIFIED, err
+		return scryv1.ApprovalDecision_APPROVAL_DECISION_UNSPECIFIED, err
 	}
 
 	select {
@@ -1039,7 +1039,7 @@ func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.
 			k.turn.waiter = nil
 		}
 		k.turn.mu.Unlock()
-		return bosunv1.ApprovalDecision_APPROVAL_DECISION_UNSPECIFIED, ctx.Err()
+		return scryv1.ApprovalDecision_APPROVAL_DECISION_UNSPECIFIED, ctx.Err()
 	}
 }
 

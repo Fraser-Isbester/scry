@@ -8,18 +8,18 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 type workspaceService struct {
-	bosunv1.UnimplementedWorkspaceServiceServer
+	scryv1.UnimplementedWorkspaceServiceServer
 	srv *Server
 }
 
-func (w *workspaceService) Dispatch(ctx context.Context, req *bosunv1.DispatchRequest) (*bosunv1.DispatchResponse, error) {
+func (w *workspaceService) Dispatch(ctx context.Context, req *scryv1.DispatchRequest) (*scryv1.DispatchResponse, error) {
 	cmd, err := WorkspaceCommandFromProto(req.GetCommand())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
@@ -44,19 +44,19 @@ func (w *workspaceService) Dispatch(ctx context.Context, req *bosunv1.DispatchRe
 
 	caps := entry.store.Capabilities()
 
-	return &bosunv1.DispatchResponse{
+	return &scryv1.DispatchResponse{
 		State: WorkspaceStateToProto(&next, caps),
 	}, nil
 }
 
-func (w *workspaceService) SetViewport(_ context.Context, req *bosunv1.SetViewportRequest) (*bosunv1.SetViewportResponse, error) {
+func (w *workspaceService) SetViewport(_ context.Context, req *scryv1.SetViewportRequest) (*scryv1.SetViewportResponse, error) {
 	entry := w.srv.getOrCreateWorkspace(req.GetWorkspaceId())
 	rev := entry.setViewport(req.GetOffset(), req.GetLimit(), req.GetWidth(), req.GetHeight())
 
-	return &bosunv1.SetViewportResponse{Revision: rev}, nil
+	return &scryv1.SetViewportResponse{Revision: rev}, nil
 }
 
-func (w *workspaceService) WatchWorkspace(req *bosunv1.WatchWorkspaceRequest, stream bosunv1.WorkspaceService_WatchWorkspaceServer) error {
+func (w *workspaceService) WatchWorkspace(req *scryv1.WatchWorkspaceRequest, stream scryv1.WorkspaceService_WatchWorkspaceServer) error {
 	entry := w.srv.getOrCreateWorkspace(req.GetWorkspaceId())
 	ch, err := entry.store.Subscribe(stream.Context(), req.GetSinceRevision())
 	if err != nil {
@@ -64,7 +64,7 @@ func (w *workspaceService) WatchWorkspace(req *bosunv1.WatchWorkspaceRequest, st
 	}
 
 	for ev := range ch {
-		if err := stream.Send(&bosunv1.WorkspaceEvent{
+		if err := stream.Send(&scryv1.WorkspaceEvent{
 			State: WorkspaceStateToProto(&ev.State, ev.Capabilities),
 		}); err != nil {
 			return err
@@ -110,7 +110,7 @@ func makeTableSubKey(sel workspace.FleetSelection, tv *workspace.TableView) tabl
 	}
 }
 
-func (w *workspaceService) WatchTableWindow(req *bosunv1.WatchTableWindowRequest, stream bosunv1.WorkspaceService_WatchTableWindowServer) error {
+func (w *workspaceService) WatchTableWindow(req *scryv1.WatchTableWindowRequest, stream scryv1.WorkspaceService_WatchTableWindowServer) error {
 	if w.srv.tableProv == nil {
 		return status.Error(codes.Unimplemented, "no table provider configured")
 	}
@@ -208,7 +208,7 @@ func (w *workspaceService) WatchTableWindow(req *bosunv1.WatchTableWindowRequest
 	}
 }
 
-func sliceTableWindow(snap *TableSnapshot, vp viewportState, fallbackRev uint64) *bosunv1.TableWindowFrame {
+func sliceTableWindow(snap *TableSnapshot, vp viewportState, fallbackRev uint64) *scryv1.TableWindowFrame {
 	total := uint32(len(snap.Rows))
 	offset := min(vp.offset, total)
 
@@ -226,10 +226,10 @@ func sliceTableWindow(snap *TableSnapshot, vp viewportState, fallbackRev uint64)
 		rev = fallbackRev
 	}
 
-	rows := make([]*bosunv1.TableRow, end-offset)
+	rows := make([]*scryv1.TableRow, end-offset)
 	copy(rows, snap.Rows[offset:end])
 
-	return &bosunv1.TableWindowFrame{
+	return &scryv1.TableWindowFrame{
 		Revision:        rev,
 		Gvr:             snap.GVR,
 		Namespace:       snap.Namespace,
@@ -243,7 +243,7 @@ func sliceTableWindow(snap *TableSnapshot, vp viewportState, fallbackRev uint64)
 	}
 }
 
-func (w *workspaceService) StreamDetail(req *bosunv1.StreamDetailRequest, stream bosunv1.WorkspaceService_StreamDetailServer) error {
+func (w *workspaceService) StreamDetail(req *scryv1.StreamDetailRequest, stream scryv1.WorkspaceService_StreamDetailServer) error {
 	if w.srv.detailProv == nil {
 		return status.Error(codes.Unimplemented, "no detail provider configured")
 	}
@@ -260,7 +260,7 @@ func (w *workspaceService) StreamDetail(req *bosunv1.StreamDetailRequest, stream
 	return w.srv.detailProv.StreamDetail(stream.Context(), req, stream.Send)
 }
 
-func (w *workspaceService) StreamLogs(req *bosunv1.StreamLogsRequest, stream bosunv1.WorkspaceService_StreamLogsServer) error {
+func (w *workspaceService) StreamLogs(req *scryv1.StreamLogsRequest, stream scryv1.WorkspaceService_StreamLogsServer) error {
 	if w.srv.logProv == nil {
 		return status.Error(codes.Unimplemented, "no log provider configured")
 	}

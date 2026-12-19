@@ -11,13 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/flow"
-	"github.com/fraser-isbester/bosun/internal/istio"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/flow"
+	"github.com/fraser-isbester/scry/internal/istio"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/watch"
 )
 
 // istioTimeout bounds the discovery of the clusters of a mesh.
@@ -36,11 +36,11 @@ type meshState struct {
 
 // istioRootNS returns the namespace Istio is installed in.
 func (a *App) istioRootNS() string {
-	if a.Config == nil || a.Config.Bosun == nil {
+	if a.Config == nil || a.Config.Scry == nil {
 		return config.DefaultIstioRootNamespace
 	}
 
-	return a.Config.Bosun.IstioRootNamespace()
+	return a.Config.Scry.IstioRootNamespace()
 }
 
 // currentFactory returns the factory of the current context's cluster.
@@ -290,7 +290,7 @@ func (a *App) istioEnv() *istio.Env {
 func (a *App) flowEnv() *model.FlowEnv {
 	return &model.FlowEnv{
 		Members:  a.flowClusters,
-		Settings: a.Config.Bosun.TrafficSettings(),
+		Settings: a.Config.Scry.TrafficSettings(),
 	}
 }
 

@@ -21,7 +21,7 @@ aqua: &aqua "aqua"
 mslate: &mslate "mediumslateblue"
 
 # Skin...
-bosun:
+scry:
   body:
     fgColor: *fg
     bgColor: *bg

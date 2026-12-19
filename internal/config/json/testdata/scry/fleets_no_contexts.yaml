@@ -1,0 +1,5 @@
+scry:
+  fleets:
+    prod:
+      aliases:
+        a: b

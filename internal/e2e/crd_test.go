@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 )
 
 // widgetsConfig refreshes every 5 seconds: what shows sooner is told of.
-const widgetsConfig = `bosun:
+const widgetsConfig = `scry:
   skipLatestRevCheck: true
   refreshRate: 5
 `

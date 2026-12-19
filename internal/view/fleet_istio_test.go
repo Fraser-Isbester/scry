@@ -7,9 +7,9 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -141,10 +141,10 @@ func TestIstioRootNamespaceFromConfig(t *testing.T) {
 	_, err := a.selectionFor("istio")
 	require.Error(t, err)
 
-	a.Config.Bosun.Istio = nil
-	a.Config.Bosun.Merge(nil)
+	a.Config.Scry.Istio = nil
+	a.Config.Scry.Merge(nil)
 	require.Equal(t, "istio-system", a.istioRootNS())
-	a.Config.Bosun.Istio = &config.Istio{RootNamespace: "mesh-root"}
+	a.Config.Scry.Istio = &config.Istio{RootNamespace: "mesh-root"}
 	sel, err := a.selectionFor("istio")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"alpha", "beta"}, sel.Contexts)

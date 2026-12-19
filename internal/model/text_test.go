@@ -6,7 +6,7 @@ package model_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
 )

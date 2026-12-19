@@ -1,8 +1,8 @@
-bosun:
+scry:
   liveViewAutoRefresh: true
   gpuVendors:
     bozo: bozo/gpu.com
-  screenDumpDir: /tmp/bosun-test/screen-dumps
+  screenDumpDir: /tmp/scry-test/screen-dumps
   refreshRate: 100
   apiServerTimeout: 30s
   maxConnRetry: 5

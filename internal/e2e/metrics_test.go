@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -24,7 +24,7 @@ const mxPromSvc = "http:prometheus:9090"
 // metricsConfig binds the contexts to Prometheus: pn has no metrics-server to
 // fall back on, p has. A short ttl lets an answer go stale within a test.
 func metricsConfig(bindings string) string {
-	return `bosun:
+	return `scry:
   skipLatestRevCheck: true
   refreshRate: 2
   maxConnRetry: 1

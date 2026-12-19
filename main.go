@@ -7,7 +7,7 @@ import (
 	"flag"
 	"os"
 
-	"github.com/fraser-isbester/bosun/cmd"
+	"github.com/fraser-isbester/scry/cmd"
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 	"k8s.io/klog/v2"
 )

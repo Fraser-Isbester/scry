@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -48,7 +48,7 @@ func (k kubeResource) can(verb string) bool {
 }
 
 // resources lists what a cluster serves, discovering it first if needed.
-// Resources bosun makes up (pulses, helm, rbac views) are left out.
+// Resources scry makes up (pulses, helm, rbac views) are left out.
 func resources(sess *fleet.Session) ([]kubeResource, error) {
 	list := func() []kubeResource {
 		meta := sess.Meta()

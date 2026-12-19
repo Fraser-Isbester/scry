@@ -10,14 +10,14 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -90,7 +90,7 @@ func TestFleetHeaderRefreshOnDialAndHealthChange(t *testing.T) {
 	// Health transitions observed by checkSession also trigger an immediate header refresh.
 	before := refreshes.Load()
 	e.clusters["beta"].SetReachable(false)
-	for range int(a.Config.Bosun.MaxConnRetry) + 1 {
+	for range int(a.Config.Scry.MaxConnRetry) + 1 {
 		a.checkFleet(t.Context())
 	}
 	assert.Greater(t, refreshes.Load(), before, "header refreshed when beta went offline")

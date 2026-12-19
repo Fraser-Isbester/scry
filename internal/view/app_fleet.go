@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/watch"
 )
 
 const (
@@ -74,15 +74,15 @@ func (a *App) Fleet() *fleet.Fleet {
 
 // initFleet creates the fleet and adopts the initial connection and factory
 // as a regular ephemeral member. A connection that is not usable yet is not
-// adopted in single-cluster mode: the fleet stays empty, as bosun can run without
+// adopted in single-cluster mode: the fleet stays empty, as scry can run without
 // a reachable cluster.
 func (a *App) initFleet() {
 	conn := a.Conn()
 	a.fleet = fleet.New(conn.Config(), fleet.Options{
 		Dialer:     a.dialer,
-		ProxyFor:   a.Config.Bosun.ContextProxy,
+		ProxyFor:   a.Config.Scry.ContextProxy,
 		MetricsFor: a.metricsSpecFor,
-		FailAfter:  int(a.Config.Bosun.MaxConnRetry),
+		FailAfter:  int(a.Config.Scry.MaxConnRetry),
 		OnReady:    a.activateSession,
 	})
 	if !conn.ConnectionOK() && !a.multiCluster() {

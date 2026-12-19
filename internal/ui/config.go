@@ -11,10 +11,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -203,14 +203,14 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 					slog.Debug("ConfigWatcher file changed", slogs.FileName, evt.Name)
 					if evt.Name == config.AppConfigFile {
 						if err := c.Config.Load(evt.Name, false); err != nil {
-							slog.Error("Bosun config reload failed", slogs.Error, err)
-							s.Flash().Warn("bosun config reload failed. Check bosun logs!")
-							s.Logo().Warn("Bosun config reload failed!")
+							slog.Error("Scry config reload failed", slogs.Error, err)
+							s.Flash().Warn("scry config reload failed. Check scry logs!")
+							s.Logo().Warn("Scry config reload failed!")
 						}
 					} else {
-						if err := c.Config.Bosun.Reload(); err != nil {
-							slog.Error("Bosun context config reload failed", slogs.Error, err)
-							s.Flash().Warn("Context config reload failed. Check bosun logs!")
+						if err := c.Config.Scry.Reload(); err != nil {
+							slog.Error("Scry context config reload failed", slogs.Error, err)
+							s.Flash().Warn("Context config reload failed. Check scry logs!")
 							s.Logo().Warn("Context config reload failed!")
 						}
 					}
@@ -247,28 +247,28 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 }
 
 func (c *Configurator) activeSkin() (string, bool) {
-	if c.Config == nil || c.Config.Bosun == nil {
+	if c.Config == nil || c.Config.Scry == nil {
 		return "", false
 	}
 
-	if envSkin := os.Getenv("BOSUN_SKIN"); envSkin != "" {
+	if envSkin := os.Getenv("SCRY_SKIN"); envSkin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(envSkin)); err == nil {
 			slog.Debug("Loading env skin", slogs.Skin, envSkin)
 			return envSkin, true
 		}
 	}
 
-	if ct, err := c.Config.Bosun.ActiveContext(); err == nil && ct.Skin != "" {
+	if ct, err := c.Config.Scry.ActiveContext(); err == nil && ct.Skin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(ct.Skin)); err == nil {
 			slog.Debug("Loading context skin",
 				slogs.Skin, ct.Skin,
-				slogs.Context, c.Config.Bosun.ActiveContextName(),
+				slogs.Context, c.Config.Scry.ActiveContextName(),
 			)
 			return ct.Skin, true
 		}
 	}
 
-	if sk := c.Config.Bosun.UI.Skin; sk != "" {
+	if sk := c.Config.Scry.UI.Skin; sk != "" {
 		if _, err := os.Stat(config.SkinFileFromName(sk)); err == nil {
 			slog.Debug("Loading global skin", slogs.Skin, sk)
 			return sk, true
@@ -279,14 +279,14 @@ func (c *Configurator) activeSkin() (string, bool) {
 }
 
 func (c *Configurator) activeConfig() (cluster, contxt string, ok bool) {
-	if c.Config == nil || c.Config.Bosun == nil {
+	if c.Config == nil || c.Config.Scry == nil {
 		return
 	}
-	ct, err := c.Config.Bosun.ActiveContext()
+	ct, err := c.Config.Scry.ActiveContext()
 	if err != nil {
 		return
 	}
-	cluster, contxt = ct.GetClusterName(), c.Config.Bosun.ActiveContextName()
+	cluster, contxt = ct.GetClusterName(), c.Config.Scry.ActiveContextName()
 	if cluster != "" && contxt != "" {
 		ok = true
 	}
@@ -297,9 +297,9 @@ func (c *Configurator) activeConfig() (cluster, contxt string, ok bool) {
 // RefreshStyles load for skin configuration changes.
 func (c *Configurator) RefreshStyles(s synchronizer) {
 	s.UpdateClusterInfo()
-	if c.Config != nil && c.Config.Bosun != nil {
+	if c.Config != nil && c.Config.Scry != nil {
 		if l := s.Logo(); l != nil {
-			l.SetLogo(c.Config.Bosun.Logo())
+			l.SetLogo(c.Config.Scry.Logo())
 		}
 	}
 	if c.Styles == nil {
@@ -309,7 +309,7 @@ func (c *Configurator) RefreshStyles(s synchronizer) {
 }
 
 func (c *Configurator) loadSkinFile() {
-	invert := c.Config.Bosun.IsInvert()
+	invert := c.Config.Scry.IsInvert()
 	skin, ok := c.activeSkin()
 	if !ok {
 		slog.Debug("No custom skin found. Using stock skin")

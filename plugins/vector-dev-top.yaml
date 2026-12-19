@@ -4,7 +4,7 @@
 
 plugins:
   vector-top:
-    # t hotkey is already used for "transfer" by bosun.
+    # t hotkey is already used for "transfer" by scry.
     # Using h because of health.
     shortCut: h
     confirm: false
@@ -20,7 +20,7 @@ plugins:
       - "kubectl exec --context=$CONTEXT --namespace=$NAMESPACE --stdin --tty $NAME -- vector top"
 
   vector-top-container:
-    # t hotkey is already used for "transfer" by bosun.
+    # t hotkey is already used for "transfer" by scry.
     shortCut: h
     confirm: false
     description: "Execute `vector top`"

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/client/prom"
 )
 
 // GPUField is a set of the readings a GPUDevice carries.

@@ -1,6 +1,6 @@
  Fleet:     ad-hoc [RW] (3/3 ready)                <0> all       <a>       Attach       <ctrl-k>  Kill            <s> Shell
  Current:   alpha                                  <1> default   <ctrl-d>  Delete       <l>       Logs            <o> Show Node                                              ___  ___  ___ _   _ _  _
- Bosun Rev: ~ver                                                 <d>       Describe     <shift-m> Logs Fleet      <f> Show PortForward                                      | _ )/ _ \/ __| | | | \| |
+ Scry Rev: ~ver                                                 <d>       Describe     <shift-m> Logs Fleet      <f> Show PortForward                                      | _ )/ _ \/ __| | | | \| |
  CPU:       37% (2/3)                                            <e>       Edit         <p>       Logs Previous   <t> Transfer                                              | _ \ (_) \__ \ |_| | |\ |
  MEM:       25% (2/3)                                            <?>       Help         <shift-f> Port-Forward    <w> Warp To Namespace                                     |___/\___/|___/\___/|_|\_|
  Metrics:   prom 1 · ms 1 · failed 1 (charlie)                   <shift-j> Jump Owner   <z>       Sanitize        <y> YAML

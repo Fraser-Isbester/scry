@@ -6,7 +6,7 @@ package model
 import (
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal"
+	"github.com/fraser-isbester/scry/internal"
 	"github.com/sahilm/fuzzy"
 )
 

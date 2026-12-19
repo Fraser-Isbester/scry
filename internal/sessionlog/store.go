@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 const (
@@ -40,18 +40,18 @@ var (
 )
 
 // DefaultDir returns the default directory for session logs under
-// $XDG_STATE_HOME/bosun/sessions (falling back to ~/.local/state/bosun/sessions).
+// $XDG_STATE_HOME/scry/sessions (falling back to ~/.local/state/scry/sessions).
 func DefaultDir() string {
 	stateHome := os.Getenv("XDG_STATE_HOME")
 	if stateHome == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return filepath.Join(".", "bosun", "sessions")
+			return filepath.Join(".", "scry", "sessions")
 		}
 		stateHome = filepath.Join(home, ".local", "state")
 	}
 
-	return filepath.Join(stateHome, "bosun", "sessions")
+	return filepath.Join(stateHome, "scry", "sessions")
 }
 
 // Store persists per-session append-only JSONL event logs, maintains folded

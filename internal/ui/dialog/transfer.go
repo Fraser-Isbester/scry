@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 const confirmKey = "confirm"

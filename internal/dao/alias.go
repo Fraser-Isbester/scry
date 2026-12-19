@@ -10,10 +10,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/render"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/sets"
 )
@@ -92,7 +92,7 @@ func (a *Alias) load(path string) error {
 		if err != nil {
 			return err
 		}
-		if IsBosunMeta(meta) {
+		if IsScryMeta(meta) {
 			continue
 		}
 		if IsCRD(meta) {

@@ -15,9 +15,9 @@ import (
 	"strings"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/json"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/json"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"github.com/karrick/godirwalk"
 	"gopkg.in/yaml.v3"
 )
@@ -49,7 +49,7 @@ type PluginInput struct {
 	Options  []string        `yaml:"options"`
 }
 
-// Plugin describes a Bosun plugin.
+// Plugin describes a Scry plugin.
 type Plugin struct {
 	Scopes          []string      `yaml:"scopes"`
 	Args            []string      `yaml:"args"`
@@ -117,7 +117,7 @@ func NewPlugins() Plugins {
 	}
 }
 
-// Load Bosun plugins.
+// Load Scry plugins.
 func (p Plugins) Load(path string, loadExtra bool) error {
 	var errs error
 
@@ -135,9 +135,9 @@ func (p Plugins) Load(path string, loadExtra bool) error {
 		return errs
 	}
 	// Load from XDG dirs
-	const bosunPluginsDir = "bosun/plugins"
+	const scryPluginsDir = "scry/plugins"
 	for _, dir := range append(xdg.DataDirs, xdg.DataHome, xdg.ConfigHome) {
-		path := filepath.Join(dir, bosunPluginsDir)
+		path := filepath.Join(dir, scryPluginsDir)
 		if err := p.loadDir(path); err != nil {
 			errs = errors.Join(errs, err)
 		}

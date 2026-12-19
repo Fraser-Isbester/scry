@@ -10,8 +10,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")

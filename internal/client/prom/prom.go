@@ -2,7 +2,7 @@
 // Copyright Authors of K9s
 
 // Package prom is a small Prometheus HTTP API client. It only knows instant
-// queries and builds the PromQL bosun needs. It imports nothing from bosun.
+// queries and builds the PromQL scry needs. It imports nothing from scry.
 package prom
 
 import (

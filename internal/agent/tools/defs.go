@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/client/prom"
 	"github.com/xeipuuv/gojsonschema"
 )
 
@@ -453,7 +453,7 @@ func readTools() []*tool {
 		},
 		{
 			name: toolView,
-			desc: "Say what the user is looking at in bosun: the resource view, namespace, filter, " +
+			desc: "Say what the user is looking at in scry: the resource view, namespace, filter, " +
 				"the selected row, marked rows, and any redacted visible excerpt (logs/YAML/describe).",
 			props:     props{},
 			describe:  func(*args) (string, string) { return verbView, "" },

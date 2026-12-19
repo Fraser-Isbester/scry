@@ -11,14 +11,14 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/watch"
 )
 
 // setFleet makes the session's cluster set exactly sel.Contexts, with
@@ -296,7 +296,7 @@ func (a *App) planSelector(s *cmd.ContextSelector) (config.FleetSelection, strin
 
 // fleetNames returns the names of the fleets defined in the config.
 func (a *App) fleetNames() []string {
-	if a.Config == nil || a.Config.Bosun == nil {
+	if a.Config == nil || a.Config.Scry == nil {
 		return nil
 	}
 
@@ -439,7 +439,7 @@ func (a *App) namespaceAfter(pl *contextPlan) (string, error) {
 		}
 	}
 
-	return a.Config.Bosun.ContextNamespace(current)
+	return a.Config.Scry.ContextNamespace(current)
 }
 
 // useContextArg applies the context argument of a command: one context, an

@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -35,7 +35,7 @@ func NewNode(gvr *client.GVR) ResourceViewer {
 }
 
 func (n *Node) nodeContext(ctx context.Context) context.Context {
-	return context.WithValue(ctx, internal.KeyPodCounting, !n.App().Config.Bosun.DisablePodCounting)
+	return context.WithValue(ctx, internal.KeyPodCounting, !n.App().Config.Scry.DisablePodCounting)
 }
 
 func (n *Node) bindDangerousKeys(aa *ui.KeyActions) {

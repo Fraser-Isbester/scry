@@ -9,8 +9,8 @@ import (
 	"regexp"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"k8s.io/kubectl/pkg/cmd/get"
 )
 

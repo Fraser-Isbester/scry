@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/client/prom"
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/fleet"
 )
 
 const (

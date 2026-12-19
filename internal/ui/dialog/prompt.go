@@ -7,8 +7,8 @@ import (
 	"context"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 type promptAction func(ctx context.Context)

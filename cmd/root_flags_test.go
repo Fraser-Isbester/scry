@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,20 +35,20 @@ func TestFleetFlagsParsing(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			// Build a private command so the global one isn't polluted.
-			oldFlags, oldRoot := bosunFlags, rootCmd
-			defer func() { bosunFlags, rootCmd = oldFlags, oldRoot }()
-			bosunFlags = config.NewFlags()
-			rootCmd = &cobra.Command{Use: "bosun", Run: func(*cobra.Command, []string) {}}
-			initBosunFlags()
+			oldFlags, oldRoot := scryFlags, rootCmd
+			defer func() { scryFlags, rootCmd = oldFlags, oldRoot }()
+			scryFlags = config.NewFlags()
+			rootCmd = &cobra.Command{Use: "scry", Run: func(*cobra.Command, []string) {}}
+			initScryFlags()
 
 			rootCmd.SetArgs(u.args)
 			require.NoError(t, rootCmd.Execute())
 			if len(u.contexts) == 0 {
-				assert.Empty(t, *bosunFlags.Contexts)
+				assert.Empty(t, *scryFlags.Contexts)
 			} else {
-				assert.Equal(t, u.contexts, *bosunFlags.Contexts)
+				assert.Equal(t, u.contexts, *scryFlags.Contexts)
 			}
-			assert.Equal(t, u.fleet, *bosunFlags.Fleet)
+			assert.Equal(t, u.fleet, *scryFlags.Fleet)
 		})
 	}
 }
@@ -137,14 +137,14 @@ func TestDaemonFlagsParsingAndEnv(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			t.Setenv(envBosunEphemeral, u.env)
+			t.Setenv(envScryEphemeral, u.env)
 
 			oldDaemon, oldRoot := daemonFlags, rootCmd
 			defer func() { daemonFlags, rootCmd = oldDaemon, oldRoot }()
 
 			var resolved DaemonOptions
 			rootCmd = &cobra.Command{
-				Use: "bosun",
+				Use: "scry",
 				Run: func(c *cobra.Command, _ []string) {
 					resolved = resolveDaemonOptions(c, daemonFlags)
 				},

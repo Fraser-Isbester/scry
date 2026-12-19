@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/fraser-isbester/bosun/internal/config/json"
+	"github.com/fraser-isbester/scry/internal/config/json"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 
@@ -16,10 +16,10 @@ import (
 var JSONValidator = json.NewValidator()
 
 const (
-	// DefaultDirMod default unix perms for bosun directory.
+	// DefaultDirMod default unix perms for scry directory.
 	DefaultDirMod os.FileMode = 0744
 
-	// DefaultFileMod default unix perms for bosun files.
+	// DefaultFileMod default unix perms for scry files.
 	DefaultFileMod os.FileMode = 0600
 
 	// MainConfigFile track main configuration file.

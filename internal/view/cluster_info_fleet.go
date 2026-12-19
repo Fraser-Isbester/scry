@@ -6,9 +6,9 @@ package view
 import (
 	"fmt"
 
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 // metricsDegradedColor is the fixed color of a degraded metrics status.
@@ -24,15 +24,15 @@ func (c *ClusterInfo) degradedColor() string {
 func (c *ClusterInfo) renderFleet(prev, curr *model.ClusterMeta) {
 	f := curr.Fleet
 	name := f.Label()
-	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.Bosun.UI.NoIcons); ic != "" {
+	if ic := ui.ROIndicator(c.app.Config.IsReadOnly(), c.app.Config.Scry.UI.NoIcons); ic != "" {
 		name += " " + ic
 	}
 	ready, total := f.Ready(), len(f.Members)
 	name += " " + c.readyText(f, ready, total)
 
-	bosun := curr.BosunVer
-	if curr.BosunLatest != "" {
-		bosun = fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.BosunVer, curr.BosunLatest)
+	scry := curr.ScryVer
+	if curr.ScryLatest != "" {
+		scry = fmt.Sprintf("%s ⚡️[cadetblue::b]%s", curr.ScryVer, curr.ScryLatest)
 	}
 	cpu, mem := c.mutedNA(), c.mutedNA()
 	flashed := c.noteFleetMetrics(f)
@@ -54,7 +54,7 @@ func (c *ClusterInfo) renderFleet(prev, curr *model.ClusterMeta) {
 	rows := []struct{ section, value string }{
 		{"Fleet", name},
 		{"Current", curr.Context},
-		{revCol, bosun},
+		{revCol, scry},
 		{cpuCol, cpu},
 		{memCol, mem},
 	}

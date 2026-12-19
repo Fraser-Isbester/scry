@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -28,14 +28,14 @@ func TestServeCmdFlagsAndDefaultSocketPath(t *testing.T) {
 
 	t.Run("XDG_RUNTIME_DIR set", func(t *testing.T) {
 		t.Setenv("XDG_RUNTIME_DIR", "/run/user/4242")
-		assert.Equal(t, filepath.Join("/run/user/4242", "bosun", "bosun.sock"), defaultSocketPath())
+		assert.Equal(t, filepath.Join("/run/user/4242", "scry", "scry.sock"), defaultSocketPath())
 	})
 
 	t.Run("XDG_RUNTIME_DIR empty falls back to temp dir", func(t *testing.T) {
 		t.Setenv("XDG_RUNTIME_DIR", "")
 		got := defaultSocketPath()
-		assert.Equal(t, "bosun.sock", filepath.Base(got))
-		assert.Contains(t, got, "bosun-")
+		assert.Equal(t, "scry.sock", filepath.Base(got))
+		assert.Contains(t, got, "scry-")
 	})
 }
 
@@ -51,11 +51,11 @@ func TestConnectOrSpawnEphemeral(t *testing.T) {
 	require.NotNil(t, client)
 	require.NotNil(t, cleanup)
 
-	dispResp, err := client.Workspace().Dispatch(ctx, &bosunv1.DispatchRequest{
+	dispResp, err := client.Workspace().Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "ephemeral-ws",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetNamespace{
-				SetNamespace: &bosunv1.SetNamespaceCommand{Namespace: "payments"},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetNamespace{
+				SetNamespace: &scryv1.SetNamespaceCommand{Namespace: "payments"},
 			},
 		},
 	})
@@ -66,10 +66,10 @@ func TestConnectOrSpawnEphemeral(t *testing.T) {
 	require.NotNil(t, topTable)
 	assert.Equal(t, "payments", topTable.GetNamespace())
 
-	sessResp, err := client.Agent().CreateSession(ctx, &bosunv1.CreateSessionRequest{
+	sessResp, err := client.Agent().CreateSession(ctx, &scryv1.CreateSessionRequest{
 		WorkspaceId: "ephemeral-ws",
 		Title:       "triage crashloop",
-		Mode:        bosunv1.AgentMode_AGENT_MODE_SAFETY,
+		Mode:        scryv1.AgentMode_AGENT_MODE_SAFETY,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, sessResp.GetSession())
@@ -81,13 +81,13 @@ func TestConnectOrSpawnEphemeral(t *testing.T) {
 	// After cleanup, the in-process server and client are shut down.
 	postCtx, postCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer postCancel()
-	_, err = client.Agent().CreateSession(postCtx, &bosunv1.CreateSessionRequest{Title: "after-close"})
+	_, err = client.Agent().CreateSession(postCtx, &scryv1.CreateSessionRequest{Title: "after-close"})
 	assert.Error(t, err)
 }
 
 func TestRunServeUDSLifecycleAndIdleTimeout(t *testing.T) {
 	dir := t.TempDir()
-	sock := filepath.Join(dir, "bosun.sock")
+	sock := filepath.Join(dir, "scry.sock")
 	sessionsDir := filepath.Join(dir, "sessions")
 
 	// Guard against accidental spawn when attaching to an already-running daemon.
@@ -129,21 +129,21 @@ func TestRunServeUDSLifecycleAndIdleTimeout(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, spawnCalls.Load(), "ConnectOrSpawn should attach to running daemon without spawning")
 
-	_, err = c1.Workspace().Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = c1.Workspace().Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "ops",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetNamespace{
-				SetNamespace: &bosunv1.SetNamespaceCommand{Namespace: "prod"},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetNamespace{
+				SetNamespace: &scryv1.SetNamespaceCommand{Namespace: "prod"},
 			},
 		},
 	})
 	require.NoError(t, err)
 
-	_, err = c1.Workspace().Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = c1.Workspace().Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "ops",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFilter{
-				SetFilter: &bosunv1.SetFilterCommand{Filter: "checkout"},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFilter{
+				SetFilter: &scryv1.SetFilterCommand{Filter: "checkout"},
 			},
 		},
 	})
@@ -162,7 +162,7 @@ func TestRunServeUDSLifecycleAndIdleTimeout(t *testing.T) {
 	assert.Zero(t, spawnCalls.Load(), "reconnect should attach without spawning")
 
 	watchCtx, watchCancel := context.WithTimeout(ctx, 2*time.Second)
-	stream, err := c2.Workspace().WatchWorkspace(watchCtx, &bosunv1.WatchWorkspaceRequest{
+	stream, err := c2.Workspace().WatchWorkspace(watchCtx, &scryv1.WatchWorkspaceRequest{
 		WorkspaceId: "ops",
 	})
 	require.NoError(t, err)
@@ -230,7 +230,7 @@ func TestConnectOrSpawnTriggersSpawnAndWaits(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int32(1), spawnCalls.Load())
 
-	resp, err := client.Agent().CreateSession(ctx, &bosunv1.CreateSessionRequest{
+	resp, err := client.Agent().CreateSession(ctx, &scryv1.CreateSessionRequest{
 		WorkspaceId: "spawned",
 		Title:       "spawn-check",
 	})
@@ -250,27 +250,27 @@ func TestConnectOrSpawnTriggersSpawnAndWaits(t *testing.T) {
 
 func TestBuildServeArgsForwardsZeroIdleTimeoutAndReadOnly(t *testing.T) {
 	args := buildServeArgs(DaemonOptions{
-		SocketPath:  "/tmp/bosun.sock",
+		SocketPath:  "/tmp/scry.sock",
 		SessionsDir: "/tmp/sessions",
 		IdleTimeout: 0,
 		ReadOnly:    true,
 	})
 	assert.Equal(t, []string{
 		"serve",
-		"--socket", "/tmp/bosun.sock",
+		"--socket", "/tmp/scry.sock",
 		"--sessions-dir", "/tmp/sessions",
 		"--idle-timeout", "0s",
 		"--readonly",
 	}, args)
 
 	writeArgs := buildServeArgs(DaemonOptions{
-		SocketPath:  "/tmp/bosun.sock",
+		SocketPath:  "/tmp/scry.sock",
 		IdleTimeout: 5 * time.Minute,
 		Write:       true,
 	})
 	assert.Equal(t, []string{
 		"serve",
-		"--socket", "/tmp/bosun.sock",
+		"--socket", "/tmp/scry.sock",
 		"--idle-timeout", "5m0s",
 		"--write",
 	}, writeArgs)

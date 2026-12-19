@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -55,14 +55,14 @@ func TestIsReadOnlyFor(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
-			_, err := cfg.Bosun.ActivateContext("ct-1-1")
+			_, err := cfg.Scry.ActivateContext("ct-1-1")
 			require.NoError(t, err)
-			cfg.Bosun.ReadOnly = u.global
+			cfg.Scry.ReadOnly = u.global
 			if u.ctxRO != nil {
 				saveContextRO(t, "ct-1-2", u.ctxRO)
 			}
 			if u.cli != nil {
-				cfg.Bosun.Override(u.cli)
+				cfg.Scry.Override(u.cli)
 			}
 
 			assert.Equal(t, u.expected, cfg.IsReadOnlyFor(u.other))
@@ -72,7 +72,7 @@ func TestIsReadOnlyFor(t *testing.T) {
 
 func TestIsReadOnlyForDoesNotGenerate(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	_, err := cfg.Bosun.ActivateContext("ct-1-1")
+	_, err := cfg.Scry.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 
 	assert.False(t, cfg.IsReadOnlyFor("ct-1-3"))
@@ -81,9 +81,9 @@ func TestIsReadOnlyForDoesNotGenerate(t *testing.T) {
 
 func TestIsReadOnlyForFailsClosedOnInvalidContextConfig(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	_, err := cfg.Bosun.ActivateContext("ct-1-1")
+	_, err := cfg.Scry.ActivateContext("ct-1-1")
 	require.NoError(t, err)
-	cfg.Bosun.ReadOnly = false
+	cfg.Scry.ReadOnly = false
 
 	// Write a per-context file with a wrong root key containing readOnly: true.
 	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
@@ -91,7 +91,7 @@ func TestIsReadOnlyForFailsClosedOnInvalidContextConfig(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("legacy:\n  readOnly: true\n"), 0o600))
 
 	assert.True(t, cfg.IsReadOnlyFor("ct-1-2"), "invalid context config must fail closed as read-only")
-	_, err = cfg.Bosun.ActivateContext("ct-1-2")
+	_, err = cfg.Scry.ActivateContext("ct-1-2")
 	require.Error(t, err, "activating an invalid context config must return an error")
 }
 
@@ -99,27 +99,27 @@ func TestIsReadOnlyForFailsClosedOnInvalidContextConfig(t *testing.T) {
 // read-only for all that is known: it must not follow the writable default.
 func TestIsReadOnlyFailsClosedWhenTheActiveContextDoesNotLoad(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	cfg.Bosun.ReadOnly = false
+	cfg.Scry.ReadOnly = false
 	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
 	require.NoError(t, os.WriteFile(path, []byte("legacy:\n  readOnly: true\n"), 0o600))
 
-	_, err := cfg.Bosun.ActivateContext("ct-1-2")
+	_, err := cfg.Scry.ActivateContext("ct-1-2")
 	require.Error(t, err)
 	assert.True(t, cfg.IsReadOnly())
 	assert.True(t, cfg.IsReadOnlyFor("ct-1-2"))
 	assert.True(t, cfg.IsReadOnlyFor(""))
 
 	// Back on a context that loads, its own setting counts again.
-	_, err = cfg.Bosun.ActivateContext("ct-1-1")
+	_, err = cfg.Scry.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	assert.False(t, cfg.IsReadOnly())
 
 	// An explicit --write still wins, as it does over any setting.
-	_, err = cfg.Bosun.ActivateContext("ct-1-2")
+	_, err = cfg.Scry.ActivateContext("ct-1-2")
 	require.Error(t, err)
 	yes := true
-	cfg.Bosun.Override(&config.Flags{Write: &yes})
+	cfg.Scry.Override(&config.Flags{Write: &yes})
 	assert.False(t, cfg.IsReadOnly())
 }
 
@@ -128,15 +128,15 @@ func TestIsReadOnlyFailsClosedWhenTheActiveContextDoesNotLoad(t *testing.T) {
 func TestIsReadOnlyFailsClosedWhenTheMainConfigDoesNotLoad(t *testing.T) {
 	for name, content := range map[string]string{
 		"old-root":  "legacy:\n  readOnly: true\n",
-		"not-yaml":  "bosun: [\n",
-		"undecoded": "bosun:\n  readOnly: [yes]\n",
+		"not-yaml":  "scry: [\n",
+		"undecoded": "scry:\n  readOnly: [yes]\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
 			no, yes := false, true
 			saveContextRO(t, "ct-1-1", &no)
 			saveContextRO(t, "ct-1-2", &no)
-			_, err := cfg.Bosun.ActivateContext("ct-1-1")
+			_, err := cfg.Scry.ActivateContext("ct-1-1")
 			require.NoError(t, err)
 			require.False(t, cfg.IsReadOnly())
 
@@ -148,10 +148,10 @@ func TestIsReadOnlyFailsClosedWhenTheMainConfigDoesNotLoad(t *testing.T) {
 			assert.True(t, cfg.IsReadOnlyFor("ct-1-2"))
 
 			// Only an explicit --write beats it.
-			cfg.Bosun.Override(&config.Flags{Write: &yes})
+			cfg.Scry.Override(&config.Flags{Write: &yes})
 			assert.False(t, cfg.IsReadOnly())
 			assert.False(t, cfg.IsReadOnlyFor("ct-1-2"))
-			cfg.Bosun.Override(&config.Flags{ReadOnly: &yes})
+			cfg.Scry.Override(&config.Flags{ReadOnly: &yes})
 			assert.True(t, cfg.IsReadOnlyFor("ct-1-2"))
 		})
 	}
@@ -167,7 +167,7 @@ func TestIsReadOnlyFollowsTheMainConfigOnceItLoads(t *testing.T) {
 	require.Error(t, cfg.Load(path, true))
 	require.True(t, cfg.IsReadOnlyFor("ct-1-2"))
 
-	require.NoError(t, os.WriteFile(path, []byte("bosun:\n  readOnly: true\n"), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte("scry:\n  readOnly: true\n"), 0o600))
 	require.NoError(t, cfg.Load(path, true))
 	assert.False(t, cfg.IsReadOnlyFor("ct-1-2"), "the context allows writes")
 	assert.True(t, cfg.IsReadOnlyFor("ct-1-3"), "no setting of its own")
@@ -177,13 +177,13 @@ func TestIsReadOnlyFollowsTheMainConfigOnceItLoads(t *testing.T) {
 // by it: it is not one that leaves the matter open.
 func TestIsReadOnlyFailsClosedOnAnUnusableReadOnly(t *testing.T) {
 	for name, content := range map[string]string{
-		"null":       "bosun:\n  readOnly: null\n",
-		"blank":      "bosun:\n  readOnly:\n",
-		"misspelled": "bosun:\n  readonly: true\n",
+		"null":       "scry:\n  readOnly: null\n",
+		"blank":      "scry:\n  readOnly:\n",
+		"misspelled": "scry:\n  readonly: true\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
-			_, err := cfg.Bosun.ActivateContext("ct-1-1")
+			_, err := cfg.Scry.ActivateContext("ct-1-1")
 			require.NoError(t, err)
 			path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
 			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
@@ -202,11 +202,11 @@ func TestIsReadOnlyFailsClosedOnAnUnusableReadOnly(t *testing.T) {
 // Any other key that is not known is warned of and changes nothing.
 func TestAnUnknownKeyDoesNotMakeAContextReadOnly(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	_, err := cfg.Bosun.ActivateContext("ct-1-1")
+	_, err := cfg.Scry.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath("cl-1", "ct-1-2"), data.MainConfigFile)
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
-	require.NoError(t, os.WriteFile(path, []byte("bosun:\n  shrug: 1\n"), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte("scry:\n  shrug: 1\n"), 0o600))
 
 	assert.False(t, cfg.IsReadOnlyFor("ct-1-2"))
 }

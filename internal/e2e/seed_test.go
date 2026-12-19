@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 )
 
 // seedMesh makes the clusters an Istio mesh with a shop whose web service is

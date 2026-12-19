@@ -8,9 +8,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -52,7 +52,7 @@ func captureFlash(t *testing.T, a *App) func() []model.LevelMessage {
 }
 
 func withFleets(a *App) {
-	a.Config.Bosun.Fleets = map[string]*config.Fleet{
+	a.Config.Scry.Fleets = map[string]*config.Fleet{
 		"prod": {
 			Contexts: []string{"beta", "gamma"},
 			Aliases:  map[string]string{"beta": "b"},

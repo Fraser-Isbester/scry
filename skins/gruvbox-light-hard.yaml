@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Bosun Gruvbox Light Skin
+# Scry Gruvbox Light Skin
 # -----------------------------------------------------------------------------
 
 # Styles...
@@ -15,7 +15,7 @@ magenta: &magenta "#b16185"
 blue: &blue "#448488"
 red: &red "#cc231c"
 
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

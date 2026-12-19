@@ -21,7 +21,7 @@ type Model struct {
 type class int
 
 const (
-	everyday class = iota // and tiers this version of bosun does not know
+	everyday class = iota // and tiers this version of scry does not know
 	light
 	top // the dearest: a default only when nothing else can be used
 )

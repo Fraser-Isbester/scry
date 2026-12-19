@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"net"
 
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 // PortTunnels represents a collection of tunnels.

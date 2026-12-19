@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/fleet"
 )
 
 type permsOutput struct {

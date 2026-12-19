@@ -9,13 +9,13 @@ import (
 	"fmt"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/port"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/port"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/ui"
 	v1 "k8s.io/api/core/v1"
 )
 
@@ -30,7 +30,7 @@ type Container struct {
 func NewContainer(gvr *client.GVR) ResourceViewer {
 	c := Container{}
 	c.ResourceViewer = NewLogsExtender(NewBrowser(gvr), c.logOptions)
-	c.SetEnvFn(c.bosunEnv)
+	c.SetEnvFn(c.scryEnv)
 	c.GetTable().SetEnterFn(c.viewLogs)
 	c.GetTable().SetDecorateFn(c.decorateRows)
 	c.GetTable().SetSortCol("IDX", true)
@@ -98,7 +98,7 @@ func (c *Container) bindKeys(aa *ui.KeyActions) {
 	})
 }
 
-func (c *Container) bosunEnv() (Env, error) {
+func (c *Container) scryEnv() (Env, error) {
 	tbl := c.GetTable()
 	path := tbl.GetSelectedItem()
 	row := tbl.GetSelectedRow(path)
@@ -119,7 +119,7 @@ func (c *Container) logOptions(_ string, prev bool) (*dao.LogOptions, error) {
 		return nil, errors.New("nothing selected")
 	}
 
-	cfg := c.App().Config.Bosun.Logger
+	cfg := c.App().Config.Scry.Logger
 	opts := dao.LogOptions{
 		Path:            c.GetTable().Path,
 		Container:       path,

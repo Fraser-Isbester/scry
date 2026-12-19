@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleetgroup"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleetgroup"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -134,7 +134,7 @@ func TestGroupingSwitches(t *testing.T) {
 	assert.False(t, a.grouping(), "the config says no")
 
 	on := true
-	a.Config.Bosun.FleetView = &config.FleetView{Grouped: &on}
+	a.Config.Scry.FleetView = &config.FleetView{Grouped: &on}
 	assert.True(t, a.grouping())
 
 	a.setGrouping(false)
@@ -164,9 +164,9 @@ func TestGroupable(t *testing.T) {
 	assert.False(t, e.app.groupable(client.CmGVR))
 	assert.False(t, e.app.groupable(client.PodGVR))
 	assert.False(t, e.app.groupable(client.NodeGVR))
-	assert.False(t, e.app.groupable(client.CtGVR), "made up by bosun")
+	assert.False(t, e.app.groupable(client.CtGVR), "made up by scry")
 
-	e.app.Config.Bosun.FleetView = &config.FleetView{Ungrouped: []string{"deployments"}}
+	e.app.Config.Scry.FleetView = &config.FleetView{Ungrouped: []string{"deployments"}}
 	assert.False(t, e.app.groupable(client.DpGVR))
 }
 
@@ -256,7 +256,7 @@ func TestFleetModeCommand(t *testing.T) {
 	e := newRouteEnv(t)
 	a := e.app
 	old := config.AppConfigFile
-	config.AppConfigFile = filepath.Join(t.TempDir(), "bosun", "config.yaml")
+	config.AppConfigFile = filepath.Join(t.TempDir(), "scry", "config.yaml")
 	t.Cleanup(func() { config.AppConfigFile = old })
 
 	require.NoError(t, a.fleetMode([]string{"on"}))
@@ -267,7 +267,7 @@ func TestFleetModeCommand(t *testing.T) {
 
 	require.NoError(t, a.fleetMode([]string{"OFF"}))
 	assert.False(t, a.grouping())
-	assert.False(t, a.Config.Bosun.FleetGrouped())
+	assert.False(t, a.Config.Scry.FleetGrouped())
 	bb, err = os.ReadFile(config.AppConfigFile)
 	require.NoError(t, err)
 	assert.Contains(t, string(bb), "grouped: false")

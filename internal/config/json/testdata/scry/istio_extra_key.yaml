@@ -1,0 +1,3 @@
+scry:
+  istio:
+    root: istio-system

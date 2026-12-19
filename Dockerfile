@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# The base image for building the bosun binary
+# The base image for building the scry binary
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 
 ARG TARGETOS
@@ -10,7 +10,7 @@ ENV GOARCH=$TARGETARCH
 ARG VERSION
 ARG GIT_REV
 
-WORKDIR /bosun
+WORKDIR /scry
 COPY go.mod go.sum ./
 RUN go mod download
 COPY main.go Makefile ./
@@ -28,11 +28,11 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 ARG KUBECTL_VERSION="v1.37.0"
 ARG TARGETARCH
 
-COPY --from=build /bosun/execs/bosun /bin/bosun
+COPY --from=build /scry/execs/scry /bin/scry
 RUN apk --no-cache add --update ca-certificates \
   && apk --no-cache add --update -t deps curl vim \
   && curl -f -L https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl -o /usr/local/bin/kubectl \
   && chmod +x /usr/local/bin/kubectl \
   && apk del --purge deps
 
-ENTRYPOINT [ "/bin/bosun" ]
+ENTRYPOINT [ "/bin/scry" ]

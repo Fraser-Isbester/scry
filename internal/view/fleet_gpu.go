@@ -7,9 +7,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/gpu"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/gpu"
+	"github.com/fraser-isbester/scry/internal/model"
 )
 
 // gpuMembers describes the clusters of the fleet to the GPU view, the current context

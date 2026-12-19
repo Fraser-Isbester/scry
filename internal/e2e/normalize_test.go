@@ -8,7 +8,7 @@ package e2e_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/e2e"
 	"github.com/stretchr/testify/assert"
 )
 

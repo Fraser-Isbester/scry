@@ -22,9 +22,9 @@ func TestStartFleet(t *testing.T) {
 	assert.DirExists(t, sess.configDir)
 
 	banner := out.String()
-	assert.Contains(t, banner, "BOSUN_CONFIG_DIR=")
-	assert.Contains(t, banner, "BOSUN_LOGS_DIR=")
-	assert.Contains(t, banner, "bosun --kubeconfig "+sess.kubeconfig+" --contexts alpha,bravo,charlie")
+	assert.Contains(t, banner, "SCRY_CONFIG_DIR=")
+	assert.Contains(t, banner, "SCRY_LOGS_DIR=")
+	assert.Contains(t, banner, "scry --kubeconfig "+sess.kubeconfig+" --contexts alpha,bravo,charlie")
 }
 
 func TestStartGPU(t *testing.T) {
@@ -37,15 +37,15 @@ func TestStartGPU(t *testing.T) {
 	raw, err := os.ReadFile(cfgPath)
 	require.NoError(t, err)
 	cfg := string(raw)
-	assert.Contains(t, cfg, "bosun:\n")
+	assert.Contains(t, cfg, "scry:\n")
 	assert.Contains(t, cfg, "gpu-sim:\n")
 	assert.Contains(t, cfg, "nvl72-east")
 	assert.Contains(t, cfg, "gke-infer-west")
 	assert.Contains(t, cfg, "eks-train-eu")
 
 	banner := out.String()
-	assert.Contains(t, banner, "Bosun Multi-Cluster GPU + vLLM Simulator")
-	assert.Contains(t, banner, "BOSUN_CONFIG_DIR=")
-	assert.Contains(t, banner, "BOSUN_LOGS_DIR=")
-	assert.Contains(t, banner, "bosun --kubeconfig "+sess.kubeconfig+" --fleet gpu-sim -c gpu")
+	assert.Contains(t, banner, "Scry Multi-Cluster GPU + vLLM Simulator")
+	assert.Contains(t, banner, "SCRY_CONFIG_DIR=")
+	assert.Contains(t, banner, "SCRY_LOGS_DIR=")
+	assert.Contains(t, banner, "scry --kubeconfig "+sess.kubeconfig+" --fleet gpu-sim -c gpu")
 }

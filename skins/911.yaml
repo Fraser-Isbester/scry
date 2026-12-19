@@ -1,4 +1,4 @@
-# 911 (992.2) Precision Night Cockpit skin for Bosun (v0.51+)
+# 911 (992.2) Precision Night Cockpit skin for Scry (v0.51+)
 # 4-plane surface hierarchy:
 #   Plane 0 (Recessed carbon):   #0f1114  prompt input, chart wells
 #   Plane 1 (Race-Tex canvas):   #141619  body, tables, logs, xray, charts
@@ -9,7 +9,7 @@
 #                                #292d36  inactive dialog buttons
 # Accents (90/9/1 discipline):   #e55c5a  Guards Red instrument needle (focus, sort, command)
 #                                #bf3b3e  Guards Red filled AA badge/button (+ #f4f3ef ink)
-bosun:
+scry:
   body:
     fgColor: "#dadad6"
     bgColor: "#141619"
@@ -36,7 +36,7 @@ bosun:
     sectionColor: "#9297a2"
     cpuColor: "#7fb887"
     memColor: "#6ac4cb"
-    bosunRevColor: "#6fa2de"
+    scryRevColor: "#6fa2de"
   dialog:
     fgColor: "#dadad6"
     bgColor: "#1d2026"

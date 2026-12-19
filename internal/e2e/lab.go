@@ -3,7 +3,7 @@
 
 //go:build e2e
 
-// Package e2e drives the real bosun binary in a terminal against in-process
+// Package e2e drives the real scry binary in a terminal against in-process
 // fake clusters. The harness builds the binary once per test process, runs it
 // inside a private tmux server and exposes the rendered screen, so scenarios
 // can assert on what a user sees and on what the clusters received.
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 

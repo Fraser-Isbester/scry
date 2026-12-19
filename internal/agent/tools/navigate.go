@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 )
 
 var _ agent.ToolSet = (*NavigateTools)(nil)
 
-// NavigateTools exposes the navigate_view tool for driving the bosun UI.
+// NavigateTools exposes the navigate_view tool for driving the scry UI.
 type NavigateTools struct {
 	nav   agent.Navigator
 	specs []agent.ToolSpec
@@ -51,11 +51,11 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 		return nil
 	}
 	schema := objectSchema(nil, props{
-		argView:        sStr("Target bosun view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
+		argView:        sStr("Target scry view or command, e.g. pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents."),
 		argCluster:     sStr("Optional kube context name, primary cluster, or fleet expression (e.g. prod, a,b, +dev, -dev, all) to switch or adjust the fleet."),
 		argNamespace:   sStr(`Optional namespace to scope the view to; use "all" for all namespaces.`),
 		argResource:    sStr("Optional resource reference for logs, yaml, or describe views: kind/name, kind/namespace/name, namespace/name, or name (e.g. deployment/account-linking, pod/api-0, prod/api-0). Defaults to pod if kind is omitted."),
-		argFilter:      sStr("Optional Bosun table filter expression: regex (/pat or pat), inverse regex (/!pat), label selector (-l k=v), or fuzzy (-f pat). Do NOT use kubectl field selectors like status!=Running; use faults_only: true to show only unhealthy/non-ready resources."),
+		argFilter:      sStr("Optional Scry table filter expression: regex (/pat or pat), inverse regex (/!pat), label selector (-l k=v), or fuzzy (-f pat). Do NOT use kubectl field selectors like status!=Running; use faults_only: true to show only unhealthy/non-ready resources."),
 		argClearFilter: sBool("If true, clear the active filter on the current view."),
 		argFaultsOnly:  sBool("If set, enable (true) or disable (false) faults-only filtering (Ctrl-Z) on the current table view to show only unhealthy/non-ready resources."),
 		argSortColumn:  sStr("Optional column name to sort the current table view by (e.g. NAME, STATUS, AGE, CPU, MEM)."),
@@ -70,7 +70,7 @@ func NewNavigateTools(nav agent.Navigator) *NavigateTools {
 		specs: []agent.ToolSpec{
 			{
 				Name: toolNavigate,
-				Description: "Drive the bosun UI session: open a view (pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents), " +
+				Description: "Drive the scry UI session: open a view (pods, deploy, logs, yaml, describe, events, flow, gpu, drift, watches, perms, agents), " +
 					"open interleaved workload logs/describe/yaml (e.g. view: \"logs\", resource: \"deployment/<name>\", namespace: \"<ns>\"), " +
 					"set or clear a filter, toggle faults_only (Ctrl-Z) for unhealthy/non-ready resources, sort a table, toggle wide or grouped rows, switch or adjust the fleet (@a,b, @+dev, @-dev) or primary cluster, or go back.",
 				InputSchema: schema,

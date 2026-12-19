@@ -1,44 +1,44 @@
-/* Bosun - Kubernetes Ops Harness theme tokens (charcoal, as in the stock skin) */
+/* Scry - Kubernetes Ops Harness theme tokens (charcoal, as in the stock skin) */
 :root {
   /* Surfaces */
-  --bosun-ink: #141414;
-  --bosun-surface: #262626;
-  --bosun-selection: #2e2e2e;
-  --bosun-button: #3a3a3a;
+  --scry-ink: #141414;
+  --scry-surface: #262626;
+  --scry-selection: #2e2e2e;
+  --scry-button: #3a3a3a;
 
   /* Lines */
-  --bosun-border: #444444;
-  --bosun-graphic: #585858;
+  --scry-border: #444444;
+  --scry-graphic: #585858;
 
   /* Text */
-  --bosun-text: #e6e6e6;
-  --bosun-bright: #ffffff;
-  --bosun-muted: #a8a8a8;
-  --bosun-faint: #717171;
+  --scry-text: #e6e6e6;
+  --scry-bright: #ffffff;
+  --scry-muted: #a8a8a8;
+  --scry-faint: #717171;
 
   /* Accents */
-  --bosun-steel: #7aa2cc;
-  --bosun-sage: #72b58e;
-  --bosun-yellow: #ffc21a;
+  --scry-steel: #7aa2cc;
+  --scry-sage: #72b58e;
+  --scry-yellow: #ffc21a;
   /* Orange means broken or destructive, and nothing else. */
-  --bosun-orange: #e25817;
+  --scry-orange: #e25817;
 
   /* Semantic */
-  --bosun-bg: var(--bosun-ink);
-  --bosun-fg: var(--bosun-text);
-  --bosun-fg-muted: var(--bosun-muted);
-  --bosun-status-ok: var(--bosun-sage);
-  --bosun-status-info: var(--bosun-steel);
-  --bosun-status-mark: var(--bosun-steel);
-  --bosun-status-warn: var(--bosun-yellow);
-  --bosun-status-err: var(--bosun-orange);
+  --scry-bg: var(--scry-ink);
+  --scry-fg: var(--scry-text);
+  --scry-fg-muted: var(--scry-muted);
+  --scry-status-ok: var(--scry-sage);
+  --scry-status-info: var(--scry-steel);
+  --scry-status-mark: var(--scry-steel);
+  --scry-status-warn: var(--scry-yellow);
+  --scry-status-err: var(--scry-orange);
 
   /* Typography */
-  --bosun-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
-  --bosun-font-body: "Inter", system-ui, sans-serif;
-  --bosun-font-display: "Press Start 2P", "Silkscreen", monospace;
+  --scry-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  --scry-font-body: "Inter", system-ui, sans-serif;
+  --scry-font-display: "Press Start 2P", "Silkscreen", monospace;
 
   /* Geometry */
-  --bosun-radius: 0px;
-  --bosun-line: 1px solid var(--bosun-border);
+  --scry-radius: 0px;
+  --scry-line: 1px solid var(--scry-border);
 }

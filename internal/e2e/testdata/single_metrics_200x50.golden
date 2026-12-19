@@ -1,7 +1,7 @@
  Context:   alpha [RW]                             <0> all       <a>       Attach       <ctrl-k>  Kill            <o> Show Node
  Cluster:   alpha                                  <1> default   <ctrl-d>  Delete       <l>       Logs            <f> Show PortForward                                       ___  ___  ___ _   _ _  _
  User:      fake-user                                            <d>       Describe     <p>       Logs Previous   <t> Transfer                                              | _ )/ _ \/ __| | | | \| |
- Bosun Rev: ~ver                                                 <e>       Edit         <shift-f> Port-Forward    <w> Warp To Namespace                                     | _ \ (_) \__ \ |_| | |\ |
+ Scry Rev: ~ver                                                 <e>       Edit         <shift-f> Port-Forward    <w> Warp To Namespace                                     | _ \ (_) \__ \ |_| | |\ |
  K8s Rev:   ~ver                                                 <?>       Help         <z>       Sanitize        <y> YAML                                                  |___/\___/|___/\___/|_|\_|
  CPU:       50% ·prom                                            <shift-j> Jump Owner   <s>       Shell
  MEM:       25% ·prom

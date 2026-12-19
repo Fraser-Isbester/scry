@@ -17,12 +17,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent/mcp"
-	"github.com/fraser-isbester/bosun/internal/agent/tools"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/agent/mcp"
+	"github.com/fraser-isbester/scry/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"github.com/lmittmann/tint"
 	"github.com/spf13/cobra"
 )
@@ -104,17 +104,17 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 	if lerr := config.InitLocs(); lerr != nil {
 		return lerr
 	}
-	logFile, err := os.OpenFile(*bosunFlags.LogFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, data.DefaultFileMod)
+	logFile, err := os.OpenFile(*scryFlags.LogFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, data.DefaultFileMod)
 	if err != nil {
-		return fmt.Errorf("log file %q init failed: %w", *bosunFlags.LogFile, err)
+		return fmt.Errorf("log file %q init failed: %w", *scryFlags.LogFile, err)
 	}
 	defer func() { _ = logFile.Close() }()
 	slog.SetDefault(slog.New(tint.NewTextHandler(logFile, &tint.Options{
-		Level:      parseLevel(*bosunFlags.LogLevel),
+		Level:      parseLevel(*scryFlags.LogLevel),
 		TimeFormat: time.RFC3339,
 		NoColor:    true,
 	})))
-	slog.Info("🐶 Bosun MCP server starting up...")
+	slog.Info("🐶 Scry MCP server starting up...")
 
 	cfg, err := loadConfiguration()
 	if cfg == nil {
@@ -147,8 +147,8 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 	defer stop()
 
 	fl := fleet.New(conn.Config(), fleet.Options{
-		ProxyFor:  cfg.Bosun.ContextProxy,
-		FailAfter: int(cfg.Bosun.MaxConnRetry),
+		ProxyFor:  cfg.Scry.ContextProxy,
+		FailAfter: int(cfg.Scry.MaxConnRetry),
 		OnReady:   func(s *fleet.Session) { s.Activate(cfg.ActiveNamespace()) },
 	})
 	defer fl.Close()
@@ -173,7 +173,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 		Fleet:         currentFleet{fl, fleet.ClusterName(conn.ActiveContext())},
 		ReadOnly:      cfg.IsReadOnlyFor,
 		Aliases:       func() map[string]string { return cfg.FleetSelection().Aliases },
-		RootNS:        cfg.Bosun.IstioRootNamespace(),
+		RootNS:        cfg.Scry.IstioRootNamespace(),
 		Approver:      tools.Preauthorized{},
 		Auditor:       auditor,
 		Writes:        len(allowed) > 0,
@@ -182,7 +182,7 @@ func runMCP(ctx context.Context, f *mcpFlags) error {
 		MaxWrites:     f.maxWrites,
 		Source:        "mcp",
 	})
-	srv := mcp.NewServer(reg, mcp.Implementation{Name: "bosun", Version: version})
+	srv := mcp.NewServer(reg, mcp.Implementation{Name: "scry", Version: version})
 	srv.Instructions = mcpInstructions
 	srv.OnClient = func(c mcp.Implementation) { reg.SetSource("mcp:" + c.Name) }
 

@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/color"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/view"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/color"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/view"
 	"github.com/lmittmann/tint"
 	"github.com/mattn/go-colorable"
 	"github.com/spf13/cobra"
@@ -31,16 +31,16 @@ import (
 const (
 	appName              = config.AppName
 	shortAppDesc         = "A graphical CLI for your Kubernetes cluster management."
-	longAppDesc          = "Bosun is a CLI to view and manage your Kubernetes clusters."
+	longAppDesc          = "Scry is a CLI to view and manage your Kubernetes clusters."
 	defaultWorkspaceName = "default"
-	envBosunEphemeral    = "BOSUN_EPHEMERAL"
+	envScryEphemeral    = "SCRY_EPHEMERAL"
 )
 
 var _ data.KubeSettings = (*client.Config)(nil)
 
 var (
 	version, commit, date = "dev", "dev", client.NA
-	bosunFlags            *config.Flags
+	scryFlags            *config.Flags
 	daemonFlags           DaemonOptions
 	k8sFlags              *genericclioptions.ConfigFlags
 
@@ -62,11 +62,11 @@ func init() {
 	setClientVersion(version)
 
 	if err := config.InitLogLoc(); err != nil {
-		fmt.Printf("Fail to init bosun logs location %s\n", err)
+		fmt.Printf("Fail to init scry logs location %s\n", err)
 	}
 
 	rootCmd.AddCommand(versionCmd(), infoCmd(), serveCmd())
-	initBosunFlags()
+	initScryFlags()
 	initDaemonFlags()
 	initK8sFlags()
 	rootCmd.AddCommand(mcpCmd())
@@ -84,17 +84,17 @@ func run(c *cobra.Command, _ []string) error {
 		return err
 	}
 	logFile, err := os.OpenFile(
-		*bosunFlags.LogFile,
+		*scryFlags.LogFile,
 		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
 		data.DefaultFileMod,
 	)
 	if err != nil {
-		return fmt.Errorf("log file %q init failed: %w", *bosunFlags.LogFile, err)
+		return fmt.Errorf("log file %q init failed: %w", *scryFlags.LogFile, err)
 	}
 	defer func() { _ = logFile.Close() }()
 	defer func() {
 		if err := recover(); err != nil {
-			slog.Error("Boom!! bosun init failed", slogs.Error, err)
+			slog.Error("Boom!! scry init failed", slogs.Error, err)
 			slog.Error("", slogs.Stack, string(debug.Stack()))
 			printLogo(color.Red)
 			fmt.Printf("%s", color.Colorize("Boom!! ", color.Red))
@@ -103,13 +103,13 @@ func run(c *cobra.Command, _ []string) error {
 	}()
 
 	slog.SetDefault(slog.New(tint.NewTextHandler(logFile, &tint.Options{
-		Level:      parseLevel(*bosunFlags.LogLevel),
+		Level:      parseLevel(*scryFlags.LogLevel),
 		TimeFormat: time.RFC3339,
 	})))
 
-	slog.Info("🐶 Bosun starting up...")
-	bosunFlags.HeadlessSet = c.Flags().Changed("headless")
-	bosunFlags.SplashlessSet = c.Flags().Changed("splashless")
+	slog.Info("🐶 Scry starting up...")
+	scryFlags.HeadlessSet = c.Flags().Changed("headless")
+	scryFlags.SplashlessSet = c.Flags().Changed("splashless")
 	cfg, err := loadConfiguration()
 	if cfg == nil {
 		// Fleet selection errors can't be recovered from.
@@ -117,17 +117,17 @@ func run(c *cobra.Command, _ []string) error {
 	}
 	if err != nil {
 		// Only warn if there's an actual context configured
-		if cfg.Bosun.ActiveContextName() != "" {
+		if cfg.Scry.ActiveContextName() != "" {
 			slog.Warn("Fail to load global/context configuration", slogs.Error, err)
 		}
 	}
 	app := view.NewApp(cfg)
 	app.SetAgentOpener(loop.Open)
-	if app.Config.Bosun.DefaultView != "" {
-		app.Config.SetActiveView(app.Config.Bosun.DefaultView)
+	if app.Config.Scry.DefaultView != "" {
+		app.Config.SetActiveView(app.Config.Scry.DefaultView)
 	}
 
-	if err := app.Init(version, int(*bosunFlags.RefreshRate)); err != nil {
+	if err := app.Init(version, int(*scryFlags.RefreshRate)); err != nil {
 		return err
 	}
 
@@ -158,18 +158,18 @@ func run(c *cobra.Command, _ []string) error {
 
 func loadConfiguration() (*config.Config, error) {
 	k8sCfg := client.NewConfig(k8sFlags)
-	bosunCfg := config.NewConfig(k8sCfg)
+	scryCfg := config.NewConfig(k8sCfg)
 	var errs error
 
 	// Fleets live in the config file, so load it before dialing anything.
-	if err := bosunCfg.Load(config.AppConfigFile, false); err != nil {
+	if err := scryCfg.Load(config.AppConfigFile, false); err != nil {
 		errs = errors.Join(errs, err)
 	}
-	sel, err := bosunCfg.ResolveFleet(bosunFlags, k8sFlags)
+	sel, err := scryCfg.ResolveFleet(scryFlags, k8sFlags)
 	if err != nil {
 		return nil, fmt.Errorf("fleet selection failed: %w", err)
 	}
-	bosunCfg.SetFleetSelection(sel)
+	scryCfg.SetFleetSelection(sel)
 	if sel.Current != "" {
 		// Single cluster startup runs unchanged against the current context.
 		k8sFlags.Context = &sel.Current
@@ -179,24 +179,24 @@ func loadConfiguration() (*config.Config, error) {
 	if err != nil {
 		errs = errors.Join(errs, err)
 	}
-	bosunCfg.SetConnection(conn)
+	scryCfg.SetConnection(conn)
 
-	bosunCfg.Bosun.Override(bosunFlags)
-	if err := bosunCfg.Refine(k8sFlags, bosunFlags, k8sCfg); err != nil {
-		slog.Error("Fail to refine bosun config", slogs.Error, err)
+	scryCfg.Scry.Override(scryFlags)
+	if err := scryCfg.Refine(k8sFlags, scryFlags, k8sCfg); err != nil {
+		slog.Error("Fail to refine scry config", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 
 	// Try to access server version if that fail. Connectivity issue?
 	// Skip connectivity checks if no context is configured
-	if bosunCfg.Bosun.ActiveContextName() != "" {
+	if scryCfg.Scry.ActiveContextName() != "" {
 		if !conn.CheckConnectivity() {
-			ctx := bosunCfg.Bosun.ActiveContextName()
+			ctx := scryCfg.Scry.ActiveContextName()
 			errs = errors.Join(errs, fmt.Errorf("cannot connect to context: %s", ctx))
 		}
 		if !conn.ConnectionOK() {
 			slog.Warn("💣 Kubernetes connectivity toast!")
-			errs = errors.Join(errs, fmt.Errorf("k8s connection failed for context: %s", bosunCfg.Bosun.ActiveContextName()))
+			errs = errors.Join(errs, fmt.Errorf("k8s connection failed for context: %s", scryCfg.Scry.ActiveContextName()))
 		} else {
 			slog.Info("✅ Kubernetes connectivity OK")
 		}
@@ -204,12 +204,12 @@ func loadConfiguration() (*config.Config, error) {
 		slog.Info("No context configured")
 	}
 
-	if err := bosunCfg.Save(false); err != nil {
-		slog.Error("Bosun config save failed", slogs.Error, err)
+	if err := scryCfg.Save(false); err != nil {
+		slog.Error("Scry config save failed", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 
-	return bosunCfg, errs
+	return scryCfg, errs
 }
 
 func parseLevel(level string) slog.Level {
@@ -225,97 +225,97 @@ func parseLevel(level string) slog.Level {
 	}
 }
 
-func initBosunFlags() {
-	bosunFlags = config.NewFlags()
+func initScryFlags() {
+	scryFlags = config.NewFlags()
 	rootCmd.Flags().Float32VarP(
-		bosunFlags.RefreshRate,
+		scryFlags.RefreshRate,
 		"refresh", "r",
 		config.DefaultRefreshRate,
 		"Specify the default refresh rate as a float (sec)",
 	)
 	rootCmd.Flags().StringVarP(
-		bosunFlags.LogLevel,
+		scryFlags.LogLevel,
 		"logLevel", "l",
 		config.DefaultLogLevel,
 		"Specify a log level (error, warn, info, debug)",
 	)
 	rootCmd.Flags().StringVarP(
-		bosunFlags.LogFile,
+		scryFlags.LogFile,
 		"logFile", "",
 		config.AppLogFile,
 		"Specify the log file",
 	)
 	rootCmd.Flags().BoolVar(
-		bosunFlags.Headless,
+		scryFlags.Headless,
 		"headless",
 		config.DefaultHeadless,
-		"Turn Bosun header off (compact 1-row bridge bar)",
+		"Turn Scry header off (compact 1-row bridge bar)",
 	)
 	rootCmd.Flags().BoolVar(
-		bosunFlags.Logoless,
+		scryFlags.Logoless,
 		"logoless",
 		false,
-		"Turn Bosun logo off",
+		"Turn Scry logo off",
 	)
 	rootCmd.Flags().BoolVar(
-		bosunFlags.Crumbsless,
+		scryFlags.Crumbsless,
 		"crumbsless",
 		false,
-		"Turn Bosun crumbs off",
+		"Turn Scry crumbs off",
 	)
 	rootCmd.Flags().BoolVar(
-		bosunFlags.Splashless,
+		scryFlags.Splashless,
 		"splashless",
 		config.DefaultSplashless,
-		"Turn Bosun splash screen off",
+		"Turn Scry splash screen off",
 	)
 	rootCmd.Flags().BoolVar(
-		bosunFlags.Invert,
+		scryFlags.Invert,
 		"invert",
 		false,
 		"Invert skin (dark to light, light to dark), preserving colors",
 	)
 	rootCmd.Flags().BoolVarP(
-		bosunFlags.AllNamespaces,
+		scryFlags.AllNamespaces,
 		"all-namespaces", "A",
 		false,
-		"Launch Bosun in all namespaces",
+		"Launch Scry in all namespaces",
 	)
 	rootCmd.Flags().StringVarP(
-		bosunFlags.Command,
+		scryFlags.Command,
 		"command", "c",
 		config.DefaultCommand,
 		"Overrides the default resource to load when the application launches",
 	)
 	rootCmd.Flags().BoolVar(
-		bosunFlags.ReadOnly,
+		scryFlags.ReadOnly,
 		"readonly",
 		false,
 		"Sets readOnly mode by overriding readOnly configuration setting",
 	)
 	rootCmd.Flags().BoolVar(
-		bosunFlags.Write,
+		scryFlags.Write,
 		"write",
 		false,
 		"Sets write mode by overriding the readOnly configuration setting",
 	)
 	rootCmd.Flags().StringVar(
-		bosunFlags.ScreenDumpDir,
+		scryFlags.ScreenDumpDir,
 		"screen-dump-dir",
 		"",
 		"Sets a path to a dir for a screen dumps",
 	)
 	rootCmd.Flags().StringSliceVar(
-		bosunFlags.Contexts,
+		scryFlags.Contexts,
 		"contexts",
 		nil,
 		"Comma separated kubeconfig contexts to connect to at once (repeatable)",
 	)
 	rootCmd.Flags().StringVar(
-		bosunFlags.Fleet,
+		scryFlags.Fleet,
 		"fleet",
 		"",
-		"The name of a fleet of contexts defined in the Bosun config",
+		"The name of a fleet of contexts defined in the Scry config",
 	)
 }
 
@@ -334,7 +334,7 @@ func initDaemonFlags() {
 		&daemonFlags.SocketPath,
 		"socket",
 		"",
-		"Unix domain socket path for the bosun daemon",
+		"Unix domain socket path for the scry daemon",
 	)
 	rootCmd.Flags().StringVar(
 		&daemonFlags.SessionsDir,
@@ -346,13 +346,13 @@ func initDaemonFlags() {
 		&daemonFlags.Workspace,
 		"workspace",
 		defaultWorkspaceName,
-		"Workspace ID to attach to on the bosun daemon",
+		"Workspace ID to attach to on the scry daemon",
 	)
 	rootCmd.Flags().DurationVar(
 		&daemonFlags.IdleTimeout,
 		"idle-timeout",
 		defaultIdleTimeout,
-		"Idle timeout for a spawned bosun daemon (0 disables)",
+		"Idle timeout for a spawned scry daemon (0 disables)",
 	)
 }
 
@@ -361,15 +361,15 @@ func resolveDaemonOptions(c *cobra.Command, opts DaemonOptions) DaemonOptions {
 		opts.Workspace = defaultWorkspaceName
 	}
 	if !opts.Ephemeral && (c == nil || !c.Flags().Changed("ephemeral")) {
-		if v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(envBosunEphemeral))); err == nil && v {
+		if v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(envScryEphemeral))); err == nil && v {
 			opts.Ephemeral = true
 		}
 	}
-	if bosunFlags != nil {
-		if !opts.ReadOnly && bosunFlags.ReadOnly != nil && *bosunFlags.ReadOnly {
+	if scryFlags != nil {
+		if !opts.ReadOnly && scryFlags.ReadOnly != nil && *scryFlags.ReadOnly {
 			opts.ReadOnly = true
 		}
-		if !opts.Write && bosunFlags.Write != nil && *bosunFlags.Write {
+		if !opts.Write && scryFlags.Write != nil && *scryFlags.Write {
 			opts.Write = true
 		}
 	}

@@ -12,21 +12,21 @@ import (
 	"path/filepath"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 const (
-	// EnvConfigDir represents bosun configuration dir env var.
-	EnvConfigDir = "BOSUN_CONFIG_DIR"
+	// EnvConfigDir represents scry configuration dir env var.
+	EnvConfigDir = "SCRY_CONFIG_DIR"
 
-	// EnvLogsDir represents bosun logs dir env var.
-	EnvLogsDir = "BOSUN_LOGS_DIR"
+	// EnvLogsDir represents scry logs dir env var.
+	EnvLogsDir = "SCRY_LOGS_DIR"
 
-	// AppName tracks bosun app name.
-	AppName = "bosun"
+	// AppName tracks scry app name.
+	AppName = "scry"
 
-	LogsFile = "bosun.log"
+	LogsFile = "scry.log"
 )
 
 var (
@@ -40,7 +40,7 @@ var (
 )
 
 var (
-	// AppConfigDir tracks main bosun config home directory.
+	// AppConfigDir tracks main scry config home directory.
 	AppConfigDir string
 
 	// AppSkinsDir tracks skins data directory.
@@ -52,10 +52,10 @@ var (
 	// AppContextsDir tracks contexts data directory.
 	AppContextsDir string
 
-	// AppConfigFile tracks bosun config file.
+	// AppConfigFile tracks scry config file.
 	AppConfigFile string
 
-	// AppLogFile tracks bosun logs file.
+	// AppLogFile tracks scry logs file.
 	AppLogFile string
 
 	// AppViewsFile tracks custom views config file.
@@ -74,7 +74,7 @@ var (
 	AppHotKeysFile string
 )
 
-// InitLogLoc initializes Bosun logs location.
+// InitLogLoc initializes Scry logs location.
 func InitLogLoc() error {
 	var appLogDir string
 	switch {
@@ -101,7 +101,7 @@ func InitLogLoc() error {
 	return nil
 }
 
-// InitLocs initializes bosun artifacts locations.
+// InitLocs initializes scry artifacts locations.
 func InitLocs() error {
 	if isEnvSet(EnvConfigDir) {
 		return initEnvLocs()

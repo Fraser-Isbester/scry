@@ -6,13 +6,13 @@ package view
 import (
 	"reflect"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 )
 
 // metricsSpecFor returns how the metrics of a context are served. A fleet that
 // was started by name may bind its members to a source. nil is metrics-server.
 func (a *App) metricsSpecFor(contextName string) *client.MetricsSpec {
-	return a.Config.Bosun.MetricsSpecFor(contextName, a.Config.FleetSelection().Name)
+	return a.Config.Scry.MetricsSpecFor(contextName, a.Config.FleetSelection().Name)
 }
 
 // bindMetrics has a connection serve its metrics as configured for a context.

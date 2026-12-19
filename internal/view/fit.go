@@ -4,7 +4,7 @@
 package view
 
 import (
-	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/scry/internal/model1"
 	"github.com/mattn/go-runewidth"
 )
 

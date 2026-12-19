@@ -11,12 +11,12 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 	"k8s.io/apimachinery/pkg/labels"
 )
 
@@ -319,7 +319,7 @@ func (h *Help) resetTitle() {
 	if s == nil {
 		s = h.Styles()
 	}
-	h.SetTitle(fmt.Sprintf(helpTitleFmt, s.Bosun.Help.SectionColor.String(), helpTitle))
+	h.SetTitle(fmt.Sprintf(helpTitleFmt, s.Scry.Help.SectionColor.String(), helpTitle))
 }
 
 func (h *Help) addSpacer(c int) {
@@ -360,11 +360,11 @@ func (h *Help) addSection(c int, title string, hh model.MenuHints) {
 
 func (h *Help) updateStyle() {
 	var (
-		style   = tcell.StyleDefault.Background(h.styles.Bosun.Help.BgColor.Color())
-		key     = style.Foreground(h.styles.Bosun.Help.KeyColor.Color()).Bold(true)
-		numKey  = style.Foreground(h.app.Styles.Bosun.Help.NumKeyColor.Color()).Bold(true)
-		info    = style.Foreground(h.app.Styles.Bosun.Help.FgColor.Color())
-		heading = style.Foreground(h.app.Styles.Bosun.Help.SectionColor.Color())
+		style   = tcell.StyleDefault.Background(h.styles.Scry.Help.BgColor.Color())
+		key     = style.Foreground(h.styles.Scry.Help.KeyColor.Color()).Bold(true)
+		numKey  = style.Foreground(h.app.Styles.Scry.Help.NumKeyColor.Color()).Bold(true)
+		info    = style.Foreground(h.app.Styles.Scry.Help.FgColor.Color())
+		heading = style.Foreground(h.app.Styles.Scry.Help.SectionColor.Color())
 	)
 	for col := range h.GetColumnCount() {
 		for row := range h.GetRowCount() {
@@ -401,7 +401,7 @@ func extractRef(c *tview.TableCell) string {
 
 func (h *Help) titleCell(title string) *tview.TableCell {
 	c := tview.NewTableCell(title)
-	c.SetTextColor(h.Styles().Bosun.Help.SectionColor.Color())
+	c.SetTextColor(h.Styles().Scry.Help.SectionColor.Color())
 	c.SetAttributes(tcell.AttrBold)
 	c.SetExpansion(1)
 	c.SetAlign(tview.AlignLeft)

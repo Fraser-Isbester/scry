@@ -7,18 +7,18 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestIdentity(t *testing.T) {
 	styles := config.NewStyles()
-	sec := styles.Bosun.Info.SectionColor.String()
-	muted := styles.Bosun.Info.FgColor.String()
+	sec := styles.Scry.Info.SectionColor.String()
+	muted := styles.Scry.Info.FgColor.String()
 	errCol := styles.Frame().Status.ErrorColor.String()
 	warnCol := styles.Frame().Status.PendingColor.String()
 	okCol := styles.Frame().Status.NewColor.String()
@@ -70,15 +70,15 @@ func TestIdentity(t *testing.T) {
 
 func TestFormatBridgeBar(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	cfg.Bosun.ReadOnly = true
+	cfg.Scry.ReadOnly = true
 	styles := config.NewStyles()
 	s := NewStatusIndicator(NewApp(cfg, ""), styles)
 
 	prev := &model.ClusterMeta{Context: "ctx", Cluster: "ctx", Cpu: 10, Mem: 50, MetricsAvailable: true}
-	cur := &model.ClusterMeta{Context: "ctx", Cluster: "ctx", K8sVer: "v1.30.1", BosunVer: "v0.50.0", Cpu: 20, Mem: 40, MetricsAvailable: true}
+	cur := &model.ClusterMeta{Context: "ctx", Cluster: "ctx", K8sVer: "v1.30.1", ScryVer: "v0.50.0", Cpu: 20, Mem: 40, MetricsAvailable: true}
 
 	got := s.formatBridgeBar(prev, cur)
-	assert.Contains(t, got, "BOSUN")
+	assert.Contains(t, got, "SCRY")
 	assert.Contains(t, got, "[RO]")
 	assert.Contains(t, got, "v0.50.0")
 	assert.Contains(t, got, "? help  ^e deck")

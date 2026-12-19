@@ -6,13 +6,13 @@ package data
 import (
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 
 // Config tracks a context configuration.
 type Config struct {
-	Context *Context `yaml:"bosun"`
+	Context *Context `yaml:"scry"`
 	mx      sync.RWMutex
 }
 

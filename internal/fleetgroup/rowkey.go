@@ -3,7 +3,7 @@
 
 package fleetgroup
 
-import "github.com/fraser-isbester/bosun/internal/client"
+import "github.com/fraser-isbester/scry/internal/client"
 
 // RowKind distinguishes a single-cluster row from a cross-cluster grouped row.
 type RowKind uint8

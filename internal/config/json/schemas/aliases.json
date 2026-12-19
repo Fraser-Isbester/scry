@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Bosun aliases schema",
+  "title": "Scry aliases schema",
   "type": "object",
   "additionalProperties": false,
   "properties": {

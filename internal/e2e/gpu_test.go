@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -28,7 +28,7 @@ const (
 
 // gpuConfig binds alpha and bravo to a Prometheus behind the API server. charlie
 // has GPUs and no source.
-const gpuConfig = `bosun:
+const gpuConfig = `scry:
   skipLatestRevCheck: true
   refreshRate: 1
   metrics:

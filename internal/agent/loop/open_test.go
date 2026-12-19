@@ -18,12 +18,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fleet"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -174,7 +174,7 @@ func TestOpenRunsTheFleetTools(t *testing.T) {
 	}
 
 	first := model.request(t, 0)
-	assert.Contains(t, first, "<bosun>")
+	assert.Contains(t, first, "<scry>")
 	assert.Contains(t, first, "west (alias prod-w): live, read-only")
 	assert.Contains(t, first, "east: live, current context (where the views are; not a default)")
 	assert.Contains(t, first, "the user is looking at: pods in namespace default")
@@ -322,10 +322,10 @@ func (f *fakeNav) Navigate(_ context.Context, target *agent.NavTarget) error {
 func TestOpenWiresNavigateView(t *testing.T) {
 	cfg := &config.Agent{ //nolint:gosec // test fixture env var name.
 		Provider: "anthropic", Model: "claude-test", BaseURL: "http://127.0.0.1:1",
-		APIKeyEnv: "BOSUN_TEST_NAV_KEY",
+		APIKeyEnv: "SCRY_TEST_NAV_KEY",
 		AuditLog:  filepath.Join(t.TempDir(), "audit.jsonl"),
 	}
-	t.Setenv("BOSUN_TEST_NAV_KEY", "test-key")
+	t.Setenv("SCRY_TEST_NAV_KEY", "test-key")
 
 	nav := &fakeNav{}
 	conv, err := loop.Open(context.Background(), agent.Deps{
@@ -349,18 +349,18 @@ func TestOpenWiresNavigateView(t *testing.T) {
 	assert.Equal(t, convNoNav.Info().Tools+1, conv.Info().Tools)
 }
 
-func TestOpenIncludesWorkspaceContextInBosunBlock(t *testing.T) {
+func TestOpenIncludesWorkspaceContextInScryBlock(t *testing.T) {
 	model := newModel(t, anthropicDone)
 	writes := false
 	cfg := &config.Agent{ //nolint:gosec // test fixture env var name.
 		Provider:  config.AgentProviderAnthropic,
 		Model:     "test-model",
 		BaseURL:   model.srv.URL,
-		APIKeyEnv: "BOSUN_TEST_WS_CTX_KEY",
+		APIKeyEnv: "SCRY_TEST_WS_CTX_KEY",
 		Writes:    &writes,
 	}
 	require.NoError(t, cfg.Validate())
-	t.Setenv("BOSUN_TEST_WS_CTX_KEY", "k")
+	t.Setenv("SCRY_TEST_WS_CTX_KEY", "k")
 
 	conv, err := loop.Open(context.Background(), agent.Deps{
 		Config:   cfg,
@@ -390,7 +390,7 @@ func TestOpenIncludesWorkspaceContextInBosunBlock(t *testing.T) {
 	}
 
 	req := model.request(t, 0)
-	assert.Contains(t, req, "<bosun>")
+	assert.Contains(t, req, "<scry>")
 	assert.Contains(t, req, "active view: table v1/pods in namespace prod")
 	assert.Contains(t, req, "legal workspace actions: faults_only, filter, push_view")
 }

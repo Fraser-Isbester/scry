@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/drift"
-	"github.com/fraser-isbester/bosun/internal/istio"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/drift"
+	"github.com/fraser-isbester/scry/internal/istio"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 const diffTimeout = 15 * time.Second

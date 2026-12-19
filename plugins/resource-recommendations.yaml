@@ -2,7 +2,7 @@ plugins:
 # Author: Daniel Rubin
 # Get recommendations for CPU/Memory requests and limits using Robusta KRR
 # Requires Prometheus in the Cluster and Robusta KRR (https://github.com/robusta-dev/krr) on your system
-# Open Bosun in deployments/daemonsets/statefulsets view, then:
+# Open Scry in deployments/daemonsets/statefulsets view, then:
 # Shift-K to get recommendations
   krr:
     shortCut: Shift-K

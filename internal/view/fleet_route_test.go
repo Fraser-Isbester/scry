@@ -13,17 +13,17 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -47,7 +47,7 @@ type routeEnv struct {
 }
 
 // asK8sMeta makes the metadata of resources, which other tests in this package
-// register as bosun views in the factory-less registry, look like the cluster
+// register as scry views in the factory-less registry, look like the cluster
 // resources they are for the duration of a test.
 func asK8sMeta(t *testing.T, gvrs ...*client.GVR) {
 	t.Helper()
@@ -112,11 +112,11 @@ func newRouteEnv(t *testing.T, tweaks ...func(name string, c *fakecluster.Cluste
 	cfg.SetFleetSelection(config.FleetSelection{Contexts: []string{cA, cB}, Current: cA})
 	// What these tests are about is rows of a cluster each, see TestGroupedRows.
 	perCluster := false
-	cfg.Bosun.FleetView = &config.FleetView{Grouped: &perCluster}
+	cfg.Scry.FleetView = &config.FleetView{Grouped: &perCluster}
 
 	a := NewApp(cfg)
 	a.factory = watch.NewFactory(conn)
-	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Bosun)
+	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Scry)
 	a.command = NewCommand(a)
 	log := new(flashLog)
 	a.flashFn = log.add
@@ -607,7 +607,7 @@ func TestReadOnlyPerContext(t *testing.T) {
 	t.Run("cli-readonly-refuses-both", func(t *testing.T) {
 		e := newRouteEnv(t)
 		ro := true
-		e.app.Config.Bosun.Override(&config.Flags{ReadOnly: &ro})
+		e.app.Config.Scry.Override(&config.Flags{ReadOnly: &ro})
 		b := e.browser(t, client.PodGVR)
 
 		errs := b.deleteRows([]string{pathOf(cA, "default/web"), pathOf(cB, "default/web")}, nil, dao.DefaultGrace)
@@ -620,7 +620,7 @@ func TestReadOnlyPerContext(t *testing.T) {
 		e := newRouteEnv(t)
 		e.setContextRO(t, cB, true)
 		w := true
-		e.app.Config.Bosun.Override(&config.Flags{Write: &w})
+		e.app.Config.Scry.Override(&config.Flags{Write: &w})
 		_, err := e.app.mutate("edit", pathOf(cB, "default/web"))
 		require.NoError(t, err)
 	})

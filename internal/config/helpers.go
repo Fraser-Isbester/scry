@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	envPFAddress          = "BOSUN_DEFAULT_PF_ADDRESS"
+	envPFAddress          = "SCRY_DEFAULT_PF_ADDRESS"
 	defaultPortFwdAddress = "localhost"
 )
 

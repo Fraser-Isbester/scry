@@ -1,4 +1,4 @@
-# Karpenter (https://karpenter.sh) plugins for bosun
+# Karpenter (https://karpenter.sh) plugins for scry
 # Requires: kubectl
 #
 # <Shift-N> (nodepools)  View the nodes owned by the NodePool
@@ -48,7 +48,7 @@ plugins:
         np=$(kubectl get node --context $CONTEXT $NAME -o jsonpath='{.metadata.labels.karpenter\.sh/nodepool}')
         if [ -z "$np" ]; then
           echo "Node $NAME has no karpenter.sh/nodepool label (not Karpenter-managed?)"
-          read -p "Press Enter to return to bosun..."
+          read -p "Press Enter to return to scry..."
         else
           kubectl get nodepool --context $CONTEXT "$np" -o yaml | less -K
         fi
@@ -67,7 +67,7 @@ plugins:
         node=$(kubectl get nodeclaim --context $CONTEXT $NAME -o jsonpath='{.status.nodeName}')
         if [ -z "$node" ]; then
           echo "NodeClaim $NAME has no node yet (still provisioning?)"
-          read -p "Press Enter to return to bosun..."
+          read -p "Press Enter to return to scry..."
         else
           kubectl get node --context $CONTEXT "$node" -o wide | less -K
         fi

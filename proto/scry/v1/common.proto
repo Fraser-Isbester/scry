@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+syntax = "proto3";
+
+package scry.v1;
+
+option go_package = "github.com/fraser-isbester/scry/internal/api/scryv1;scryv1";
+
+// ResourceRef is a typed, cluster-qualified identity for a Kubernetes resource
+// or a fleet group row.
+message ResourceRef {
+  string cluster = 1;
+  string namespace = 2;
+  string name = 3;
+  // True when this ref represents a grouped row spanning multiple clusters.
+  // Group rows are never directly mutable.
+  bool group = 4;
+  // Optional canonical GVR string (e.g. "v1/pods", "apps/v1/deployments").
+  string gvr = 5;
+}
+
+// ClusterHealth describes the observable liveness and cache sync state of a
+// cluster session in the fleet.
+enum ClusterHealth {
+  CLUSTER_HEALTH_UNSPECIFIED = 0;
+  CLUSTER_HEALTH_LIVE = 1;
+  CLUSTER_HEALTH_STALE = 2;
+  CLUSTER_HEALTH_OFFLINE = 3;
+  CLUSTER_HEALTH_SYNCING = 4;
+}
+
+// FleetSelection names the active set of kubeconfig contexts and the primary
+// context used for single-cluster defaults.
+message FleetSelection {
+  repeated string contexts = 1;
+  string primary = 2;
+}
+
+// Capability enumerates legal workspace and fleet actions for a given state
+// and environment.
+enum Capability {
+  CAPABILITY_UNSPECIFIED = 0;
+  CAPABILITY_PUSH_VIEW = 1;
+  CAPABILITY_POP_VIEW = 2;
+  CAPABILITY_FILTER = 3;
+  CAPABILITY_FAULTS_ONLY = 4;
+  CAPABILITY_SORT = 5;
+  CAPABILITY_WIDE = 6;
+  CAPABILITY_GROUPED = 7;
+  CAPABILITY_SET_FLEET = 8;
+  CAPABILITY_SET_NAMESPACE = 9;
+  CAPABILITY_SELECT_REF = 10;
+  CAPABILITY_MARK_REF = 11;
+  CAPABILITY_OPEN_DETAIL = 12;
+  CAPABILITY_OPEN_LOGS = 13;
+  CAPABILITY_MUTATE = 14;
+  CAPABILITY_EXEC = 15;
+  CAPABILITY_PORT_FORWARD = 16;
+  CAPABILITY_CLEAR_FILTER = 17;
+  CAPABILITY_CLEAR_MARKS = 18;
+  CAPABILITY_SET_DRAWER = 19;
+  CAPABILITY_SELECT_AGENT = 20;
+}
+
+// DeniedCapability records why a capability is unavailable in the current state.
+message DeniedCapability {
+  Capability capability = 1;
+  string reason = 2;
+}
+
+// CapabilitySet is the single-source-of-truth set of permitted and denied
+// capabilities for a workspace snapshot.
+message CapabilitySet {
+  repeated Capability allowed = 1;
+  repeated DeniedCapability denied = 2;
+}

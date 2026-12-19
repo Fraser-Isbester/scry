@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -347,7 +347,7 @@ func TestRunCommand(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "$HOME a b\n", string(out))
 
-	_, err = runCommand(t.Context(), []string{"definitely-not-a-command-bosun"})
+	_, err = runCommand(t.Context(), []string{"definitely-not-a-command-scry"})
 	require.Error(t, err)
 	assert.Equal(t, "command not found", exitText(err))
 }

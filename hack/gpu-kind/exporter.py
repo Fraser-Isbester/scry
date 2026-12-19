@@ -1,14 +1,14 @@
-"""A fake DCGM exporter, for trying the GPU views of bosun without GPUs.
+"""A fake DCGM exporter, for trying the GPU views of scry without GPUs.
 
 It runs on each node that advertises nvidia.com/gpu, finds the pods of that
 node that ask for GPUs, gives each its devices in order, and serves the DCGM
 series for them on :9400/metrics, with the labels the real exporter uses in
 Kubernetes mode. Only the Python standard library is used.
 
-How busy a pod's GPUs are comes from its annotation fake-gpu.bosun.io/load:
+How busy a pod's GPUs are comes from its annotation fake-gpu.scry.io/load:
   busy  ~85-98% utilization, most of the memory
   wave  swings between 10% and 90% over two minutes (the default)
-  idle  0-2%: bosun calls it idle once the pod has run for the idle window
+  idle  0-2%: scry calls it idle once the pod has run for the idle window
   hot   ~95% and 88-93°C, past the critical temperature
 Change it live with kubectl annotate --overwrite; the next scrape shows it.
 """
@@ -28,7 +28,7 @@ GPUS = int(os.environ.get("GPU_COUNT", "4"))
 MODEL = os.environ.get("GPU_MODEL", "NVIDIA A100-SXM4-40GB")
 FB_TOTAL = int(os.environ.get("GPU_MEMORY_MIB", "40960"))
 RESOURCE = "nvidia.com/gpu"
-ANNOTATION = "fake-gpu.bosun.io/load"
+ANNOTATION = "fake-gpu.scry.io/load"
 SA = "/var/run/secrets/kubernetes.io/serviceaccount"
 API = "https://kubernetes.default.svc"
 

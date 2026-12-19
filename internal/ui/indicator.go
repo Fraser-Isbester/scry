@@ -10,14 +10,14 @@ import (
 	"time"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/render"
 )
 
-// StatusIndicator represents the compact 1-row Bosun Bridge Bar when the
+// StatusIndicator represents the compact 1-row Scry Bridge Bar when the
 // expanded 7-row header deck is collapsed.
 type StatusIndicator struct {
 	*tview.TextView
@@ -70,11 +70,11 @@ func (s *StatusIndicator) ClusterInfoChanged(prev, cur *model.ClusterMeta) {
 }
 
 func (s *StatusIndicator) formatBridgeBar(prev, cur *model.ClusterMeta) string {
-	muted := s.styles.Bosun.Info.FgColor.String()
+	muted := s.styles.Scry.Info.FgColor.String()
 	sep := fmt.Sprintf(" [%s::]·[-::-] ", muted)
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "[%s::b]BOSUN[-::-]", s.styles.Body().LogoColor.String())
+	fmt.Fprintf(&b, "[%s::b]SCRY[-::-]", s.styles.Body().LogoColor.String())
 	b.WriteString(sep)
 	b.WriteString(s.identityText(cur))
 
@@ -85,9 +85,9 @@ func (s *StatusIndicator) formatBridgeBar(prev, cur *model.ClusterMeta) string {
 	b.WriteString(sep)
 	b.WriteString(s.telemetryText(prev, cur))
 
-	if cur.BosunVer != "" {
+	if cur.ScryVer != "" {
 		b.WriteString(sep)
-		fmt.Fprintf(&b, "[%s::]%s[-::-]", s.styles.Bosun.Info.BosunRevColor.String(), cur.BosunVer)
+		fmt.Fprintf(&b, "[%s::]%s[-::-]", s.styles.Scry.Info.ScryRevColor.String(), cur.ScryVer)
 	}
 
 	b.WriteString(sep)
@@ -97,8 +97,8 @@ func (s *StatusIndicator) formatBridgeBar(prev, cur *model.ClusterMeta) string {
 }
 
 func (s *StatusIndicator) identityText(m *model.ClusterMeta) string {
-	sec := s.styles.Bosun.Info.SectionColor.String()
-	muted := s.styles.Bosun.Info.FgColor.String()
+	sec := s.styles.Scry.Info.SectionColor.String()
+	muted := s.styles.Scry.Info.FgColor.String()
 	if m.Fleet != nil {
 		ready, total := m.Fleet.Ready(), len(m.Fleet.Members)
 		color := s.fleetReadyColor(m.Fleet, ready, total)
@@ -136,7 +136,7 @@ func (s *StatusIndicator) fleetReadyColor(f *model.FleetMeta, ready, total int) 
 }
 
 func (s *StatusIndicator) telemetryText(prev, cur *model.ClusterMeta) string {
-	muted := s.styles.Bosun.Info.FgColor.String()
+	muted := s.styles.Scry.Info.FgColor.String()
 	status := s.styles.Frame().Status
 
 	if cur.Fleet == nil && cur.Metrics.Custom {
@@ -153,9 +153,9 @@ func (s *StatusIndicator) telemetryText(prev, cur *model.ClusterMeta) string {
 		}
 		return fmt.Sprintf("[%s::]cpu [%s::]%s  [%s::]mem [%s::]%s [%s::%s]·%s[-::-]",
 			muted,
-			s.styles.Bosun.Info.CPUColor.String(), cpu,
+			s.styles.Scry.Info.CPUColor.String(), cpu,
 			muted,
-			s.styles.Bosun.Info.MEMColor.String(), mem,
+			s.styles.Scry.Info.MEMColor.String(), mem,
 			srcColor, srcStyle, short,
 		)
 	}
@@ -168,9 +168,9 @@ func (s *StatusIndicator) telemetryText(prev, cur *model.ClusterMeta) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "[%s::]cpu [%s::]%s  [%s::]mem [%s::]%s[-::-]",
 		muted,
-		s.styles.Bosun.Info.CPUColor.String(), cpu,
+		s.styles.Scry.Info.CPUColor.String(), cpu,
 		muted,
-		s.styles.Bosun.Info.MEMColor.String(), mem,
+		s.styles.Scry.Info.MEMColor.String(), mem,
 	)
 	if cur.Fleet != nil {
 		if cur.Fleet.MetricsStale() || cur.Fleet.Late > 0 {

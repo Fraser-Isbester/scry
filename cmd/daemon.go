@@ -10,9 +10,9 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/remote"
-	"github.com/fraser-isbester/bosun/internal/server"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/remote"
+	"github.com/fraser-isbester/scry/internal/server"
 )
 
 const (
@@ -22,7 +22,7 @@ const (
 	daemonPollMax      = 250 * time.Millisecond
 )
 
-// DaemonOptions configures how ConnectOrSpawn attaches to or starts a bosun
+// DaemonOptions configures how ConnectOrSpawn attaches to or starts a scry
 // daemon.
 type DaemonOptions struct {
 	SocketPath  string
@@ -37,14 +37,14 @@ type DaemonOptions struct {
 // daemonSpawner is overridden in tests to observe or intercept daemon spawns.
 var daemonSpawner = spawnDaemonProcess
 
-// ConnectOrSpawn connects to a bosun core server and returns a ready remote
+// ConnectOrSpawn connects to a scry core server and returns a ready remote
 // client along with a cleanup function.
 //
 // When opts.Ephemeral is true, an in-process server is started over bufconn
 // and torn down when the returned cleanup function is called.
 //
 // Otherwise, ConnectOrSpawn tries to attach to an existing daemon at
-// opts.SocketPath. If none is reachable, it spawns a detached `bosun serve`
+// opts.SocketPath. If none is reachable, it spawns a detached `scry serve`
 // process and polls with backoff until the UDS accepts connections. The
 // returned cleanup closes only the client connection so the daemon stays warm.
 func ConnectOrSpawn(ctx context.Context, opts DaemonOptions) (*remote.Client, func(), error) {
@@ -66,7 +66,7 @@ func ConnectOrSpawn(ctx context.Context, opts DaemonOptions) (*remote.Client, fu
 	}
 
 	if err := daemonSpawner(opts); err != nil {
-		return nil, nil, fmt.Errorf("spawn bosun daemon: %w", err)
+		return nil, nil, fmt.Errorf("spawn scry daemon: %w", err)
 	}
 
 	client, err := waitForDaemon(ctx, socketPath, opts.Workspace, daemonStartTimeout)
@@ -89,7 +89,7 @@ func connectEphemeral(ctx context.Context, opts DaemonOptions) (*remote.Client, 
 	})
 	if err != nil {
 		rt.cleanup()
-		return nil, nil, fmt.Errorf("start ephemeral bosun server: %w", err)
+		return nil, nil, fmt.Errorf("start ephemeral scry server: %w", err)
 	}
 	rt.bindServer(srv)
 
@@ -110,13 +110,13 @@ func connectEphemeral(ctx context.Context, opts DaemonOptions) (*remote.Client, 
 	client, err := remote.DialBufconn(dialer)
 	if err != nil {
 		stopAll()
-		return nil, nil, fmt.Errorf("dial ephemeral bosun server: %w", err)
+		return nil, nil, fmt.Errorf("dial ephemeral scry server: %w", err)
 	}
 
 	if err := pingDaemon(ctx, client, opts.Workspace); err != nil {
 		_ = client.Close()
 		stopAll()
-		return nil, nil, fmt.Errorf("ping ephemeral bosun server: %w", err)
+		return nil, nil, fmt.Errorf("ping ephemeral scry server: %w", err)
 	}
 
 	cleanup := func() {
@@ -144,7 +144,7 @@ func pingDaemon(ctx context.Context, client *remote.Client, workspaceID string) 
 	pingCtx, cancel := context.WithTimeout(ctx, daemonPingTimeout)
 	defer cancel()
 
-	stream, err := client.Workspace().WatchWorkspace(pingCtx, &bosunv1.WatchWorkspaceRequest{
+	stream, err := client.Workspace().WatchWorkspace(pingCtx, &scryv1.WatchWorkspaceRequest{
 		WorkspaceId: workspaceID,
 	})
 	if err != nil {
@@ -213,7 +213,7 @@ func waitForDaemon(ctx context.Context, socketPath, workspaceID string, timeout 
 
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
-			return nil, fmt.Errorf("timed out waiting for bosun daemon at %q: %w", socketPath, lastErr)
+			return nil, fmt.Errorf("timed out waiting for scry daemon at %q: %w", socketPath, lastErr)
 		}
 
 		sleep := min(backoff, remaining)
@@ -221,7 +221,7 @@ func waitForDaemon(ctx context.Context, socketPath, workspaceID string, timeout 
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return nil, fmt.Errorf("wait for bosun daemon at %q: %w", socketPath, ctx.Err())
+			return nil, fmt.Errorf("wait for scry daemon at %q: %w", socketPath, ctx.Err())
 		case <-timer.C:
 		}
 

@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Modus Operandi Tinted skin for bosun
+# Modus Operandi Tinted skin for scry
 #
 # Light theme with warm, subtly tinted backgrounds.
 # Theme by Protesilaos Stavrou: https://protesilaos.com/emacs/modus-themes
@@ -27,7 +27,7 @@ warnColor: &warn "#894000"
 killColor: &kill "#721045"
 
 # Skin...
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

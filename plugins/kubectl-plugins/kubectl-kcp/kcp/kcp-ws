@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Switches the kcp workspace from a bosun plugin and asks the bosun-kcp wrapper to
-# restart bosun, since bosun caches the kubeconfig and won't pick up the new URL.
+# Switches the kcp workspace from a scry plugin and asks the scry-kcp wrapper to
+# restart scry, since scry caches the kubeconfig and won't pick up the new URL.
 #
 #   kcp-ws use  <context> <workspace> <view>
 #   kcp-ws tree <context> <view>
@@ -13,7 +13,7 @@ kube_state() {
 }
 
 pause() {
-	read -rsn1 -p "${1:-Press any key to return to bosun...}"
+	read -rsn1 -p "${1:-Press any key to return to scry...}"
 }
 
 case $action in
@@ -36,11 +36,11 @@ tree)
 	;;
 esac
 
-# Not started via bosun-kcp: fall back to the manual reconnect.
-if [[ -z ${BOSUN_KCP_RESTART_FILE:-} || $(ps -o ppid= -p "$PPID" | tr -d ' ') != "${BOSUN_KCP_PID:-}" ]]; then
+# Not started via scry-kcp: fall back to the manual reconnect.
+if [[ -z ${SCRY_KCP_RESTART_FILE:-} || $(ps -o ppid= -p "$PPID" | tr -d ' ') != "${SCRY_KCP_PID:-}" ]]; then
 	pause "Reconnect via :ctx -> workspace.kcp.io/current. Press any key..."
 	exit 0
 fi
 
-printf '%s\n' "$view" >"$BOSUN_KCP_RESTART_FILE"
+printf '%s\n' "$view" >"$SCRY_KCP_RESTART_FILE"
 kill -HUP "$PPID"

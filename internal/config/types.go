@@ -22,7 +22,7 @@ type UI struct {
 	// Headless toggles top header display.
 	Headless bool `json:"headless" yaml:"headless"`
 
-	// LogoLess toggles bosun logo.
+	// LogoLess toggles scry logo.
 	Logoless bool `json:"logoless" yaml:"logoless"`
 
 	// Crumbsless toggles nav crumb display.
@@ -46,7 +46,7 @@ type UI struct {
 	// Invert inverts all skin colors using Oklch lightness inversion.
 	Invert bool `json:"invert" yaml:"invert"`
 
-	// Skin reference the general bosun skin name.
+	// Skin reference the general scry skin name.
 	// Can be overridden per context.
 	Skin string `json:"skin" yaml:"skin,omitempty"`
 
@@ -67,7 +67,7 @@ type UI struct {
 	manualInvert     *bool
 }
 
-// NewUI returns UI settings with Bosun's defaults (headless header, splash
+// NewUI returns UI settings with Scry's defaults (headless header, splash
 // screen on, animations on).
 func NewUI() UI {
 	return UI{

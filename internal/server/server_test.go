@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/server"
-	"github.com/fraser-isbester/bosun/internal/sessionlog"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/server"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -88,36 +88,36 @@ func TestDetachedAgentDispatchAndTUIReconnect(t *testing.T) {
 	})
 
 	// Detached agent (no TUI connected) drives workspace state.
-	agentWS := bosunv1.NewWorkspaceServiceClient(agentConn)
+	agentWS := scryv1.NewWorkspaceServiceClient(agentConn)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	_, err := agentWS.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err := agentWS.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetNamespace{
-				SetNamespace: &bosunv1.SetNamespaceCommand{Namespace: "payments"},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetNamespace{
+				SetNamespace: &scryv1.SetNamespaceCommand{Namespace: "payments"},
 			},
 		},
 	})
 	require.NoError(t, err)
 
-	_, err = agentWS.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = agentWS.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFilter{
-				SetFilter: &bosunv1.SetFilterCommand{Filter: "checkout"},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFilter{
+				SetFilter: &scryv1.SetFilterCommand{Filter: "checkout"},
 			},
 		},
 	})
 	require.NoError(t, err)
 
-	_, err = agentWS.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = agentWS.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SelectRef{
-				SelectRef: &bosunv1.SelectRefCommand{
-					Ref: &bosunv1.ResourceRef{
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SelectRef{
+				SelectRef: &scryv1.SelectRefCommand{
+					Ref: &scryv1.ResourceRef{
 						Cluster:   "prod-us",
 						Namespace: "payments",
 						Name:      "checkout-0",
@@ -130,8 +130,8 @@ func TestDetachedAgentDispatchAndTUIReconnect(t *testing.T) {
 
 	// Later, a fresh TUI client connects and watches the workspace.
 	tuiConn := newConn()
-	tuiWS := bosunv1.NewWorkspaceServiceClient(tuiConn)
-	stream, err := tuiWS.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{
+	tuiWS := scryv1.NewWorkspaceServiceClient(tuiConn)
+	stream, err := tuiWS.WatchWorkspace(ctx, &scryv1.WatchWorkspaceRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
 	})
 	require.NoError(t, err)
@@ -152,7 +152,7 @@ func TestDetachedAgentDispatchAndTUIReconnect(t *testing.T) {
 	// Verify capabilities reflect read-only prod-us context.
 	var mutateDenied string
 	for _, d := range st.GetCapabilities().GetDenied() {
-		if d.GetCapability() == bosunv1.Capability_CAPABILITY_MUTATE {
+		if d.GetCapability() == scryv1.Capability_CAPABILITY_MUTATE {
 			mutateDenied = d.GetReason()
 		}
 	}
@@ -167,15 +167,15 @@ func TestMultiTUILockstepAndScratchWorkspaceIsolation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	ws1 := bosunv1.NewWorkspaceServiceClient(conn1)
-	ws2 := bosunv1.NewWorkspaceServiceClient(conn2)
-	ws3 := bosunv1.NewWorkspaceServiceClient(conn3)
+	ws1 := scryv1.NewWorkspaceServiceClient(conn1)
+	ws2 := scryv1.NewWorkspaceServiceClient(conn2)
+	ws3 := scryv1.NewWorkspaceServiceClient(conn3)
 
-	stream1, err := ws1.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{WorkspaceId: "default"})
+	stream1, err := ws1.WatchWorkspace(ctx, &scryv1.WatchWorkspaceRequest{WorkspaceId: "default"})
 	require.NoError(t, err)
-	stream2, err := ws2.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{WorkspaceId: "default"})
+	stream2, err := ws2.WatchWorkspace(ctx, &scryv1.WatchWorkspaceRequest{WorkspaceId: "default"})
 	require.NoError(t, err)
-	scratchStream, err := ws3.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{WorkspaceId: "scratch"})
+	scratchStream, err := ws3.WatchWorkspace(ctx, &scryv1.WatchWorkspaceRequest{WorkspaceId: "scratch"})
 	require.NoError(t, err)
 
 	// Drain initial snapshots.
@@ -192,11 +192,11 @@ func TestMultiTUILockstepAndScratchWorkspaceIsolation(t *testing.T) {
 	assert.Equal(t, "scratch", evScratch.GetState().GetWorkspaceId())
 
 	// Dispatch on "default" from TUI 1 -> both TUI 1 and TUI 2 receive it in lockstep.
-	_, err = ws1.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = ws1.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "default",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFaultsOnly{
-				SetFaultsOnly: &bosunv1.SetFaultsOnlyCommand{Enabled: true},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFaultsOnly{
+				SetFaultsOnly: &scryv1.SetFaultsOnlyCommand{Enabled: true},
 			},
 		},
 	})
@@ -211,11 +211,11 @@ func TestMultiTUILockstepAndScratchWorkspaceIsolation(t *testing.T) {
 	assert.True(t, u2.GetState().GetStack()[0].GetTable().GetFaultsOnly())
 
 	// Dispatch on "scratch" -> only scratch watcher sees it; "default" is untouched.
-	_, err = ws3.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = ws3.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "scratch",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFilter{
-				SetFilter: &bosunv1.SetFilterCommand{Filter: "canary"},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFilter{
+				SetFilter: &scryv1.SetFilterCommand{Filter: "canary"},
 			},
 		},
 	})
@@ -229,7 +229,7 @@ func TestMultiTUILockstepAndScratchWorkspaceIsolation(t *testing.T) {
 }
 
 type fakeTableProvider struct {
-	rows []*bosunv1.TableRow
+	rows []*scryv1.TableRow
 }
 
 func (f *fakeTableProvider) WatchTable(ctx context.Context, _ workspace.FleetSelection, view workspace.TableView) (<-chan server.TableSnapshot, error) {
@@ -238,7 +238,7 @@ func (f *fakeTableProvider) WatchTable(ctx context.Context, _ workspace.FleetSel
 		Revision:  1,
 		GVR:       view.GVR.String(),
 		Namespace: view.Namespace,
-		Headers: []*bosunv1.TableHeader{
+		Headers: []*scryv1.TableHeader{
 			{Name: "NAME", Sortable: true},
 		},
 		Rows: f.rows,
@@ -251,11 +251,11 @@ func (f *fakeTableProvider) WatchTable(ctx context.Context, _ workspace.FleetSel
 }
 
 func TestWatchTableWindowAndViewportSlicing(t *testing.T) {
-	rows := make([]*bosunv1.TableRow, 25)
+	rows := make([]*scryv1.TableRow, 25)
 	for i := range rows {
 		name := fmt.Sprintf("pod-%02d", i)
-		rows[i] = &bosunv1.TableRow{
-			Ref:   &bosunv1.ResourceRef{Cluster: "dev", Namespace: "default", Name: name},
+		rows[i] = &scryv1.TableRow{
+			Ref:   &scryv1.ResourceRef{Cluster: "dev", Namespace: "default", Name: name},
 			Cells: []string{name},
 		}
 	}
@@ -267,8 +267,8 @@ func TestWatchTableWindowAndViewportSlicing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	ws := bosunv1.NewWorkspaceServiceClient(conn)
-	stream, err := ws.WatchTableWindow(ctx, &bosunv1.WatchTableWindowRequest{
+	ws := scryv1.NewWorkspaceServiceClient(conn)
+	stream, err := ws.WatchTableWindow(ctx, &scryv1.WatchTableWindowRequest{
 		WorkspaceId: "default",
 		Offset:      0,
 		Limit:       5,
@@ -284,7 +284,7 @@ func TestWatchTableWindowAndViewportSlicing(t *testing.T) {
 	assert.Equal(t, "pod-04", frame1.GetRows()[4].GetRef().GetName())
 
 	// Scroll viewport via SetViewport -> server re-slices and streams new window.
-	_, err = ws.SetViewport(ctx, &bosunv1.SetViewportRequest{
+	_, err = ws.SetViewport(ctx, &scryv1.SetViewportRequest{
 		WorkspaceId: "default",
 		Offset:      10,
 		Limit:       3,
@@ -304,7 +304,7 @@ func TestWatchTableWindowAndViewportSlicing(t *testing.T) {
 
 type approvalTestRunner struct {
 	id         string
-	gotDec     chan bosunv1.ApprovalDecision
+	gotDec     chan scryv1.ApprovalDecision
 	turnFinish chan struct{}
 }
 
@@ -334,7 +334,7 @@ func (r *approvalTestRunner) RunTurn(ctx context.Context, _ server.TurnRequest, 
 func TestDurablePendingApprovalSurvivesTUIDisconnect(t *testing.T) {
 	runner := &approvalTestRunner{
 		id:         "builtin",
-		gotDec:     make(chan bosunv1.ApprovalDecision, 1),
+		gotDec:     make(chan scryv1.ApprovalDecision, 1),
 		turnFinish: make(chan struct{}),
 	}
 
@@ -343,26 +343,26 @@ func TestDurablePendingApprovalSurvivesTUIDisconnect(t *testing.T) {
 	})
 
 	ctx1, cancel1 := context.WithTimeout(context.Background(), 5*time.Second)
-	agent1 := bosunv1.NewAgentServiceClient(conn1)
+	agent1 := scryv1.NewAgentServiceClient(conn1)
 
-	created, err := agent1.CreateSession(ctx1, &bosunv1.CreateSessionRequest{
+	created, err := agent1.CreateSession(ctx1, &scryv1.CreateSessionRequest{
 		Title: "scale check",
-		Mode:  bosunv1.AgentMode_AGENT_MODE_SAFETY,
+		Mode:  scryv1.AgentMode_AGENT_MODE_SAFETY,
 	})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	sessWatch1, err := agent1.WatchSessions(ctx1, &bosunv1.WatchSessionsRequest{})
+	sessWatch1, err := agent1.WatchSessions(ctx1, &scryv1.WatchSessionsRequest{})
 	require.NoError(t, err)
 
-	_, err = agent1.SendPrompt(ctx1, &bosunv1.SendPromptRequest{
+	_, err = agent1.SendPrompt(ctx1, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "scale api to 5",
 	})
 	require.NoError(t, err)
 
 	// Wait until TUI 1 observes the PendingApproval.
-	var seenApproval *bosunv1.PendingApproval
+	var seenApproval *scryv1.PendingApproval
 	for seenApproval == nil {
 		ev, recvErr := sessWatch1.Recv()
 		require.NoError(t, recvErr)
@@ -383,9 +383,9 @@ func TestDurablePendingApprovalSurvivesTUIDisconnect(t *testing.T) {
 	defer cancel2()
 
 	conn2 := newConn()
-	agent2 := bosunv1.NewAgentServiceClient(conn2)
+	agent2 := scryv1.NewAgentServiceClient(conn2)
 
-	sessWatch2, err := agent2.WatchSessions(ctx2, &bosunv1.WatchSessionsRequest{})
+	sessWatch2, err := agent2.WatchSessions(ctx2, &scryv1.WatchSessionsRequest{})
 	require.NoError(t, err)
 
 	initialEv, err := sessWatch2.Recv()
@@ -393,18 +393,18 @@ func TestDurablePendingApprovalSurvivesTUIDisconnect(t *testing.T) {
 	require.Len(t, initialEv.GetSessions(), 1)
 	require.NotNil(t, initialEv.GetSessions()[0].GetPendingApproval())
 	assert.Equal(t, "appr-scale-1", initialEv.GetSessions()[0].GetPendingApproval().GetApprovalId())
-	assert.Equal(t, bosunv1.SessionStatus_SESSION_STATUS_WAITING_APPROVAL, initialEv.GetSessions()[0].GetStatus())
+	assert.Equal(t, scryv1.SessionStatus_SESSION_STATUS_WAITING_APPROVAL, initialEv.GetSessions()[0].GetStatus())
 
-	_, err = agent2.ResolveApproval(ctx2, &bosunv1.ResolveApprovalRequest{
+	_, err = agent2.ResolveApproval(ctx2, &scryv1.ResolveApprovalRequest{
 		SessionId:  sid,
 		ApprovalId: "appr-scale-1",
-		Decision:   bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
+		Decision:   scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
 	})
 	require.NoError(t, err)
 
 	select {
 	case dec := <-runner.gotDec:
-		assert.Equal(t, bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE, dec)
+		assert.Equal(t, scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE, dec)
 	case <-ctx2.Done():
 		t.Fatal("timed out waiting for runner to receive approval decision")
 	}
@@ -416,7 +416,7 @@ func TestDurablePendingApprovalSurvivesTUIDisconnect(t *testing.T) {
 	}
 
 	// Verify transcript replay includes approval requested, resolved, and assistant done.
-	txStream, err := agent2.WatchTranscript(ctx2, &bosunv1.WatchTranscriptRequest{SessionId: sid})
+	txStream, err := agent2.WatchTranscript(ctx2, &scryv1.WatchTranscriptRequest{SessionId: sid})
 	require.NoError(t, err)
 
 	var gotReq, gotRes, gotDone bool
@@ -424,11 +424,11 @@ func TestDurablePendingApprovalSurvivesTUIDisconnect(t *testing.T) {
 		ev, recvErr := txStream.Recv()
 		require.NoError(t, recvErr)
 		switch ev.Event.(type) {
-		case *bosunv1.TranscriptEvent_ApprovalRequested:
+		case *scryv1.TranscriptEvent_ApprovalRequested:
 			gotReq = true
-		case *bosunv1.TranscriptEvent_ApprovalResolved:
+		case *scryv1.TranscriptEvent_ApprovalResolved:
 			gotRes = true
-		case *bosunv1.TranscriptEvent_AssistantDone:
+		case *scryv1.TranscriptEvent_AssistantDone:
 			gotDone = true
 		}
 	}
@@ -447,7 +447,7 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 
 	// Unauthenticated AttachRunner must be rejected.
 	runnerConn := newConn()
-	runnerAgent := bosunv1.NewAgentServiceClient(runnerConn)
+	runnerAgent := scryv1.NewAgentServiceClient(runnerConn)
 	unauthStream, err := runnerAgent.AttachRunner(ctx)
 	require.NoError(t, err)
 	_, err = unauthStream.Recv()
@@ -460,9 +460,9 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 	// Wrong runner_id with scoped token must be rejected with PermissionDenied.
 	wrongStream, err := runnerAgent.AttachRunner(authCtx)
 	require.NoError(t, err)
-	require.NoError(t, wrongStream.Send(&bosunv1.RunnerMessage{
-		Payload: &bosunv1.RunnerMessage_Hello{
-			Hello: &bosunv1.RunnerHello{RunnerId: "other-runner"},
+	require.NoError(t, wrongStream.Send(&scryv1.RunnerMessage{
+		Payload: &scryv1.RunnerMessage_Hello{
+			Hello: &scryv1.RunnerHello{RunnerId: "other-runner"},
 		},
 	}))
 	_, err = wrongStream.Recv()
@@ -471,9 +471,9 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 	// Attach with matching runner_id.
 	extStream, err := runnerAgent.AttachRunner(authCtx)
 	require.NoError(t, err)
-	require.NoError(t, extStream.Send(&bosunv1.RunnerMessage{
-		Payload: &bosunv1.RunnerMessage_Hello{
-			Hello: &bosunv1.RunnerHello{
+	require.NoError(t, extStream.Send(&scryv1.RunnerMessage{
+		Payload: &scryv1.RunnerMessage_Hello{
+			Hello: &scryv1.RunnerHello{
 				RunnerId: "claude-ext",
 				Name:     "External Claude Runner",
 				Models:   []string{"claude-4"},
@@ -482,16 +482,16 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 	}))
 
 	// Give server a moment to register the runner.
-	tuiAgent := bosunv1.NewAgentServiceClient(tuiConn)
-	tuiWS := bosunv1.NewWorkspaceServiceClient(tuiConn)
-	runnerWS := bosunv1.NewWorkspaceServiceClient(runnerConn)
+	tuiAgent := scryv1.NewAgentServiceClient(tuiConn)
+	tuiWS := scryv1.NewWorkspaceServiceClient(tuiConn)
+	runnerWS := scryv1.NewWorkspaceServiceClient(runnerConn)
 
-	wsWatch, err := tuiWS.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{WorkspaceId: "default"})
+	wsWatch, err := tuiWS.WatchWorkspace(ctx, &scryv1.WatchWorkspaceRequest{WorkspaceId: "default"})
 	require.NoError(t, err)
 	_, err = wsWatch.Recv() // initial snapshot
 	require.NoError(t, err)
 
-	created, err := tuiAgent.CreateSession(ctx, &bosunv1.CreateSessionRequest{
+	created, err := tuiAgent.CreateSession(ctx, &scryv1.CreateSessionRequest{
 		WorkspaceId: "default",
 		Title:       "external session",
 		RunnerId:    "claude-ext",
@@ -501,7 +501,7 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 
 	// Retry SendPrompt briefly if AttachRunner hello hasn't finished registering yet.
 	require.Eventually(t, func() bool {
-		_, sendErr := tuiAgent.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+		_, sendErr := tuiAgent.SendPrompt(ctx, &scryv1.SendPromptRequest{
 			SessionId: sid,
 			Text:      "show failing pods in prod",
 		})
@@ -517,21 +517,21 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 	assert.Equal(t, "show failing pods in prod", assign.GetPrompt())
 
 	// External runner drives the workspace AND streams transcript events.
-	_, err = runnerWS.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = runnerWS.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "default",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFaultsOnly{
-				SetFaultsOnly: &bosunv1.SetFaultsOnlyCommand{Enabled: true},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFaultsOnly{
+				SetFaultsOnly: &scryv1.SetFaultsOnlyCommand{Enabled: true},
 			},
 		},
 	})
 	require.NoError(t, err)
 
-	for _, ev := range []*bosunv1.TranscriptEvent{
+	for _, ev := range []*scryv1.TranscriptEvent{
 		{
 			SessionId: sid,
-			Event: &bosunv1.TranscriptEvent_ToolCall{
-				ToolCall: &bosunv1.ToolCallEvent{
+			Event: &scryv1.TranscriptEvent_ToolCall{
+				ToolCall: &scryv1.ToolCallEvent{
 					CallId:        "c1",
 					Name:          "workspace_dispatch",
 					ArgumentsJson: `{"faults_only":true}`,
@@ -540,8 +540,8 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 		},
 		{
 			SessionId: sid,
-			Event: &bosunv1.TranscriptEvent_ToolResult{
-				ToolResult: &bosunv1.ToolResultEvent{
+			Event: &scryv1.TranscriptEvent_ToolResult{
+				ToolResult: &scryv1.ToolResultEvent{
 					CallId: "c1",
 					Name:   "workspace_dispatch",
 					Output: "ok",
@@ -550,19 +550,19 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 		},
 		{
 			SessionId: sid,
-			Event: &bosunv1.TranscriptEvent_AssistantDelta{
-				AssistantDelta: &bosunv1.AssistantDeltaEvent{Text: "Filtered to failing pods."},
+			Event: &scryv1.TranscriptEvent_AssistantDelta{
+				AssistantDelta: &scryv1.AssistantDeltaEvent{Text: "Filtered to failing pods."},
 			},
 		},
 		{
 			SessionId: sid,
-			Event: &bosunv1.TranscriptEvent_AssistantDone{
-				AssistantDone: &bosunv1.AssistantDoneEvent{Text: "Filtered to failing pods.", StopReason: "end_turn"},
+			Event: &scryv1.TranscriptEvent_AssistantDone{
+				AssistantDone: &scryv1.AssistantDoneEvent{Text: "Filtered to failing pods.", StopReason: "end_turn"},
 			},
 		},
 	} {
-		require.NoError(t, extStream.Send(&bosunv1.RunnerMessage{
-			Payload: &bosunv1.RunnerMessage_Event{Event: ev},
+		require.NoError(t, extStream.Send(&scryv1.RunnerMessage{
+			Payload: &scryv1.RunnerMessage_Event{Event: ev},
 		}))
 	}
 
@@ -572,7 +572,7 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 	assert.True(t, wsEv.GetState().GetStack()[0].GetTable().GetFaultsOnly())
 
 	// TUI transcript watcher sees tool call, tool result, delta, and done.
-	txWatch, err := tuiAgent.WatchTranscript(ctx, &bosunv1.WatchTranscriptRequest{SessionId: sid})
+	txWatch, err := tuiAgent.WatchTranscript(ctx, &scryv1.WatchTranscriptRequest{SessionId: sid})
 	require.NoError(t, err)
 
 	var seenToolCall, seenToolResult, seenDelta, seenDone bool
@@ -580,13 +580,13 @@ func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 		ev, recvErr := txWatch.Recv()
 		require.NoError(t, recvErr)
 		switch ev.Event.(type) {
-		case *bosunv1.TranscriptEvent_ToolCall:
+		case *scryv1.TranscriptEvent_ToolCall:
 			seenToolCall = true
-		case *bosunv1.TranscriptEvent_ToolResult:
+		case *scryv1.TranscriptEvent_ToolResult:
 			seenToolResult = true
-		case *bosunv1.TranscriptEvent_AssistantDelta:
+		case *scryv1.TranscriptEvent_AssistantDelta:
 			seenDelta = true
-		case *bosunv1.TranscriptEvent_AssistantDone:
+		case *scryv1.TranscriptEvent_AssistantDone:
 			seenDone = true
 		}
 	}
@@ -600,9 +600,9 @@ type fakeMutator struct {
 	calls atomic.Int32
 }
 
-func (m *fakeMutator) Mutate(_ context.Context, req *bosunv1.MutateResourceRequest) (*bosunv1.MutateResourceResponse, error) {
+func (m *fakeMutator) Mutate(_ context.Context, req *scryv1.MutateResourceRequest) (*scryv1.MutateResourceResponse, error) {
 	m.calls.Add(1)
-	return &bosunv1.MutateResourceResponse{
+	return &scryv1.MutateResourceResponse{
 		Ok:      true,
 		Message: "mutated " + req.GetRef().GetCluster() + "/" + req.GetRef().GetName(),
 	}, nil
@@ -629,11 +629,11 @@ func TestMutateResourceGatingAndFleetStatus(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	fc := bosunv1.NewFleetServiceClient(conn)
+	fc := scryv1.NewFleetServiceClient(conn)
 
 	// SetFleet and WatchFleetStatus.
-	setResp, err := fc.SetFleet(ctx, &bosunv1.SetFleetRequest{
-		Selection: &bosunv1.FleetSelection{
+	setResp, err := fc.SetFleet(ctx, &scryv1.SetFleetRequest{
+		Selection: &scryv1.FleetSelection{
 			Contexts: []string{"prod-ro", "dev-rw", "offline-ctx"},
 			Primary:  "dev-rw",
 		},
@@ -643,33 +643,33 @@ func TestMutateResourceGatingAndFleetStatus(t *testing.T) {
 	require.Len(t, setResp.GetClusters(), 3)
 
 	// 1. Read-only context must be refused with PermissionDenied.
-	_, err = fc.MutateResource(ctx, &bosunv1.MutateResourceRequest{
-		Ref:    &bosunv1.ResourceRef{Cluster: "prod-ro", Namespace: "default", Name: "web-0"},
-		Action: bosunv1.MutationAction_MUTATION_ACTION_DELETE,
+	_, err = fc.MutateResource(ctx, &scryv1.MutateResourceRequest{
+		Ref:    &scryv1.ResourceRef{Cluster: "prod-ro", Namespace: "default", Name: "web-0"},
+		Action: scryv1.MutationAction_MUTATION_ACTION_DELETE,
 	})
 	assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	assert.Equal(t, int32(0), mut.calls.Load())
 
 	// 2. Group row must be refused with FailedPrecondition.
-	_, err = fc.MutateResource(ctx, &bosunv1.MutateResourceRequest{
-		Ref:    &bosunv1.ResourceRef{Namespace: "default", Name: "web", Group: true},
-		Action: bosunv1.MutationAction_MUTATION_ACTION_DELETE,
+	_, err = fc.MutateResource(ctx, &scryv1.MutateResourceRequest{
+		Ref:    &scryv1.ResourceRef{Namespace: "default", Name: "web", Group: true},
+		Action: scryv1.MutationAction_MUTATION_ACTION_DELETE,
 	})
 	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 	assert.Equal(t, int32(0), mut.calls.Load())
 
 	// 3. Unreachable cluster must be refused with FailedPrecondition.
-	_, err = fc.MutateResource(ctx, &bosunv1.MutateResourceRequest{
-		Ref:    &bosunv1.ResourceRef{Cluster: "offline-ctx", Namespace: "default", Name: "web-0"},
-		Action: bosunv1.MutationAction_MUTATION_ACTION_RESTART,
+	_, err = fc.MutateResource(ctx, &scryv1.MutateResourceRequest{
+		Ref:    &scryv1.ResourceRef{Cluster: "offline-ctx", Namespace: "default", Name: "web-0"},
+		Action: scryv1.MutationAction_MUTATION_ACTION_RESTART,
 	})
 	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 	assert.Equal(t, int32(0), mut.calls.Load())
 
 	// 4. Live writable cluster succeeds.
-	resp, err := fc.MutateResource(ctx, &bosunv1.MutateResourceRequest{
-		Ref:    &bosunv1.ResourceRef{Cluster: "dev-rw", Namespace: "default", Name: "web-0"},
-		Action: bosunv1.MutationAction_MUTATION_ACTION_DELETE,
+	resp, err := fc.MutateResource(ctx, &scryv1.MutateResourceRequest{
+		Ref:    &scryv1.ResourceRef{Cluster: "dev-rw", Namespace: "default", Name: "web-0"},
+		Action: scryv1.MutationAction_MUTATION_ACTION_DELETE,
 	})
 	require.NoError(t, err)
 	assert.True(t, resp.GetOk())
@@ -681,14 +681,14 @@ type fakeTerminalProvider struct{}
 
 func (fakeTerminalProvider) Exec(
 	_ context.Context,
-	_ *bosunv1.ExecStart,
-	in <-chan *bosunv1.ExecRequest,
-	send func(*bosunv1.ExecResponse) error,
+	_ *scryv1.ExecStart,
+	in <-chan *scryv1.ExecRequest,
+	send func(*scryv1.ExecResponse) error,
 ) error {
 	for msg := range in {
 		if data := msg.GetStdinData(); len(data) > 0 {
-			if err := send(&bosunv1.ExecResponse{
-				Payload: &bosunv1.ExecResponse_StdoutData{StdoutData: data},
+			if err := send(&scryv1.ExecResponse{
+				Payload: &scryv1.ExecResponse_StdoutData{StdoutData: data},
 			}); err != nil {
 				return err
 			}
@@ -697,20 +697,20 @@ func (fakeTerminalProvider) Exec(
 			break
 		}
 	}
-	return send(&bosunv1.ExecResponse{
-		Payload: &bosunv1.ExecResponse_Exit{Exit: &bosunv1.ExecExit{Code: 0}},
+	return send(&scryv1.ExecResponse{
+		Payload: &scryv1.ExecResponse_Exit{Exit: &scryv1.ExecExit{Code: 0}},
 	})
 }
 
 func (fakeTerminalProvider) PortForward(
 	_ context.Context,
-	start *bosunv1.PortForwardStart,
-	in <-chan *bosunv1.PortForwardRequest,
-	send func(*bosunv1.PortForwardResponse) error,
+	start *scryv1.PortForwardStart,
+	in <-chan *scryv1.PortForwardRequest,
+	send func(*scryv1.PortForwardResponse) error,
 ) error {
-	if err := send(&bosunv1.PortForwardResponse{
-		Payload: &bosunv1.PortForwardResponse_Ready{
-			Ready: &bosunv1.PortForwardReady{
+	if err := send(&scryv1.PortForwardResponse{
+		Payload: &scryv1.PortForwardResponse_Ready{
+			Ready: &scryv1.PortForwardReady{
 				LocalPort:  start.GetLocalPort(),
 				RemotePort: start.GetRemotePort(),
 				Address:    "127.0.0.1",
@@ -721,8 +721,8 @@ func (fakeTerminalProvider) PortForward(
 	}
 	for msg := range in {
 		if data := msg.GetData(); len(data) > 0 {
-			if err := send(&bosunv1.PortForwardResponse{
-				Payload: &bosunv1.PortForwardResponse_Data{Data: data},
+			if err := send(&scryv1.PortForwardResponse{
+				Payload: &scryv1.PortForwardResponse_Data{Data: data},
 			}); err != nil {
 				return err
 			}
@@ -731,8 +731,8 @@ func (fakeTerminalProvider) PortForward(
 			break
 		}
 	}
-	return send(&bosunv1.PortForwardResponse{
-		Payload: &bosunv1.PortForwardResponse_Closed{Closed: &bosunv1.PortForwardClosed{}},
+	return send(&scryv1.PortForwardResponse{
+		Payload: &scryv1.PortForwardResponse_Closed{Closed: &scryv1.PortForwardClosed{}},
 	})
 }
 
@@ -745,15 +745,15 @@ func TestTerminalExecAndPortForward(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	tc := bosunv1.NewTerminalServiceClient(conn)
+	tc := scryv1.NewTerminalServiceClient(conn)
 
 	// Exec on read-only cluster must be refused.
 	roStream, err := tc.Exec(ctx)
 	require.NoError(t, err)
-	require.NoError(t, roStream.Send(&bosunv1.ExecRequest{
-		Payload: &bosunv1.ExecRequest_Start{
-			Start: &bosunv1.ExecStart{
-				Ref: &bosunv1.ResourceRef{Cluster: "prod-ro", Namespace: "default", Name: "api-0"},
+	require.NoError(t, roStream.Send(&scryv1.ExecRequest{
+		Payload: &scryv1.ExecRequest_Start{
+			Start: &scryv1.ExecStart{
+				Ref: &scryv1.ResourceRef{Cluster: "prod-ro", Namespace: "default", Name: "api-0"},
 			},
 		},
 	}))
@@ -763,21 +763,21 @@ func TestTerminalExecAndPortForward(t *testing.T) {
 	// Exec on writable cluster echoes stdin and exits 0.
 	execStream, err := tc.Exec(ctx)
 	require.NoError(t, err)
-	require.NoError(t, execStream.Send(&bosunv1.ExecRequest{
-		Payload: &bosunv1.ExecRequest_Start{
-			Start: &bosunv1.ExecStart{
-				Ref:     &bosunv1.ResourceRef{Cluster: "dev", Namespace: "default", Name: "api-0"},
+	require.NoError(t, execStream.Send(&scryv1.ExecRequest{
+		Payload: &scryv1.ExecRequest_Start{
+			Start: &scryv1.ExecStart{
+				Ref:     &scryv1.ResourceRef{Cluster: "dev", Namespace: "default", Name: "api-0"},
 				Command: []string{"/bin/sh"},
 				Tty:     true,
 				Stdin:   true,
 			},
 		},
 	}))
-	require.NoError(t, execStream.Send(&bosunv1.ExecRequest{
-		Payload: &bosunv1.ExecRequest_StdinData{StdinData: []byte("hello\n")},
+	require.NoError(t, execStream.Send(&scryv1.ExecRequest{
+		Payload: &scryv1.ExecRequest_StdinData{StdinData: []byte("hello\n")},
 	}))
-	require.NoError(t, execStream.Send(&bosunv1.ExecRequest{
-		Payload: &bosunv1.ExecRequest_CloseStdin{CloseStdin: true},
+	require.NoError(t, execStream.Send(&scryv1.ExecRequest{
+		Payload: &scryv1.ExecRequest_CloseStdin{CloseStdin: true},
 	}))
 
 	out, err := execStream.Recv()
@@ -792,10 +792,10 @@ func TestTerminalExecAndPortForward(t *testing.T) {
 	// PortForward echoes tunnel bytes and closes cleanly.
 	pfStream, err := tc.PortForward(ctx)
 	require.NoError(t, err)
-	require.NoError(t, pfStream.Send(&bosunv1.PortForwardRequest{
-		Payload: &bosunv1.PortForwardRequest_Start{
-			Start: &bosunv1.PortForwardStart{
-				Ref:        &bosunv1.ResourceRef{Cluster: "dev", Namespace: "default", Name: "api-0"},
+	require.NoError(t, pfStream.Send(&scryv1.PortForwardRequest{
+		Payload: &scryv1.PortForwardRequest_Start{
+			Start: &scryv1.PortForwardStart{
+				Ref:        &scryv1.ResourceRef{Cluster: "dev", Namespace: "default", Name: "api-0"},
 				RemotePort: 8080,
 				LocalPort:  18080,
 			},
@@ -805,11 +805,11 @@ func TestTerminalExecAndPortForward(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, uint32(8080), ready.GetReady().GetRemotePort())
 
-	require.NoError(t, pfStream.Send(&bosunv1.PortForwardRequest{
-		Payload: &bosunv1.PortForwardRequest_Data{Data: []byte("ping")},
+	require.NoError(t, pfStream.Send(&scryv1.PortForwardRequest{
+		Payload: &scryv1.PortForwardRequest_Data{Data: []byte("ping")},
 	}))
-	require.NoError(t, pfStream.Send(&bosunv1.PortForwardRequest{
-		Payload: &bosunv1.PortForwardRequest_CloseWrite{CloseWrite: true},
+	require.NoError(t, pfStream.Send(&scryv1.PortForwardRequest{
+		Payload: &scryv1.PortForwardRequest_CloseWrite{CloseWrite: true},
 	}))
 
 	pfData, err := pfStream.Recv()
@@ -823,7 +823,7 @@ func TestTerminalExecAndPortForward(t *testing.T) {
 
 func TestUDSTransportPermissionsStaleCleanupAndRPC(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "sockdir")
-	sockPath := filepath.Join(dir, "bosun.sock")
+	sockPath := filepath.Join(dir, "scry.sock")
 
 	// Create a stale socket file by binding and immediately closing (unlink disabled via net.UnixListener.SetUnlinkOnClose(false)).
 	require.NoError(t, os.MkdirAll(dir, 0o755))
@@ -868,11 +868,11 @@ func TestUDSTransportPermissionsStaleCleanupAndRPC(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	ws := bosunv1.NewWorkspaceServiceClient(conn)
-	resp, err := ws.Dispatch(ctx, &bosunv1.DispatchRequest{
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetWide{
-				SetWide: &bosunv1.SetWideCommand{Enabled: true},
+	ws := scryv1.NewWorkspaceServiceClient(conn)
+	resp, err := ws.Dispatch(ctx, &scryv1.DispatchRequest{
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetWide{
+				SetWide: &scryv1.SetWideCommand{Enabled: true},
 			},
 		},
 	})
@@ -912,8 +912,8 @@ func TestIdleTimeoutResetsOnStreamsAndActiveTurns(t *testing.T) {
 
 	// 1. Open a stream immediately; idle timer must NOT fire while stream is active.
 	streamCtx, cancelStream := context.WithCancel(context.Background())
-	ws := bosunv1.NewWorkspaceServiceClient(conn)
-	watch, err := ws.WatchWorkspace(streamCtx, &bosunv1.WatchWorkspaceRequest{})
+	ws := scryv1.NewWorkspaceServiceClient(conn)
+	watch, err := ws.WatchWorkspace(streamCtx, &scryv1.WatchWorkspaceRequest{})
 	require.NoError(t, err)
 	_, err = watch.Recv()
 	require.NoError(t, err)
@@ -928,10 +928,10 @@ func TestIdleTimeoutResetsOnStreamsAndActiveTurns(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	agent := bosunv1.NewAgentServiceClient(conn)
-	created, err := agent.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "bg"})
+	agent := scryv1.NewAgentServiceClient(conn)
+	created, err := agent.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "bg"})
 	require.NoError(t, err)
-	_, err = agent.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agent.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: created.GetSession().GetSessionId(),
 		Text:      "investigate",
 	})

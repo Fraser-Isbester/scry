@@ -11,4 +11,4 @@ import (
 
 // testDir is the directory of the files these tests write, see the external
 // tests.
-var testDir = filepath.Join(os.TempDir(), fmt.Sprintf("bosun-test-%d", os.Getpid()))
+var testDir = filepath.Join(os.TempDir(), fmt.Sprintf("scry-test-%d", os.Getpid()))

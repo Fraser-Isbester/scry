@@ -14,7 +14,7 @@ func (a Annotations) PreferredPorts(specs ContainerPortSpecs) (PFAnns, error) {
 		return nil, errors.New("no exposed ports")
 	}
 
-	value, ok := a[BosunPortForwardsKey]
+	value, ok := a[ScryPortForwardsKey]
 	if !ok {
 		return PFAnns{specs[0].ToPFAnn()}, nil
 	}

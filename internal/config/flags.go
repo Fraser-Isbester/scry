@@ -21,7 +21,7 @@ const (
 	DefaultSplashless = false
 )
 
-// Flags represents Bosun configuration flags.
+// Flags represents Scry configuration flags.
 type Flags struct {
 	RefreshRate   *float32
 	LogLevel      *string

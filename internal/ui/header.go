@@ -12,16 +12,16 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 )
 
 const (
 	// headerMessageFor is how long a message stays over the keys.
 	headerMessageFor = 5 * time.Second
 	// WordmarkText is the name drawn at the right edge of the first line.
-	WordmarkText = "BOSUN"
+	WordmarkText = "SCRY"
 )
 
 // HeaderApp is what the header needs of the application.

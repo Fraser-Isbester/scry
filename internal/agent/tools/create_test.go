@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -62,7 +62,7 @@ func TestWhatWasCreatedCanBeAppliedAgain(t *testing.T) {
 
 	o, _ := e.cl["east"].Get(cmGVR, "default", "made")
 	require.Len(t, o.GetManagedFields(), 1)
-	assert.Equal(t, "bosun-agent", o.GetManagedFields()[0].Manager)
+	assert.Equal(t, "scry-agent", o.GetManagedFields()[0].Manager)
 	assert.Equal(t, metav1.ManagedFieldsOperationApply, o.GetManagedFields()[0].Operation)
 }
 

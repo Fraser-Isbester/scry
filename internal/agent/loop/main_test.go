@@ -9,12 +9,12 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/mcp"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/mcp"
 )
 
-const envServer = "BOSUN_TEST_MCP_SERVER"
+const envServer = "SCRY_TEST_MCP_SERVER"
 
 // TestMain lets the test binary be the tool server that the conversation is
 // configured to start.

@@ -4,7 +4,7 @@
 package draw
 
 import (
-	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/scry/internal/flow"
 )
 
 // Mode is how much a screen of a given size can show.

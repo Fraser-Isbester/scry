@@ -6,8 +6,8 @@ package config_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -63,7 +63,7 @@ func TestPickCurrent(t *testing.T) {
 
 func TestNamedFleet(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	cfg.Bosun.Fleets = map[string]*config.Fleet{
+	cfg.Scry.Fleets = map[string]*config.Fleet{
 		"prod":  {Contexts: []string{"b", " a, b", "c"}, Aliases: map[string]string{"a": "x"}},
 		"empty": {},
 	}
@@ -77,7 +77,7 @@ func TestNamedFleet(t *testing.T) {
 
 	// What was handed out is a copy.
 	sel.Aliases["a"] = "changed"
-	assert.Equal(t, "x", cfg.Bosun.Fleets["prod"].Aliases["a"])
+	assert.Equal(t, "x", cfg.Scry.Fleets["prod"].Aliases["a"])
 
 	_, err = cfg.NamedFleet("nope")
 	require.ErrorContains(t, err, `fleet "nope" not found in config, available fleets: empty, prod`)

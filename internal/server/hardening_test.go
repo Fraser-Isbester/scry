@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/discover"
-	"github.com/fraser-isbester/bosun/internal/agent/watch"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/server"
-	"github.com/fraser-isbester/bosun/internal/sessionlog"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/discover"
+	"github.com/fraser-isbester/scry/internal/agent/watch"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/server"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -32,23 +32,23 @@ func TestFleetSyncSharedReconciliation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	wsClient := bosunv1.NewWorkspaceServiceClient(conn)
-	fleetClient := bosunv1.NewFleetServiceClient(conn)
+	wsClient := scryv1.NewWorkspaceServiceClient(conn)
+	fleetClient := scryv1.NewFleetServiceClient(conn)
 
 	// Create a second workspace so we can verify cross-workspace sync.
-	_, err := wsClient.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err := wsClient.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "ws-b",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetNamespace{
-				SetNamespace: &bosunv1.SetNamespaceCommand{Namespace: "default"},
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetNamespace{
+				SetNamespace: &scryv1.SetNamespaceCommand{Namespace: "default"},
 			},
 		},
 	})
 	require.NoError(t, err)
 
 	// 1. FleetService.SetFleet must update Server.FleetSelection AND all workspaces.
-	_, err = fleetClient.SetFleet(ctx, &bosunv1.SetFleetRequest{
-		Selection: &bosunv1.FleetSelection{
+	_, err = fleetClient.SetFleet(ctx, &scryv1.SetFleetRequest{
+		Selection: &scryv1.FleetSelection{
 			Contexts: []string{"prod-us", "prod-eu"},
 			Primary:  "prod-eu",
 		},
@@ -64,7 +64,7 @@ func TestFleetSyncSharedReconciliation(t *testing.T) {
 
 	// 2. WorkspaceService.Dispatch(SetFleet) must reconcile Server.FleetSelection,
 	// sync other workspaces, and broadcast to WatchFleetStatus.
-	fleetStream, err := fleetClient.WatchFleetStatus(ctx, &bosunv1.WatchFleetStatusRequest{
+	fleetStream, err := fleetClient.WatchFleetStatus(ctx, &scryv1.WatchFleetStatusRequest{
 		IncludeInitial: true,
 	})
 	require.NoError(t, err)
@@ -72,12 +72,12 @@ func TestFleetSyncSharedReconciliation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "prod-eu", initialEv.GetSelection().GetPrimary())
 
-	_, err = wsClient.Dispatch(ctx, &bosunv1.DispatchRequest{
+	_, err = wsClient.Dispatch(ctx, &scryv1.DispatchRequest{
 		WorkspaceId: "ws-b",
-		Command: &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFleet{
-				SetFleet: &bosunv1.SetFleetCommand{
-					Selection: &bosunv1.FleetSelection{
+		Command: &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFleet{
+				SetFleet: &scryv1.SetFleetCommand{
+					Selection: &scryv1.FleetSelection{
 						Contexts: []string{"staging"},
 						Primary:  "staging",
 					},
@@ -101,11 +101,11 @@ func TestFleetSyncSharedReconciliation(t *testing.T) {
 
 type noopTerminalProvider struct{}
 
-func (noopTerminalProvider) Exec(context.Context, *bosunv1.ExecStart, <-chan *bosunv1.ExecRequest, func(*bosunv1.ExecResponse) error) error {
+func (noopTerminalProvider) Exec(context.Context, *scryv1.ExecStart, <-chan *scryv1.ExecRequest, func(*scryv1.ExecResponse) error) error {
 	return nil
 }
 
-func (noopTerminalProvider) PortForward(context.Context, *bosunv1.PortForwardStart, <-chan *bosunv1.PortForwardRequest, func(*bosunv1.PortForwardResponse) error) error {
+func (noopTerminalProvider) PortForward(context.Context, *scryv1.PortForwardStart, <-chan *scryv1.PortForwardRequest, func(*scryv1.PortForwardResponse) error) error {
 	return nil
 }
 
@@ -117,14 +117,14 @@ func TestTerminalCheckTargetGateRequiresCluster(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	termClient := bosunv1.NewTerminalServiceClient(conn)
+	termClient := scryv1.NewTerminalServiceClient(conn)
 
 	execStream, err := termClient.Exec(ctx)
 	require.NoError(t, err)
-	require.NoError(t, execStream.Send(&bosunv1.ExecRequest{
-		Payload: &bosunv1.ExecRequest_Start{
-			Start: &bosunv1.ExecStart{
-				Ref: &bosunv1.ResourceRef{Namespace: "default", Name: "web-0"},
+	require.NoError(t, execStream.Send(&scryv1.ExecRequest{
+		Payload: &scryv1.ExecRequest_Start{
+			Start: &scryv1.ExecStart{
+				Ref: &scryv1.ResourceRef{Namespace: "default", Name: "web-0"},
 			},
 		},
 	}))
@@ -134,10 +134,10 @@ func TestTerminalCheckTargetGateRequiresCluster(t *testing.T) {
 
 	pfStream, err := termClient.PortForward(ctx)
 	require.NoError(t, err)
-	require.NoError(t, pfStream.Send(&bosunv1.PortForwardRequest{
-		Payload: &bosunv1.PortForwardRequest_Start{
-			Start: &bosunv1.PortForwardStart{
-				Ref:        &bosunv1.ResourceRef{Namespace: "default", Name: "web-0"},
+	require.NoError(t, pfStream.Send(&scryv1.PortForwardRequest{
+		Payload: &scryv1.PortForwardRequest_Start{
+			Start: &scryv1.PortForwardStart{
+				Ref:        &scryv1.ResourceRef{Namespace: "default", Name: "web-0"},
 				RemotePort: 8080,
 			},
 		},
@@ -153,12 +153,12 @@ func TestSendPromptWithoutRunnerReturnsFailedPrecondition(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	agentClient := bosunv1.NewAgentServiceClient(conn)
-	created, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "no-runner"})
+	agentClient := scryv1.NewAgentServiceClient(conn)
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "no-runner"})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "hello",
 	})
@@ -272,12 +272,12 @@ func TestWatchRPCsIdleTrackingAndCloseSessionCleanup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	agentClient := bosunv1.NewAgentServiceClient(conn)
-	s1Resp, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "s1"})
+	agentClient := scryv1.NewAgentServiceClient(conn)
+	s1Resp, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "s1"})
 	require.NoError(t, err)
 	s1 := s1Resp.GetSession().GetSessionId()
 
-	s2Resp, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "s2"})
+	s2Resp, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "s2"})
 	require.NoError(t, err)
 	s2 := s2Resp.GetSession().GetSessionId()
 
@@ -299,11 +299,11 @@ func TestWatchRPCsIdleTrackingAndCloseSessionCleanup(t *testing.T) {
 	require.NoError(t, err)
 
 	// ListWatches with empty session_id returns both; with s1 returns only w1.
-	allResp, err := agentClient.ListWatches(ctx, &bosunv1.ListWatchesRequest{})
+	allResp, err := agentClient.ListWatches(ctx, &scryv1.ListWatchesRequest{})
 	require.NoError(t, err)
 	require.Len(t, allResp.GetWatches(), 2)
 
-	s1Watches, err := agentClient.ListWatches(ctx, &bosunv1.ListWatchesRequest{SessionId: s1})
+	s1Watches, err := agentClient.ListWatches(ctx, &scryv1.ListWatchesRequest{SessionId: s1})
 	require.NoError(t, err)
 	require.Len(t, s1Watches.GetWatches(), 1)
 	assert.Equal(t, w1, s1Watches.GetWatches()[0].GetId())
@@ -316,15 +316,15 @@ func TestWatchRPCsIdleTrackingAndCloseSessionCleanup(t *testing.T) {
 	}
 
 	// CloseSession(s1) cancels s1's watch while leaving s2's watch active.
-	_, err = agentClient.CloseSession(ctx, &bosunv1.CloseSessionRequest{SessionId: s1})
+	_, err = agentClient.CloseSession(ctx, &scryv1.CloseSessionRequest{SessionId: s1})
 	require.NoError(t, err)
-	remaining, err := agentClient.ListWatches(ctx, &bosunv1.ListWatchesRequest{})
+	remaining, err := agentClient.ListWatches(ctx, &scryv1.ListWatchesRequest{})
 	require.NoError(t, err)
 	require.Len(t, remaining.GetWatches(), 1)
 	assert.Equal(t, w2, remaining.GetWatches()[0].GetId())
 
 	// CancelWatch(w2) clears the last watch and allows the idle timer to fire.
-	cancelResp, err := agentClient.CancelWatch(ctx, &bosunv1.CancelWatchRequest{WatchId: w2})
+	cancelResp, err := agentClient.CancelWatch(ctx, &scryv1.CancelWatchRequest{WatchId: w2})
 	require.NoError(t, err)
 	assert.True(t, cancelResp.GetCanceled())
 
@@ -366,12 +366,12 @@ func TestWatchFireSubmitEventQueueTriageAndActionNotify(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	agentClient := bosunv1.NewAgentServiceClient(conn)
-	created, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "watch-safety"})
+	agentClient := scryv1.NewAgentServiceClient(conn)
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "watch-safety"})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "user question",
 	})
@@ -389,7 +389,7 @@ func TestWatchFireSubmitEventQueueTriageAndActionNotify(t *testing.T) {
 		return snap.Status == sessionlog.StatusIdle && snap.Unread
 	}, 2*time.Second, 10*time.Millisecond)
 
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "watch fired synthetic event",
 		IsEvent:   true,
@@ -495,13 +495,13 @@ func TestWatchFireQueuedTriageAndActionNotifyEventNotice(t *testing.T) {
 	})
 	require.NotNil(t, boundHandler)
 
-	agentClient := bosunv1.NewAgentServiceClient(conn2)
-	created, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "queue-test"})
+	agentClient := scryv1.NewAgentServiceClient(conn2)
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "queue-test"})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
 	// Start active user turn.
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "user active turn",
 	})
@@ -593,13 +593,13 @@ func TestMarkReadAndSetAutoApproveRPCs(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	agentClient := bosunv1.NewAgentServiceClient(conn)
-	created, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "read-trust"})
+	agentClient := scryv1.NewAgentServiceClient(conn)
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "read-trust"})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
 	// Complete a turn -> Unread becomes true.
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "ping",
 	})
@@ -611,12 +611,12 @@ func TestMarkReadAndSetAutoApproveRPCs(t *testing.T) {
 	}, 2*time.Second, 10*time.Millisecond)
 
 	// MarkRead clears Unread.
-	mrResp, err := agentClient.MarkRead(ctx, &bosunv1.MarkReadRequest{SessionId: sid})
+	mrResp, err := agentClient.MarkRead(ctx, &scryv1.MarkReadRequest{SessionId: sid})
 	require.NoError(t, err)
 	assert.False(t, mrResp.GetSession().GetUnread())
 
 	// SetAutoApprove rejects read-only cluster.
-	_, err = agentClient.SetAutoApprove(ctx, &bosunv1.SetAutoApproveRequest{
+	_, err = agentClient.SetAutoApprove(ctx, &scryv1.SetAutoApproveRequest{
 		SessionId: sid,
 		Cluster:   "prod-ro",
 		Approved:  true,
@@ -625,7 +625,7 @@ func TestMarkReadAndSetAutoApproveRPCs(t *testing.T) {
 	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 
 	// SetAutoApprove enables and disables writable cluster.
-	aaResp, err := agentClient.SetAutoApprove(ctx, &bosunv1.SetAutoApproveRequest{
+	aaResp, err := agentClient.SetAutoApprove(ctx, &scryv1.SetAutoApproveRequest{
 		SessionId: sid,
 		Cluster:   "staging",
 		Approved:  true,
@@ -633,7 +633,7 @@ func TestMarkReadAndSetAutoApproveRPCs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"staging"}, aaResp.GetSession().GetAutoApproved())
 
-	aaOffResp, err := agentClient.SetAutoApprove(ctx, &bosunv1.SetAutoApproveRequest{
+	aaOffResp, err := agentClient.SetAutoApprove(ctx, &scryv1.SetAutoApproveRequest{
 		SessionId: sid,
 		Cluster:   "staging",
 		Approved:  false,
@@ -703,12 +703,12 @@ func TestStopTurnDeduplicatesIdleAndClearsPendingApproval(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	agentClient := bosunv1.NewAgentServiceClient(conn)
-	created, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "stop-dedup"})
+	agentClient := scryv1.NewAgentServiceClient(conn)
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "stop-dedup"})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "scale it",
 	})
@@ -721,7 +721,7 @@ func TestStopTurnDeduplicatesIdleAndClearsPendingApproval(t *testing.T) {
 		return snap.PendingApproval != nil
 	}, 2*time.Second, 10*time.Millisecond)
 
-	stopResp, err := agentClient.StopTurn(ctx, &bosunv1.StopTurnRequest{SessionId: sid})
+	stopResp, err := agentClient.StopTurn(ctx, &scryv1.StopTurnRequest{SessionId: sid})
 	require.NoError(t, err)
 	assert.True(t, stopResp.GetStopped())
 
@@ -792,12 +792,12 @@ func TestAssistantTextResetOnToolCallBoundaryAndEntryNotice(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	agentClient := bosunv1.NewAgentServiceClient(conn)
-	created, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{Title: "reset-text"})
+	agentClient := scryv1.NewAgentServiceClient(conn)
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{Title: "reset-text"})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{SessionId: sid, Text: "check"})
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{SessionId: sid, Text: "check"})
 	require.NoError(t, err)
 
 	require.Eventually(t, func() bool {
@@ -832,7 +832,7 @@ func TestAssistantTextResetOnToolCallBoundaryAndEntryNotice(t *testing.T) {
 
 func TestBroadcastFleetStatusConcurrentCancelNoPanic(t *testing.T) {
 	_, conn, _ := startBufconnServer(t, server.Options{})
-	fleetClient := bosunv1.NewFleetServiceClient(conn)
+	fleetClient := scryv1.NewFleetServiceClient(conn)
 
 	var wg sync.WaitGroup
 	for range 8 {
@@ -841,7 +841,7 @@ func TestBroadcastFleetStatusConcurrentCancelNoPanic(t *testing.T) {
 			defer wg.Done()
 			for range 15 {
 				wctx, cancel := context.WithCancel(context.Background())
-				stream, err := fleetClient.WatchFleetStatus(wctx, &bosunv1.WatchFleetStatusRequest{IncludeInitial: true})
+				stream, err := fleetClient.WatchFleetStatus(wctx, &scryv1.WatchFleetStatusRequest{IncludeInitial: true})
 				if err == nil {
 					_, _ = stream.Recv()
 				}
@@ -857,8 +857,8 @@ func TestBroadcastFleetStatusConcurrentCancelNoPanic(t *testing.T) {
 		if i%2 == 1 {
 			primary = "prod-b"
 		}
-		_, err := fleetClient.SetFleet(ctx, &bosunv1.SetFleetRequest{
-			Selection: &bosunv1.FleetSelection{
+		_, err := fleetClient.SetFleet(ctx, &scryv1.SetFleetRequest{
+			Selection: &scryv1.FleetSelection{
 				Contexts: []string{"prod-a", "prod-b"},
 				Primary:  primary,
 			},
@@ -881,10 +881,10 @@ func TestCodecNewFieldsRoundTrip(t *testing.T) {
 	}
 	caps := workspace.Capabilities(st, workspace.Env{})
 	pbCaps := server.CapabilitySetToProto(caps)
-	assert.Contains(t, pbCaps.GetAllowed(), bosunv1.Capability_CAPABILITY_CLEAR_FILTER)
-	assert.Contains(t, pbCaps.GetAllowed(), bosunv1.Capability_CAPABILITY_CLEAR_MARKS)
-	assert.Contains(t, pbCaps.GetAllowed(), bosunv1.Capability_CAPABILITY_SET_DRAWER)
-	assert.Contains(t, pbCaps.GetAllowed(), bosunv1.Capability_CAPABILITY_SELECT_AGENT)
+	assert.Contains(t, pbCaps.GetAllowed(), scryv1.Capability_CAPABILITY_CLEAR_FILTER)
+	assert.Contains(t, pbCaps.GetAllowed(), scryv1.Capability_CAPABILITY_CLEAR_MARKS)
+	assert.Contains(t, pbCaps.GetAllowed(), scryv1.Capability_CAPABILITY_SET_DRAWER)
+	assert.Contains(t, pbCaps.GetAllowed(), scryv1.Capability_CAPABILITY_SELECT_AGENT)
 
 	// 2. DetailView.GVR and LogView.GVR.
 	dv := workspace.DetailView{
@@ -907,10 +907,10 @@ func TestCodecNewFieldsRoundTrip(t *testing.T) {
 	assert.Equal(t, lv, lvRound)
 
 	// 3. OpenLogs.Filter.
-	cmd, err := server.WorkspaceCommandFromProto(&bosunv1.WorkspaceCommand{
-		Command: &bosunv1.WorkspaceCommand_OpenLogs{
-			OpenLogs: &bosunv1.OpenLogsCommand{
-				Ref:    &bosunv1.ResourceRef{Cluster: "prod", Namespace: "app", Name: "api"},
+	cmd, err := server.WorkspaceCommandFromProto(&scryv1.WorkspaceCommand{
+		Command: &scryv1.WorkspaceCommand_OpenLogs{
+			OpenLogs: &scryv1.OpenLogsCommand{
+				Ref:    &scryv1.ResourceRef{Cluster: "prod", Namespace: "app", Name: "api"},
 				Filter: "timeout",
 				Follow: true,
 			},

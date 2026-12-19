@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-// Package server implements the bosun core gRPC daemon: named workspace stores,
+// Package server implements the scry core gRPC daemon: named workspace stores,
 // durable agent session management, pluggable runner hub, fleet gating,
 // terminal proxying, UDS/bufconn transports, and idle-timeout lifecycle.
 package server
@@ -18,12 +18,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent/watch"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/sessionlog"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent/watch"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"google.golang.org/grpc"
 )
 
@@ -37,8 +37,8 @@ type TableSnapshot struct {
 	Revision        uint64
 	GVR             string
 	Namespace       string
-	Headers         []*bosunv1.TableHeader
-	Rows            []*bosunv1.TableRow
+	Headers         []*scryv1.TableHeader
+	Rows            []*scryv1.TableRow
 	StaleClusters   []string
 	SyncingClusters []string
 	OfflineClusters []string
@@ -51,27 +51,27 @@ type TableProvider interface {
 
 // DetailProvider streams resource detail content (YAML, describe, events).
 type DetailProvider interface {
-	StreamDetail(ctx context.Context, req *bosunv1.StreamDetailRequest, send func(*bosunv1.DetailChunk) error) error
+	StreamDetail(ctx context.Context, req *scryv1.StreamDetailRequest, send func(*scryv1.DetailChunk) error) error
 }
 
 // LogProvider streams container or workload log lines.
 type LogProvider interface {
-	StreamLogs(ctx context.Context, req *bosunv1.StreamLogsRequest, send func(*bosunv1.LogLine) error) error
+	StreamLogs(ctx context.Context, req *scryv1.StreamLogsRequest, send func(*scryv1.LogLine) error) error
 }
 
 // Mutator executes a resource mutation after the server verifies per-context
 // read-only, group-row, and cluster health gates.
 type Mutator interface {
-	Mutate(ctx context.Context, req *bosunv1.MutateResourceRequest) (*bosunv1.MutateResourceResponse, error)
+	Mutate(ctx context.Context, req *scryv1.MutateResourceRequest) (*scryv1.MutateResourceResponse, error)
 }
 
 // TerminalProvider handles interactive container exec and port-forward streams.
 type TerminalProvider interface {
-	Exec(ctx context.Context, start *bosunv1.ExecStart, in <-chan *bosunv1.ExecRequest, send func(*bosunv1.ExecResponse) error) error
-	PortForward(ctx context.Context, start *bosunv1.PortForwardStart, in <-chan *bosunv1.PortForwardRequest, send func(*bosunv1.PortForwardResponse) error) error
+	Exec(ctx context.Context, start *scryv1.ExecStart, in <-chan *scryv1.ExecRequest, send func(*scryv1.ExecResponse) error) error
+	PortForward(ctx context.Context, start *scryv1.PortForwardStart, in <-chan *scryv1.PortForwardRequest, send func(*scryv1.PortForwardResponse) error) error
 }
 
-// Options configures a bosun core Server.
+// Options configures a scry core Server.
 type Options struct {
 	// Sessions is an existing durable sessionlog.Store. If nil, SessionDir is
 	// opened; if both are empty, an ephemeral temp directory is created and
@@ -192,7 +192,7 @@ func (e *workspaceEntry) subscribeViewport(ctx context.Context) <-chan viewportS
 	return ch
 }
 
-// Server is the core bosun daemon hosting gRPC services, workspace stores,
+// Server is the core scry daemon hosting gRPC services, workspace stores,
 // durable agent sessions, and pluggable runners.
 type Server struct {
 	opts Options
@@ -217,7 +217,7 @@ type Server struct {
 	fleetMu        sync.RWMutex
 	fleetRev       uint64
 	fleetSelection workspace.FleetSelection
-	fleetWatchers  map[uint64]chan *bosunv1.FleetStatusEvent
+	fleetWatchers  map[uint64]chan *scryv1.FleetStatusEvent
 	nextFleetSub   uint64
 
 	agentMu       sync.Mutex
@@ -239,7 +239,7 @@ type Server struct {
 	closed        bool
 }
 
-// New constructs a Server with all bosun v1 gRPC services registered.
+// New constructs a Server with all scry v1 gRPC services registered.
 //
 //nolint:gocritic // Options is a configuration value passed once at startup.
 func New(opts Options) (*Server, error) {
@@ -249,7 +249,7 @@ func New(opts Options) (*Server, error) {
 	if sessions == nil {
 		dir := opts.SessionDir
 		if dir == "" {
-			tmp, err := os.MkdirTemp("", "bosun-sessions-*")
+			tmp, err := os.MkdirTemp("", "scry-sessions-*")
 			if err != nil {
 				return nil, fmt.Errorf("create ephemeral session dir: %w", err)
 			}
@@ -280,7 +280,7 @@ func New(opts Options) (*Server, error) {
 		mutator:       opts.Mutator,
 		builtinRunner: opts.BuiltinRunner,
 		workspaces:    make(map[string]*workspaceEntry),
-		fleetWatchers: make(map[uint64]chan *bosunv1.FleetStatusEvent),
+		fleetWatchers: make(map[uint64]chan *scryv1.FleetStatusEvent),
 		sessionMeta:   make(map[string]*agentSessionMeta),
 		activeTurns:   make(map[string]*activeTurn),
 		pendingTriage: make(map[string][]queuedTurn),
@@ -314,10 +314,10 @@ func New(opts Options) (*Server, error) {
 	grpcOpts = append(grpcOpts, opts.GRPCServerOptions...)
 	s.grpcSrv = grpc.NewServer(grpcOpts...)
 
-	bosunv1.RegisterWorkspaceServiceServer(s.grpcSrv, &workspaceService{srv: s})
-	bosunv1.RegisterFleetServiceServer(s.grpcSrv, &fleetService{srv: s})
-	bosunv1.RegisterAgentServiceServer(s.grpcSrv, &agentService{srv: s})
-	bosunv1.RegisterTerminalServiceServer(s.grpcSrv, &terminalService{srv: s})
+	scryv1.RegisterWorkspaceServiceServer(s.grpcSrv, &workspaceService{srv: s})
+	scryv1.RegisterFleetServiceServer(s.grpcSrv, &fleetService{srv: s})
+	scryv1.RegisterAgentServiceServer(s.grpcSrv, &agentService{srv: s})
+	scryv1.RegisterTerminalServiceServer(s.grpcSrv, &terminalService{srv: s})
 
 	// Start idle timer if IdleTimeout is enabled and server starts idle.
 	s.idleMu.Lock()

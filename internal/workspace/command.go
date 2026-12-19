@@ -3,7 +3,7 @@
 
 package workspace
 
-import "github.com/fraser-isbester/bosun/internal/client"
+import "github.com/fraser-isbester/scry/internal/client"
 
 // Command is the closed sum type of state-transition inputs handled by Reduce.
 type Command interface {

@@ -12,12 +12,12 @@ import (
 	"testing"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/view"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/view"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -114,8 +114,8 @@ func TestLogViewSave(t *testing.T) {
 
 	dd := "/tmp/test-dumps/na"
 	require.NoError(t, ensureDumpDir(dd))
-	app.Config.Bosun.ScreenDumpDir = "/tmp/test-dumps"
-	dir := app.Config.Bosun.ContextScreenDumpDir()
+	app.Config.Scry.ScreenDumpDir = "/tmp/test-dumps"
+	dir := app.Config.Scry.ContextScreenDumpDir()
 	c1, err := os.ReadDir(dir)
 	require.NoError(t, err, "Dir: %q", dir)
 	v.SaveCmd(nil)

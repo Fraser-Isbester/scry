@@ -1,6 +1,6 @@
 version: 2
 
-project_name: bosun
+project_name: scry
 
 before:
   hooks:
@@ -18,13 +18,13 @@ builds:
     goos: [linux]
     goarch: [amd64]
     skip: '{{ and (isEnvSet "TARGET") (ne .Env.TARGET "linux_amd64") }}'
-    binary: bosun
+    binary: scry
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/fraser-isbester/bosun/cmd.version=v{{.Version}}
-      - -s -w -X github.com/fraser-isbester/bosun/cmd.commit={{.Commit}}
-      - -s -w -X github.com/fraser-isbester/bosun/cmd.date={{.Date}}
+      - -s -w -X github.com/fraser-isbester/scry/cmd.version=v{{.Version}}
+      - -s -w -X github.com/fraser-isbester/scry/cmd.commit={{.Commit}}
+      - -s -w -X github.com/fraser-isbester/scry/cmd.date={{.Date}}
   - <<: *build
     id: linux_arm64
     goos: [linux]

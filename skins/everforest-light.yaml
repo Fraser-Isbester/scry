@@ -15,8 +15,8 @@ pink: &pink "#df69ba"
 orange: &orange "#f57d26"
 
 # Skin...
-bosun:
-  # General Bosun styles
+scry:
+  # General Scry styles
   body:
     fgColor: *text
     bgColor: *base

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/port"
+	"github.com/fraser-isbester/scry/internal/port"
 )
 
 // portHeldErr refuses tunnels whose local port a forward of any cluster of the

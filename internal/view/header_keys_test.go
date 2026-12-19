@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -74,7 +74,7 @@ func TestHeaderKeysAreBoundInTheirView(t *testing.T) {
 func TestHeaderKeysOfAReadOnlyContextHaveNoWrites(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta")
 	e.dial(t)
-	e.app.Config.Bosun.ReadOnly = true
+	e.app.Config.Scry.ReadOnly = true
 	for name, mk := range headerViews() {
 		t.Run(name, func(t *testing.T) {
 			v := initHeaderView(t, e, mk)

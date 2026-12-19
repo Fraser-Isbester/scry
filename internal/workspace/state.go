@@ -6,7 +6,7 @@ package workspace
 import (
 	"slices"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 )
 
 // DrawerState describes the layout state of the agent drawer.
@@ -210,7 +210,7 @@ func (DriftView) ViewKind() ViewKind { return ViewDrift }
 // CloneView returns a copy of DriftView.
 func (v DriftView) CloneView() ViewState { return v }
 
-// State is the complete, UI-agnostic state of a bosun workspace.
+// State is the complete, UI-agnostic state of a scry workspace.
 type State struct {
 	Revision      uint64
 	WorkspaceID   string

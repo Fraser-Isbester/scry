@@ -7,15 +7,15 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 )
 
 func TestFleetViewDefaults(t *testing.T) {
-	k := new(config.Bosun)
+	k := new(config.Scry)
 	assert.True(t, k.FleetGrouped(), "grouped unless told otherwise")
 	assert.Empty(t, k.FleetUngrouped())
 
@@ -27,7 +27,7 @@ func TestFleetViewDefaults(t *testing.T) {
 	assert.False(t, k.FleetGrouped())
 	assert.Equal(t, []string{"configmaps"}, k.FleetUngrouped())
 
-	other := new(config.Bosun)
+	other := new(config.Scry)
 	other.Merge(k)
 	assert.False(t, other.FleetGrouped())
 	assert.Equal(t, []string{"configmaps"}, other.FleetUngrouped())
@@ -35,14 +35,14 @@ func TestFleetViewDefaults(t *testing.T) {
 
 func TestFleetViewFromYAML(t *testing.T) {
 	var cfg config.Config
-	require.NoError(t, yaml.Unmarshal([]byte("bosun:\n  fleetView:\n    grouped: false\n    ungrouped: [secrets]\n"), &cfg))
+	require.NoError(t, yaml.Unmarshal([]byte("scry:\n  fleetView:\n    grouped: false\n    ungrouped: [secrets]\n"), &cfg))
 
-	assert.False(t, cfg.Bosun.FleetGrouped())
-	assert.Equal(t, []string{"secrets"}, cfg.Bosun.FleetUngrouped())
+	assert.False(t, cfg.Scry.FleetGrouped())
+	assert.Equal(t, []string{"secrets"}, cfg.Scry.FleetUngrouped())
 
 	var blank config.Config
-	require.NoError(t, yaml.Unmarshal([]byte("bosun:\n  refreshRate: 2\n"), &blank))
-	assert.True(t, blank.Bosun.FleetGrouped())
+	require.NoError(t, yaml.Unmarshal([]byte("scry:\n  refreshRate: 2\n"), &blank))
+	assert.True(t, blank.Scry.FleetGrouped())
 }
 
 func TestSetFleetGroupedPersists(t *testing.T) {
@@ -50,14 +50,14 @@ func TestSetFleetGroupedPersists(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 
 	require.NoError(t, cfg.SetFleetGrouped(false))
-	assert.False(t, cfg.Bosun.FleetGrouped())
+	assert.False(t, cfg.Scry.FleetGrouped())
 	bb, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Contains(t, string(bb), "fleetView:")
 	assert.Contains(t, string(bb), "grouped: false")
 
 	require.NoError(t, cfg.SetFleetGrouped(true))
-	assert.True(t, cfg.Bosun.FleetGrouped())
+	assert.True(t, cfg.Scry.FleetGrouped())
 	bb, err = os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Contains(t, string(bb), "grouped: true")

@@ -10,5 +10,5 @@ assets
 README.md
 LICENSE
 cov.out
-/bosun
+/scry
 .travis.yml

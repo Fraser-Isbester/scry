@@ -11,7 +11,7 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 	LogoArtHeight = 6
 )
 
-// Logo represents a Bosun logo.
+// Logo represents a Scry logo.
 type Logo struct {
 	*tview.Flex
 

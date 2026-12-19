@@ -7,18 +7,18 @@ import (
 	"errors"
 	"io"
 
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/fleet"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 type terminalService struct {
-	bosunv1.UnimplementedTerminalServiceServer
+	scryv1.UnimplementedTerminalServiceServer
 	srv *Server
 }
 
-func (t *terminalService) Exec(stream bosunv1.TerminalService_ExecServer) error {
+func (t *terminalService) Exec(stream scryv1.TerminalService_ExecServer) error {
 	if t.srv.terminalProv == nil {
 		return status.Error(codes.Unimplemented, "no terminal provider configured")
 	}
@@ -39,7 +39,7 @@ func (t *terminalService) Exec(stream bosunv1.TerminalService_ExecServer) error 
 	}
 
 	ctx := stream.Context()
-	in := make(chan *bosunv1.ExecRequest, 32)
+	in := make(chan *scryv1.ExecRequest, 32)
 	go func() {
 		defer close(in)
 		for {
@@ -58,7 +58,7 @@ func (t *terminalService) Exec(stream bosunv1.TerminalService_ExecServer) error 
 	return t.srv.terminalProv.Exec(ctx, start, in, stream.Send)
 }
 
-func (t *terminalService) PortForward(stream bosunv1.TerminalService_PortForwardServer) error {
+func (t *terminalService) PortForward(stream scryv1.TerminalService_PortForwardServer) error {
 	if t.srv.terminalProv == nil {
 		return status.Error(codes.Unimplemented, "no terminal provider configured")
 	}
@@ -82,7 +82,7 @@ func (t *terminalService) PortForward(stream bosunv1.TerminalService_PortForward
 	}
 
 	ctx := stream.Context()
-	in := make(chan *bosunv1.PortForwardRequest, 32)
+	in := make(chan *scryv1.PortForwardRequest, 32)
 	go func() {
 		defer close(in)
 		for {
@@ -101,7 +101,7 @@ func (t *terminalService) PortForward(stream bosunv1.TerminalService_PortForward
 	return t.srv.terminalProv.PortForward(ctx, start, in, stream.Send)
 }
 
-func (t *terminalService) checkTargetGate(ref *bosunv1.ResourceRef, requireWrite bool) error {
+func (t *terminalService) checkTargetGate(ref *scryv1.ResourceRef, requireWrite bool) error {
 	if ref.GetGroup() {
 		return status.Error(codes.FailedPrecondition, "operation is not supported on multi-cluster group rows")
 	}

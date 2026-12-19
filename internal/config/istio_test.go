@@ -6,12 +6,12 @@ package config_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestIstioRootNamespace(t *testing.T) {
-	k := new(config.Bosun)
+	k := new(config.Scry)
 	assert.Equal(t, "istio-system", k.IstioRootNamespace())
 
 	k.Istio = &config.Istio{RootNamespace: "  "}
@@ -20,7 +20,7 @@ func TestIstioRootNamespace(t *testing.T) {
 	k.Istio = &config.Istio{RootNamespace: "mesh-root"}
 	assert.Equal(t, "mesh-root", k.IstioRootNamespace())
 
-	other := new(config.Bosun)
+	other := new(config.Scry)
 	other.Merge(k)
 	assert.Equal(t, "mesh-root", other.IstioRootNamespace())
 }

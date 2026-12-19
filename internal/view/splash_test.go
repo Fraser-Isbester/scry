@@ -8,15 +8,15 @@ import (
 	"testing"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 )
 
 func newSplashApp(t *testing.T, splashless bool) *App {
 	t.Helper()
 	a := NewApp(mock.NewMockConfig(t))
-	a.Config.Bosun.UI.Splashless = splashless
+	a.Config.Scry.UI.Splashless = splashless
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)

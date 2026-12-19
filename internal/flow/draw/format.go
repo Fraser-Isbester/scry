@@ -8,7 +8,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/flow"
+	"github.com/fraser-isbester/scry/internal/flow"
 )
 
 const none = "–"

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/dao"
+	"github.com/fraser-isbester/scry/internal/dao"
 )
 
 const (

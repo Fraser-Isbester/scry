@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/fleet"
 )
 
 // noneWord is what stands in for a list that has nothing in it.

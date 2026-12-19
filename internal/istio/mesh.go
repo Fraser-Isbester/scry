@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/render"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

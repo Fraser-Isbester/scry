@@ -29,14 +29,14 @@ const (
 // accepting connections on the target socket path.
 var ErrSocketInUse = errors.New("unix socket is already in use by another process")
 
-// DefaultSocketPath returns the default UDS path for the bosun daemon under
-// $XDG_RUNTIME_DIR/bosun/bosun.sock, falling back to a per-UID temp directory.
+// DefaultSocketPath returns the default UDS path for the scry daemon under
+// $XDG_RUNTIME_DIR/scry/scry.sock, falling back to a per-UID temp directory.
 func DefaultSocketPath() string {
 	if runtimeDir := os.Getenv("XDG_RUNTIME_DIR"); runtimeDir != "" {
-		return filepath.Join(runtimeDir, "bosun", "bosun.sock")
+		return filepath.Join(runtimeDir, "scry", "scry.sock")
 	}
 
-	return filepath.Join(os.TempDir(), "bosun-"+strconv.Itoa(os.Geteuid()), "bosun.sock")
+	return filepath.Join(os.TempDir(), "scry-"+strconv.Itoa(os.Geteuid()), "scry.sock")
 }
 
 // ListenUDS creates a Unix domain socket listener at path with 0700 parent

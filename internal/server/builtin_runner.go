@@ -12,19 +12,19 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/discover"
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
-	"github.com/fraser-isbester/bosun/internal/agent/provider"
-	"github.com/fraser-isbester/bosun/internal/agent/tools"
-	"github.com/fraser-isbester/bosun/internal/agent/watch"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/remote"
-	"github.com/fraser-isbester/bosun/internal/sessionlog"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/discover"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/agent/provider"
+	"github.com/fraser-isbester/scry/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/agent/watch"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/remote"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/workspace"
 )
 
 // DefaultBuiltinRunnerID is the default runner ID reported by BuiltinRunner.
@@ -40,7 +40,7 @@ var (
 )
 
 // BuiltinRunnerOptions configures an in-process agent.Conversation runner
-// hosted inside the bosun core Server.
+// hosted inside the scry core Server.
 type BuiltinRunnerOptions struct {
 	// ID is the runner identifier reported to Server. Defaults to "builtin".
 	ID string
@@ -662,11 +662,11 @@ func (a *sessionApprover) Approve(ctx context.Context, req *agent.Approval) (age
 	return approvalDecisionToAgent(dec), nil
 }
 
-func approvalDecisionToAgent(dec bosunv1.ApprovalDecision) agent.Decision {
+func approvalDecisionToAgent(dec scryv1.ApprovalDecision) agent.Decision {
 	switch dec {
-	case bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE:
+	case scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE:
 		return agent.ApproveOnce
-	case bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT:
+	case scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT:
 		return agent.ApproveContext
 	default:
 		return agent.Deny

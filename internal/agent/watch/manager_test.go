@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent/watch"
+	"github.com/fraser-isbester/scry/internal/agent/watch"
 )
 
 type fakeEventSource struct {

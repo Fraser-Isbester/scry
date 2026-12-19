@@ -12,10 +12,10 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/mock"
 	m "github.com/petergtz/pegomock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,15 +27,15 @@ func init() {
 }
 
 func TestConfigSave(t *testing.T) {
-	config.AppConfigFile = testDir + "/bosun.yaml"
-	sd := "/tmp/bosun-test/screen-dumps"
+	config.AppConfigFile = testDir + "/scry.yaml"
+	sd := "/tmp/scry-test/screen-dumps"
 	cl, ct := "cl-1", "ct-1-1"
 	_ = os.RemoveAll((testDir))
 
 	uu := map[string]struct {
 		ct         string
 		flags      *genericclioptions.ConfigFlags
-		bosunFlags *config.Flags
+		scryFlags *config.Flags
 	}{
 		"happy": {
 			ct: "ct-1-1",
@@ -43,7 +43,7 @@ func TestConfigSave(t *testing.T) {
 				ClusterName: &cl,
 				Context:     &ct,
 			},
-			bosunFlags: &config.Flags{
+			scryFlags: &config.Flags{
 				ScreenDumpDir: &sd,
 			},
 		},
@@ -53,11 +53,11 @@ func TestConfigSave(t *testing.T) {
 		xdg.Reload()
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
-			_, err := c.Bosun.ActivateContext(u.ct)
+			_, err := c.Scry.ActivateContext(u.ct)
 			require.NoError(t, err)
 			if u.flags != nil {
-				c.Bosun.Override(u.bosunFlags)
-				require.NoError(t, c.Refine(u.flags, u.bosunFlags, client.NewConfig(u.flags)))
+				c.Scry.Override(u.scryFlags)
+				require.NoError(t, c.Refine(u.flags, u.scryFlags, client.NewConfig(u.flags)))
 			}
 			require.NoError(t, c.Save(true))
 			bb, err := os.ReadFile(config.AppConfigFile)
@@ -78,7 +78,7 @@ func TestSetActiveView(t *testing.T) {
 	uu := map[string]struct {
 		ct         string
 		flags      *genericclioptions.ConfigFlags
-		bosunFlags *config.Flags
+		scryFlags *config.Flags
 		view       string
 		e          string
 	}{
@@ -100,7 +100,7 @@ func TestSetActiveView(t *testing.T) {
 			flags: &genericclioptions.ConfigFlags{
 				KubeConfig: &cfgFile,
 			},
-			bosunFlags: &config.Flags{
+			scryFlags: &config.Flags{
 				Command: &view,
 			},
 			ct:   "ct-1-1",
@@ -113,10 +113,10 @@ func TestSetActiveView(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
-			_, _ = c.Bosun.ActivateContext(u.ct)
+			_, _ = c.Scry.ActivateContext(u.ct)
 			if u.flags != nil {
 				require.NoError(t, c.Refine(u.flags, nil, client.NewConfig(u.flags)))
-				c.Bosun.Override(u.bosunFlags)
+				c.Scry.Override(u.scryFlags)
 			}
 			c.SetActiveView(u.view)
 			assert.Equal(t, u.e, c.ActiveView())
@@ -132,7 +132,7 @@ func TestActiveContextName(t *testing.T) {
 
 	uu := map[string]struct {
 		flags      *genericclioptions.ConfigFlags
-		bosunFlags *config.Flags
+		scryFlags *config.Flags
 		ct         string
 		e          string
 	}{
@@ -146,7 +146,7 @@ func TestActiveContextName(t *testing.T) {
 				KubeConfig: &cfgFile,
 				Context:    &ct2,
 			},
-			bosunFlags: &config.Flags{},
+			scryFlags: &config.Flags{},
 			ct:         "ct-1-1",
 			e:          "ct-1-2",
 		},
@@ -156,10 +156,10 @@ func TestActiveContextName(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
-			_, _ = c.Bosun.ActivateContext(u.ct)
+			_, _ = c.Scry.ActivateContext(u.ct)
 			if u.flags != nil {
 				require.NoError(t, c.Refine(u.flags, nil, client.NewConfig(u.flags)))
-				c.Bosun.Override(u.bosunFlags)
+				c.Scry.Override(u.scryFlags)
 			}
 			assert.Equal(t, u.e, c.ActiveContextName())
 		})
@@ -175,7 +175,7 @@ func TestActiveView(t *testing.T) {
 	uu := map[string]struct {
 		ct         string
 		flags      *genericclioptions.ConfigFlags
-		bosunFlags *config.Flags
+		scryFlags *config.Flags
 		e          string
 	}{
 		"empty": {
@@ -201,7 +201,7 @@ func TestActiveView(t *testing.T) {
 			flags: &genericclioptions.ConfigFlags{
 				KubeConfig: &cfgFile,
 			},
-			bosunFlags: &config.Flags{
+			scryFlags: &config.Flags{
 				Command: &view,
 			},
 			e: "dp",
@@ -212,10 +212,10 @@ func TestActiveView(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
-			_, _ = c.Bosun.ActivateContext(u.ct)
+			_, _ = c.Scry.ActivateContext(u.ct)
 			if u.flags != nil {
 				require.NoError(t, c.Refine(u.flags, nil, client.NewConfig(u.flags)))
-				c.Bosun.Override(u.bosunFlags)
+				c.Scry.Override(u.scryFlags)
 			}
 			assert.Equal(t, u.e, c.ActiveView())
 		})
@@ -241,7 +241,7 @@ func TestFavNamespaces(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
-			_, _ = c.Bosun.ActivateContext(u.ct)
+			_, _ = c.Scry.ActivateContext(u.ct)
 			assert.Equal(t, u.e, c.FavNamespaces())
 		})
 	}
@@ -266,7 +266,7 @@ func TestContextAliasesPath(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
-			_, _ = c.Bosun.ActivateContext(u.ct)
+			_, _ = c.Scry.ActivateContext(u.ct)
 			e := u.e
 			if e != "" {
 				e = filepath.Join(config.AppContextsDir, e)
@@ -298,7 +298,7 @@ func TestContextPluginsPath(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
-			_, _ = c.Bosun.ActivateContext(u.ct)
+			_, _ = c.Scry.ActivateContext(u.ct)
 			s, err := c.ContextPluginsPath()
 			if err != nil {
 				assert.Equal(t, u.err, err)
@@ -318,11 +318,11 @@ func TestConfigLoader(t *testing.T) {
 		err string
 	}{
 		"happy": {
-			f: "testdata/configs/bosun.yaml",
+			f: "testdata/configs/scry.yaml",
 		},
 		"toast": {
-			f: "testdata/configs/bosun_toast.yaml",
-			err: `bosun config file "testdata/configs/bosun_toast.yaml" load failed:
+			f: "testdata/configs/scry_toast.yaml",
+			err: `scry config file "testdata/configs/scry_toast.yaml" load failed:
 Additional property disablePodCounts is not allowed
 Additional property shellPods is not allowed
 Invalid type. Expected: boolean, given: string`,
@@ -429,7 +429,7 @@ func TestConfigRefine(t *testing.T) {
 
 	uu := map[string]struct {
 		flags      *genericclioptions.ConfigFlags
-		bosunFlags *config.Flags
+		scryFlags *config.Flags
 		err        string
 		context    string
 		cluster    string
@@ -480,7 +480,7 @@ func TestConfigRefine(t *testing.T) {
 				KubeConfig: &cfgFile,
 				Namespace:  &ns2,
 			},
-			bosunFlags: &config.Flags{
+			scryFlags: &config.Flags{
 				AllNamespaces: &trueVal,
 			},
 			cluster:   "cl-1",
@@ -528,12 +528,12 @@ func TestConfigRefine(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
 
-			err := cfg.Refine(u.flags, u.bosunFlags, client.NewConfig(u.flags))
+			err := cfg.Refine(u.flags, u.scryFlags, client.NewConfig(u.flags))
 			if err != nil {
 				assert.Equal(t, u.err, err.Error())
 			} else {
 				require.NoError(t, err)
-				assert.Equal(t, u.context, cfg.Bosun.ActiveContextName())
+				assert.Equal(t, u.context, cfg.Scry.ActiveContextName())
 				assert.Equal(t, u.namespace, cfg.ActiveNamespace())
 			}
 		})
@@ -544,42 +544,42 @@ func TestConfigValidate(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 	cfg.SetConnection(mock.NewMockConnection())
 
-	require.NoError(t, cfg.Load("testdata/configs/bosun.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/scry.yaml", true))
 	cfg.Validate("ct-1-1", "cl-1")
 }
 
 func TestConfigLoad(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 
-	require.NoError(t, cfg.Load("testdata/configs/bosun.yaml", true))
-	assert.InDelta(t, 2.0, cfg.Bosun.RefreshRate, 0.001)
-	assert.Equal(t, int64(200), cfg.Bosun.Logger.TailCount)
-	assert.Equal(t, 2000, cfg.Bosun.Logger.BufferSize)
+	require.NoError(t, cfg.Load("testdata/configs/scry.yaml", true))
+	assert.InDelta(t, 2.0, cfg.Scry.RefreshRate, 0.001)
+	assert.Equal(t, int64(200), cfg.Scry.Logger.TailCount)
+	assert.Equal(t, 2000, cfg.Scry.Logger.BufferSize)
 }
 
 func TestConfigLoadCrap(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 
-	assert.Error(t, cfg.Load("testdata/configs/bosun_not_there.yaml", true))
+	assert.Error(t, cfg.Load("testdata/configs/scry_not_there.yaml", true))
 }
 
 func TestConfigSaveFile(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
 
-	require.NoError(t, cfg.Load("testdata/configs/bosun.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/scry.yaml", true))
 
-	cfg.Bosun.RefreshRate = 100
-	cfg.Bosun.GPUVendors = map[string]string{
+	cfg.Scry.RefreshRate = 100
+	cfg.Scry.GPUVendors = map[string]string{
 		"bozo": "bozo/gpu.com",
 	}
-	cfg.Bosun.APIServerTimeout = "30s"
-	cfg.Bosun.ReadOnly = true
-	cfg.Bosun.Logger.TailCount = 500
-	cfg.Bosun.Logger.BufferSize = 800
-	cfg.Bosun.UI.UseFullGVRTitle = true
+	cfg.Scry.APIServerTimeout = "30s"
+	cfg.Scry.ReadOnly = true
+	cfg.Scry.Logger.TailCount = 500
+	cfg.Scry.Logger.BufferSize = 800
+	cfg.Scry.UI.UseFullGVRTitle = true
 	cfg.Validate("ct-1-1", "cl-1")
 
-	path := filepath.Join(os.TempDir(), "bosun.yaml")
+	path := filepath.Join(os.TempDir(), "scry.yaml")
 	require.NoError(t, cfg.SaveFile(path))
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
@@ -590,16 +590,16 @@ func TestConfigSaveFile(t *testing.T) {
 
 func TestConfigReset(t *testing.T) {
 	cfg := mock.NewMockConfig(t)
-	require.NoError(t, cfg.Load("testdata/configs/bosun.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/scry.yaml", true))
 	cfg.Reset()
 	cfg.Validate("ct-1-1", "cl-1")
 
-	path := filepath.Join(os.TempDir(), "bosun.yaml")
+	path := filepath.Join(os.TempDir(), "scry.yaml")
 	require.NoError(t, cfg.SaveFile(path))
 
 	bb, err := os.ReadFile(path)
 	require.NoError(t, err)
-	ee, err := os.ReadFile("testdata/configs/bosun.yaml")
+	ee, err := os.ReadFile("testdata/configs/scry.yaml")
 	require.NoError(t, err)
 	assert.Equal(t, string(ee), string(bb))
 }
@@ -620,6 +620,6 @@ func TestConfigLoadFailsClosedOnMissingRoot(t *testing.T) {
 	cfg := config.NewConfig(nil)
 	err := cfg.Load(path, true)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), `missing required "bosun" root key`)
-	assert.True(t, cfg.IsReadOnly(), "main config with missing bosun root must fail closed as read-only")
+	assert.Contains(t, err.Error(), `missing required "scry" root key`)
+	assert.True(t, cfg.IsReadOnly(), "main config with missing scry root must fail closed as read-only")
 }

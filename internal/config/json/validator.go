@@ -11,7 +11,7 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"github.com/xeipuuv/gojsonschema"
 	"gopkg.in/yaml.v3"
 )
@@ -35,8 +35,8 @@ const (
 	// HotkeysSchema describes hotkeys schema.
 	HotkeysSchema = "hotkeys.json"
 
-	// BosunSchema describes bosun config schema.
-	BosunSchema = "bosun.json"
+	// ScrySchema describes scry config schema.
+	ScrySchema = "scry.json"
 
 	// ContextSchema describes context config schema.
 	ContextSchema = "context.json"
@@ -64,8 +64,8 @@ var (
 	//go:embed schemas/views.json
 	viewsSchema string
 
-	//go:embed schemas/bosun.json
-	bosunSchema string
+	//go:embed schemas/scry.json
+	scrySchema string
 
 	//go:embed schemas/context.json
 	contextSchema string
@@ -90,7 +90,7 @@ type Validator struct {
 func NewValidator() *Validator {
 	v := Validator{
 		schemas: map[string]gojsonschema.JSONLoader{
-			BosunSchema:       gojsonschema.NewStringLoader(bosunSchema),
+			ScrySchema:       gojsonschema.NewStringLoader(scrySchema),
 			ContextSchema:     gojsonschema.NewStringLoader(contextSchema),
 			AliasesSchema:     gojsonschema.NewStringLoader(aliasSchema),
 			ViewsSchema:       gojsonschema.NewStringLoader(viewsSchema),

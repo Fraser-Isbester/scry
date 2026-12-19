@@ -25,7 +25,7 @@ func TestRefreshRateBackwardCompatibility(t *testing.T) {
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			var k Bosun
+			var k Scry
 			err := yaml.Unmarshal([]byte(test.yamlContent), &k)
 			require.NoError(t, err)
 			assert.InDelta(t, test.expected, k.RefreshRate, 0.001)
@@ -65,7 +65,7 @@ func TestGetRefreshRateMinimum(t *testing.T) {
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			k := Bosun{
+			k := Scry{
 				RefreshRate:       test.refreshRate,
 				manualRefreshRate: test.manualRefreshRate,
 			}

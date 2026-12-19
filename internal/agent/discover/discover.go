@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 )
 
 // Candidate IDs.

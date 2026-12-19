@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 	"k8s.io/apimachinery/pkg/util/duration"
 )
 

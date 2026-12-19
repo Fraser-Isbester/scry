@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
@@ -650,8 +650,8 @@ func Test_podRequests(t *testing.T) {
 
 func Test_readinessGateStats(t *testing.T) {
 	const (
-		gate1 = "bosun.derailed.com/gate1"
-		gate2 = "bosun.derailed.com/gate2"
+		gate1 = "scry.derailed.com/gate1"
+		gate2 = "scry.derailed.com/gate2"
 	)
 
 	uu := map[string]struct {

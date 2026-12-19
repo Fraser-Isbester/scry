@@ -12,16 +12,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/remote"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/remote"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/workspace"
 )
 
 const (
@@ -96,7 +96,7 @@ func (a *App) WorkspaceCapabilities() workspace.CapabilitySet {
 	return a.WorkspaceStore().Capabilities()
 }
 
-// AttachRemote attaches the TUI to a bosun core server workspace over gRPC and
+// AttachRemote attaches the TUI to a scry core server workspace over gRPC and
 // starts WatchWorkspace and WatchSessions projection goroutines. The returned
 // stop function cancels the streams, waits for the watcher goroutines to exit,
 // and detaches the remote client without closing daemon-hosted agent sessions.
@@ -125,7 +125,7 @@ func (a *App) AttachRemote(c *remote.Client, workspaceID string) func() {
 	a.remoteCmdCh = cmdCh
 	a.wsMu.Unlock()
 
-	// Sync the TUI's active fleet selection to bosun serve immediately so the
+	// Sync the TUI's active fleet selection to scry serve immediately so the
 	// daemon's Fleet matches the TUI's clusters before any agent turn runs.
 	a.syncRemoteFleet()
 	a.refreshRemoteWatchCountAsync()
@@ -181,7 +181,7 @@ func (a *App) watchRemoteWorkspace(ctx context.Context, c *remote.Client, rnav *
 		if ctx.Err() != nil {
 			return
 		}
-		stream, err := ws.WatchWorkspace(ctx, &bosunv1.WatchWorkspaceRequest{
+		stream, err := ws.WatchWorkspace(ctx, &scryv1.WatchWorkspaceRequest{
 			WorkspaceId:   workspaceID,
 			SinceRevision: lastRev,
 		})
@@ -257,7 +257,7 @@ func (a *App) drainRemoteWorkspaceCmds(
 				continue
 			}
 			callCtx, cancel := context.WithTimeout(ctx, remoteFleetSyncTimeout)
-			resp, err := ws.Dispatch(callCtx, &bosunv1.DispatchRequest{
+			resp, err := ws.Dispatch(callCtx, &scryv1.DispatchRequest{
 				WorkspaceId: workspaceID,
 				Command:     pbCmd,
 			})
@@ -297,7 +297,7 @@ func (a *App) currentFleetSelection() workspace.FleetSelection {
 	}
 	fs := a.Config.FleetSelection()
 	if len(fs.Contexts) > 0 {
-		primary := a.Config.Bosun.ActiveContextName()
+		primary := a.Config.Scry.ActiveContextName()
 		if primary == "" || !slices.Contains(fs.Contexts, primary) {
 			primary = fs.Contexts[0]
 		}
@@ -306,7 +306,7 @@ func (a *App) currentFleetSelection() workspace.FleetSelection {
 			Primary:  primary,
 		}
 	}
-	if ctxName := a.Config.Bosun.ActiveContextName(); ctxName != "" {
+	if ctxName := a.Config.Scry.ActiveContextName(); ctxName != "" {
 		return workspace.FleetSelection{
 			Contexts: []string{ctxName},
 			Primary:  ctxName,
@@ -315,7 +315,7 @@ func (a *App) currentFleetSelection() workspace.FleetSelection {
 	return workspace.FleetSelection{}
 }
 
-// syncRemoteFleet pushes the TUI's active fleet selection to bosun serve via
+// syncRemoteFleet pushes the TUI's active fleet selection to scry serve via
 // WorkspaceService.Dispatch(SetFleet), which reconciles the server's Fleet and
 // Workspace in strict FIFO order with subsequent view commands.
 func (a *App) syncRemoteFleet() {
@@ -394,7 +394,7 @@ func nextBackoff(d time.Duration) time.Duration {
 }
 
 // workspaceContext formats the live workspace ViewState and its exact legal
-// Capabilities for inclusion in the agent's <bosun> prompt block.
+// Capabilities for inclusion in the agent's <scry> prompt block.
 func (a *App) workspaceContext(ctx context.Context) string {
 	a.wsMu.RLock()
 	rnav := a.remoteNav
@@ -415,7 +415,7 @@ func (a *App) initialWorkspaceState() workspace.State {
 	if a.Config != nil {
 		fs := a.Config.FleetSelection()
 		if len(fs.Contexts) > 0 {
-			primary := a.Config.Bosun.ActiveContextName()
+			primary := a.Config.Scry.ActiveContextName()
 			if primary == "" || !slices.Contains(fs.Contexts, primary) {
 				primary = fs.Contexts[0]
 			}
@@ -423,7 +423,7 @@ func (a *App) initialWorkspaceState() workspace.State {
 				Contexts: slices.Clone(fs.Contexts),
 				Primary:  primary,
 			}
-		} else if ctxName := a.Config.Bosun.ActiveContextName(); ctxName != "" {
+		} else if ctxName := a.Config.Scry.ActiveContextName(); ctxName != "" {
 			st.Fleet = workspace.FleetSelection{
 				Contexts: []string{ctxName},
 				Primary:  ctxName,
@@ -548,7 +548,7 @@ func (a *App) workspaceEnv() workspace.Env {
 			if len(ro) > 0 {
 				env.ReadOnlyContexts = ro
 			}
-		} else if ctxName := a.Config.Bosun.ActiveContextName(); ctxName != "" && a.Config.IsReadOnlyFor(ctxName) {
+		} else if ctxName := a.Config.Scry.ActiveContextName(); ctxName != "" && a.Config.IsReadOnlyFor(ctxName) {
 			env.ReadOnlyContexts = map[string]bool{ctxName: true}
 		}
 	}
@@ -921,8 +921,8 @@ func (a *App) projectLogView(st *workspace.State, lv workspace.LogView, prev wor
 
 	gvr := a.logViewGVR(st, lv, hint)
 	var cfg config.Logger
-	if a.Config != nil && a.Config.Bosun != nil {
-		cfg = a.Config.Bosun.Logger
+	if a.Config != nil && a.Config.Scry != nil {
+		cfg = a.Config.Scry.Logger
 	}
 	opts := &dao.LogOptions{
 		Path:          lv.Ref.String(),

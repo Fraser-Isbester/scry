@@ -16,10 +16,10 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 	"github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -536,7 +536,7 @@ func TestPanelFirstOpenNotice(t *testing.T) {
 func TestPanelFirstOpenNoticeShortensTheAuditPath(t *testing.T) {
 	home, err := os.UserHomeDir()
 	require.NoError(t, err)
-	path := filepath.Join(home, ".local", "state", "some", "deeply", "nested", "directory", "bosun", "agent-audit.log")
+	path := filepath.Join(home, ".local", "state", "some", "deeply", "nested", "directory", "scry", "agent-audit.log")
 	e := newPanelEnv(t, func(h *agentHost) { h.auditPath = path })
 	for _, w := range []int{44, 60} {
 		ll := e.screen(w, 24)
@@ -552,7 +552,7 @@ func TestPanelFirstOpenNoticeShortensTheAuditPath(t *testing.T) {
 		assert.Contains(t, found, "agent-audit.log", "width %d", w)
 		assert.LessOrEqual(t, runewidth.StringWidth(found), w, "width %d", w)
 	}
-	assert.Contains(t, joined(e.screen(100, 24)), "~/.local/state/some/deeply/nested/directory/bosun/agent-audit.log", "a wide panel shows all of it")
+	assert.Contains(t, joined(e.screen(100, 24)), "~/.local/state/some/deeply/nested/directory/scry/agent-audit.log", "a wide panel shows all of it")
 }
 
 func TestMiddleCut(t *testing.T) {
@@ -562,7 +562,7 @@ func TestMiddleCut(t *testing.T) {
 		want  string
 	}{
 		"fits":  {"~/a/b.log", 20, "~/a/b.log"},
-		"cut":   {"~/state/bosun/some/dir/agent-audit.log", 24, "~/state/…agent-audit.log"},
+		"cut":   {"~/state/scry/some/dir/agent-audit.log", 24, "~/state/…agent-audit.log"},
 		"tiny":  {"abcdefghij", 5, "ab…ij"},
 		"unfit": {"abcdefghij", 2, "abcdefghij"},
 	}
@@ -595,7 +595,7 @@ func TestPanelShowsWhyThereIsNoConversation(t *testing.T) {
 	out := joined(e.screen(60, 20))
 	assert.Contains(t, out, "The agent can't start.")
 	assert.Contains(t, out, "provider \"x\" is not one of")
-	assert.Contains(t, out, "Fix bosun.agent in config.yaml")
+	assert.Contains(t, out, "Fix scry.agent in config.yaml")
 	assert.Contains(t, out, "not available")
 
 	e.typ("hi")
@@ -746,8 +746,8 @@ func TestPanelFollowsTheSkin(t *testing.T) {
 	e := newPanelEnv(t)
 	e.say("text")
 	st := config.NewStyles()
-	st.Bosun.Views.Log.FgColor = "#ff0000"
-	st.Bosun.Frame.Border.FocusColor = "#00ff00"
+	st.Scry.Views.Log.FgColor = "#ff0000"
+	st.Scry.Frame.Border.FocusColor = "#00ff00"
 	e.p.StylesChanged(st)
 	assert.Equal(t, tcell.GetColor("#ff0000"), fgOf(e.p.th.base))
 	assert.Equal(t, tcell.GetColor("#ff0000"), fgOf(e.p.tr.flat[len(e.p.tr.flat)-1][1].st))

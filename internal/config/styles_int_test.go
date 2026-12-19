@@ -15,5 +15,5 @@ func Test_newStyle(t *testing.T) {
 	assert.Equal(t, Color("#141414"), s.Body.BgColor)
 	assert.Equal(t, Color("#e6e6e6"), s.Body.FgColor)
 	assert.Equal(t, Color("#72b58e"), s.Frame.Status.NewColor)
-	assert.Equal(t, NewStyles().Bosun, s)
+	assert.Equal(t, NewStyles().Scry, s)
 }

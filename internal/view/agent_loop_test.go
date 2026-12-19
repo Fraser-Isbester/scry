@@ -20,10 +20,10 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -31,7 +31,7 @@ import (
 )
 
 const (
-	loopKeyEnv   = "BOSUN_TEST_AGENT_KEY"
+	loopKeyEnv   = "SCRY_TEST_AGENT_KEY"
 	loopKey      = "sk-test-key-must-not-leak-4242"
 	loopPassword = "hunter2-cluster-password"
 )
@@ -207,7 +207,7 @@ func newLoopEnv(t *testing.T, proto string) *loopEnv {
 	require.NoError(t, cfg.Validate())
 
 	a := e.app
-	a.Config.Bosun.Agent = cfg
+	a.Config.Scry.Agent = cfg
 	a.agentQueue = func(f func()) { e.ui <- f }
 	a.agentUI = func(f func()) { e.ui <- f }
 	a.agentSummarize = func(context.Context, *config.Agent, string) (string, error) { return "", nil }

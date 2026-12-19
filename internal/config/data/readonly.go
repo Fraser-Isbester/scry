@@ -19,12 +19,12 @@ const readOnlyKey = "readOnly"
 // that the file may well mean to forbid.
 func CheckReadOnly(bb []byte) error {
 	var doc struct {
-		Bosun map[string]any `yaml:"bosun"`
+		Scry map[string]any `yaml:"scry"`
 	}
 	if err := yaml.Unmarshal(bb, &doc); err != nil {
 		return err
 	}
-	for k, v := range doc.Bosun {
+	for k, v := range doc.Scry {
 		if !strings.EqualFold(k, readOnlyKey) {
 			continue
 		}

@@ -19,9 +19,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 const (
@@ -316,7 +316,7 @@ func (c *Client) initialize(ctx context.Context) error {
 	raw, err := c.rpc(ctx, methodInitialize, map[string]any{
 		"protocolVersion": protocolVersions[0],
 		"capabilities":    map[string]any{},
-		"clientInfo":      Implementation{Name: "bosun"},
+		"clientInfo":      Implementation{Name: "scry"},
 	})
 	if err != nil {
 		return fmt.Errorf("server %s: initialize: %w", c.name, err)

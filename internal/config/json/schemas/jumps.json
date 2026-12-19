@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Bosun custom jumps schema",
+  "title": "Scry custom jumps schema",
   "type": "object",
   "additionalProperties": false,
   "properties": {

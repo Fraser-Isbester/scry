@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/mcp"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/mcp"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-const envServer = "BOSUN_TEST_MCP_SERVER"
+const envServer = "SCRY_TEST_MCP_SERVER"
 
 // TestMain lets the test binary act as an MCP server over its own stdio: the
 // subprocess tests start it again.
@@ -85,7 +85,7 @@ func serve(t *testing.T, ts agent.ToolSet, mod func(*mcp.Server)) mcp.Transport 
 	t.Helper()
 
 	cli, srv := mcp.Pipe()
-	s := mcp.NewServer(ts, mcp.Implementation{Name: "bosun", Version: "test"})
+	s := mcp.NewServer(ts, mcp.Implementation{Name: "scry", Version: "test"})
 	if mod != nil {
 		mod(s)
 	}
@@ -277,7 +277,7 @@ func TestPingIsAnsweredDuringACall(t *testing.T) {
 func TestServerEndsWhenTheClientLeaves(t *testing.T) {
 	cli, srv := mcp.Pipe()
 	done := make(chan error, 1)
-	go func() { done <- mcp.Serve(context.Background(), thingTools(), srv, mcp.Implementation{Name: "bosun"}) }()
+	go func() { done <- mcp.Serve(context.Background(), thingTools(), srv, mcp.Implementation{Name: "scry"}) }()
 	require.NoError(t, cli.Close())
 	select {
 	case err := <-done:
@@ -289,7 +289,7 @@ func TestServerEndsWhenTheClientLeaves(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cli, srv = mcp.Pipe()
 	t.Cleanup(func() { _ = cli.Close() })
-	go func() { done <- mcp.Serve(ctx, thingTools(), srv, mcp.Implementation{Name: "bosun"}) }()
+	go func() { done <- mcp.Serve(ctx, thingTools(), srv, mcp.Implementation{Name: "scry"}) }()
 	cancel()
 	select {
 	case err := <-done:
@@ -302,7 +302,7 @@ func TestServerEndsWhenTheClientLeaves(t *testing.T) {
 func TestClientAndServerOverAPipe(t *testing.T) {
 	cli, srv := mcp.Pipe()
 	ts := thingTools()
-	go func() { _ = mcp.Serve(context.Background(), ts, srv, mcp.Implementation{Name: "bosun"}) }()
+	go func() { _ = mcp.Serve(context.Background(), ts, srv, mcp.Implementation{Name: "scry"}) }()
 
 	c, err := mcp.NewClient(context.Background(), "things", cli, time.Second)
 	require.NoError(t, err)
@@ -351,7 +351,7 @@ func TestClientCancelsAndTimesOut(t *testing.T) {
 		},
 	}
 	cli, srv := mcp.Pipe()
-	go func() { _ = mcp.Serve(context.Background(), ts, srv, mcp.Implementation{Name: "bosun"}) }()
+	go func() { _ = mcp.Serve(context.Background(), ts, srv, mcp.Implementation{Name: "scry"}) }()
 	c, err := mcp.NewClient(context.Background(), "slowpoke", cli, 300*time.Millisecond)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = c.Close() })
@@ -380,7 +380,7 @@ func TestClientCancelsAndTimesOut(t *testing.T) {
 func TestClientNoticesAServerThatGoesAway(t *testing.T) {
 	cli, srv := mcp.Pipe()
 	ctx, stop := context.WithCancel(context.Background())
-	go func() { _ = mcp.Serve(ctx, thingTools(), srv, mcp.Implementation{Name: "bosun"}) }()
+	go func() { _ = mcp.Serve(ctx, thingTools(), srv, mcp.Implementation{Name: "scry"}) }()
 	c, err := mcp.NewClient(context.Background(), "mortal", cli, time.Second)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = c.Close() })

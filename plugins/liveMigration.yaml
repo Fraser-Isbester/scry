@@ -1,4 +1,4 @@
-# $XDG_CONFIG_HOME/bosun/plugins.yaml
+# $XDG_CONFIG_HOME/scry/plugins.yaml
 plugins:
   # liveMigration plugin config by rabin-io
   #
@@ -13,7 +13,7 @@ plugins:
   liveMigration:
     # Can be triggered from the VMI (VirtualMachineInstance) view, with shortcut `m`
     shortCut: m
-    # Description to show in Bosun menu
+    # Description to show in Scry menu
     description: Live Migrate moves VM to another compute node
     # Enable confirmation dialog
     confirm: true

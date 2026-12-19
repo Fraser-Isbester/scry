@@ -1,4 +1,4 @@
- ad-hoc [RW] · ns default                                                                                                      cpu   ────────────   0%   mem ────────────   0% 2/3 reporting      BOSUN
+ ad-hoc [RW] · ns default                                                                                                      cpu   ────────────   0%   mem ────────────   0% 2/3 reporting      SCRY
  3/3 reachable                                                                                                                 nodes ──────────── 0/6 ready  ⇣ ~in
  <enter> pods  <shift-d> drift  <b> bars only  <d> traffic  <r> poll now  <ctrl-y> ask agent  <ctrl-e> more                                                                                 agent: idle
 ┌───────────────────────────────────────────────────────────────────── flow(shop/web)[3 clusters · rps · ~age window · every ~age ] ─────────────────────────────────────────────────────────────────────┬──╮

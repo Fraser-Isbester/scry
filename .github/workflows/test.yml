@@ -1,4 +1,4 @@
-name: Bosun Test
+name: Scry Test
 
 on:
   workflow_dispatch:

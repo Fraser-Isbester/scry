@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/client/prom"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/slogs"
 )
 
 var (
@@ -172,7 +172,7 @@ type TrafficLabelNames struct {
 
 // TrafficSettings returns how the traffic of a service is sampled, defaults
 // applied. A problem with the configuration is reported by the spec itself.
-func (k *Bosun) TrafficSettings() client.TrafficSpec {
+func (k *Scry) TrafficSettings() client.TrafficSpec {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
@@ -237,11 +237,11 @@ func fillTraffic(t *TrafficMetrics) (client.TrafficSpec, error) {
 
 // MetricsSpecFor returns how the metrics of a context are served, or nil for
 // metrics-server. The first of these that applies wins: the binding in the
-// context's own configuration, bosun.metrics.contexts, the binding of the named
-// fleet, bosun.metrics.default, discovery. A problem with the configuration is
+// context's own configuration, scry.metrics.contexts, the binding of the named
+// fleet, scry.metrics.default, discovery. A problem with the configuration is
 // reported by the spec itself, so that the metrics of the context fail visibly
 // instead of silently coming from somewhere else.
-func (k *Bosun) MetricsSpecFor(contextName, fleetName string) *client.MetricsSpec {
+func (k *Scry) MetricsSpecFor(contextName, fleetName string) *client.MetricsSpec {
 	var (
 		bind  *data.MetricsBinding
 		cname string

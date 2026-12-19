@@ -11,11 +11,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/json"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/json"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 	"gopkg.in/yaml.v3"
 	"k8s.io/apimachinery/pkg/util/sets"
 )
@@ -124,7 +124,7 @@ func (a *Aliases) Define(gvr *client.GVR, aliases ...string) {
 	}
 }
 
-// Load Bosun aliases.
+// Load Scry aliases.
 func (a *Aliases) Load(path string) error {
 	a.loadDefaultAliases()
 	f, err := EnsureAliasesCfgFile()

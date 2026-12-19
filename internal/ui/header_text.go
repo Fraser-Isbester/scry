@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
 	runewidth "github.com/mattn/go-runewidth"
 )
 
@@ -73,7 +73,7 @@ type HeaderData struct {
 	AgentDanger bool
 	// AgentOpen is set while the agent drawer is shown. The agent panel pins
 	// more shortcut hints than a resource table, so cutting keys on line 3
-	// must not force line 1 to drop the BOSUN wordmark when row 0 has room.
+	// must not force line 1 to drop the SCRY wordmark when row 0 has room.
 	AgentOpen bool
 	// Message replaces the keys for a while, in MessageColor.
 	Message, MessageColor string
@@ -107,17 +107,17 @@ func newHeaderPalette(s *config.Styles) headerPalette {
 
 	return headerPalette{
 		fg:      s.Body().FgColor.String(),
-		muted:   s.Bosun.Info.FgColor.String(),
+		muted:   s.Scry.Info.FgColor.String(),
 		key:     menu.KeyColor.String(),
 		label:   menu.FgColor.String(),
-		section: s.Bosun.Info.SectionColor.String(),
-		cpu:     s.Bosun.Info.CPUColor.String(),
-		mem:     s.Bosun.Info.MEMColor.String(),
+		section: s.Scry.Info.SectionColor.String(),
+		cpu:     s.Scry.Info.CPUColor.String(),
+		mem:     s.Scry.Info.MEMColor.String(),
 		meter:   st.HighlightColor.String(),
 		good:    st.NewColor.String(),
 		warn:    st.PendingColor.String(),
 		bad:     st.ErrorColor.String(),
-		info:    s.Bosun.Info.SectionColor.String(),
+		info:    s.Scry.Info.SectionColor.String(),
 	}
 }
 

@@ -3,8 +3,8 @@
 # -----------------------------------------------------------------------------
 
 # Skin...
-bosun:
-  # General Bosun styles
+scry:
+  # General Scry styles
   body:
     fgColor: "#97979b"
     bgColor: "#282a36"

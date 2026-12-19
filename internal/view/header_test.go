@@ -10,8 +10,8 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -19,8 +19,8 @@ import (
 func newHeaderTestApp(t *testing.T) (*App, *tview.Flex, tcell.SimulationScreen) {
 	t.Helper()
 	a := NewApp(mock.NewMockConfig(t))
-	a.Config.Bosun.UI.Headless = false
-	a.Config.Bosun.UI.Splashless = true
+	a.Config.Scry.UI.Headless = false
+	a.Config.Scry.UI.Splashless = true
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)
@@ -116,11 +116,11 @@ func TestHeaderStylesPreserveLayoutAndVisibility(t *testing.T) {
 	a, main, screen := newHeaderTestApp(t)
 	drawHeaderTest(main, screen, 120, 20)
 	header := main.ItemAt(0)
-	a.Config.Bosun.UI.Logo = "GLOBAL"
+	a.Config.Scry.UI.Logo = "GLOBAL"
 	a.ReloadStyles()
 	assert.Same(t, header, main.ItemAt(0))
 	assert.Contains(t, a.Logo().Logo().GetText(false), "GLOBAL")
-	ct, err := a.Config.Bosun.ActivateContext("ct-1-1")
+	ct, err := a.Config.Scry.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	ct.Logo = "CONTEXT"
 	a.ReloadStyles()
@@ -136,7 +136,7 @@ func TestHeaderStylesPreserveLayoutAndVisibility(t *testing.T) {
 	assert.Nil(t, header.(*tview.Flex).ItemAt(2))
 	a.toggleHeader(false, false)
 	assert.Same(t, a.slimHeader(), main.ItemAt(0), "the compact form is the three lines")
-	a.Config.Bosun.UI.OneLine = true
+	a.Config.Scry.UI.OneLine = true
 	a.toggleHeader(false, false)
 	assert.Same(t, a.statusIndicator(), main.ItemAt(0), "unless the one-line bar is asked for")
 }
@@ -145,9 +145,9 @@ func TestHeaderStylesPreserveLayoutAndVisibility(t *testing.T) {
 // oneLine keeps the bar.
 func TestHeaderDefaultsToTheThreeLines(t *testing.T) {
 	a := NewApp(mock.NewMockConfig(t))
-	assert.True(t, a.Config.Bosun.IsHeadless())
-	assert.False(t, a.Config.Bosun.IsOneLine())
-	assert.True(t, a.Config.Bosun.IsSplashless())
+	assert.True(t, a.Config.Scry.IsHeadless())
+	assert.False(t, a.Config.Scry.IsOneLine())
+	assert.True(t, a.Config.Scry.IsSplashless())
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)

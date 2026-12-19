@@ -12,13 +12,13 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/view/cmd"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/labels"
@@ -83,7 +83,7 @@ func newWireEnv(t *testing.T, withAgent bool) *wireEnv {
 	t.Helper()
 	cfg := mock.NewMockConfig(t)
 	if withAgent {
-		cfg.Bosun.Agent = &config.Agent{Provider: config.AgentProviderAnthropic, Model: "m"}
+		cfg.Scry.Agent = &config.Agent{Provider: config.AgentProviderAnthropic, Model: "m"}
 	}
 	e := &wireEnv{t: t, conv: agenttest.NewConversation(testInfo()), pump: newPump()}
 	a := NewApp(cfg)

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apiext "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -26,7 +26,7 @@ func TestMetaFor(t *testing.T) {
 				Name:       "policies",
 				Kind:       "Rules",
 				Namespaced: true,
-				Categories: []string{bosunCat},
+				Categories: []string{scryCat},
 			},
 		},
 
@@ -137,7 +137,7 @@ func TestIsScalableGVR(t *testing.T) {
 	}
 }
 
-// A cluster that cannot be reached yet must not stop bosun from starting:
+// A cluster that cannot be reached yet must not stop scry from starting:
 // the built-in resources MetaFor seeds are not a cluster's last known state.
 func TestLoadResourcesNoConnectionFirstLoad(t *testing.T) {
 	var f Factory

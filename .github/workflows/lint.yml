@@ -1,4 +1,4 @@
-name: Bosun Lint
+name: Scry Lint
 
 on:
   pull_request:

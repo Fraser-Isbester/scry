@@ -11,8 +11,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 const (
@@ -75,7 +75,7 @@ func wordGhost(words []string, text string) string {
 // completionWords merges lists of names into what wordGhost takes: each once,
 // the shortest first so that a prefix ghosts the nearest name. A name that
 // could not be typed as one word, or that holds what a terminal would act on,
-// is left out: names come from kubeconfigs and clusters, not from bosun. The
+// is left out: names come from kubeconfigs and clusters, not from scry. The
 // ghost is drawn as it is, so tview markup in a name is only text.
 func completionWords(lists ...[]string) []string {
 	seen := make(map[string]struct{})

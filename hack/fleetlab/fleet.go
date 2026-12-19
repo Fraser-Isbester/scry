@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -110,10 +110,10 @@ func deployment(ns, name, image string) *unstructured.Unstructured {
 
 func printFleetBanner(out io.Writer, kubeconfig, configDir string, names []string) {
 	fmt.Fprintf(out, "kubeconfig: %s\n\n", kubeconfig)
-	fmt.Fprintln(out, "Run bosun in another terminal, with an isolated configuration:")
-	fmt.Fprintf(out, "\n  BOSUN_CONFIG_DIR=%s BOSUN_LOGS_DIR=%s \\\n", configDir, configDir)
-	fmt.Fprintf(out, "  bosun --kubeconfig %s --contexts %s\n\n", kubeconfig, strings.Join(names, ","))
-	fmt.Fprintf(out, "Single cluster:\n\n  BOSUN_CONFIG_DIR=%s BOSUN_LOGS_DIR=%s \\\n", configDir, configDir)
-	fmt.Fprintf(out, "  bosun --kubeconfig %s --context %s\n", kubeconfig, names[0])
+	fmt.Fprintln(out, "Run scry in another terminal, with an isolated configuration:")
+	fmt.Fprintf(out, "\n  SCRY_CONFIG_DIR=%s SCRY_LOGS_DIR=%s \\\n", configDir, configDir)
+	fmt.Fprintf(out, "  scry --kubeconfig %s --contexts %s\n\n", kubeconfig, strings.Join(names, ","))
+	fmt.Fprintf(out, "Single cluster:\n\n  SCRY_CONFIG_DIR=%s SCRY_LOGS_DIR=%s \\\n", configDir, configDir)
+	fmt.Fprintf(out, "  scry --kubeconfig %s --context %s\n", kubeconfig, names[0])
 	fmt.Fprintln(out, "\nCtrl-C to stop the clusters.")
 }

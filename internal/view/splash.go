@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 const (
@@ -26,9 +26,9 @@ const (
 func (a *App) playSplash(stop <-chan struct{}) {
 	dismiss := func() { a.QueueUpdateDraw(a.dismissSplash) }
 	switch {
-	case a.Config.Bosun.IsSplashless():
+	case a.Config.Scry.IsSplashless():
 		dismiss()
-	case !a.Config.Bosun.HasAnimations():
+	case !a.Config.Scry.HasAnimations():
 		select {
 		case <-stop:
 		case <-time.After(splashDelay):

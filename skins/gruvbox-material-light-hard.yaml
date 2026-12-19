@@ -1,5 +1,5 @@
 # -----------------------------------------
-# Gruvbox Material Light Hard Theme for bosun
+# Gruvbox Material Light Hard Theme for scry
 # -----------------------------------------
 foreground: &foreground "#654735"
 background: &background "#f9f5d7"
@@ -13,7 +13,7 @@ magenta: &magenta "#b16286"
 blue: &blue "#458588"
 red: &red "#cc241d"
 
-bosun:
+scry:
   body:
     fgColor: *foreground
     bgColor: *background

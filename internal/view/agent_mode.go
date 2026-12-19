@@ -11,10 +11,10 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/discover"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/discover"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 )
 
 const cmdMode = "mode"
@@ -58,7 +58,7 @@ func (a *App) agentAutoCmd(word string) bool {
 }
 
 // agentSetMode sets who approves changes, in every session and in those to
-// come. It is not saved: bosun always starts in safety mode.
+// come. It is not saved: scry always starts in safety mode.
 func (a *App) agentSetMode(m agent.Mode) {
 	if !a.ensureAgent() {
 		return

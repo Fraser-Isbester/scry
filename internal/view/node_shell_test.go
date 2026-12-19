@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,8 +23,8 @@ import (
 func (r *routeEnv) setNodeShell(t *testing.T, ctxName string, on bool) {
 	t.Helper()
 
-	if ctxName == r.app.Config.Bosun.ActiveContextName() {
-		active, err := r.app.Config.Bosun.ActiveContext()
+	if ctxName == r.app.Config.Scry.ActiveContextName() {
+		active, err := r.app.Config.Scry.ActiveContext()
 		require.NoError(t, err)
 		active.FeatureGates.NodeShell = on
 
@@ -35,7 +35,7 @@ func (r *routeEnv) setNodeShell(t *testing.T, ctxName string, on bool) {
 	require.NoError(t, err)
 	cfg := data.NewConfig(ct)
 	cfg.Context.FeatureGates.NodeShell = on
-	if ro := r.app.Config.Bosun.IsReadOnlyFor(ctxName); ro {
+	if ro := r.app.Config.Scry.IsReadOnlyFor(ctxName); ro {
 		cfg.Context.ReadOnly = &ro
 	}
 	path := filepath.Join(config.AppContextsDir, data.SanitizeContextSubpath(ct.Cluster, ctxName), data.MainConfigFile)
@@ -44,7 +44,7 @@ func (r *routeEnv) setNodeShell(t *testing.T, ctxName string, on bool) {
 
 // shellPodDeletes counts the deletions of the shell pod a cluster received.
 func shellPodDeletes(c *fakecluster.Cluster) int {
-	return count(c, http.MethodDelete, "/pods/"+bosunShellPodName())
+	return count(c, http.MethodDelete, "/pods/"+scryShellPodName())
 }
 
 func TestNodeShellGateIsPerContext(t *testing.T) {
@@ -69,7 +69,7 @@ func TestNodeShellGateIsPerContext(t *testing.T) {
 	require.NoError(t, a.nodeShellErr(&rb))
 	assert.True(t, a.nodeShellAvailable())
 
-	a.Config.Bosun.ShellPod = nil
+	a.Config.Scry.ShellPod = nil
 	require.ErrorContains(t, a.nodeShellErr(&rb), "no node shell")
 	assert.False(t, a.nodeShellAvailable())
 }
@@ -89,20 +89,20 @@ func TestNodeShellRunsOnTheRowCluster(t *testing.T) {
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Equal(t, 1, count(e.b, http.MethodPost, "/namespaces/default/pods"))
 	assert.Zero(t, count(e.a, http.MethodPost, "/pods"), "alpha was never asked for a shell pod")
-	_, ok := e.b.Get(podGVR, "default", bosunShellPodName())
+	_, ok := e.b.Get(podGVR, "default", scryShellPodName())
 	assert.True(t, ok)
-	_, ok = e.a.Get(podGVR, "default", bosunShellPodName())
+	_, ok = e.a.Get(podGVR, "default", scryShellPodName())
 	assert.False(t, ok)
 
 	// Cleaning up is for the cluster of the row too.
 	require.NoError(t, nukeShellPod(e.app, &rb))
 	assert.Equal(t, 1, shellPodDeletes(e.b))
 	assert.Zero(t, shellPodDeletes(e.a))
-	_, ok = e.b.Get(podGVR, "default", bosunShellPodName())
+	_, ok = e.b.Get(podGVR, "default", scryShellPodName())
 	assert.False(t, ok)
 
 	// At exit every cluster is cleaned.
-	require.NoError(t, nukeBosunShell(e.app))
+	require.NoError(t, nukeScryShell(e.app))
 	assert.Equal(t, 2, shellPodDeletes(e.b))
 	assert.Equal(t, 1, shellPodDeletes(e.a))
 }
@@ -112,7 +112,7 @@ func TestNodeShellNukeSkipsContextsWithoutNodeShell(t *testing.T) {
 	e.setNodeShell(t, cA, true)
 	e.setNodeShell(t, cB, false)
 
-	require.NoError(t, nukeBosunShell(e.app))
+	require.NoError(t, nukeScryShell(e.app))
 	assert.Equal(t, 1, shellPodDeletes(e.a))
 	assert.Zero(t, shellPodDeletes(e.b))
 }
@@ -122,7 +122,7 @@ func TestNodeShellCommandUsesRowContext(t *testing.T) {
 	rb, err := e.app.ref(pathOf(cB, "node-1"))
 	require.NoError(t, err)
 
-	opts := sshOptsFor(e.app.Config.Bosun.ShellPod, &rb, "default/"+bosunShellPodName(), bosunShell, "linux")
+	opts := sshOptsFor(e.app.Config.Scry.ShellPod, &rb, "default/"+scryShellPodName(), scryShell, "linux")
 	assert.Equal(t, cB, opts.context)
 	args := kubectlArgs(e.app, opts)
 	assert.Equal(t, 1, countArg(args, "--context"), args)
@@ -181,14 +181,14 @@ func TestNodeShellNukeLeavesReadOnlyContextsAlone(t *testing.T) {
 	e := newRouteEnv(t)
 	e.setNodeShell(t, cA, true)
 	e.setNodeShell(t, cB, true)
-	active, err := e.app.Config.Bosun.ActiveContext()
+	active, err := e.app.Config.Scry.ActiveContext()
 	require.NoError(t, err)
 	ro := true
 	active.ReadOnly = &ro
 	require.True(t, e.app.Config.IsReadOnlyFor(cA))
 	require.False(t, e.app.Config.IsReadOnlyFor(cB))
 
-	require.NoError(t, nukeBosunShell(e.app))
+	require.NoError(t, nukeScryShell(e.app))
 	assert.Zero(t, shellPodDeletes(e.a))
 	assert.Equal(t, 1, shellPodDeletes(e.b))
 }

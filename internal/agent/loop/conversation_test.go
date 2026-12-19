@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -442,7 +442,7 @@ func TestContextBlockInjectedInDynamicSystemPrompt(t *testing.T) {
 		o.System = "base system"
 		o.Context = func(context.Context) string {
 			turnNum++
-			return "<bosun>turn:" + string(rune('0'+turnNum)) + "</bosun>"
+			return "<scry>turn:" + string(rune('0'+turnNum)) + "</scry>"
 		}
 	})
 	require.NoError(t, c.Submit("hi"))
@@ -454,11 +454,11 @@ func TestContextBlockInjectedInDynamicSystemPrompt(t *testing.T) {
 	reqs := p.Requests()
 	require.Len(t, reqs, 2)
 	assert.Contains(t, reqs[0].System, "base system")
-	assert.Contains(t, reqs[0].System, "<bosun>turn:1</bosun>")
+	assert.Contains(t, reqs[0].System, "<scry>turn:1</scry>")
 	assert.Equal(t, "hi", reqs[0].Messages[0].Blocks[0].Text)
 
-	assert.Contains(t, reqs[1].System, "<bosun>turn:2</bosun>")
-	assert.NotContains(t, reqs[1].System, "<bosun>turn:1</bosun>")
+	assert.Contains(t, reqs[1].System, "<scry>turn:2</scry>")
+	assert.NotContains(t, reqs[1].System, "<scry>turn:1</scry>")
 	assert.Equal(t, "hi", reqs[1].Messages[0].Blocks[0].Text)
 	assert.Equal(t, "next", reqs[1].Messages[2].Blocks[0].Text)
 }
@@ -620,7 +620,7 @@ func TestCloseRunsHook(t *testing.T) {
 
 func TestSystemPrompt(t *testing.T) {
 	def := loop.SystemPrompt("")
-	assert.Contains(t, def, "bosun")
+	assert.Contains(t, def, "scry")
 	assert.Contains(t, def, "The fleet is the scope, not one cluster", "the rule the tools are built on")
 	assert.Contains(t, def, "Do not ask which cluster")
 	assert.Contains(t, def, "different namespaces, or as different kinds, is different objects")
@@ -628,7 +628,7 @@ func TestSystemPrompt(t *testing.T) {
 
 	custom := loop.SystemPrompt("  You are a terse SRE.  ")
 	assert.True(t, strings.HasPrefix(custom, "You are a terse SRE.\n\nRules:"))
-	assert.NotContains(t, custom, "inside bosun")
+	assert.NotContains(t, custom, "inside scry")
 }
 
 func TestRepeatedTurnsRace(t *testing.T) {

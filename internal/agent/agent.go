@@ -2,7 +2,7 @@
 // Copyright Authors of K9s
 
 // Package agent models a conversation with a language model that reads and
-// changes the clusters of a bosun session through tools.
+// changes the clusters of a scry session through tools.
 //
 // It holds the domain types and the interfaces that the panel, the loop, the
 // providers and the tools meet at, and the few helpers they share.
@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
 )
 
 // ---------------------------------------------------------------- transcript
@@ -278,7 +278,7 @@ type ViewSource interface {
 	Snapshot(ctx context.Context) (ViewSnapshot, error)
 }
 
-// NavTarget describes a bosun view or session action the agent wants to perform for the user.
+// NavTarget describes a scry view or session action the agent wants to perform for the user.
 type NavTarget struct {
 	View        string
 	Cluster     string
@@ -294,7 +294,7 @@ type NavTarget struct {
 	Back        bool
 }
 
-// Navigator drives the bosun UI to a requested view.
+// Navigator drives the scry UI to a requested view.
 type Navigator interface {
 	Navigate(ctx context.Context, target *NavTarget) error
 }

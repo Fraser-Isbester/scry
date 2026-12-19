@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/model1"
+	"github.com/fraser-isbester/scry/internal/model1"
 )
 
 // offlineWord is what a cluster that cannot be reached is called on screen.

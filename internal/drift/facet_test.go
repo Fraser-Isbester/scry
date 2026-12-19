@@ -6,7 +6,7 @@ package drift_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/drift"
+	"github.com/fraser-isbester/scry/internal/drift"
 	"github.com/stretchr/testify/assert"
 )
 

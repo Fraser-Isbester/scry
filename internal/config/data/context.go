@@ -7,11 +7,11 @@ import (
 	"os"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 
-// Context tracks Bosun context configuration.
+// Context tracks Scry context configuration.
 type Context struct {
 	ClusterName  string          `yaml:"cluster,omitempty"`
 	ReadOnly     *bool           `yaml:"readOnly,omitempty"`

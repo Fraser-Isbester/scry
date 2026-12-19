@@ -10,11 +10,11 @@ import (
 	"testing"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/render"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/render"
 	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -105,7 +105,7 @@ func TestK8sEnv(t *testing.T) {
 	assert.Equal(t, cfg, env["KUBECONFIG"])
 }
 
-func TestBosunEnv(t *testing.T) {
+func TestScryEnv(t *testing.T) {
 	cl, ctx, cfg, u := "cluster1", "context1", "cfg1", "user1"
 	flags := genericclioptions.ConfigFlags{
 		ClusterName:  &cl,

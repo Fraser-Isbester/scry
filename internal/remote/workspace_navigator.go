@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/workspace"
 )
 
 const defaultWorkspaceID = "default"
@@ -45,19 +45,19 @@ var allCapabilities = []workspace.Capability{
 }
 
 // WorkspaceNavigator implements agent.Navigator by translating *agent.NavTarget
-// into typed bosunv1.WorkspaceCommand messages and dispatching them via
+// into typed scryv1.WorkspaceCommand messages and dispatching them via
 // WorkspaceService.Dispatch.
 type WorkspaceNavigator struct {
-	ws          bosunv1.WorkspaceServiceClient
+	ws          scryv1.WorkspaceServiceClient
 	workspaceID string
 
 	mu        sync.RWMutex
-	lastState *bosunv1.WorkspaceState
+	lastState *scryv1.WorkspaceState
 }
 
 // NewWorkspaceNavigator constructs a WorkspaceNavigator targeting workspaceID
 // (defaulting to "default" when empty).
-func NewWorkspaceNavigator(ws bosunv1.WorkspaceServiceClient, workspaceID string) *WorkspaceNavigator {
+func NewWorkspaceNavigator(ws scryv1.WorkspaceServiceClient, workspaceID string) *WorkspaceNavigator {
 	id := strings.TrimSpace(workspaceID)
 	if id == "" {
 		id = defaultWorkspaceID
@@ -70,7 +70,7 @@ func NewWorkspaceNavigator(ws bosunv1.WorkspaceServiceClient, workspaceID string
 
 // UpdateState caches the most recent WorkspaceState snapshot observed from the
 // server (for example, from WatchWorkspace or a prior Dispatch).
-func (n *WorkspaceNavigator) UpdateState(st *bosunv1.WorkspaceState) {
+func (n *WorkspaceNavigator) UpdateState(st *scryv1.WorkspaceState) {
 	if n == nil {
 		return
 	}
@@ -81,7 +81,7 @@ func (n *WorkspaceNavigator) UpdateState(st *bosunv1.WorkspaceState) {
 
 // LastState returns the most recently cached proto WorkspaceState, or nil if
 // none has been observed yet.
-func (n *WorkspaceNavigator) LastState() *bosunv1.WorkspaceState {
+func (n *WorkspaceNavigator) LastState() *scryv1.WorkspaceState {
 	if n == nil {
 		return nil
 	}
@@ -91,7 +91,7 @@ func (n *WorkspaceNavigator) LastState() *bosunv1.WorkspaceState {
 }
 
 // WorkspaceContext returns a formatted summary of the last observed workspace
-// ViewState and its legal Capabilities for the <bosun> prompt block.
+// ViewState and its legal Capabilities for the <scry> prompt block.
 func (n *WorkspaceNavigator) WorkspaceContext(_ context.Context) string {
 	return FormatProtoWorkspaceContext(n.LastState())
 }
@@ -114,7 +114,7 @@ func (n *WorkspaceNavigator) Navigate(ctx context.Context, target *agent.NavTarg
 		if err != nil {
 			return fmt.Errorf("workspace navigator: encode %s: %w", cmd.CommandName(), err)
 		}
-		resp, err := n.ws.Dispatch(ctx, &bosunv1.DispatchRequest{
+		resp, err := n.ws.Dispatch(ctx, &scryv1.DispatchRequest{
 			WorkspaceId: n.workspaceID,
 			Command:     pbCmd,
 		})
@@ -638,8 +638,8 @@ func isWorkloadGVR(gvr *client.GVR) bool {
 	}
 }
 
-// CommandToProto encodes a domain workspace.Command as a bosunv1.WorkspaceCommand.
-func CommandToProto(cmd workspace.Command) (*bosunv1.WorkspaceCommand, error) {
+// CommandToProto encodes a domain workspace.Command as a scryv1.WorkspaceCommand.
+func CommandToProto(cmd workspace.Command) (*scryv1.WorkspaceCommand, error) {
 	if cmd == nil {
 		return nil, errors.New("nil workspace command")
 	}
@@ -649,58 +649,58 @@ func CommandToProto(cmd workspace.Command) (*bosunv1.WorkspaceCommand, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_PushView{
-				PushView: &bosunv1.PushViewCommand{View: v},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_PushView{
+				PushView: &scryv1.PushViewCommand{View: v},
 			},
 		}, nil
 	case workspace.PopView:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_PopView{
-				PopView: &bosunv1.PopViewCommand{},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_PopView{
+				PopView: &scryv1.PopViewCommand{},
 			},
 		}, nil
 	case workspace.SetFilter:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFilter{
-				SetFilter: &bosunv1.SetFilterCommand{Filter: c.Filter},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFilter{
+				SetFilter: &scryv1.SetFilterCommand{Filter: c.Filter},
 			},
 		}, nil
 	case workspace.ClearFilter:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_ClearFilter{
-				ClearFilter: &bosunv1.ClearFilterCommand{},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_ClearFilter{
+				ClearFilter: &scryv1.ClearFilterCommand{},
 			},
 		}, nil
 	case workspace.SetFaultsOnly:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFaultsOnly{
-				SetFaultsOnly: &bosunv1.SetFaultsOnlyCommand{Enabled: c.Enabled},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFaultsOnly{
+				SetFaultsOnly: &scryv1.SetFaultsOnlyCommand{Enabled: c.Enabled},
 			},
 		}, nil
 	case workspace.SetSort:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetSort{
-				SetSort: &bosunv1.SetSortCommand{Column: c.Column, Ascending: c.Asc},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetSort{
+				SetSort: &scryv1.SetSortCommand{Column: c.Column, Ascending: c.Asc},
 			},
 		}, nil
 	case workspace.SetWide:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetWide{
-				SetWide: &bosunv1.SetWideCommand{Enabled: c.Enabled},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetWide{
+				SetWide: &scryv1.SetWideCommand{Enabled: c.Enabled},
 			},
 		}, nil
 	case workspace.SetGrouped:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetGrouped{
-				SetGrouped: &bosunv1.SetGroupedCommand{Enabled: c.Enabled},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetGrouped{
+				SetGrouped: &scryv1.SetGroupedCommand{Enabled: c.Enabled},
 			},
 		}, nil
 	case workspace.SetFleet:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetFleet{
-				SetFleet: &bosunv1.SetFleetCommand{
-					Selection: &bosunv1.FleetSelection{
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetFleet{
+				SetFleet: &scryv1.SetFleetCommand{
+					Selection: &scryv1.FleetSelection{
 						Contexts: slices.Clone(c.Fleet.Contexts),
 						Primary:  c.Fleet.Primary,
 					},
@@ -708,42 +708,42 @@ func CommandToProto(cmd workspace.Command) (*bosunv1.WorkspaceCommand, error) {
 			},
 		}, nil
 	case workspace.SetNamespace:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetNamespace{
-				SetNamespace: &bosunv1.SetNamespaceCommand{Namespace: c.Namespace},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetNamespace{
+				SetNamespace: &scryv1.SetNamespaceCommand{Namespace: c.Namespace},
 			},
 		}, nil
 	case workspace.SelectRef:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SelectRef{
-				SelectRef: &bosunv1.SelectRefCommand{Ref: resourceRefToProto(c.Ref)},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SelectRef{
+				SelectRef: &scryv1.SelectRefCommand{Ref: resourceRefToProto(c.Ref)},
 			},
 		}, nil
 	case workspace.ToggleMark:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_ToggleMark{
-				ToggleMark: &bosunv1.ToggleMarkCommand{Ref: resourceRefToProto(c.Ref)},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_ToggleMark{
+				ToggleMark: &scryv1.ToggleMarkCommand{Ref: resourceRefToProto(c.Ref)},
 			},
 		}, nil
 	case workspace.ClearMarks:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_ClearMarks{
-				ClearMarks: &bosunv1.ClearMarksCommand{},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_ClearMarks{
+				ClearMarks: &scryv1.ClearMarksCommand{},
 			},
 		}, nil
 	case workspace.OpenDetail:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_OpenDetail{
-				OpenDetail: &bosunv1.OpenDetailCommand{
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_OpenDetail{
+				OpenDetail: &scryv1.OpenDetailCommand{
 					Kind: detailKindToProto(c.Kind),
 					Ref:  resourceRefToProto(c.Ref),
 				},
 			},
 		}, nil
 	case workspace.OpenLogs:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_OpenLogs{
-				OpenLogs: &bosunv1.OpenLogsCommand{
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_OpenLogs{
+				OpenLogs: &scryv1.OpenLogsCommand{
 					Ref:         resourceRefToProto(c.Ref),
 					Container:   c.Container,
 					Interleaved: c.Interleaved,
@@ -753,15 +753,15 @@ func CommandToProto(cmd workspace.Command) (*bosunv1.WorkspaceCommand, error) {
 			},
 		}, nil
 	case workspace.SetDrawer:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SetDrawer{
-				SetDrawer: &bosunv1.SetDrawerCommand{Drawer: drawerStateToProto(c.State)},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SetDrawer{
+				SetDrawer: &scryv1.SetDrawerCommand{Drawer: drawerStateToProto(c.State)},
 			},
 		}, nil
 	case workspace.SelectAgent:
-		return &bosunv1.WorkspaceCommand{
-			Command: &bosunv1.WorkspaceCommand_SelectAgent{
-				SelectAgent: &bosunv1.SelectAgentCommand{AgentId: c.AgentID},
+		return &scryv1.WorkspaceCommand{
+			Command: &scryv1.WorkspaceCommand_SelectAgent{
+				SelectAgent: &scryv1.SelectAgentCommand{AgentId: c.AgentID},
 			},
 		}, nil
 	default:
@@ -769,20 +769,20 @@ func CommandToProto(cmd workspace.Command) (*bosunv1.WorkspaceCommand, error) {
 	}
 }
 
-// ViewStateToProto encodes a domain workspace.ViewState as a bosunv1.ViewState.
-func ViewStateToProto(view workspace.ViewState) (*bosunv1.ViewState, error) {
+// ViewStateToProto encodes a domain workspace.ViewState as a scryv1.ViewState.
+func ViewStateToProto(view workspace.ViewState) (*scryv1.ViewState, error) {
 	if view == nil {
 		return nil, errors.New("nil view state")
 	}
 	switch v := view.(type) {
 	case workspace.TableView:
-		marked := make([]*bosunv1.ResourceRef, 0, len(v.MarkedRefs))
+		marked := make([]*scryv1.ResourceRef, 0, len(v.MarkedRefs))
 		for _, m := range v.MarkedRefs {
 			marked = append(marked, resourceRefToProto(m))
 		}
-		return &bosunv1.ViewState{
-			View: &bosunv1.ViewState_Table{
-				Table: &bosunv1.TableViewState{
+		return &scryv1.ViewState{
+			View: &scryv1.ViewState_Table{
+				Table: &scryv1.TableViewState{
 					Gvr:         v.GVR.String(),
 					Namespace:   v.Namespace,
 					Filter:      v.Filter,
@@ -797,9 +797,9 @@ func ViewStateToProto(view workspace.ViewState) (*bosunv1.ViewState, error) {
 			},
 		}, nil
 	case workspace.DetailView:
-		return &bosunv1.ViewState{
-			View: &bosunv1.ViewState_Detail{
-				Detail: &bosunv1.DetailViewState{
+		return &scryv1.ViewState{
+			View: &scryv1.ViewState_Detail{
+				Detail: &scryv1.DetailViewState{
 					Kind: detailKindToProto(v.Kind),
 					Ref:  resourceRefToProto(v.Ref),
 					Gvr:  v.GVR.String(),
@@ -807,9 +807,9 @@ func ViewStateToProto(view workspace.ViewState) (*bosunv1.ViewState, error) {
 			},
 		}, nil
 	case workspace.LogView:
-		return &bosunv1.ViewState{
-			View: &bosunv1.ViewState_Log{
-				Log: &bosunv1.LogViewState{
+		return &scryv1.ViewState{
+			View: &scryv1.ViewState_Log{
+				Log: &scryv1.LogViewState{
 					Ref:         resourceRefToProto(v.Ref),
 					Gvr:         v.GVR.String(),
 					Container:   v.Container,
@@ -820,21 +820,21 @@ func ViewStateToProto(view workspace.ViewState) (*bosunv1.ViewState, error) {
 			},
 		}, nil
 	case workspace.FlowView:
-		return &bosunv1.ViewState{
-			View: &bosunv1.ViewState_Flow{
-				Flow: &bosunv1.FlowViewState{Namespace: v.Namespace},
+		return &scryv1.ViewState{
+			View: &scryv1.ViewState_Flow{
+				Flow: &scryv1.FlowViewState{Namespace: v.Namespace},
 			},
 		}, nil
 	case workspace.GPUView:
-		return &bosunv1.ViewState{
-			View: &bosunv1.ViewState_Gpu{
-				Gpu: &bosunv1.GpuViewState{},
+		return &scryv1.ViewState{
+			View: &scryv1.ViewState_Gpu{
+				Gpu: &scryv1.GpuViewState{},
 			},
 		}, nil
 	case workspace.DriftView:
-		return &bosunv1.ViewState{
-			View: &bosunv1.ViewState_Drift{
-				Drift: &bosunv1.DriftViewState{Namespace: v.Namespace},
+		return &scryv1.ViewState{
+			View: &scryv1.ViewState_Drift{
+				Drift: &scryv1.DriftViewState{Namespace: v.Namespace},
 			},
 		}, nil
 	default:
@@ -844,7 +844,7 @@ func ViewStateToProto(view workspace.ViewState) (*bosunv1.ViewState, error) {
 
 // WorkspaceStateFromProto converts a proto WorkspaceState into a domain
 // workspace.State. A nil input returns the zero workspace.State.
-func WorkspaceStateFromProto(st *bosunv1.WorkspaceState) workspace.State {
+func WorkspaceStateFromProto(st *scryv1.WorkspaceState) workspace.State {
 	if st == nil {
 		return workspace.State{}
 	}
@@ -871,12 +871,12 @@ func WorkspaceStateFromProto(st *bosunv1.WorkspaceState) workspace.State {
 	return out
 }
 
-func viewStateFromProto(pv *bosunv1.ViewState) workspace.ViewState {
+func viewStateFromProto(pv *scryv1.ViewState) workspace.ViewState {
 	if pv == nil {
 		return nil
 	}
 	switch v := pv.GetView().(type) {
-	case *bosunv1.ViewState_Table:
+	case *scryv1.ViewState_Table:
 		t := v.Table
 		marked := make([]client.ResourceRef, 0, len(t.GetMarkedRefs()))
 		for _, m := range t.GetMarkedRefs() {
@@ -898,7 +898,7 @@ func viewStateFromProto(pv *bosunv1.ViewState) workspace.ViewState {
 			SelectedRef: resourceRefFromProto(t.GetSelectedRef()),
 			MarkedRefs:  marked,
 		}
-	case *bosunv1.ViewState_Detail:
+	case *scryv1.ViewState_Detail:
 		d := v.Detail
 		var gvr client.GVR
 		if raw := d.GetGvr(); raw != "" {
@@ -909,7 +909,7 @@ func viewStateFromProto(pv *bosunv1.ViewState) workspace.ViewState {
 			Ref:  resourceRefFromProto(d.GetRef()),
 			GVR:  gvr,
 		}
-	case *bosunv1.ViewState_Log:
+	case *scryv1.ViewState_Log:
 		l := v.Log
 		var gvr client.GVR
 		if raw := l.GetGvr(); raw != "" {
@@ -923,22 +923,22 @@ func viewStateFromProto(pv *bosunv1.ViewState) workspace.ViewState {
 			Follow:      l.GetFollow(),
 			Filter:      l.GetFilter(),
 		}
-	case *bosunv1.ViewState_Flow:
+	case *scryv1.ViewState_Flow:
 		return workspace.FlowView{Namespace: v.Flow.GetNamespace()}
-	case *bosunv1.ViewState_Gpu:
+	case *scryv1.ViewState_Gpu:
 		return workspace.GPUView{}
-	case *bosunv1.ViewState_Drift:
+	case *scryv1.ViewState_Drift:
 		return workspace.DriftView{Namespace: v.Drift.GetNamespace()}
 	default:
 		return nil
 	}
 }
 
-func resourceRefToProto(ref client.ResourceRef) *bosunv1.ResourceRef {
+func resourceRefToProto(ref client.ResourceRef) *scryv1.ResourceRef {
 	if ref.IsZero() {
 		return nil
 	}
-	return &bosunv1.ResourceRef{
+	return &scryv1.ResourceRef{
 		Cluster:   ref.Cluster,
 		Namespace: ref.Namespace,
 		Name:      ref.Name,
@@ -946,7 +946,7 @@ func resourceRefToProto(ref client.ResourceRef) *bosunv1.ResourceRef {
 	}
 }
 
-func resourceRefFromProto(ref *bosunv1.ResourceRef) client.ResourceRef {
+func resourceRefFromProto(ref *scryv1.ResourceRef) client.ResourceRef {
 	if ref == nil {
 		return client.ResourceRef{}
 	}
@@ -958,50 +958,50 @@ func resourceRefFromProto(ref *bosunv1.ResourceRef) client.ResourceRef {
 	}
 }
 
-func detailKindToProto(k workspace.DetailKind) bosunv1.DetailKind {
+func detailKindToProto(k workspace.DetailKind) scryv1.DetailKind {
 	switch k {
 	case workspace.DetailYAML:
-		return bosunv1.DetailKind_DETAIL_KIND_YAML
+		return scryv1.DetailKind_DETAIL_KIND_YAML
 	case workspace.DetailDescribe:
-		return bosunv1.DetailKind_DETAIL_KIND_DESCRIBE
+		return scryv1.DetailKind_DETAIL_KIND_DESCRIBE
 	case workspace.DetailEvents:
-		return bosunv1.DetailKind_DETAIL_KIND_EVENTS
+		return scryv1.DetailKind_DETAIL_KIND_EVENTS
 	default:
-		return bosunv1.DetailKind_DETAIL_KIND_UNSPECIFIED
+		return scryv1.DetailKind_DETAIL_KIND_UNSPECIFIED
 	}
 }
 
-func detailKindFromProto(k bosunv1.DetailKind) workspace.DetailKind {
+func detailKindFromProto(k scryv1.DetailKind) workspace.DetailKind {
 	switch k {
-	case bosunv1.DetailKind_DETAIL_KIND_YAML:
+	case scryv1.DetailKind_DETAIL_KIND_YAML:
 		return workspace.DetailYAML
-	case bosunv1.DetailKind_DETAIL_KIND_DESCRIBE:
+	case scryv1.DetailKind_DETAIL_KIND_DESCRIBE:
 		return workspace.DetailDescribe
-	case bosunv1.DetailKind_DETAIL_KIND_EVENTS:
+	case scryv1.DetailKind_DETAIL_KIND_EVENTS:
 		return workspace.DetailEvents
 	default:
 		return 0
 	}
 }
 
-func drawerStateToProto(d workspace.DrawerState) bosunv1.DrawerState {
+func drawerStateToProto(d workspace.DrawerState) scryv1.DrawerState {
 	switch d {
 	case workspace.DrawerClosed:
-		return bosunv1.DrawerState_DRAWER_STATE_CLOSED
+		return scryv1.DrawerState_DRAWER_STATE_CLOSED
 	case workspace.DrawerSide:
-		return bosunv1.DrawerState_DRAWER_STATE_SIDE
+		return scryv1.DrawerState_DRAWER_STATE_SIDE
 	case workspace.DrawerTakeover:
-		return bosunv1.DrawerState_DRAWER_STATE_TAKEOVER
+		return scryv1.DrawerState_DRAWER_STATE_TAKEOVER
 	default:
-		return bosunv1.DrawerState_DRAWER_STATE_UNSPECIFIED
+		return scryv1.DrawerState_DRAWER_STATE_UNSPECIFIED
 	}
 }
 
-func drawerStateFromProto(d bosunv1.DrawerState) workspace.DrawerState {
+func drawerStateFromProto(d scryv1.DrawerState) workspace.DrawerState {
 	switch d {
-	case bosunv1.DrawerState_DRAWER_STATE_SIDE:
+	case scryv1.DrawerState_DRAWER_STATE_SIDE:
 		return workspace.DrawerSide
-	case bosunv1.DrawerState_DRAWER_STATE_TAKEOVER:
+	case scryv1.DrawerState_DRAWER_STATE_TAKEOVER:
 		return workspace.DrawerTakeover
 	default:
 		return workspace.DrawerClosed
@@ -1009,7 +1009,7 @@ func drawerStateFromProto(d bosunv1.DrawerState) workspace.DrawerState {
 }
 
 // FormatWorkspaceContext formats the active workspace ViewState and its exact
-// legal Capabilities (plus denial reasons) for inclusion inside the <bosun>
+// legal Capabilities (plus denial reasons) for inclusion inside the <scry>
 // prompt block.
 //
 //nolint:gocritic // Value signature matches workspace.Capabilities.
@@ -1055,9 +1055,9 @@ func FormatWorkspaceContext(state workspace.State, caps workspace.CapabilitySet)
 }
 
 // FormatProtoWorkspaceContext formats a proto WorkspaceState (including its
-// server-computed CapabilitySet) for the <bosun> prompt block. Returns "" when
+// server-computed CapabilitySet) for the <scry> prompt block. Returns "" when
 // st is nil.
-func FormatProtoWorkspaceContext(st *bosunv1.WorkspaceState) string {
+func FormatProtoWorkspaceContext(st *scryv1.WorkspaceState) string {
 	if st == nil {
 		return ""
 	}
@@ -1197,7 +1197,7 @@ func writeWorkspaceHeader(b *strings.Builder, state *workspace.State) {
 
 // CapabilitySetFromProto converts a server-computed proto CapabilitySet into a
 // domain workspace.CapabilitySet.
-func CapabilitySetFromProto(pb *bosunv1.CapabilitySet) workspace.CapabilitySet {
+func CapabilitySetFromProto(pb *scryv1.CapabilitySet) workspace.CapabilitySet {
 	if pb == nil {
 		return workspace.NewCapabilitySet(nil, nil)
 	}
@@ -1216,57 +1216,57 @@ func CapabilitySetFromProto(pb *bosunv1.CapabilitySet) workspace.CapabilitySet {
 	return workspace.NewCapabilitySet(allowed, denied)
 }
 
-func protoToCapability(c bosunv1.Capability) (workspace.Capability, bool) {
+func protoToCapability(c scryv1.Capability) (workspace.Capability, bool) {
 	switch c {
-	case bosunv1.Capability_CAPABILITY_PUSH_VIEW:
+	case scryv1.Capability_CAPABILITY_PUSH_VIEW:
 		return workspace.CapPushView, true
-	case bosunv1.Capability_CAPABILITY_POP_VIEW:
+	case scryv1.Capability_CAPABILITY_POP_VIEW:
 		return workspace.CapPopView, true
-	case bosunv1.Capability_CAPABILITY_FILTER:
+	case scryv1.Capability_CAPABILITY_FILTER:
 		return workspace.CapFilter, true
-	case bosunv1.Capability_CAPABILITY_CLEAR_FILTER:
+	case scryv1.Capability_CAPABILITY_CLEAR_FILTER:
 		return workspace.CapClearFilter, true
-	case bosunv1.Capability_CAPABILITY_FAULTS_ONLY:
+	case scryv1.Capability_CAPABILITY_FAULTS_ONLY:
 		return workspace.CapFaultsOnly, true
-	case bosunv1.Capability_CAPABILITY_SORT:
+	case scryv1.Capability_CAPABILITY_SORT:
 		return workspace.CapSort, true
-	case bosunv1.Capability_CAPABILITY_WIDE:
+	case scryv1.Capability_CAPABILITY_WIDE:
 		return workspace.CapWide, true
-	case bosunv1.Capability_CAPABILITY_GROUPED:
+	case scryv1.Capability_CAPABILITY_GROUPED:
 		return workspace.CapGrouped, true
-	case bosunv1.Capability_CAPABILITY_SET_FLEET:
+	case scryv1.Capability_CAPABILITY_SET_FLEET:
 		return workspace.CapSetFleet, true
-	case bosunv1.Capability_CAPABILITY_SET_NAMESPACE:
+	case scryv1.Capability_CAPABILITY_SET_NAMESPACE:
 		return workspace.CapSetNamespace, true
-	case bosunv1.Capability_CAPABILITY_SELECT_REF:
+	case scryv1.Capability_CAPABILITY_SELECT_REF:
 		return workspace.CapSelectRef, true
-	case bosunv1.Capability_CAPABILITY_MARK_REF:
+	case scryv1.Capability_CAPABILITY_MARK_REF:
 		return workspace.CapMark, true
-	case bosunv1.Capability_CAPABILITY_CLEAR_MARKS:
+	case scryv1.Capability_CAPABILITY_CLEAR_MARKS:
 		return workspace.CapClearMarks, true
-	case bosunv1.Capability_CAPABILITY_OPEN_DETAIL:
+	case scryv1.Capability_CAPABILITY_OPEN_DETAIL:
 		return workspace.CapOpenDetail, true
-	case bosunv1.Capability_CAPABILITY_OPEN_LOGS:
+	case scryv1.Capability_CAPABILITY_OPEN_LOGS:
 		return workspace.CapOpenLogs, true
-	case bosunv1.Capability_CAPABILITY_SET_DRAWER:
+	case scryv1.Capability_CAPABILITY_SET_DRAWER:
 		return workspace.CapSetDrawer, true
-	case bosunv1.Capability_CAPABILITY_SELECT_AGENT:
+	case scryv1.Capability_CAPABILITY_SELECT_AGENT:
 		return workspace.CapSelectAgent, true
-	case bosunv1.Capability_CAPABILITY_MUTATE:
+	case scryv1.Capability_CAPABILITY_MUTATE:
 		return workspace.CapMutateSelected, true
 	default:
 		return "", false
 	}
 }
 
-func protoCapabilityName(c bosunv1.Capability) string {
+func protoCapabilityName(c scryv1.Capability) string {
 	if dc, ok := protoToCapability(c); ok {
 		return string(dc)
 	}
 	switch c {
-	case bosunv1.Capability_CAPABILITY_EXEC:
+	case scryv1.Capability_CAPABILITY_EXEC:
 		return "exec"
-	case bosunv1.Capability_CAPABILITY_PORT_FORWARD:
+	case scryv1.Capability_CAPABILITY_PORT_FORWARD:
 		return "port_forward"
 	default:
 		return ""

@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/provider"
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/provider"
+	"github.com/fraser-isbester/scry/internal/config"
 )
 
 var _ agent.Conversation = (*Conversation)(nil)

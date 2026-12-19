@@ -6,7 +6,7 @@ package data_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/data"
 	"github.com/stretchr/testify/assert"
 )
 

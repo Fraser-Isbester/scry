@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/loop"
-	"github.com/fraser-isbester/bosun/internal/agent/tools"
-	"github.com/fraser-isbester/bosun/internal/agent/watch"
-	"github.com/fraser-isbester/bosun/internal/api/bosunv1"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/server"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/loop"
+	"github.com/fraser-isbester/scry/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/agent/watch"
+	"github.com/fraser-isbester/scry/internal/api/scryv1"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/server"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -78,18 +78,18 @@ func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 
 	// Client 1 creates a session and sends a prompt.
 	ctx1, cancel1 := context.WithTimeout(context.Background(), 5*time.Second)
-	agent1 := bosunv1.NewAgentServiceClient(conn1)
+	agent1 := scryv1.NewAgentServiceClient(conn1)
 
-	created, err := agent1.CreateSession(ctx1, &bosunv1.CreateSessionRequest{
+	created, err := agent1.CreateSession(ctx1, &scryv1.CreateSessionRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
 		Title:       "triage payments",
-		Mode:        bosunv1.AgentMode_AGENT_MODE_SAFETY,
+		Mode:        scryv1.AgentMode_AGENT_MODE_SAFETY,
 	})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 	require.NotEmpty(t, sid)
 
-	_, err = agent1.SendPrompt(ctx1, &bosunv1.SendPromptRequest{
+	_, err = agent1.SendPrompt(ctx1, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "show checkout pods in payments",
 	})
@@ -114,19 +114,19 @@ func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel2()
 
-	agent2 := bosunv1.NewAgentServiceClient(conn2)
-	ws2 := bosunv1.NewWorkspaceServiceClient(conn2)
+	agent2 := scryv1.NewAgentServiceClient(conn2)
+	ws2 := scryv1.NewWorkspaceServiceClient(conn2)
 
 	// 1. WatchSessions should show the session surviving and reaching IDLE.
-	sessStream, err := agent2.WatchSessions(ctx2, &bosunv1.WatchSessionsRequest{})
+	sessStream, err := agent2.WatchSessions(ctx2, &scryv1.WatchSessionsRequest{})
 	require.NoError(t, err)
 
-	var idleSnap *bosunv1.SessionSnapshot
+	var idleSnap *scryv1.SessionSnapshot
 	for idleSnap == nil {
 		ev, recvErr := sessStream.Recv()
 		require.NoError(t, recvErr)
 		for _, s := range ev.GetSessions() {
-			if s.GetSessionId() == sid && s.GetStatus() == bosunv1.SessionStatus_SESSION_STATUS_IDLE && s.GetPromptCount() == 1 {
+			if s.GetSessionId() == sid && s.GetStatus() == scryv1.SessionStatus_SESSION_STATUS_IDLE && s.GetPromptCount() == 1 {
 				idleSnap = s
 			}
 		}
@@ -135,7 +135,7 @@ func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 
 	// 2. WatchTranscript(since_seq=0) should replay the full durable transcript.
 	txCtx, txCancel := context.WithTimeout(ctx2, 3*time.Second)
-	txStream, err := agent2.WatchTranscript(txCtx, &bosunv1.WatchTranscriptRequest{
+	txStream, err := agent2.WatchTranscript(txCtx, &scryv1.WatchTranscriptRequest{
 		SessionId: sid,
 		SinceSeq:  0,
 	})
@@ -152,21 +152,21 @@ func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 		ev, recvErr := txStream.Recv()
 		require.NoError(t, recvErr)
 		switch p := ev.GetEvent().(type) {
-		case *bosunv1.TranscriptEvent_UserPrompt:
+		case *scryv1.TranscriptEvent_UserPrompt:
 			if p.UserPrompt.GetText() == "show checkout pods in payments" {
 				gotPrompt = true
 			}
-		case *bosunv1.TranscriptEvent_ToolCall:
+		case *scryv1.TranscriptEvent_ToolCall:
 			if p.ToolCall.GetCallId() == "call-nav-1" && p.ToolCall.GetName() == "navigate_view" {
 				gotToolCall = true
 			}
-		case *bosunv1.TranscriptEvent_ToolResult:
+		case *scryv1.TranscriptEvent_ToolResult:
 			if p.ToolResult.GetCallId() == "call-nav-1" && !p.ToolResult.GetIsError() {
 				gotToolResult = true
 			}
-		case *bosunv1.TranscriptEvent_AssistantDelta:
+		case *scryv1.TranscriptEvent_AssistantDelta:
 			deltas.WriteString(p.AssistantDelta.GetText())
-		case *bosunv1.TranscriptEvent_AssistantDone:
+		case *scryv1.TranscriptEvent_AssistantDone:
 			doneText = p.AssistantDone.GetText()
 		}
 	}
@@ -180,7 +180,7 @@ func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 
 	// 3. WatchWorkspace should reflect the workspace navigation driven by the server-hosted agent.
 	wsCtx, wsCancel := context.WithTimeout(ctx2, 2*time.Second)
-	wsStream, err := ws2.WatchWorkspace(wsCtx, &bosunv1.WatchWorkspaceRequest{
+	wsStream, err := ws2.WatchWorkspace(wsCtx, &scryv1.WatchWorkspaceRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
 	})
 	require.NoError(t, err)
@@ -202,14 +202,14 @@ func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 	assert.Contains(t, reqs[0].System, "legal workspace actions:")
 
 	// 5. Send a second prompt from Client 2 and verify multi-turn history persists.
-	_, err = agent2.SendPrompt(ctx2, &bosunv1.SendPromptRequest{
+	_, err = agent2.SendPrompt(ctx2, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "are we still in payments?",
 	})
 	require.NoError(t, err)
 
 	tx2Ctx, tx2Cancel := context.WithTimeout(ctx2, 3*time.Second)
-	tx2Stream, err := agent2.WatchTranscript(tx2Ctx, &bosunv1.WatchTranscriptRequest{
+	tx2Stream, err := agent2.WatchTranscript(tx2Ctx, &scryv1.WatchTranscriptRequest{
 		SessionId: sid,
 		SinceSeq:  idleSnap.GetLastSeq(),
 	})
@@ -270,25 +270,25 @@ func TestBuiltinRunnerApprovalSurvivesClientDisconnect(t *testing.T) {
 
 	// Client 1 creates a session and triggers a mutating tool that requires approval.
 	ctx1, cancel1 := context.WithTimeout(context.Background(), 5*time.Second)
-	agent1 := bosunv1.NewAgentServiceClient(conn1)
+	agent1 := scryv1.NewAgentServiceClient(conn1)
 
-	created, err := agent1.CreateSession(ctx1, &bosunv1.CreateSessionRequest{
+	created, err := agent1.CreateSession(ctx1, &scryv1.CreateSessionRequest{
 		Title: "scale api",
-		Mode:  bosunv1.AgentMode_AGENT_MODE_SAFETY,
+		Mode:  scryv1.AgentMode_AGENT_MODE_SAFETY,
 	})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	sessWatch1, err := agent1.WatchSessions(ctx1, &bosunv1.WatchSessionsRequest{})
+	sessWatch1, err := agent1.WatchSessions(ctx1, &scryv1.WatchSessionsRequest{})
 	require.NoError(t, err)
 
-	_, err = agent1.SendPrompt(ctx1, &bosunv1.SendPromptRequest{
+	_, err = agent1.SendPrompt(ctx1, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "scale api to 5",
 	})
 	require.NoError(t, err)
 
-	var pending1 *bosunv1.PendingApproval
+	var pending1 *scryv1.PendingApproval
 	for pending1 == nil {
 		ev, recvErr := sessWatch1.Recv()
 		require.NoError(t, recvErr)
@@ -312,12 +312,12 @@ func TestBuiltinRunnerApprovalSurvivesClientDisconnect(t *testing.T) {
 	conn2 := newConn()
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel2()
-	agent2 := bosunv1.NewAgentServiceClient(conn2)
+	agent2 := scryv1.NewAgentServiceClient(conn2)
 
-	sessWatch2, err := agent2.WatchSessions(ctx2, &bosunv1.WatchSessionsRequest{})
+	sessWatch2, err := agent2.WatchSessions(ctx2, &scryv1.WatchSessionsRequest{})
 	require.NoError(t, err)
 
-	var pending2 *bosunv1.PendingApproval
+	var pending2 *scryv1.PendingApproval
 	for pending2 == nil {
 		ev, recvErr := sessWatch2.Recv()
 		require.NoError(t, recvErr)
@@ -329,10 +329,10 @@ func TestBuiltinRunnerApprovalSurvivesClientDisconnect(t *testing.T) {
 	}
 	assert.Equal(t, pending1.GetApprovalId(), pending2.GetApprovalId())
 
-	_, err = agent2.ResolveApproval(ctx2, &bosunv1.ResolveApprovalRequest{
+	_, err = agent2.ResolveApproval(ctx2, &scryv1.ResolveApprovalRequest{
 		SessionId:  sid,
 		ApprovalId: pending2.GetApprovalId(),
-		Decision:   bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
+		Decision:   scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
 	})
 	require.NoError(t, err)
 
@@ -342,7 +342,7 @@ func TestBuiltinRunnerApprovalSurvivesClientDisconnect(t *testing.T) {
 		ev, recvErr := sessWatch2.Recv()
 		require.NoError(t, recvErr)
 		for _, s := range ev.GetSessions() {
-			if s.GetSessionId() == sid && s.GetStatus() == bosunv1.SessionStatus_SESSION_STATUS_IDLE && s.GetPendingApproval() == nil {
+			if s.GetSessionId() == sid && s.GetStatus() == scryv1.SessionStatus_SESSION_STATUS_IDLE && s.GetPendingApproval() == nil {
 				finished = true
 			}
 		}
@@ -355,7 +355,7 @@ func TestBuiltinRunnerApprovalSurvivesClientDisconnect(t *testing.T) {
 
 	// Verify the full transcript includes approval requested/resolved, tool result, and assistant done.
 	txCtx, txCancel := context.WithTimeout(ctx2, 3*time.Second)
-	txStream, err := agent2.WatchTranscript(txCtx, &bosunv1.WatchTranscriptRequest{
+	txStream, err := agent2.WatchTranscript(txCtx, &scryv1.WatchTranscriptRequest{
 		SessionId: sid,
 		SinceSeq:  0,
 	})
@@ -369,17 +369,17 @@ func TestBuiltinRunnerApprovalSurvivesClientDisconnect(t *testing.T) {
 		ev, recvErr := txStream.Recv()
 		require.NoError(t, recvErr)
 		switch p := ev.GetEvent().(type) {
-		case *bosunv1.TranscriptEvent_ApprovalRequested:
+		case *scryv1.TranscriptEvent_ApprovalRequested:
 			gotReq = true
-		case *bosunv1.TranscriptEvent_ApprovalResolved:
-			if p.ApprovalResolved.GetDecision() == bosunv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE {
+		case *scryv1.TranscriptEvent_ApprovalResolved:
+			if p.ApprovalResolved.GetDecision() == scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE {
 				gotRes = true
 			}
-		case *bosunv1.TranscriptEvent_ToolResult:
+		case *scryv1.TranscriptEvent_ToolResult:
 			if p.ToolResult.GetCallId() == "call-scale-1" && !p.ToolResult.GetIsError() {
 				gotToolRes = true
 			}
-		case *bosunv1.TranscriptEvent_AssistantDone:
+		case *scryv1.TranscriptEvent_AssistantDone:
 			doneText = p.AssistantDone.GetText()
 		}
 	}
@@ -417,22 +417,22 @@ func TestBuiltinRunnerStopTurnCancelsRunningTurn(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	agentClient := bosunv1.NewAgentServiceClient(conn)
+	agentClient := scryv1.NewAgentServiceClient(conn)
 
-	created, err := agentClient.CreateSession(ctx, &bosunv1.CreateSessionRequest{
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{
 		Title: "cancel test",
 	})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
 	txCtx, txCancel := context.WithTimeout(ctx, 3*time.Second)
-	txStream, err := agentClient.WatchTranscript(txCtx, &bosunv1.WatchTranscriptRequest{
+	txStream, err := agentClient.WatchTranscript(txCtx, &scryv1.WatchTranscriptRequest{
 		SessionId: sid,
 		SinceSeq:  0,
 	})
 	require.NoError(t, err)
 
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "long task",
 	})
@@ -448,19 +448,19 @@ func TestBuiltinRunnerStopTurnCancelsRunningTurn(t *testing.T) {
 	}
 	txCancel()
 
-	stopResp, err := agentClient.StopTurn(ctx, &bosunv1.StopTurnRequest{SessionId: sid})
+	stopResp, err := agentClient.StopTurn(ctx, &scryv1.StopTurnRequest{SessionId: sid})
 	require.NoError(t, err)
 	assert.True(t, stopResp.GetStopped())
 
 	// Follow-up prompt must succeed without ErrBusy.
-	_, err = agentClient.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "try again",
 	})
 	require.NoError(t, err)
 
 	tx2Ctx, tx2Cancel := context.WithTimeout(ctx, 3*time.Second)
-	tx2Stream, err := agentClient.WatchTranscript(tx2Ctx, &bosunv1.WatchTranscriptRequest{
+	tx2Stream, err := agentClient.WatchTranscript(tx2Ctx, &scryv1.WatchTranscriptRequest{
 		SessionId: sid,
 		SinceSeq:  0,
 	})
@@ -595,20 +595,20 @@ func TestBuiltinRunnerWatchToolRouting(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	client := bosunv1.NewAgentServiceClient(conn)
-	created, err := client.CreateSession(ctx, &bosunv1.CreateSessionRequest{
+	client := scryv1.NewAgentServiceClient(conn)
+	created, err := client.CreateSession(ctx, &scryv1.CreateSessionRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
 	})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	_, err = client.SendPrompt(ctx, &bosunv1.SendPromptRequest{
+	_, err = client.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "watch payments for OOMKilled",
 	})
 	require.NoError(t, err)
 
-	txStream, err := client.WatchTranscript(ctx, &bosunv1.WatchTranscriptRequest{
+	txStream, err := client.WatchTranscript(ctx, &scryv1.WatchTranscriptRequest{
 		SessionId: sid,
 		SinceSeq:  0,
 	})

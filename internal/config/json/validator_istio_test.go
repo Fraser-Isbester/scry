@@ -7,20 +7,20 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config/json"
+	"github.com/fraser-isbester/scry/internal/config/json"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestValidateBosunIstio(t *testing.T) {
+func TestValidateScryIstio(t *testing.T) {
 	uu := map[string]struct {
 		f   string
 		err string
 	}{
-		"happy":     {f: "testdata/bosun/istio.yaml"},
-		"blank":     {f: "testdata/bosun/istio_blank_root.yaml", err: "String length must be greater than or equal to 1"},
-		"bad-type":  {f: "testdata/bosun/istio_bad_root.yaml", err: "Invalid type. Expected: string, given: integer"},
-		"extra-key": {f: "testdata/bosun/istio_extra_key.yaml", err: "Additional property root is not allowed"},
+		"happy":     {f: "testdata/scry/istio.yaml"},
+		"blank":     {f: "testdata/scry/istio_blank_root.yaml", err: "String length must be greater than or equal to 1"},
+		"bad-type":  {f: "testdata/scry/istio_bad_root.yaml", err: "Invalid type. Expected: string, given: integer"},
+		"extra-key": {f: "testdata/scry/istio_extra_key.yaml", err: "Additional property root is not allowed"},
 	}
 
 	v := json.NewValidator()
@@ -29,7 +29,7 @@ func TestValidateBosunIstio(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			bb, err := os.ReadFile(u.f)
 			require.NoError(t, err)
-			err = v.Validate(json.BosunSchema, bb)
+			err = v.Validate(json.ScrySchema, bb)
 			if u.err == "" {
 				require.NoError(t, err)
 				return

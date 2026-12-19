@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -212,7 +212,7 @@ func (l *LogsExtender) newMultiLog(paths []string, prev bool) (*Log, error) {
 // buildLogOpts tails every container of path: no one container is picked, so
 // the log shows them all until the user narrows it down.
 func (l *LogsExtender) buildLogOpts(path string, prevLogs bool) *dao.LogOptions {
-	cfg := l.App().Config.Bosun.Logger
+	cfg := l.App().Config.Scry.Logger
 	opts := dao.LogOptions{
 		Path:          path,
 		AllContainers: true,
@@ -228,7 +228,7 @@ func (l *LogsExtender) buildLogOpts(path string, prevLogs bool) *dao.LogOptions 
 func podLogOptions(app *App, fqn string, prev bool, m *metav1.ObjectMeta, spec *v1.PodSpec) *dao.LogOptions {
 	var (
 		cc   = fetchContainers(m, spec, true)
-		cfg  = app.Config.Bosun.Logger
+		cfg  = app.Config.Scry.Logger
 		opts = dao.LogOptions{
 			Path:            fqn,
 			Lines:           cfg.TailCount,

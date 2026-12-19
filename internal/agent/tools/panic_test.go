@@ -7,14 +7,14 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/agent/agenttest"
-	"github.com/fraser-isbester/bosun/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent/agenttest"
+	"github.com/fraser-isbester/scry/internal/agent/tools"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// A panic while deciding is neither an approval nor the end of bosun.
+// A panic while deciding is neither an approval nor the end of scry.
 func TestAPanicWhileDecidingChangesNothing(t *testing.T) {
 	badGate := &gate{say: func([]tools.Proposal) (tools.Verdict, error) { panic("gate") }}
 	badApprover := func(o *tools.Options) {

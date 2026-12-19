@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -691,13 +691,13 @@ func promProxyURL(c *fakecluster.Cluster) string {
 	return c.URL() + "/api/v1/namespaces/" + promNS + "/services/" + promSvc + "/proxy"
 }
 
-func writeGPUBosunConfig(path string, clusters []*fakecluster.Cluster) error {
+func writeGPUScryConfig(path string, clusters []*fakecluster.Cluster) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
 
 	var b strings.Builder
-	b.WriteString("bosun:\n")
+	b.WriteString("scry:\n")
 	b.WriteString("  skipLatestRevCheck: true\n")
 	b.WriteString("  refreshRate: 2\n")
 	b.WriteString("  fleets:\n")
@@ -746,17 +746,17 @@ func startGPU(t testing.TB, started time.Time, out io.Writer) (*simSession, erro
 	if err != nil {
 		return nil, err
 	}
-	if err := writeGPUBosunConfig(filepath.Join(cfgDir, "config.yaml"), clusters); err != nil {
-		return nil, fmt.Errorf("unable to write bosun config: %w", err)
+	if err := writeGPUScryConfig(filepath.Join(cfgDir, "config.yaml"), clusters); err != nil {
+		return nil, fmt.Errorf("unable to write scry config: %w", err)
 	}
 
 	printGPUBanner(out, kc, cfgDir, clusters)
 	return &simSession{kubeconfig: kc, configDir: cfgDir}, nil
 }
 
-func printGPUBanner(out io.Writer, kubeconfigPath, bosunConfigDir string, clusters []*fakecluster.Cluster) {
+func printGPUBanner(out io.Writer, kubeconfigPath, scryConfigDir string, clusters []*fakecluster.Cluster) {
 	fmt.Fprintln(out, "================================================================================")
-	fmt.Fprintln(out, "  Bosun Multi-Cluster GPU + vLLM Simulator (live)")
+	fmt.Fprintln(out, "  Scry Multi-Cluster GPU + vLLM Simulator (live)")
 	fmt.Fprintln(out, "================================================================================")
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "Clusters (DCGM profiling metrics enabled):")
@@ -769,11 +769,11 @@ func printGPUBanner(out io.Writer, kubeconfigPath, bosunConfigDir string, cluste
 		fmt.Fprintf(out, "  %-16s  %s\n", c.Name(), promProxyURL(c))
 	}
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, "Launch bosun in another terminal:")
-	fmt.Fprintf(out, "  BOSUN_CONFIG_DIR=%s BOSUN_LOGS_DIR=%s \\\n", bosunConfigDir, bosunConfigDir)
-	fmt.Fprintf(out, "  bosun --kubeconfig %s --fleet gpu-sim -c gpu\n", kubeconfigPath)
+	fmt.Fprintln(out, "Launch scry in another terminal:")
+	fmt.Fprintf(out, "  SCRY_CONFIG_DIR=%s SCRY_LOGS_DIR=%s \\\n", scryConfigDir, scryConfigDir)
+	fmt.Fprintf(out, "  scry --kubeconfig %s --fleet gpu-sim -c gpu\n", kubeconfigPath)
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, "Try inside bosun:")
+	fmt.Fprintln(out, "Try inside scry:")
 	fmt.Fprintln(out, "  Enter     Open GPU Detail View (try it on the 3-pod time-sliced H100 on h100-west-01!)")
 	fmt.Fprintln(out, "  Shift-T   Cycle Devices -> Nodes -> Topology Domains")
 	fmt.Fprintln(out, "  Shift-I   Filter idle / zombie GPUs")

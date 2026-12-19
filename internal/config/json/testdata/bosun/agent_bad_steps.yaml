@@ -1,5 +1,0 @@
-bosun:
-  agent:
-    provider: openai
-    model: test-model
-    maxSteps: 100

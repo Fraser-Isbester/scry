@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/e2e"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/e2e"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -38,7 +38,7 @@ func TestHeaderFitsTheScreen(t *testing.T) {
 		h.WaitFor("web-alpha-2")
 		s := h.WaitFor("3/3 reachable")
 		hdr := headerOf(s)
-		assert.Contains(t, hdr, "BOSUN")
+		assert.Contains(t, hdr, "SCRY")
 		assert.LessOrEqual(t, strings.Count(hdr, "\n"), 3, "default launch shows three lines:\n%s", hdr)
 		assert.Contains(t, hdr, "3/3 reachable")
 		assert.Contains(t, hdr, "<ctrl-e> more")

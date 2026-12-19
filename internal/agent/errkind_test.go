@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 	"github.com/stretchr/testify/assert"
 )
 

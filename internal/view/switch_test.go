@@ -12,12 +12,12 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -103,7 +103,7 @@ func newSwitchApp(t *testing.T, server1, server2 string) (*App, *stubForwarder) 
 
 	app := NewApp(cfg)
 	app.factory = watch.NewFactory(conn)
-	app.clusterModel = model.NewClusterInfo(app.factory, "v", cfg.Bosun)
+	app.clusterModel = model.NewClusterInfo(app.factory, "v", cfg.Scry)
 	pf := &stubForwarder{id: "default/p1|c|8080:80"}
 	app.factory.AddForwarder(pf)
 

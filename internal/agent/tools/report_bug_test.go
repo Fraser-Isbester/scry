@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +33,7 @@ func TestReportBugToolsSuccess(t *testing.T) {
 	rt := NewReportBugToolsWithRunner(func(_ context.Context, title, body string) (string, error) {
 		gotTitle, gotBody = title, body
 
-		return "https://github.com/Fraser-Isbester/bosun/issues/99\n", nil
+		return "https://github.com/Fraser-Isbester/scry/issues/99\n", nil
 	})
 
 	args, err := json.Marshal(reportBugArgs{
@@ -51,7 +51,7 @@ func TestReportBugToolsSuccess(t *testing.T) {
 	assert.Equal(t, "call-1", res.CallID)
 	assert.Equal(t, "Crash in pods view", gotTitle)
 	assert.Equal(t, "## Summary\nRepro on <cluster>/<namespace>.", gotBody)
-	assert.Contains(t, res.Text, "https://github.com/Fraser-Isbester/bosun/issues/99")
+	assert.Contains(t, res.Text, "https://github.com/Fraser-Isbester/scry/issues/99")
 }
 
 func TestReportBugToolsFallbackOnError(t *testing.T) {
@@ -72,7 +72,7 @@ func TestReportBugToolsFallbackOnError(t *testing.T) {
 	})
 	assert.False(t, res.IsError, "fallback should return formatted report cleanly without failing the turn")
 	assert.Contains(t, res.Text, "gh: not logged in")
-	assert.Contains(t, res.Text, "https://github.com/Fraser-Isbester/bosun/issues/new")
+	assert.Contains(t, res.Text, "https://github.com/Fraser-Isbester/scry/issues/new")
 	assert.Contains(t, res.Text, "## Filter bar freezes")
 	assert.Contains(t, res.Text, "### Steps\n1. Open pods on `<cluster>`\n2. Type `/foo`")
 }

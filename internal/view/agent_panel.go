@@ -15,10 +15,10 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -1038,7 +1038,7 @@ func (p *agentPanel) introRows(width int) []row {
 		out = append(out, row{})
 		fix := p.host.fix
 		if fix == "" {
-			fix = "Fix bosun.agent in config.yaml and start bosun again."
+			fix = "Fix scry.agent in config.yaml and start scry again."
 		}
 		for _, l := range strings.Split(fix, "\n") {
 			line(nil, nil, th.dim, l)

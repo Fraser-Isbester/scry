@@ -4,7 +4,7 @@
 package dao
 
 import (
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 )
 
 // ErrWrongCluster is returned when a path names another cluster than the one a

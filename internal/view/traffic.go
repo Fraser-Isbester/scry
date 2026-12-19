@@ -11,9 +11,9 @@ import (
 	"sync/atomic"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/istio"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/istio"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 // Traffic presents the services of the fleet, where traffic to them can go

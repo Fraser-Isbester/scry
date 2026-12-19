@@ -1,6 +1,6 @@
-# Bosun — Design Pack (Agent Handoff)
+# Scry — Design Pack (Agent Handoff)
 
-**Project:** Bosun — Kubernetes Ops Harness (terminal UI + open-source agent harness)
+**Project:** Scry — Kubernetes Ops Harness (terminal UI + open-source agent harness)
 **Visual Style:** calm charcoal terminal UI. Pixel art is for the logo and the README only.
 
 ## 1. Color System
@@ -57,9 +57,4 @@ used for text, since the palette's blue already colours whole rows.
 - `DESIGN.md` — This specification for coding agents.
 - `tokens.json` — Machine-readable design tokens.
 - `theme.css` — CSS custom properties for docs, web UI, or landing pages.
-- `skins/stock.yaml` — Drop-in Bosun TUI color skin (also the built-in stock skin).
-
-## 5. Assets Checklist
-Transparent-background PNGs are bundled in `assets/`, for the logo and README:
-- `assets/bosun-wordmark.png` — Isolated arched `BOSUN` pixel lettering.
-- `assets/bosun-emblem.png` — Crow's nest intense storm emblem.
+- `skins/stock.yaml` — Drop-in Scry TUI color skin (also the built-in stock skin).

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,11 +37,11 @@ func dumpInfo(c *ClusterInfo) string {
 func singleMeta() (prev, curr *model.ClusterMeta) {
 	prev = &model.ClusterMeta{
 		Context: "alpha", Cluster: "alpha-cluster", User: "fred",
-		BosunVer: "v0.50.0", K8sVer: "v1.30.1", Cpu: 10, Mem: 20,
+		ScryVer: "v0.50.0", K8sVer: "v1.30.1", Cpu: 10, Mem: 20,
 	}
 	curr = &model.ClusterMeta{
 		Context: "alpha", Cluster: "alpha-cluster", User: "fred",
-		BosunVer: "v0.50.0", BosunLatest: "v0.51.0", K8sVer: "v1.30.1", Cpu: 12, Mem: 18,
+		ScryVer: "v0.50.0", ScryLatest: "v0.51.0", K8sVer: "v1.30.1", Cpu: 12, Mem: 18,
 	}
 
 	return prev, curr
@@ -107,11 +107,11 @@ func TestClusterInfoFleetThreeMembersOneFailed(t *testing.T) {
 	ci.render(prev, curr)
 
 	errCol := ci.styles.Frame().Status.ErrorColor.String()
-	mutedCol := ci.styles.Bosun.Info.FgColor.String()
+	mutedCol := ci.styles.Scry.Info.FgColor.String()
 	assert.Equal(t, []string{
 		"Fleet:|prod [RW] [" + errCol + "::b](2/3 ready)[-::-]",
 		"Current:|alpha",
-		"Bosun Rev:|v0.50.0 ⚡️[cadetblue::b]v0.51.0",
+		"Scry Rev:|v0.50.0 ⚡️[cadetblue::b]v0.51.0",
 		"CPU:|[" + mutedCol + "::-]—",
 		"MEM:|[" + mutedCol + "::-]—",
 	}, texts(ci))
@@ -195,7 +195,7 @@ func TestClusterInfoLeavesFleetMode(t *testing.T) {
 func TestFleetHeaderReadyRightAfterDial(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta", "gamma")
 	a := e.app
-	a.Config.Bosun.SkipLatestRevCheck = true
+	a.Config.Scry.SkipLatestRevCheck = true
 	l := new(metaListener)
 	a.clusterModel.AddListener(l)
 	a.clusterModel.SetFleetSource(a.fleetView)
@@ -221,7 +221,7 @@ func TestFleetHeaderFromSessions(t *testing.T) {
 	e := newFleetApp(t, true, "alpha", "beta", "gamma")
 	e.dial(t)
 	a := e.app
-	a.Config.Bosun.SkipLatestRevCheck = true
+	a.Config.Scry.SkipLatestRevCheck = true
 	a.Config.SetFleetSelection(config.FleetSelection{
 		Name: "prod", Contexts: []string{"alpha", "beta", "gamma"}, Current: "alpha",
 		Aliases: map[string]string{"beta": "bee"},
@@ -234,7 +234,7 @@ func TestFleetHeaderFromSessions(t *testing.T) {
 
 	// gamma is down and beta answers too late.
 	e.clusters["gamma"].SetReachable(false)
-	for range int(a.Config.Bosun.MaxConnRetry) + 1 {
+	for range int(a.Config.Scry.MaxConnRetry) + 1 {
 		a.checkFleet(t.Context())
 	}
 	e.clusters["beta"].SetLatency(2 * time.Second)

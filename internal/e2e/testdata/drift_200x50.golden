@@ -1,4 +1,4 @@
- ad-hoc [RW] · ns default                                                                                                                                                                         BOSUN
+ ad-hoc [RW] · ns default                                                                                                                                                                         SCRY
  3/3 reachable                                                                                                                                                  nodes ──────────── 0/6 ready  ⇣ ~in
  <enter> workloads  <d> diff  <t> toggle drifted only  <w> warp to namespace  <ctrl-y> ask agent  <ctrl-e> more                                                                             agent: idle
 ┌─────────────────────────────────────────────────────────────────────────────────────── drift(default)[5/6] ───────────────────────────────────────────────────────────────────────────────────────┬──╮

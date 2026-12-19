@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/slogs"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"github.com/sahilm/fuzzy"
 )
 

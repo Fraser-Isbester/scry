@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
 )
 
 // Crumbs represents user breadcrumbs.
@@ -63,7 +63,7 @@ func (*Crumbs) StackTop(model.Component) {}
 func (c *Crumbs) refresh(crumbs []string) {
 	c.Clear()
 	last := len(crumbs) - 1
-	muted := c.styles.Bosun.Info.FgColor
+	muted := c.styles.Scry.Info.FgColor
 	active := c.styles.Body().FgColor
 	bg := c.styles.Body().BgColor
 	for i, crumb := range crumbs {

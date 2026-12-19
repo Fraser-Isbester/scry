@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,9 +23,9 @@ func pulseApp(t *testing.T, animations bool) *App {
 	e := newFleetApp(t, true, "alpha", "beta")
 	e.dial(t)
 	a := e.app
-	a.Config.Bosun.UI.Headless = true
-	a.Config.Bosun.UI.OneLine = false
-	a.Config.Bosun.UI.Animations = animations
+	a.Config.Scry.UI.Headless = true
+	a.Config.Scry.UI.OneLine = false
+	a.Config.Scry.UI.Animations = animations
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)

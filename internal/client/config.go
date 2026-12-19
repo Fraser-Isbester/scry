@@ -31,15 +31,15 @@ const (
 	defaultBurst         = 100
 )
 
-// Version is the bosun build version. It is wired up from the cmd package at
+// Version is the scry build version. It is wired up from the cmd package at
 // startup and reported to the API server through the client User-Agent header
-// so bosun traffic is identifiable in API server logs, audit events and metrics.
+// so scry traffic is identifiable in API server logs, audit events and metrics.
 var Version = "dev"
 
-// userAgent returns the User-Agent bosun reports to the API server, e.g.
-// "bosun/v0.40.0 (linux/amd64)".
+// userAgent returns the User-Agent scry reports to the API server, e.g.
+// "scry/v0.40.0 (linux/amd64)".
 func userAgent() string {
-	return fmt.Sprintf("bosun/%s (%s/%s)", Version, runtime.GOOS, runtime.GOARCH)
+	return fmt.Sprintf("scry/%s (%s/%s)", Version, runtime.GOOS, runtime.GOARCH)
 }
 
 // Config tracks a kubernetes configuration.

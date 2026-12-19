@@ -6,7 +6,7 @@ package agent_test
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 	"github.com/stretchr/testify/assert"
 )
 

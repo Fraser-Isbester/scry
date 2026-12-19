@@ -19,12 +19,12 @@ import (
 	"time"
 
 	"github.com/fatih/color"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/render"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui/dialog"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/render"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui/dialog"
 	"github.com/google/shlex"
 	v1 "k8s.io/api/core/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
@@ -38,7 +38,7 @@ import (
 const (
 	shellCheck    = `command -v bash >/dev/null && exec bash || exec sh`
 	winShellCheck = `where powershell >nul 2>&1 && powershell || cmd`
-	bannerFmt     = "<<Bosun-Shell>> Pod: %s | Container: %s \n"
+	bannerFmt     = "<<Scry-Shell>> Pod: %s | Container: %s \n"
 	outputPrefix  = "[output]"
 )
 
@@ -71,7 +71,7 @@ func kubectlFlags(a *App, kctx string, insecure bool) []string {
 		args = append(args, "--insecure-skip-tls-verify")
 	}
 	if kctx == "" {
-		kctx = a.Config.Bosun.ActiveContextName()
+		kctx = a.Config.Scry.ActiveContextName()
 	}
 	args = append(args, "--context", kctx)
 	if kcfg := cfg.Flags().KubeConfig; kcfg != nil && *kcfg != "" {
@@ -203,7 +203,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 	cmd := exec.CommandContext(ctx, opts.binary, opts.args...)
 	slog.Debug("Exec command", slogs.Command, opts)
 
-	if env := os.Getenv("BOSUN_EDITOR"); env != "" {
+	if env := os.Getenv("SCRY_EDITOR"); env != "" {
 		// There may be situations where the user sets the editor as the binary
 		// followed by some arguments (e.g. "code -w" to make it work with vscode)
 		//
@@ -249,9 +249,9 @@ func clearScreen() {
 }
 
 const (
-	bosunShell           = "bosun-shell"
-	bosunShellRetryCount = 50
-	bosunShellRetryDelay = 2 * time.Second
+	scryShell           = "scry-shell"
+	scryShellRetryCount = 50
+	scryShellRetryDelay = 2 * time.Second
 )
 
 // launchNodeShell opens a shell on a node of the cluster r stands for.
@@ -281,7 +281,7 @@ func launchNodeShell(v model.Igniter, a *App, r *rowRef, node string) {
 }
 
 func launchPodShell(v model.Igniter, a *App, r *rowRef) {
-	if a.Config.Bosun.ShellPod == nil {
+	if a.Config.Scry.ShellPod == nil {
 		slog.Error("Shell pod not configured!")
 		return
 	}
@@ -295,8 +295,8 @@ func launchPodShell(v model.Igniter, a *App, r *rowRef) {
 	v.Stop()
 	defer v.Start()
 
-	ns := a.Config.Bosun.ShellPod.Namespace
-	if err := sshIn(a, r, client.FQN(ns, bosunShellPodName()), bosunShell); err != nil {
+	ns := a.Config.Scry.ShellPod.Namespace
+	if err := sshIn(a, r, client.FQN(ns, scryShellPodName()), scryShell); err != nil {
 		a.Flash().Errf("Launching node shell failed: %s", err)
 	}
 }
@@ -307,7 +307,7 @@ func sshIn(a *App, r *rowRef, fqn, co string) error {
 		slog.Warn("os detect failed", slogs.Error, err)
 	}
 
-	opts := sshOptsFor(a.Config.Bosun.ShellPod, r, fqn, co, platform)
+	opts := sshOptsFor(a.Config.Scry.ShellPod, r, fqn, co, platform)
 	slog.Debug("Running command with args", slogs.Args, opts.args)
 	if err := runK(a, opts); err != nil {
 		return fmt.Errorf("shell exec failed: %w", err)
@@ -341,9 +341,9 @@ func sshOptsFor(cfg *config.ShellPod, r *rowRef, fqn, co, platform string) *shel
 	}
 }
 
-// nukeBosunShell deletes the shell pod bosun may have left on any cluster it is
+// nukeScryShell deletes the shell pod scry may have left on any cluster it is
 // connected to.
-func nukeBosunShell(a *App) error {
+func nukeScryShell(a *App) error {
 	var errs error
 	for _, r := range a.sessionRefs() {
 		errs = errors.Join(errs, nukeShellPod(a, &r))
@@ -352,22 +352,22 @@ func nukeBosunShell(a *App) error {
 	return errs
 }
 
-// nukeShellPod deletes the shell pod bosun may have left on the cluster r stands
+// nukeShellPod deletes the shell pod scry may have left on the cluster r stands
 // for, if the context it is reached with has node shells. A read-only one had
 // none opened, and nothing is written to it.
 func nukeShellPod(a *App, r *rowRef) error {
 	if a.Config.IsReadOnlyFor(r.Context) {
 		return nil
 	}
-	ct, err := a.Config.Bosun.ContextFor(r.Context)
+	ct, err := a.Config.Scry.ContextFor(r.Context)
 	if err != nil {
 		return err
 	}
-	if !ct.FeatureGates.NodeShell || a.Config.Bosun.ShellPod == nil {
+	if !ct.FeatureGates.NodeShell || a.Config.Scry.ShellPod == nil {
 		return nil
 	}
 
-	ns := a.Config.Bosun.ShellPod.Namespace
+	ns := a.Config.Scry.ShellPod.Namespace
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 
@@ -376,7 +376,7 @@ func nukeShellPod(a *App, r *rowRef) error {
 		return err
 	}
 
-	err = dial.CoreV1().Pods(ns).Delete(ctx, bosunShellPodName(), metav1.DeleteOptions{})
+	err = dial.CoreV1().Pods(ns).Delete(ctx, scryShellPodName(), metav1.DeleteOptions{})
 	if kerrors.IsNotFound(err) {
 		return nil
 	}
@@ -386,8 +386,8 @@ func nukeShellPod(a *App, r *rowRef) error {
 
 func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 	var (
-		spo  = a.Config.Bosun.ShellPod
-		spec = bosunShellPod(node, spo)
+		spo  = a.Config.Scry.ShellPod
+		spec = scryShellPod(node, spo)
 	)
 
 	dial, err := r.Conn.Dial()
@@ -400,13 +400,13 @@ func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 		return err
 	}
 
-	for i := range bosunShellRetryCount {
-		o, err := r.Factory.Get(client.PodGVR, client.FQN(spo.Namespace, bosunShellPodName()), true, labels.Everything())
+	for i := range scryShellRetryCount {
+		o, err := r.Factory.Get(client.PodGVR, client.FQN(spo.Namespace, scryShellPodName()), true, labels.Everything())
 		if err != nil {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(bosunShellRetryDelay):
+			case <-time.After(scryShellRetryDelay):
 				continue
 			}
 		}
@@ -415,7 +415,7 @@ func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &pod); err != nil {
 			return err
 		}
-		slog.Debug("Checking bosun shell pod retries",
+		slog.Debug("Checking scry shell pod retries",
 			slogs.Retry, i,
 			slogs.PodPhase, pod.Status.Phase,
 		)
@@ -426,24 +426,24 @@ func launchShellPod(ctx context.Context, a *App, r *rowRef, node string) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(bosunShellRetryDelay):
+		case <-time.After(scryShellRetryDelay):
 		}
 	}
 
 	return fmt.Errorf("unable to launch shell pod on node %s", node)
 }
 
-func bosunShellPodName() string {
-	return fmt.Sprintf("%s-%d", bosunShell, os.Getpid())
+func scryShellPodName() string {
+	return fmt.Sprintf("%s-%d", scryShell, os.Getpid())
 }
 
-func bosunShellPod(node string, cfg *config.ShellPod) *v1.Pod {
+func scryShellPod(node string, cfg *config.ShellPod) *v1.Pod {
 	var grace int64
 	var priv = true
 
 	slog.Debug("Shell pod config", slogs.ShellPodCfg, cfg)
 	c := v1.Container{
-		Name:            bosunShell,
+		Name:            scryShell,
 		Image:           cfg.Image,
 		ImagePullPolicy: cfg.ImagePullPolicy,
 		VolumeMounts: []v1.VolumeMount{
@@ -489,7 +489,7 @@ func bosunShellPod(node string, cfg *config.ShellPod) *v1.Pod {
 	}
 	return &v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      bosunShellPodName(),
+			Name:      scryShellPodName(),
 			Namespace: cfg.Namespace,
 			Labels:    cfg.Labels,
 		},
@@ -562,7 +562,7 @@ func pipe(opts *shellOpts, statusChan chan<- string, w, e *bytes.Buffer, cmds ..
 		close(statusChan)
 
 		if err != nil {
-			err = fmt.Errorf("command failed. Check bosun logs: %w", err)
+			err = fmt.Errorf("command failed. Check scry logs: %w", err)
 		}
 
 		return err

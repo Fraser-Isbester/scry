@@ -12,7 +12,7 @@ import (
 
 // testDir is the directory of the files these tests write. Packages run in
 // parallel and must not share it.
-var testDir = filepath.Join(os.TempDir(), fmt.Sprintf("bosun-test-%d", os.Getpid()))
+var testDir = filepath.Join(os.TempDir(), fmt.Sprintf("scry-test-%d", os.Getpid()))
 
 func TestMain(m *testing.M) {
 	code := m.Run()

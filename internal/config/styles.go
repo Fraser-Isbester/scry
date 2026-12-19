@@ -8,8 +8,8 @@ import (
 
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/json"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/json"
 	"gopkg.in/yaml.v3"
 )
 
@@ -65,13 +65,13 @@ func (ts TextStyle) ToShortString() string {
 }
 
 type (
-	// Styles tracks Bosun styling options.
+	// Styles tracks Scry styling options.
 	Styles struct {
-		Bosun     Style `json:"bosun" yaml:"bosun"`
+		Scry     Style `json:"scry" yaml:"scry"`
 		listeners []StyleListener
 	}
 
-	// Style tracks Bosun styles.
+	// Style tracks Scry styles.
 	Style struct {
 		Body   Body   `json:"body" yaml:"body"`
 		Prompt Prompt `json:"prompt" yaml:"prompt"`
@@ -203,7 +203,7 @@ type (
 		FgColor       Color `json:"fgColor" yaml:"fgColor"`
 		CPUColor      Color `json:"cpuColor" yaml:"cpuColor"`
 		MEMColor      Color `json:"memColor" yaml:"memColor"`
-		BosunRevColor Color `json:"bosunRevColor" yaml:"bosunRevColor"`
+		ScryRevColor Color `json:"scryRevColor" yaml:"scryRevColor"`
 	}
 
 	// Border tracks border styles.
@@ -425,7 +425,7 @@ func newInfo() Info {
 		FgColor:       colorMuted,
 		CPUColor:      colorText,
 		MEMColor:      colorText,
-		BosunRevColor: colorFaint,
+		ScryRevColor: colorFaint,
 	}
 }
 
@@ -491,17 +491,17 @@ func NewStyles() *Styles {
 	}
 
 	return &Styles{
-		Bosun: newStyle(),
+		Scry: newStyle(),
 	}
 }
 
 // Reset resets styles.
 func (s *Styles) Reset(invert bool) {
 	if err := yaml.Unmarshal(stockSkinTpl, s); err != nil {
-		s.Bosun = newStyle()
+		s.Scry = newStyle()
 	}
 	if invert {
-		s.Bosun.Invert()
+		s.Scry.Invert()
 	}
 }
 
@@ -543,37 +543,37 @@ func (s *Styles) fireStylesChanged() {
 
 // Body returns body styles.
 func (s *Styles) Body() Body {
-	return s.Bosun.Body
+	return s.Scry.Body
 }
 
 // Prompt returns prompt styles.
 func (s *Styles) Prompt() Prompt {
-	return s.Bosun.Prompt
+	return s.Scry.Prompt
 }
 
 // Frame returns frame styles.
 func (s *Styles) Frame() Frame {
-	return s.Bosun.Frame
+	return s.Scry.Frame
 }
 
 // Charts returns charts styles.
 func (s *Styles) Charts() Charts {
-	return s.Bosun.Views.Charts
+	return s.Scry.Views.Charts
 }
 
 // Dialog returns dialog styles.
 func (s *Styles) Dialog() Dialog {
-	return s.Bosun.Dialog
+	return s.Scry.Dialog
 }
 
 // Table returns table styles.
 func (s *Styles) Table() Table {
-	return s.Bosun.Views.Table
+	return s.Scry.Views.Table
 }
 
 // Views returns views styles.
 func (s *Styles) Views() Views {
-	return s.Bosun.Views
+	return s.Scry.Views
 }
 
 // Invert inverts all colors in the Style.
@@ -689,7 +689,7 @@ func (i *Info) Invert() {
 	i.FgColor = i.FgColor.InvertColor()
 	i.CPUColor = i.CPUColor.InvertColor()
 	i.MEMColor = i.MEMColor.InvertColor()
-	i.BosunRevColor = i.BosunRevColor.InvertColor()
+	i.ScryRevColor = i.ScryRevColor.InvertColor()
 }
 
 // Invert inverts all colors in Views.
@@ -772,7 +772,7 @@ func (l *LogIndicator) Invert() {
 	l.ToggleOffColor = l.ToggleOffColor.InvertColor()
 }
 
-// Load Bosun configuration from file.
+// Load Scry configuration from file.
 func (s *Styles) Load(path string, invert bool) error {
 	bb, err := os.ReadFile(path)
 	if err != nil {
@@ -786,7 +786,7 @@ func (s *Styles) Load(path string, invert bool) error {
 	}
 
 	if invert {
-		s.Bosun.Invert()
+		s.Scry.Invert()
 	}
 
 	return nil
@@ -798,8 +798,8 @@ func (s *Styles) Update() {
 	tview.Styles.ContrastBackgroundColor = s.BgColor()
 	tview.Styles.MoreContrastBackgroundColor = s.BgColor()
 	tview.Styles.PrimaryTextColor = s.FgColor()
-	tview.Styles.BorderColor = s.Bosun.Frame.Border.FgColor.Color()
-	tview.Styles.FocusColor = s.Bosun.Frame.Border.FocusColor.Color()
+	tview.Styles.BorderColor = s.Scry.Frame.Border.FgColor.Color()
+	tview.Styles.FocusColor = s.Scry.Frame.Border.FocusColor.Color()
 	tview.Styles.TitleColor = s.FgColor()
 	tview.Styles.GraphicsColor = s.FgColor()
 	tview.Styles.SecondaryTextColor = s.FgColor()

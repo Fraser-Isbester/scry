@@ -1,5 +1,0 @@
-bosun:
-  fleets:
-    prod:
-      aliases:
-        a: b

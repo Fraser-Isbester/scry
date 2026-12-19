@@ -6,41 +6,41 @@ package cmd
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config"
+	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/stretchr/testify/assert"
 )
 
 func Test_getScreenDumpDirForInfo(t *testing.T) {
 	tests := map[string]struct {
-		bosunConfigFile       string
+		scryConfigFile       string
 		expectedScreenDumpDir string
 	}{
-		"withBosunConfigFile": {
-			bosunConfigFile:       "testdata/bosun.yaml",
+		"withScryConfigFile": {
+			scryConfigFile:       "testdata/scry.yaml",
 			expectedScreenDumpDir: "/tmp",
 		},
-		"withEmptyBosunConfigFile": {
-			bosunConfigFile:       "",
+		"withEmptyScryConfigFile": {
+			scryConfigFile:       "",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
-		"withInvalidBosunConfigFilePath": {
-			bosunConfigFile:       "invalid",
+		"withInvalidScryConfigFilePath": {
+			scryConfigFile:       "invalid",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
-		"withScreenDumpDirEmptyInBosunConfigFile": {
-			bosunConfigFile:       "testdata/bosun1.yaml",
+		"withScreenDumpDirEmptyInScryConfigFile": {
+			scryConfigFile:       "testdata/scry1.yaml",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
 	}
 	for k := range tests {
 		u := tests[k]
 		t.Run(k, func(t *testing.T) {
-			initBosunConfigFile := config.AppConfigFile
-			config.AppConfigFile = u.bosunConfigFile
+			initScryConfigFile := config.AppConfigFile
+			config.AppConfigFile = u.scryConfigFile
 
 			assert.Equal(t, u.expectedScreenDumpDir, getScreenDumpDirForInfo())
 
-			config.AppConfigFile = initBosunConfigFile
+			config.AppConfigFile = initScryConfigFile
 		})
 	}
 }

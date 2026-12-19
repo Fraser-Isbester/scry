@@ -1,7 +1,7 @@
 # Working in this repository
 
-bosun is a terminal UI for operating fleets of Kubernetes clusters, with a
-built-in agent. Go, single binary. Module: `github.com/fraser-isbester/bosun`.
+scry is a terminal UI for operating fleets of Kubernetes clusters, with a
+built-in agent. Go, single binary. Module: `github.com/fraser-isbester/scry`.
 
 ## Pull requests and commits
 
@@ -101,6 +101,6 @@ go test -tags e2e -count=1 -timeout 30m ./internal/e2e/...   # ~8 min; run it wh
 - Define the interface where it is used, keep it small, and put a new concern
   in its own file with its own test rather than widening an existing type.
 - Comments say why, or what would surprise. They do not narrate the code.
-- Config keys and cluster-side identifiers use Bosun naming everywhere: the
-  `bosun:` root key, `bosun.io/*` annotations, and the `bosun-agent` field
+- Config keys and cluster-side identifiers use Scry naming everywhere: the
+  `scry:` root key, `scry.io/*` annotations, and the `scry-agent` field
   manager. `LICENSE`, `NOTICE`, and copyright headers stay intact.

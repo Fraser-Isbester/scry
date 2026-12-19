@@ -15,14 +15,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/server"
-	"github.com/fraser-isbester/bosun/internal/sessionlog"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/server"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -80,8 +80,8 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 		kf = genericclioptions.NewConfigFlags(false)
 	}
 	bf := config.NewFlags()
-	if bosunFlags != nil {
-		*bf = *bosunFlags
+	if scryFlags != nil {
+		*bf = *scryFlags
 	}
 	if readOnly {
 		v := true
@@ -93,31 +93,31 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 	}
 
 	k8sCfg := client.NewConfig(kf)
-	bosunCfg := config.NewConfig(k8sCfg)
-	if err := bosunCfg.Load(config.AppConfigFile, false); err != nil {
-		slog.Debug("Bosun serve config load skipped or partial", slogs.Error, err)
+	scryCfg := config.NewConfig(k8sCfg)
+	if err := scryCfg.Load(config.AppConfigFile, false); err != nil {
+		slog.Debug("Scry serve config load skipped or partial", slogs.Error, err)
 	}
-	bosunCfg.Bosun.Override(bf)
-	if sel, err := bosunCfg.ResolveFleet(bf, kf); err == nil {
-		bosunCfg.SetFleetSelection(sel)
+	scryCfg.Scry.Override(bf)
+	if sel, err := scryCfg.ResolveFleet(bf, kf); err == nil {
+		scryCfg.SetFleetSelection(sel)
 	} else {
-		slog.Debug("Bosun serve fleet resolution skipped", slogs.Error, err)
+		slog.Debug("Scry serve fleet resolution skipped", slogs.Error, err)
 	}
 
-	sel := bosunCfg.FleetSelection()
+	sel := scryCfg.FleetSelection()
 	// Always construct fleet.Fleet even when 0 contexts are configured at startup
 	// so FleetService.SetFleet / WorkspaceService.Dispatch(SetFleet) can dial clusters later.
 	fl := fleet.New(k8sCfg, fleet.Options{
-		ProxyFor:  bosunCfg.Bosun.ContextProxy,
-		FailAfter: int(bosunCfg.Bosun.MaxConnRetry),
-		OnReady:   func(s *fleet.Session) { s.Activate(bosunCfg.ActiveNamespace()) },
+		ProxyFor:  scryCfg.Scry.ContextProxy,
+		FailAfter: int(scryCfg.Scry.MaxConnRetry),
+		OnReady:   func(s *fleet.Session) { s.Activate(scryCfg.ActiveNamespace()) },
 	})
 	fleetCtx, cancelFleet := context.WithCancel(ctx)
 	if len(sel.Contexts) > 0 {
 		contexts := slices.Clone(sel.Contexts)
 		go func() {
 			if err := fl.Dial(fleetCtx, contexts...); err != nil && !errors.Is(err, context.Canceled) {
-				slog.Debug("Bosun serve background fleet dial failed", slogs.Error, err)
+				slog.Debug("Scry serve background fleet dial failed", slogs.Error, err)
 			}
 		}()
 	}
@@ -142,17 +142,17 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 
 	var (
 		agentCfg *config.Agent
-		agentErr = bosunCfg.Bosun.AgentError()
+		agentErr = scryCfg.Scry.AgentError()
 	)
 	if agentErr == nil {
-		agentCfg = bosunCfg.Bosun.AgentConfig()
+		agentCfg = scryCfg.Scry.AgentConfig()
 	}
 
 	initialPrimary := sel.Current
 	if initialPrimary == "" && len(sel.Contexts) > 0 {
 		initialPrimary = sel.Contexts[0]
 	}
-	initialNS := bosunCfg.ActiveNamespace()
+	initialNS := scryCfg.ActiveNamespace()
 	if initialNS == "" {
 		initialNS = client.DefaultNamespace
 	}
@@ -173,7 +173,7 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 	rt.envProvider = func() workspace.Env {
 		ro := make(map[string]bool)
 		markRO := func(ctxName string) {
-			if ctxName != "" && bosunCfg.IsReadOnlyFor(ctxName) {
+			if ctxName != "" && scryCfg.IsReadOnlyFor(ctxName) {
 				ro[ctxName] = true
 			}
 		}
@@ -210,9 +210,9 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 		ConfigErr:    agentErr,
 		Fleet:        agentFleet,
 		FleetManager: fl,
-		ReadOnly:     bosunCfg.IsReadOnlyFor,
-		Aliases:      func() map[string]string { return bosunCfg.FleetSelection().Aliases },
-		RootNS:       bosunCfg.Bosun.IstioRootNamespace(),
+		ReadOnly:     scryCfg.IsReadOnlyFor,
+		Aliases:      func() map[string]string { return scryCfg.FleetSelection().Aliases },
+		RootNS:       scryCfg.Scry.IstioRootNamespace(),
 		Source:       "daemon",
 	})
 	rt.bindServer = func(s *server.Server) {
@@ -234,8 +234,8 @@ func serveCmd() *cobra.Command {
 	var f serveFlags
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Run the bosun background daemon over a Unix domain socket",
-		Long: "Run the bosun core gRPC daemon over a local Unix domain socket.\n\n" +
+		Short: "Run the scry background daemon over a Unix domain socket",
+		Long: "Run the scry core gRPC daemon over a local Unix domain socket.\n\n" +
 			"Clients attach to the daemon to share warm caches, workspace state, and\n" +
 			"durable agent sessions across TUI restarts. The daemon exits cleanly once\n" +
 			"it has been idle for --idle-timeout (or stays up when set to 0).",
@@ -246,7 +246,7 @@ func serveCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&f.socketPath, "socket", defaultSocketPath(),
-		"Unix domain socket path for the bosun daemon")
+		"Unix domain socket path for the scry daemon")
 	cmd.Flags().StringVar(&f.sessionsDir, "sessions-dir", sessionlog.DefaultDir(),
 		"Directory for durable agent session logs")
 	cmd.Flags().DurationVar(&f.idleTimeout, "idle-timeout", defaultIdleTimeout,
@@ -293,7 +293,7 @@ func runServe(ctx context.Context, f *serveFlags) error {
 		IdleTimeout:      f.idleTimeout,
 	})
 	if err != nil {
-		return fmt.Errorf("create bosun server: %w", err)
+		return fmt.Errorf("create scry server: %w", err)
 	}
 	rt.bindServer(srv)
 	defer func() { _ = srv.Close() }()
@@ -307,7 +307,7 @@ func runServe(ctx context.Context, f *serveFlags) error {
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	slog.Info("Bosun daemon listening",
+	slog.Info("Scry daemon listening",
 		slogs.Path, socketPath,
 		slogs.Dir, sessionsDir,
 		slogs.Duration, f.idleTimeout,
@@ -321,16 +321,16 @@ func runServe(ctx context.Context, f *serveFlags) error {
 	select {
 	case err := <-serveErr:
 		if err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			return fmt.Errorf("serve bosun daemon: %w", err)
+			return fmt.Errorf("serve scry daemon: %w", err)
 		}
 		return nil
 	case <-sigCtx.Done():
-		slog.Info("Bosun daemon shutting down on signal")
+		slog.Info("Scry daemon shutting down on signal")
 		gracefulStopWithTimeout(srv, serveShutdownTimeout)
 		<-serveErr
 		return nil
 	case <-srv.IdleNotify():
-		slog.Info("Bosun daemon shutting down after idle timeout", slogs.Duration, f.idleTimeout)
+		slog.Info("Scry daemon shutting down after idle timeout", slogs.Duration, f.idleTimeout)
 		gracefulStopWithTimeout(srv, serveShutdownTimeout)
 		<-serveErr
 		return nil

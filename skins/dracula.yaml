@@ -17,8 +17,8 @@ red: &red "#ff5555"
 yellow: &yellow "#f1fa8c"
 
 # Skin...
-bosun:
-  # General Bosun styles
+scry:
+  # General Scry styles
   body:
     fgColor: *foreground
     bgColor: *background

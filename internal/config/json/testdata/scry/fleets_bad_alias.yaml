@@ -1,0 +1,6 @@
+scry:
+  fleets:
+    prod:
+      contexts: [a]
+      aliases:
+        a: 1

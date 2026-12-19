@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/derailed/tcell/v2"
-	"github.com/fraser-isbester/bosun/internal/config"
-	"github.com/fraser-isbester/bosun/internal/config/data"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/model1"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config"
+	"github.com/fraser-isbester/scry/internal/config/data"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/model1"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -40,12 +40,12 @@ func TestSkinnedContext(t *testing.T) {
 		Context:     &ct,
 	}
 
-	cfg.Config.Bosun = config.NewBosun(
+	cfg.Config.Scry = config.NewScry(
 		mock.NewMockConnection(),
 		mock.NewMockKubeSettings(&flags))
-	_, err = cfg.Config.Bosun.ActivateContext("ct-1-1")
+	_, err = cfg.Config.Scry.ActivateContext("ct-1-1")
 	require.NoError(t, err)
-	cfg.Config.Bosun.UI = config.UI{Skin: "black-and-wtf", Logo: "CUSTOM"}
+	cfg.Config.Scry.UI = config.UI{Skin: "black-and-wtf", Logo: "CUSTOM"}
 	cfg.Styles = config.NewStyles()
 	s := newMockSynchronizer(cfg.Styles)
 	cfg.RefreshStyles(s)
@@ -82,10 +82,10 @@ func (synchronizer) QueueUpdate(func())     {}
 func TestRefreshStylesLogo(t *testing.T) {
 	cfg := ui.Configurator{Config: mock.NewMockConfig(t), Styles: config.NewStyles()}
 	s := newMockSynchronizer(cfg.Styles)
-	cfg.Config.Bosun.UI.Logo = "GLOBAL"
+	cfg.Config.Scry.UI.Logo = "GLOBAL"
 	cfg.RefreshStyles(s)
 	assert.Contains(t, s.Logo().Logo().GetText(false), "GLOBAL")
-	ct, err := cfg.Config.Bosun.ActivateContext("ct-1-1")
+	ct, err := cfg.Config.Scry.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	ct.Logo = "CONTEXT"
 	cfg.RefreshStyles(s)

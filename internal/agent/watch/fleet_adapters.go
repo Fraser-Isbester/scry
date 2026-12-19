@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/client/prom"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	bosunwatch "github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/client/prom"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	scrywatch "github.com/fraser-isbester/scry/internal/watch"
 	corev1 "k8s.io/api/core/v1"
 	eventsv1 "k8s.io/api/events/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -121,8 +121,8 @@ func (s *fleetK8sEventSource) Subscribe(ctx context.Context, spec *Spec) (<-chan
 		clusterName := sess.Context()
 
 		// Subscribe to Kubernetes Events (events.k8s.io/v1, falling back to core v1/events).
-		onEvent := func(oe bosunwatch.ObjectEvent) {
-			if oe.Type == bosunwatch.EventDelete {
+		onEvent := func(oe scrywatch.ObjectEvent) {
+			if oe.Type == scrywatch.EventDelete {
 				return
 			}
 			if kev, ok := extractK8sEvent(clusterName, oe.Object); ok {
@@ -139,8 +139,8 @@ func (s *fleetK8sEventSource) Subscribe(ctx context.Context, spec *Spec) (<-chan
 		}
 
 		// Subscribe to Pod deletions so Pod EventDeletes emit immediately with zero polling.
-		podCancel, err := fac.SubscribeEvents(client.PodGVR, ns, func(oe bosunwatch.ObjectEvent) {
-			if oe.Type != bosunwatch.EventDelete {
+		podCancel, err := fac.SubscribeEvents(client.PodGVR, ns, func(oe scrywatch.ObjectEvent) {
+			if oe.Type != scrywatch.EventDelete {
 				return
 			}
 			podNS, podName := splitKey(oe.Key)

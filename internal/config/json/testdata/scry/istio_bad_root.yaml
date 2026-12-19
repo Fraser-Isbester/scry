@@ -1,0 +1,3 @@
+scry:
+  istio:
+    rootNamespace: 42

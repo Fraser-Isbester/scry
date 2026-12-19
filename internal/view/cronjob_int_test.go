@@ -6,8 +6,8 @@ package view
 import (
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -32,7 +32,7 @@ func TestCronJobBindKeysReadOnly(t *testing.T) {
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
 			cfg := mock.NewMockConfig(t)
-			cfg.Bosun.ReadOnly = u.readOnly
+			cfg.Scry.ReadOnly = u.readOnly
 			c := CronJob{ResourceViewer: &cronJobViewerStub{app: NewApp(cfg)}}
 
 			aa := ui.NewKeyActions()

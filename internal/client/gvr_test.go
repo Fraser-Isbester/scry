@@ -8,7 +8,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
+	"github.com/fraser-isbester/scry/internal/client"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -109,7 +109,7 @@ func TestGVRAsResourceName(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "deployments.v1.apps"},
 		"core":  {client.PodGVR.String(), "pods"},
-		"bosun": {client.UsrGVR.String(), "users"},
+		"scry": {client.UsrGVR.String(), "users"},
 		"empty": {"", ""},
 	}
 
@@ -128,7 +128,7 @@ func TestToR(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "deployments"},
 		"core":  {client.PodGVR.String(), "pods"},
-		"bosun": {client.UsrGVR.String(), "users"},
+		"scry": {client.UsrGVR.String(), "users"},
 		"empty": {"", ""},
 	}
 
@@ -147,7 +147,7 @@ func TestToG(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "apps"},
 		"core":  {client.PodGVR.String(), ""},
-		"bosun": {client.UsrGVR.String(), ""},
+		"scry": {client.UsrGVR.String(), ""},
 		"empty": {"", ""},
 	}
 
@@ -166,7 +166,7 @@ func TestToV(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String(), "v1"},
 		"core":  {"v1beta1/pods", "v1beta1"},
-		"bosun": {client.UsrGVR.String(), ""},
+		"scry": {client.UsrGVR.String(), ""},
 		"empty": {"", ""},
 	}
 
@@ -184,7 +184,7 @@ func TestToString(t *testing.T) {
 	}{
 		"full":  {client.DpGVR.String()},
 		"core":  {"v1beta1/pods"},
-		"bosun": {client.UsrGVR.String()},
+		"scry": {client.UsrGVR.String()},
 		"empty": {""},
 	}
 

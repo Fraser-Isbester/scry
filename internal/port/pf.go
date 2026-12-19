@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	// BosunAutoPortForwardsKey represents an auto portforwards annotation.
-	BosunAutoPortForwardsKey = "bosun.io/auto-port-forwards"
+	// ScryAutoPortForwardsKey represents an auto portforwards annotation.
+	ScryAutoPortForwardsKey = "scry.io/auto-port-forwards"
 
-	// BosunPortForwardsKey represents a portforwards annotation.
-	BosunPortForwardsKey = "bosun.io/port-forwards"
+	// ScryPortForwardsKey represents a portforwards annotation.
+	ScryPortForwardsKey = "scry.io/port-forwards"
 )
 
 var (

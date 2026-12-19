@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
+	"github.com/fraser-isbester/scry/internal/agent"
 )
 
 // approval is the question about a set of changes. Nothing is left out of it:

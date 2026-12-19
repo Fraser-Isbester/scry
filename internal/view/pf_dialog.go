@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/derailed/tview"
-	"github.com/fraser-isbester/bosun/internal/port"
-	"github.com/fraser-isbester/bosun/internal/slogs"
-	"github.com/fraser-isbester/bosun/internal/ui"
+	"github.com/fraser-isbester/scry/internal/port"
+	"github.com/fraser-isbester/scry/internal/slogs"
+	"github.com/fraser-isbester/scry/internal/ui"
 )
 
 const portForwardKey = "portforward"
@@ -54,7 +54,7 @@ func ShowPortForwards(v ResourceViewer, path string, ports port.ContainerPortSpe
 		p2 = p
 	})
 	loField.SetPlaceholder("Enter a local port")
-	address := v.App().Config.Bosun.PortForwardAddress
+	address := v.App().Config.Scry.PortForwardAddress
 	f.AddInputField("Address:", address, fieldLen, nil, func(h string) {
 		address = h
 	})

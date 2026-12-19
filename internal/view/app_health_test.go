@@ -7,11 +7,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/config/mock"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/model"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/config/mock"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/model"
+	"github.com/fraser-isbester/scry/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,11 +33,11 @@ func TestRefreshClusterFailuresDoNotExit(t *testing.T) {
 
 	a := NewApp(cfg)
 	a.factory = watch.NewFactory(conn)
-	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Bosun)
+	a.clusterModel = model.NewClusterInfo(a.factory, "v", cfg.Scry)
 	a.initFleet()
 	require.NotNil(t, a.currentSession())
 
-	limit := int(cfg.Bosun.MaxConnRetry)
+	limit := int(cfg.Scry.MaxConnRetry)
 	require.Positive(t, limit)
 
 	// Fail well past the threshold: app must stay up and report Failed.

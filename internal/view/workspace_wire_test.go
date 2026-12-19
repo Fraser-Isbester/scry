@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fraser-isbester/bosun/internal/agent"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fakecluster"
-	"github.com/fraser-isbester/bosun/internal/remote"
-	"github.com/fraser-isbester/bosun/internal/server"
-	"github.com/fraser-isbester/bosun/internal/watch"
-	"github.com/fraser-isbester/bosun/internal/workspace"
+	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"github.com/fraser-isbester/scry/internal/remote"
+	"github.com/fraser-isbester/scry/internal/server"
+	"github.com/fraser-isbester/scry/internal/watch"
+	"github.com/fraser-isbester/scry/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -197,7 +197,7 @@ func TestWorkspaceRemoteDetachedAgentControl(t *testing.T) {
 	})
 	assert.True(t, e.app.agentFocused(), "agent panel should keep focus during remote log projection")
 
-	// Capabilities and <bosun> WorkspaceContext reflect the live remote LogView.
+	// Capabilities and <scry> WorkspaceContext reflect the live remote LogView.
 	assert.False(t, e.app.WorkspaceCapabilities().Has(workspace.CapFaultsOnly))
 	assert.True(t, e.app.WorkspaceCapabilities().Has(workspace.CapFilter))
 
@@ -241,7 +241,7 @@ func TestWorkspaceContextCapabilitiesAndIllegalTransitions(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "prod/web", lv.model.GetPath())
 
-	// <bosun> WorkspaceContext now advertises LogView capabilities and denies faults_only.
+	// <scry> WorkspaceContext now advertises LogView capabilities and denies faults_only.
 	logCtx := deps.WorkspaceContext(ctx)
 	assert.Contains(t, logCtx, "view: log")
 	assert.Contains(t, logCtx, "prod/web")

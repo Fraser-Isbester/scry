@@ -10,12 +10,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fraser-isbester/bosun/internal"
-	"github.com/fraser-isbester/bosun/internal/client"
-	"github.com/fraser-isbester/bosun/internal/dao"
-	"github.com/fraser-isbester/bosun/internal/fleet"
-	"github.com/fraser-isbester/bosun/internal/ui"
-	"github.com/fraser-isbester/bosun/internal/watch"
+	"github.com/fraser-isbester/scry/internal"
+	"github.com/fraser-isbester/scry/internal/client"
+	"github.com/fraser-isbester/scry/internal/dao"
+	"github.com/fraser-isbester/scry/internal/fleet"
+	"github.com/fraser-isbester/scry/internal/ui"
+	"github.com/fraser-isbester/scry/internal/watch"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -127,7 +127,7 @@ func (a *App) ref(path string) (rowRef, error) {
 		if cluster == "" && errors.Is(err, errNoSession) && a.factory != nil {
 			return rowRef{
 				Path:    plain,
-				Context: a.Config.Bosun.ActiveContextName(),
+				Context: a.Config.Scry.ActiveContextName(),
 				Factory: a.factory,
 				Conn:    a.Conn(),
 			}, nil
