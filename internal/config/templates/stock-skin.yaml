@@ -7,7 +7,7 @@ scry:
   body:
     fgColor: "#e6e6e6"
     bgColor: "#141414"
-    logoColor: "#ffc21a"
+    logoColor: "#4fd1c5"
     logoColorMsg: "#141414"
     logoColorInfo: "#72b58e"
     logoColorWarn: "#ffc21a"

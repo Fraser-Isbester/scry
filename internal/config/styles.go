@@ -44,6 +44,7 @@ const (
 	colorText         = "#e6e6e6"
 	colorWhite        = "#ffffff"
 	colorSage         = "#72b58e"
+	colorTeal         = "#4fd1c5"
 	colorSteel        = "#7aa2cc"
 	colorGoldenYellow = "#ffc21a"
 	colorBurntOrange  = "#e25817"
@@ -355,7 +356,7 @@ func newBody() Body {
 	return Body{
 		FgColor:        colorText,
 		BgColor:        colorInk,
-		LogoColor:      colorGoldenYellow,
+		LogoColor:      colorTeal,
 		LogoColorMsg:   colorInk,
 		LogoColorInfo:  colorSage,
 		LogoColorWarn:  colorGoldenYellow,
