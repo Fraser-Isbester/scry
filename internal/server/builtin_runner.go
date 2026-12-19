@@ -393,6 +393,22 @@ func (r *BuiltinRunner) lightModelFor(cfg *config.Agent) func(context.Context) (
 	}
 }
 
+func configMatchesModel(cfg config.Agent, model string) bool {
+	m := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(model), "google/"))
+	switch {
+	case strings.HasPrefix(m, "claude-"):
+		return cfg.Provider == config.AgentProviderAnthropic
+	case strings.HasPrefix(m, "gemini-"):
+		return cfg.Provider == config.AgentProviderOpenAI &&
+			(cfg.Vertex != nil || strings.Contains(strings.ToLower(cfg.BaseURL), "generativelanguage.googleapis.com"))
+	case strings.HasPrefix(m, "gpt-"), strings.HasPrefix(m, "o1"), strings.HasPrefix(m, "o3"), strings.HasPrefix(m, "o4"):
+		return cfg.Provider == config.AgentProviderOpenAI &&
+			cfg.Vertex == nil && !strings.Contains(strings.ToLower(cfg.BaseURL), "generativelanguage.googleapis.com")
+	default:
+		return true
+	}
+}
+
 func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*config.Agent, error) {
 	if r.opts.ConfigErr != nil {
 		return nil, r.opts.ConfigErr
@@ -408,7 +424,7 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 	r.mu.Lock()
 	cached := r.discoveredCfg
 	r.mu.Unlock()
-	if cached != nil {
+	if cached != nil && (reqModel == "" || configMatchesModel(*cached, reqModel)) {
 		c := *cached
 		if reqModel != "" {
 			c.Model = reqModel
@@ -431,12 +447,27 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 		return nil, nil
 	}
 
+	// When a specific model is requested, try candidates matching its model
+	// family first (e.g. gemini-* -> VertexGemini/Gemini, claude-* -> Anthropic).
+	ordered := cc
+	if reqModel != "" {
+		var matched, rest []discover.Candidate
+		for _, cand := range cc {
+			if configMatchesModel(cand.Config, reqModel) {
+				matched = append(matched, cand)
+			} else {
+				rest = append(rest, cand)
+			}
+		}
+		ordered = append(matched, rest...)
+	}
+
 	var (
 		resolved config.Agent
 		picked   bool
 		lastErr  error
 	)
-	for _, cand := range cc {
+	for _, cand := range ordered {
 		if reqModel != "" {
 			cand.Config.Model = reqModel
 		} else if cand.Config.Model == "" {
@@ -462,9 +493,11 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 	if !picked {
 		return nil, lastErr
 	}
-	r.mu.Lock()
-	r.discoveredCfg = &resolved
-	r.mu.Unlock()
+	if reqModel == "" {
+		r.mu.Lock()
+		r.discoveredCfg = &resolved
+		r.mu.Unlock()
+	}
 
 	c := resolved
 	return &c, nil
