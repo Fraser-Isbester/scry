@@ -152,6 +152,10 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 	if initialPrimary == "" && len(sel.Contexts) > 0 {
 		initialPrimary = sel.Contexts[0]
 	}
+	initialNS := bosunCfg.ActiveNamespace()
+	if initialNS == "" {
+		initialNS = client.DefaultNamespace
+	}
 	rt.initialWorkspace = &workspace.State{
 		Fleet: workspace.FleetSelection{
 			Contexts: slices.Clone(sel.Contexts),
@@ -160,7 +164,7 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 		Stack: []workspace.ViewState{
 			workspace.TableView{
 				GVR:       *client.NewGVR("v1/pods"),
-				Namespace: client.NamespaceAll,
+				Namespace: initialNS,
 			},
 		},
 		Drawer: workspace.DrawerClosed,
