@@ -332,6 +332,20 @@ func drawTabEar(
 	if curY == paneY {
 		topSpine = earRR.topTee
 	}
+	spineStyle := earBorder
+	spineVBar := earRR.vBar
+	spineVStyle := baseStyle
+	if !active && activeRR.vBar == '║' {
+		// Keep the focused drawer's double-line right border continuous.
+		spineStyle = focusBorder
+		spineVBar = activeRR.vBar
+		spineVStyle = focusBorder
+		if curY == paneY {
+			topSpine = activeRR.topTee
+		} else {
+			topSpine = activeRR.midTee
+		}
+	}
 	if active {
 		if curY == paneY {
 			topSpine = earRR.hBar
@@ -339,7 +353,7 @@ func drawTabEar(
 			topSpine = earRR.openTopCorner
 		}
 	}
-	screen.SetContent(spineX, curY, topSpine, nil, earBorder)
+	screen.SetContent(spineX, curY, topSpine, nil, spineStyle)
 	screen.SetContent(railX, curY, earRR.hBar, nil, earBorder)
 	screen.SetContent(railX+1, curY, earRR.hBar, nil, earBorder)
 	screen.SetContent(railX+2, curY, earRR.topRight, nil, earBorder)
@@ -348,7 +362,7 @@ func drawTabEar(
 	if active {
 		screen.SetContent(spineX, curY+1, ' ', nil, earBorder)
 	} else {
-		screen.SetContent(spineX, curY+1, earRR.vBar, nil, baseStyle)
+		screen.SetContent(spineX, curY+1, spineVBar, nil, spineVStyle)
 	}
 	r0, r1 := ' ', ' '
 	nrr := []rune(numStr)
@@ -365,7 +379,7 @@ func drawTabEar(
 	if active {
 		screen.SetContent(spineX, curY+2, ' ', nil, earBorder)
 	} else {
-		screen.SetContent(spineX, curY+2, earRR.vBar, nil, baseStyle)
+		screen.SetContent(spineX, curY+2, spineVBar, nil, spineVStyle)
 	}
 	screen.SetContent(railX, curY+2, firstRune(glyph), nil, glyphSt)
 	screen.SetContent(railX+1, curY+2, ' ', nil, glyphSt)
@@ -376,6 +390,15 @@ func drawTabEar(
 	if botY == paneY+paneH-1 {
 		botSpine = earRR.botTee
 	}
+	botSpineStyle := earBorder
+	if !active && activeRR.vBar == '║' {
+		botSpineStyle = focusBorder
+		if botY == paneY+paneH-1 {
+			botSpine = activeRR.botTee
+		} else {
+			botSpine = activeRR.midTee
+		}
+	}
 	if active {
 		if botY == paneY+paneH-1 {
 			botSpine = earRR.hBar
@@ -383,7 +406,7 @@ func drawTabEar(
 			botSpine = earRR.openBotCorner
 		}
 	}
-	screen.SetContent(spineX, botY, botSpine, nil, earBorder)
+	screen.SetContent(spineX, botY, botSpine, nil, botSpineStyle)
 	screen.SetContent(railX, botY, earRR.hBar, nil, earBorder)
 	screen.SetContent(railX+1, botY, earRR.hBar, nil, earBorder)
 	screen.SetContent(railX+2, botY, earRR.botRight, nil, earBorder)
