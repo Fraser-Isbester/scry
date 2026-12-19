@@ -59,6 +59,9 @@ type Browser struct {
 	// ownNS is the namespace the view lists in, if it is not the active one.
 	ownNS    string
 	hasOwnNS bool
+	// paintFirstEmpty renders column headers on the first empty TableNoData callback
+	// instead of waiting for a second refresh tick.
+	paintFirstEmpty bool
 }
 
 // NewBrowser returns a new browser.
@@ -190,7 +193,19 @@ func (b *Browser) bindKeys(aa *ui.KeyActions) {
 		ui.KeyQ:         ui.NewSharedKeyAction("Filter Reset", b.resetCmd, false),
 		tcell.KeyEnter:  ui.NewSharedKeyAction("Filter", b.filterCmd, false),
 		tcell.KeyHelp:   ui.NewSharedKeyAction("Help", b.helpCmd, false),
+		tcell.KeyCtrlZ:  ui.NewKeyAction("Toggle Faults", b.toggleFaultCmd, false),
 	})
+}
+
+func (b *Browser) toggleFaultCmd(evt *tcell.EventKey) *tcell.EventKey {
+	b.Table.toggleFaultCmd(evt)
+	if b.Toast() {
+		b.App().Flash().Info("Faults only: on")
+	} else {
+		b.App().Flash().Info("Faults only: off")
+	}
+
+	return nil
 }
 
 // SetOwnNamespace has the view list in a namespace of its own. The namespace is
@@ -425,7 +440,19 @@ func (b *Browser) refresh() {
 }
 
 // Name returns the component name.
-func (b *Browser) Name() string { return b.meta.Kind }
+func (b *Browser) Name() string {
+	if b == nil {
+		return ""
+	}
+	if b.meta != nil {
+		return b.meta.Kind
+	}
+	if b.Table != nil && b.GVR() != nil {
+		return b.GVR().R()
+	}
+
+	return ""
+}
 
 // SetContextFn populates a custom context.
 func (b *Browser) SetContextFn(f ContextFunc) { b.contextFn = f }
@@ -438,6 +465,10 @@ func (b *Browser) GetTable() *Table { return b.Table }
 
 // Aliases returns all available aliases.
 func (b *Browser) Aliases() sets.Set[string] {
+	if b == nil || b.meta == nil || b.app == nil || b.app.command == nil {
+		return sets.New[string]()
+	}
+
 	return aliases(b.meta, b.app.command.AliasesFor(client.NewGVRFromMeta(b.meta)))
 }
 
@@ -450,7 +481,7 @@ func (b *Browser) TableNoData(mdata *model1.TableData) {
 		return
 	}
 	// Skip warning on first view (likely during initialization)
-	if b.firstView.Load() == 0 || mdata.HeaderCount() == 0 {
+	if (!b.paintFirstEmpty && b.firstView.Load() == 0) || mdata.HeaderCount() == 0 {
 		b.firstView.Add(1)
 		return
 	}

@@ -91,6 +91,26 @@ func TestTablePrunesMarksOfRowsThatAreGone(t *testing.T) {
 	assert.Equal(t, []string{"r1"}, v.GetSelectedItems())
 }
 
+func TestTableFaultsTitleBadge(t *testing.T) {
+	v := ui.NewTable(client.NewGVR("v1/pods"))
+	v.Init(makeContext())
+	m := new(mockModel)
+	v.SetModel(m)
+	data := m.Peek()
+	v.UpdateUI(v.Update(data, false), data)
+
+	baseTitle := v.GetTitle()
+	assert.NotContains(t, baseTitle, "[faults")
+
+	v.ToggleToast()
+	assert.True(t, v.Toast())
+	assert.Contains(t, v.GetTitle(), "[faults[]")
+
+	v.ToggleToast()
+	assert.False(t, v.Toast())
+	assert.Equal(t, baseTitle, v.GetTitle(), "title must be identical when faults-only is off")
+}
+
 // ----------------------------------------------------------------------------
 // Helpers...
 

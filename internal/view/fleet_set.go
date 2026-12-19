@@ -123,6 +123,9 @@ func sameSelection(a, b config.FleetSelection) bool {
 
 // refreshHeader has the header describe the fleet as it now is.
 func (a *App) refreshHeader() {
+	if a.headerRefreshFn != nil {
+		a.headerRefreshFn()
+	}
 	if a.clusterModel == nil || !a.IsRunning() {
 		return
 	}
@@ -478,11 +481,23 @@ func (a *App) applyContextPlan(pl *contextPlan, p *cmd.Interpreter) error {
 }
 
 // fleetRole tells what a context is to the fleet: a member or nothing, and the
-// health of its session. It is blank unless the app works with several
-// clusters.
+// health of its session. In single-cluster mode, the active context still
+// reports its connectivity health while FLEET stays blank.
 func (a *App) fleetRole(name string) (role, health string) {
 	if !a.memberOf(name) {
-		return "", ""
+		if a.multiCluster() || name == "" || name != a.activeContextName() {
+			return "", ""
+		}
+		if a.fleet != nil {
+			if s, ok := a.fleet.Get(fleet.ClusterName(name)); ok {
+				return "", s.Health().String()
+			}
+		}
+		if conn := a.Conn(); conn != nil && conn.ConnectionOK() {
+			return "", fleet.Live.String()
+		}
+
+		return "", fleet.Offline.String()
 	}
 	role = "member"
 	if a.fleet == nil {
@@ -496,6 +511,19 @@ func (a *App) fleetRole(name string) (role, health string) {
 	}
 
 	return role, fleet.Connecting.String()
+}
+
+func (a *App) activeContextName() string {
+	if a.Config != nil {
+		if name := a.Config.ActiveContextName(); name != "" {
+			return name
+		}
+	}
+	if c := a.Conn(); c != nil {
+		return c.ActiveContext()
+	}
+
+	return ""
 }
 
 // fleetView describes the fleet to the header: the current context first, then the

@@ -548,6 +548,9 @@ func (t *Table) StylesChanged(s *config.Styles) {
 func (t *Table) ToggleToast() {
 	t.toast = !t.toast
 	t.Refresh()
+	if t.styles != nil {
+		t.UpdateTitle()
+	}
 }
 
 // Toast reports whether only faulty (toast) resources are currently shown.
@@ -562,6 +565,9 @@ func (t *Table) SetToast(toast bool) {
 	}
 	t.toast = toast
 	t.Refresh()
+	if t.styles != nil {
+		t.UpdateTitle()
+	}
 }
 
 // ToggleWide toggles wide col display.
@@ -1096,6 +1102,9 @@ func (t *Table) styleTitle() string {
 		title += t.tallyTitle(&styles)
 	}
 	title += t.clusterTag(&styles)
+	if t.toast {
+		title += fmt.Sprintf("[%s::b]%s[-::-] ", t.styles.Body().LogoColorWarn.String(), tview.Escape("[faults]"))
+	}
 
 	buff := t.cmdBuff.GetText()
 	if internal.IsLabelSelector(buff) {

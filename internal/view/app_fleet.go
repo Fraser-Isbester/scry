@@ -51,6 +51,8 @@ type fleetState struct {
 	dialer fleet.Dialer
 	// restartFn, if set, is told each time the views are asked to restart.
 	restartFn func()
+	// headerRefreshFn, if set, is told each time the header is asked to refresh.
+	headerRefreshFn func()
 	// mesh holds what the Istio features keep.
 	mesh meshState
 	// confirmFn asks the user to agree to a change. Tests replace it.
@@ -188,6 +190,7 @@ func (a *App) setActiveNS(ns string) error {
 func (a *App) activateSession(s *fleet.Session) {
 	if s.Activate(a.Config.ActiveNamespace()) {
 		a.noteSeen(s.Name(), fleet.Live)
+		a.refreshHeader()
 	}
 }
 
@@ -281,6 +284,7 @@ func (a *App) dialFleet(ctx context.Context) error {
 	for _, s := range a.fleet.Sessions() {
 		a.noteSeen(s.Name(), s.Health())
 	}
+	a.refreshHeader()
 	if err != nil {
 		a.flash(model.FlashWarn, fmt.Sprintf("Fleet %s: %v", fleetLabel(sel), err))
 		return nil
@@ -528,6 +532,7 @@ func (a *App) checkSession(ctx context.Context, s *fleet.Session) {
 			return
 		}
 		a.noteSeen(s.Name(), fleet.Live)
+		a.refreshHeader()
 		a.flash(model.FlashInfo, fmt.Sprintf("Cluster %s is back", a.clusterLabel(string(s.Name()))))
 		a.listAgain()
 		return
@@ -535,6 +540,9 @@ func (a *App) checkSession(ctx context.Context, s *fleet.Session) {
 
 	st := s.Check()
 	prev := a.noteSeen(s.Name(), st)
+	if prev != st {
+		a.refreshHeader()
+	}
 	switch {
 	case prev == fleet.Live && (st == fleet.Stale || st == fleet.Offline):
 		a.flash(model.FlashWarn, fmt.Sprintf("Cluster %s is unreachable", a.clusterLabel(string(s.Name()))))

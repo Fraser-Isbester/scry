@@ -56,6 +56,9 @@ func (g *GPU) currentGroupMode() gpuGroupMode {
 // NewGPU returns a new viewer.
 func NewGPU(gvr *client.GVR) ResourceViewer {
 	g := GPU{ResourceViewer: NewBrowser(gvr)}
+	if b, ok := g.ResourceViewer.(*Browser); ok {
+		b.paintFirstEmpty = true
+	}
 	g.GetTable().SetEnterFn(g.enter)
 	g.GetTable().SetCountFn(g.countText)
 	g.GetTable().SetDecorateFn(g.fit)

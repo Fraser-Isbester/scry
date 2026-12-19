@@ -103,9 +103,9 @@ func TestContextViewFleetColumnsSingle(t *testing.T) {
 	e := newFleetApp(t, false, "alpha", "beta")
 	c := newContextView(t, e)
 
-	for n, f := range contextRows(t, c) {
-		assert.Equal(t, []string{"", ""}, []string(f[4:6]), n)
-	}
+	rows := contextRows(t, c)
+	assert.Equal(t, []string{"", "live"}, []string(rows["alpha"][4:6]), "active single-cluster context reports health")
+	assert.Equal(t, []string{"", ""}, []string(rows["beta"][4:6]), "inactive context stays blank")
 }
 
 func TestContextViewColumnsOfMemberNotYetDialed(t *testing.T) {

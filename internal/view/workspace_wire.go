@@ -776,6 +776,9 @@ func (a *App) projectTableView(tv workspace.TableView, prev workspace.State, has
 				_ = dao.MetaFor(a.factory).LoadResources(a.factory)
 			}
 			rv := a.tableComponentFor(&gvr)
+			if rv == nil {
+				return fmt.Errorf("no table component for %s", gvr.String())
+			}
 			if err := a.inject(rv, false); err != nil {
 				return err
 			}
@@ -786,12 +789,14 @@ func (a *App) projectTableView(tv workspace.TableView, prev workspace.State, has
 				rv.SetFilter(tv.Filter, true)
 			}
 		}
-		if tbl := topTable(a.Content.Top()); tbl != nil {
-			tbl.SetToast(tv.FaultsOnly)
-			if tv.SortCol != "" {
-				tbl.SortBy(tv.SortCol, tv.SortAsc)
+		if a.Content != nil {
+			if tbl := topTable(a.Content.Top()); tbl != nil {
+				tbl.SetToast(tv.FaultsOnly)
+				if tv.SortCol != "" {
+					tbl.SortBy(tv.SortCol, tv.SortAsc)
+				}
+				tbl.SetWide(tv.Wide)
 			}
-			tbl.SetWide(tv.Wide)
 		}
 		if tv.Grouped != a.grouping() || (hint != nil && hint.Grouped != nil) {
 			a.setGrouping(tv.Grouped)
