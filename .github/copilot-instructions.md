@@ -27,14 +27,19 @@ follows is what to check in review.
 
 ## How to review
 
+- **Never nit.** Do not leave minor, cosmetic, or stylistic comments, naming
+  preferences, formatting suggestions, or missing-comment remarks.
+- **Only comment on security or major architecture issues** (and the
+  non-negotiable rules above). If there are none, approve or stay silent.
+- Focus on keeping the codebase **consistent and aligned** with its package
+  boundaries (`client -> watch -> dao -> model -> render -> view/ui`, plus
+  `fleet` and `agent`) and single sources of truth.
 - Report what would be wrong for a user or would break a rule above. Give the
   input or sequence that triggers it.
 - One finding per root cause. If a fix leaves a narrower case of the same
   cause, say what would close the class, not the next case.
 - Concurrency findings need an interleaving that the code allows. Name the two
   steps and what runs between them.
-- Do not report style that the linter owns, naming preferences, or missing
-  comments.
 - Config keys and cluster-side identifiers use Scry naming (`scry:`,
   `scry.io/*`, `scry-agent`).
 - Do not name or link the project this one grew out of; it is "the base
