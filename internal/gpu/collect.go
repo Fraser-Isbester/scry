@@ -18,6 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/client-go/tools/cache"
 )
 
 // Inventory is what is known of the GPUs of a cluster.
@@ -76,7 +77,9 @@ func (e *Env) Load(ctx context.Context, m *Member) (Summary, error) {
 	if !m.Ready || m.Factory == nil {
 		return Summary{}, fmt.Errorf("cluster %q is %s", m.Name, orStr(m.Health, "not connected"))
 	}
-	nodes, err := listNodes(m.Factory)
+	cctx, cancel := context.WithTimeout(ctx, e.timeout())
+	defer cancel()
+	nodes, err := listNodes(cctx, m.Factory)
 	if err != nil || len(nodes) == 0 {
 		return Summary{}, err
 	}
@@ -115,7 +118,7 @@ func (e *Env) collect(ctx context.Context, m *Member, inv *Inventory) Inventory 
 		close(done)
 	}
 
-	nodes, err := listNodes(m.Factory)
+	nodes, err := listNodes(ctx, m.Factory)
 	if err != nil {
 		<-done
 		inv.Err = err
@@ -138,7 +141,7 @@ func (e *Env) collect(ctx context.Context, m *Member, inv *Inventory) Inventory 
 		for i := range devs {
 			hot.Insert(devs[i].Node)
 		}
-		if pods, err = listPods(m.Factory, hot); err != nil {
+		if pods, err = listPods(ctx, m.Factory, hot); err != nil {
 			inv.Err = err
 			return *inv
 		}
@@ -182,25 +185,21 @@ func resources() []string {
 
 // listAll lists a resource of a cluster as its informer holds it. Its answer is
 // not told to be complete while the informer is still loading.
-func listAll(f dao.Factory, gvr *client.GVR, ns string) ([]runtime.Object, error) {
-	oo, err := f.List(gvr, ns, true, labels.Everything())
-	if err != nil {
-		return nil, err
-	}
+func listAll(ctx context.Context, f dao.Factory, gvr *client.GVR, ns string) ([]runtime.Object, error) {
 	inf, err := f.ForResource(ns, gvr)
 	if err != nil {
 		return nil, err
 	}
-	if !inf.Informer().HasSynced() {
+	if !cache.WaitForCacheSync(ctx.Done(), inf.Informer().HasSynced) {
 		return nil, fmt.Errorf("%s are still loading", gvr.R())
 	}
 
-	return oo, nil
+	return f.List(gvr, ns, false, labels.Everything())
 }
 
 // listNodes returns the nodes that can allocate GPUs.
-func listNodes(f dao.Factory) ([]Node, error) {
-	oo, err := listAll(f, client.NodeGVR, client.BlankNamespace)
+func listNodes(ctx context.Context, f dao.Factory) ([]Node, error) {
+	oo, err := listAll(ctx, f, client.NodeGVR, client.BlankNamespace)
 	if err != nil {
 		return nil, err
 	}
@@ -230,8 +229,8 @@ func listNodes(f dao.Factory) ([]Node, error) {
 }
 
 // listPods returns the pods that run on the given nodes.
-func listPods(f dao.Factory, nodes sets.Set[string]) ([]Pod, error) {
-	oo, err := listAll(f, client.PodGVR, client.BlankNamespace)
+func listPods(ctx context.Context, f dao.Factory, nodes sets.Set[string]) ([]Pod, error) {
+	oo, err := listAll(ctx, f, client.PodGVR, client.BlankNamespace)
 	if err != nil {
 		return nil, err
 	}
