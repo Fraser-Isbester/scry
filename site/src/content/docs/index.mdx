@@ -1,0 +1,60 @@
+---
+title: scry
+description: Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.
+template: splash
+hero:
+  title: Operate Kubernetes fleets from one terminal.
+  tagline: Connect to one cluster or hundreds in a single keyboard-driven table, backed by a persistent local daemon and a built-in operator agent that respects your RBAC and read-only boundaries.
+  actions:
+    - text: Get Started
+      link: /scry/getting-started/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/Fraser-Isbester/scry
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<div class="scry-terminal">
+  <div>prod-east [RW] · ns default &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; cpu ━━━━──────── 41% &nbsp; mem ━━━━━━━───── 63% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="accent">SCRY</span></div>
+  <div>118/124 reachable · 4 syncing · 2 offline &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; nodes ━━━━━━━━━━━─ 2391/2410 ready &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="muted">⇣ 42/s live</span></div>
+  <div class="muted">&lt;l&gt; logs &nbsp;&lt;s&gt; shell &nbsp;&lt;d&gt; describe &nbsp;&lt;y&gt; yaml &nbsp;&lt;e&gt; edit &nbsp;&lt;ctrl-y&gt; ask agent &nbsp;&lt;ctrl-e&gt; more &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; agent: idle</div>
+</div>
+
+## Install in seconds
+
+```shell
+brew install fraser-isbester/tap/scry
+```
+
+Or run the multi-arch container image (`linux/amd64`, `linux/arm64`) with `kubectl` bundled:
+
+```shell
+docker run --rm -it -v ~/.kube/config:/root/.kube/config ghcr.io/fraser-isbester/scry
+```
+
+## Capabilities
+
+<CardGrid>
+  <Card title="Fleet-native tables" icon="list-format">
+    Connect to one context or hundreds (`--contexts`, `--fleet`, `@istio`). Group identical objects across clusters (`Shift-G`), compare divergence (`Ctrl-W`), and route every action strictly to the owning cluster.
+  </Card>
+  <Card title="Persistent local daemon" icon="rocket">
+    `scry serve` separates the terminal UI from cluster watches, workspace state, and agent sessions over a local Unix domain socket (`scry.sock`). Agent sessions and watches survive TUI restarts.
+  </Card>
+  <Card title="Built-in operator agent & MCP" icon="laptop">
+    Context-aware agent with explicit approval modes (`ask`, `plan`, `danger`), session replay, and multi-tab background watches. Expose the same cluster tools to external MCP clients via `scry mcp`.
+  </Card>
+  <Card title="Istio, Flow, Metrics & GPU" icon="magnifier">
+    Discover mesh peers (`@istio`), inspect east-west gateways (`:mesh`), detect config drift (`:drift`), trace traffic (`:flow`), pull Prometheus/Thanos metrics, and monitor GPU utilization (`:gpu`).
+  </Card>
+</CardGrid>
+
+## Non-negotiable security guarantees
+
+- **No cluster credentials read or logged** — Cluster secrets (including Istio remote secrets) are never stored, logged, or displayed.
+- **Fail visibly, never cross-route** — Unresolved or unhealthy clusters are named and refused rather than falling back to another cluster.
+- **Per-context write gating** — Read-only contexts reject all mutations, and grouped multi-cluster rows never trigger writes.
+- **Agent key isolation** — API keys come only from `apiKeyEnv` or `apiKeyCommand`, are never logged or passed to child MCP servers, and tool outputs can never self-approve mutations.
