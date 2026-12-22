@@ -1,38 +1,17 @@
 ---
 title: scry
-description: Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.
+description: A terminal UI for operating Kubernetes clusters and multi-cluster fleets, with a built-in operator agent.
+template: splash
+hero:
+  tagline: A keyboard-driven terminal UI for inspecting and operating one Kubernetes cluster or an entire fleet, with a persistent local daemon and an approval-gated operator agent.
+  actions:
+    - text: Quickstart
+      link: /labs/scry/getting-started/
+      icon: right-arrow
+    - text: Documentation
+      link: /labs/scry/guides/key-bindings/
+      variant: minimal
 ---
-
-<p class="scry-eyebrow">Apache-2.0 · Single Go Binary · Linux / macOS / Windows</p>
-
-<p class="scry-lead">
-  A keyboard-driven terminal UI for operating single Kubernetes clusters or multi-cluster fleets from one live table — backed by a persistent local daemon and an approval-gated operator agent that enforces your existing RBAC and read-only boundaries.
-</p>
-
-<div class="scry-actions">
-  <a class="scry-btn scry-btn-primary" href="/labs/scry/getting-started/">Get Started</a>
-  <a class="scry-btn" href="/labs/scry/guides/multi-cluster/">Fleet &amp; Istio Guide</a>
-  <a class="scry-btn" href="https://github.com/Fraser-Isbester/scry">GitHub</a>
-</div>
-
-<figure class="scry-terminal" aria-label="scry terminal header and fleet table preview">
-  <div class="scry-terminal-bar">
-    <span class="scry-terminal-title">
-      <span class="scry-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span>scry --fleet prod -n payments</span>
-    </span>
-    <span>124 clusters · UDS daemon attached</span>
-  </div>
-  <pre><code><span class="t-info">prod-east</span> <span class="t-ok">[RW]</span> <span class="t-faint">·</span> ns <span class="t-bright">payments</span>                    cpu <span class="t-ok">━━━━</span><span class="t-faint">────────</span>  41%   mem <span class="t-warn">━━━━━━━</span><span class="t-faint">─────</span>  63%          <span class="t-teal">SCRY</span>
-<span class="t-ok">118/124 reachable</span> <span class="t-faint">·</span> <span class="t-warn">4 syncing</span> <span class="t-faint">·</span> <span class="t-err">2 offline</span>    nodes <span class="t-ok">━━━━━━━━━━━</span><span class="t-faint">─</span> 2391/2410 ready               <span class="t-ok">⇣ 42/s live</span>
-<span class="t-muted">&lt;l&gt; logs  &lt;s&gt; shell  &lt;d&gt; describe  &lt;y&gt; yaml  &lt;e&gt; edit  &lt;ctrl-y&gt; ask agent  &lt;ctrl-e&gt; more</span>         <span class="t-muted">agent: idle</span>
-<span class="t-faint">─────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
-<span class="t-muted">NAME                            READY   STATUS             RESTARTS   CLUSTER        AGE</span>
-<span class="t-select"><span class="t-teal">▌</span>ledger-api-7d9c6b4f8-2k9lm     2/2     <span class="t-ok">Running</span>            0          prod-use1      4d</span>
- ledger-api-7d9c6b4f8-9x4qp     2/2     <span class="t-ok">Running</span>            0          prod-euw1      4d
- settlement-worker-6b5f8-m7n2r  1/2     <span class="t-err">CrashLoopBackOff</span>   14         prod-use1      22m
- payout-router-5c8d9f4-p3v8k    2/2     <span class="t-ok">Running</span>            0          prod-apse2     11d</code></pre>
-</figure>
 
 ## Install
 
@@ -40,32 +19,39 @@ description: Kubernetes fleet terminal UI with a built-in operator agent and per
 brew install fraser-isbester/tap/scry
 ```
 
-For release archives, multi-arch container images, and building from source, see [Getting Started](/labs/scry/getting-started/).
+Or run via Docker:
 
-## Architecture
+```shell
+docker run --rm -it -v ~/.kube/config:/root/.kube/config ghcr.io/fraser-isbester/scry
+```
 
-- **Fleet-native tables** — Connect to one context or hundreds (`--contexts`, `--fleet`, `@istio`). Group identical objects across clusters (`Shift-G`), inspect cross-cluster divergence (`Ctrl-W`), and route every read or mutation strictly to the owning cluster.
-- **Persistent UDS daemon (`scry serve`)** — Separates the terminal UI from cluster informers, workspace state, and agent sessions over a local Unix domain socket (`scry.sock`). Agent transcripts and background watches survive TUI restarts.
-- **Operator agent & MCP server** — Context-aware agent with explicit approval modes (`ask`, `plan`, `danger`), session replay, and multi-tab watches. Expose the same cluster tools to external MCP clients via `scry mcp`.
-- **Mesh, Flow, Metrics & GPU** — Discover Istio peers (`@istio`), inspect east-west gateways (`:mesh`), detect config drift (`:drift`), trace service-to-service traffic (`:flow`), pull Prometheus/Thanos metrics, and monitor GPU utilization (`:gpu`).
+## Quickstart
 
-## Documentation
+```shell
+# Open your current kubeconfig context
+scry
 
-| Guide | Covers |
-| --- | --- |
-| [Getting Started](/labs/scry/getting-started/) | Install, quick start, three-line header, prerequisites |
-| [Key Bindings, Logs & Port-Forwarding](/labs/scry/guides/key-bindings/) | Navigation keys, debug logs (`scry.log`), node shell, WebSocket port-forwarding, FastForwards |
-| [Configuration](/labs/scry/guides/configuration/) | `config.yaml` (`scry:` root key), XDG paths, `SCRY_*` environment variables, CLI flags |
-| [Multi-Cluster, Istio, Flow, Metrics & GPU](/labs/scry/guides/multi-cluster/) | Fleets, grouped rows, `@istio`, `:mesh`, `:drift`, `:flow`, Prometheus/Thanos, GPU views |
-| [Agent & MCP Server](/labs/scry/guides/agent-and-mcp/) | Provider setup, slash commands, approval modes, redaction guarantees, `scry mcp` |
-| [Customization](/labs/scry/guides/customization/) | Command aliases, hotkeys, custom views, resource jumps, plugins |
-| [Skins](/labs/scry/guides/skins/) | Color themes, skin resolution order, bundled skins |
-| [RBAC](/labs/scry/guides/rbac/) | Minimum cluster-scoped and namespace-scoped RBAC manifests |
+# Connect to multiple clusters at once
+scry --contexts prod-use1,prod-euw1
 
-## Non-negotiable security guarantees
+# Connect to a named fleet from config.yaml
+scry --fleet prod
 
-- **No cluster credentials read or logged** — Cluster secrets (including Istio remote secrets) are never stored, logged, or displayed. Only API server URLs are matched against your local kubeconfig.
-- **Fail visibly, never cross-route** — Unresolved or unhealthy clusters are named and refused rather than falling back to another cluster. An empty listing from a cache that is still filling is never reported as "none".
-- **Per-context write gating** — Read-only contexts reject all mutations, and grouped multi-cluster rows never trigger writes.
-- **No `pods/proxy` or `services/proxy`** — No feature requires them.
-- **Agent key isolation** — API keys come only from `apiKeyEnv` or `apiKeyCommand`, are never logged or passed to child MCP servers, and tool outputs never approve mutations.
+# Start in read-only mode (all mutations disabled)
+scry --readonly
+```
+
+Once inside `scry`:
+
+- Use `:` to switch resource views (for example `:pods`, `:deployments`, `:nodes`, `:contexts`).
+- Use `/` to filter the current table.
+- Press `l` for logs, `d` for describe, `y` for YAML, `s` for a container shell, and `?` for all key bindings in the active view.
+- Press `Ctrl-Y` to open the built-in operator agent.
+
+## What scry does
+
+- **Single cluster or fleet in one table** — View pods, deployments, nodes, and custom resources across one context or hundreds. Every read and write routes strictly to the cluster that owns the selected row.
+- **Persistent local daemon** — `scry serve` runs cluster watches and agent sessions over a local Unix domain socket (`scry.sock`), so background watches and agent history survive terminal restarts.
+- **Built-in agent and MCP server** — Ask questions about live cluster state with explicit approval before any write (`ask`, `plan`, `danger`), or expose the same tools to external MCP clients with `scry mcp`.
+- **Observability built in** — Inspect Istio multi-cluster meshes (`:mesh`), configuration drift (`:drift`), service traffic (`:flow`), Prometheus/Thanos metrics, and GPU utilization (`:gpu`).
+- **Safe by default** — Cluster secrets are never read or logged, read-only contexts reject all writes, and unreachable clusters are surfaced visibly rather than silently skipped.

@@ -7,49 +7,19 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'scry',
-      description: 'Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.',
-      favicon: '/favicon.svg',
-      logo: {
-        src: './src/assets/logo.svg',
-      },
-      head: [
-        {
-          tag: 'link',
-          attrs: {
-            rel: 'preconnect',
-            href: 'https://fonts.googleapis.com',
-          },
-        },
-        {
-          tag: 'link',
-          attrs: {
-            rel: 'preconnect',
-            href: 'https://fonts.gstatic.com',
-            crossorigin: '',
-          },
-        },
-        {
-          tag: 'link',
-          attrs: {
-            rel: 'stylesheet',
-            href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap',
-          },
-        },
-      ],
+      description: 'Terminal UI for operating single Kubernetes clusters and multi-cluster fleets, with a built-in operator agent.',
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Fraser-Isbester/scry' },
       ],
-      customCss: ['./src/styles/custom.css'],
       sidebar: [
         {
-          label: 'Overview',
+          label: 'Getting Started',
           items: [
-            { label: 'Introduction', slug: '' },
-            { label: 'Getting Started', slug: 'getting-started' },
+            { label: 'Install & Quickstart', slug: 'getting-started' },
           ],
         },
         {
-          label: 'Guides',
+          label: 'Documentation',
           items: [
             { label: 'Key Bindings, Logs & Port-Forwarding', slug: 'guides/key-bindings' },
             { label: 'Configuration', slug: 'guides/configuration' },
