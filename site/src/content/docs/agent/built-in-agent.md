@@ -5,6 +5,8 @@ description: Use the context-aware operator agent, configure providers, manage a
 
 Press `Ctrl-Y` from any view to open the built-in operator agent panel beside your resource table.
 
+![scry built-in operator agent panel](/labs/scry/screenshots/agent.svg)
+
 ## Provider setup
 
 `scry` supports zero-config discovery (environment variables or Google Cloud ADC for Vertex AI) as well as explicit configuration in `config.yaml` under `scry.agent`:
