@@ -924,15 +924,30 @@ func (a *App) projectLogView(st *workspace.State, lv workspace.LogView, prev wor
 	if a.Config != nil && a.Config.Scry != nil {
 		cfg = a.Config.Scry.Logger
 	}
+	path := lv.Ref.Path()
+	cluster := ""
+	if a.fleet != nil {
+		ref, err := a.ref(lv.Ref.String())
+		if err != nil {
+			return err
+		}
+		path = ref.Path
+		cluster = ref.Cluster
+	}
 	opts := &dao.LogOptions{
-		Path:          lv.Ref.String(),
+		Path:          path,
 		Container:     lv.Container,
 		AllContainers: lv.Container == "",
 		Lines:         cfg.TailCount,
 		ShowTimestamp: cfg.ShowTime,
 		LogBufferSize: cfg.LogBufferSize,
 	}
+	if a.isFleet() && cluster != "" {
+		opts.Cluster = a.clusterLabel(cluster)
+		opts.ClusterColor = a.clusterColor(cluster)
+	}
 	comp := NewLog(gvr, opts)
+	comp.cluster = cluster
 	if err := a.inject(comp, false); err != nil {
 		return err
 	}
