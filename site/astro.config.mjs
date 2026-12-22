@@ -8,6 +8,34 @@ export default defineConfig({
     starlight({
       title: 'scry',
       description: 'Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.',
+      favicon: '/favicon.svg',
+      logo: {
+        src: './src/assets/logo.svg',
+      },
+      head: [
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'preconnect',
+            href: 'https://fonts.googleapis.com',
+          },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'preconnect',
+            href: 'https://fonts.gstatic.com',
+            crossorigin: '',
+          },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'stylesheet',
+            href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap',
+          },
+        },
+      ],
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Fraser-Isbester/scry' },
       ],
