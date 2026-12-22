@@ -301,7 +301,7 @@ func TestWorkspaceCrossClusterDetailAndLogPreserveClusterAndGVR(t *testing.T) {
 
 	logComp, ok := e.app.Content.Top().(*Log)
 	require.True(t, ok, "expected *Log, got %T", e.app.Content.Top())
-	assert.Equal(t, logRef.String(), logComp.model.GetPath(), "LogView must preserve Ref.Cluster via Ref.String()")
+	assert.Equal(t, logRef.Path(), logComp.model.GetPath(), "LogView must pass plain ns/name path to TailLogs")
 	assert.Equal(t, client.StsGVR.String(), logComp.model.GVR().String(), "LogView must honor explicit GVR")
 }
 
@@ -364,4 +364,22 @@ func TestWorkspaceStartupViewPreservedAndManualSync(t *testing.T) {
 	})
 	assert.True(t, tbl.Toast())
 }
+
+func TestProjectLogViewUsesPlainPathAndCluster(t *testing.T) {
+	e := newWireEnv(t, true)
+	attachFakeCluster(t, e, "kind-c1")
+	e.open()
+	e.size(160, 40)
+
+	require.NoError(t, runNavSync(t, e, &agent.NavTarget{
+		View:      "logs",
+		Cluster:   "kind-c1",
+		Resource:  "deployment/hello",
+		Namespace: "fun-demo",
+	}))
+	lv, ok := e.app.Content.Top().(*Log)
+	require.True(t, ok)
+	assert.Equal(t, "fun-demo/hello", lv.model.GetPath())
+}
+
 
