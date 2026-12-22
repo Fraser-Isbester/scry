@@ -3,13 +3,24 @@ title: scry
 description: Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.
 ---
 
-**Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.**
+<p class="scry-eyebrow">Apache-2.0 · Single Go Binary · Linux / macOS / Windows</p>
 
-`scry` connects to one Kubernetes cluster or merges an entire fleet into a single keyboard-driven table. Every read and mutation routes strictly to the owning cluster. Beside the table runs an approval-gated operator agent backed by a persistent local daemon (`scry serve`).
+<p class="scry-lead">
+  A keyboard-driven terminal UI for operating single Kubernetes clusters or multi-cluster fleets from one live table — backed by a persistent local daemon and an approval-gated operator agent that enforces your existing RBAC and read-only boundaries.
+</p>
+
+<div class="scry-actions">
+  <a class="scry-btn scry-btn-primary" href="/labs/scry/getting-started/">Get Started</a>
+  <a class="scry-btn" href="/labs/scry/guides/multi-cluster/">Fleet &amp; Istio Guide</a>
+  <a class="scry-btn" href="https://github.com/Fraser-Isbester/scry">GitHub</a>
+</div>
 
 <figure class="scry-terminal" aria-label="scry terminal header and fleet table preview">
   <div class="scry-terminal-bar">
-    <span>scry --fleet prod -n payments</span>
+    <span class="scry-terminal-title">
+      <span class="scry-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span>scry --fleet prod -n payments</span>
+    </span>
     <span>124 clusters · UDS daemon attached</span>
   </div>
   <pre><code><span class="t-info">prod-east</span> <span class="t-ok">[RW]</span> <span class="t-faint">·</span> ns <span class="t-bright">payments</span>                    cpu <span class="t-ok">━━━━</span><span class="t-faint">────────</span>  41%   mem <span class="t-warn">━━━━━━━</span><span class="t-faint">─────</span>  63%          <span class="t-teal">SCRY</span>
@@ -29,7 +40,14 @@ description: Kubernetes fleet terminal UI with a built-in operator agent and per
 brew install fraser-isbester/tap/scry
 ```
 
-See [Getting Started](/labs/scry/getting-started/) for release archives, container images, building from source, and quick-start flags.
+For release archives, multi-arch container images, and building from source, see [Getting Started](/labs/scry/getting-started/).
+
+## Architecture
+
+- **Fleet-native tables** — Connect to one context or hundreds (`--contexts`, `--fleet`, `@istio`). Group identical objects across clusters (`Shift-G`), inspect cross-cluster divergence (`Ctrl-W`), and route every read or mutation strictly to the owning cluster.
+- **Persistent UDS daemon (`scry serve`)** — Separates the terminal UI from cluster informers, workspace state, and agent sessions over a local Unix domain socket (`scry.sock`). Agent transcripts and background watches survive TUI restarts.
+- **Operator agent & MCP server** — Context-aware agent with explicit approval modes (`ask`, `plan`, `danger`), session replay, and multi-tab watches. Expose the same cluster tools to external MCP clients via `scry mcp`.
+- **Mesh, Flow, Metrics & GPU** — Discover Istio peers (`@istio`), inspect east-west gateways (`:mesh`), detect config drift (`:drift`), trace service-to-service traffic (`:flow`), pull Prometheus/Thanos metrics, and monitor GPU utilization (`:gpu`).
 
 ## Documentation
 
@@ -44,7 +62,7 @@ See [Getting Started](/labs/scry/getting-started/) for release archives, contain
 | [Skins](/labs/scry/guides/skins/) | Color themes, skin resolution order, bundled skins |
 | [RBAC](/labs/scry/guides/rbac/) | Minimum cluster-scoped and namespace-scoped RBAC manifests |
 
-## Security & non-negotiable guarantees
+## Non-negotiable security guarantees
 
 - **No cluster credentials read or logged** — Cluster secrets (including Istio remote secrets) are never stored, logged, or displayed. Only API server URLs are matched against your local kubeconfig.
 - **Fail visibly, never cross-route** — Unresolved or unhealthy clusters are named and refused rather than falling back to another cluster. An empty listing from a cache that is still filling is never reported as "none".
