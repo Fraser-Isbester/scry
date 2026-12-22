@@ -7,7 +7,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'scry',
-      description: 'Terminal UI for operating single Kubernetes clusters and multi-cluster fleets, with a built-in operator agent.',
+      description: 'A terminal UI for operating Kubernetes clusters and multi-cluster fleets, with a built-in operator agent.',
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Fraser-Isbester/scry' },
       ],
@@ -15,19 +15,41 @@ export default defineConfig({
         {
           label: 'Getting Started',
           items: [
-            { label: 'Install & Quickstart', slug: 'getting-started' },
+            { label: 'Installation', slug: 'getting-started/installation' },
+            { label: 'Quickstart', slug: 'getting-started/quickstart' },
           ],
         },
         {
-          label: 'Documentation',
+          label: 'Core Kubernetes',
           items: [
-            { label: 'Key Bindings, Logs & Port-Forwarding', slug: 'guides/key-bindings' },
-            { label: 'Configuration', slug: 'guides/configuration' },
-            { label: 'Multi-Cluster, Istio, Flow, Metrics & GPU', slug: 'guides/multi-cluster' },
-            { label: 'Agent & MCP Server', slug: 'guides/agent-and-mcp' },
-            { label: 'Customization', slug: 'guides/customization' },
-            { label: 'Skins', slug: 'guides/skins' },
-            { label: 'RBAC', slug: 'guides/rbac' },
+            { label: 'Browsing & Navigation', slug: 'kubernetes/navigation' },
+            { label: 'Logs, Shell & Port-Forwarding', slug: 'kubernetes/logs-and-shell' },
+            { label: 'Workloads & XRay', slug: 'kubernetes/workloads-and-xray' },
+          ],
+        },
+        {
+          label: 'Multi-Cluster & Fleet',
+          items: [
+            { label: 'Fleets', slug: 'fleet/fleets' },
+            { label: 'Service Mesh & Traffic', slug: 'fleet/mesh-and-traffic' },
+            { label: 'Metrics & GPUs', slug: 'fleet/metrics-and-gpus' },
+          ],
+        },
+        {
+          label: 'Agent & Daemon',
+          items: [
+            { label: 'Built-in Agent', slug: 'agent/built-in-agent' },
+            { label: 'MCP Server', slug: 'agent/mcp-server' },
+            { label: 'Local Daemon', slug: 'agent/daemon' },
+          ],
+        },
+        {
+          label: 'Configuration & Security',
+          items: [
+            { label: 'Configuration', slug: 'reference/configuration' },
+            { label: 'Customization', slug: 'reference/customization' },
+            { label: 'Skins', slug: 'reference/skins' },
+            { label: 'RBAC & Security', slug: 'reference/rbac-and-security' },
           ],
         },
       ],
