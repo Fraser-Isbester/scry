@@ -6,10 +6,10 @@ hero:
   tagline: A keyboard-driven terminal UI for inspecting and operating one Kubernetes cluster or an entire fleet, with a persistent local daemon and an approval-gated operator agent.
   actions:
     - text: Quickstart
-      link: /labs/scry/getting-started/
+      link: /labs/scry/getting-started/quickstart/
       icon: right-arrow
     - text: Documentation
-      link: /labs/scry/guides/key-bindings/
+      link: /labs/scry/kubernetes/navigation/
       variant: minimal
 ---
 
@@ -43,15 +43,15 @@ scry --readonly
 
 Once inside `scry`:
 
-- Use `:` to switch resource views (for example `:pods`, `:deployments`, `:nodes`, `:contexts`).
-- Use `/` to filter the current table.
+- Press `:` to switch resource views (`:pods`, `:deployments`, `:nodes`, `:events`, `:xray`, `:contexts`).
+- Press `/` to filter the current table by name, regex, or label selector.
 - Press `l` for logs, `d` for describe, `y` for YAML, `s` for a container shell, and `?` for all key bindings in the active view.
 - Press `Ctrl-Y` to open the built-in operator agent.
 
 ## What scry does
 
-- **Single cluster or fleet in one table** — View pods, deployments, nodes, and custom resources across one context or hundreds. Every read and write routes strictly to the cluster that owns the selected row.
+- **Full Kubernetes resource browser** — Browse pods, deployments, services, nodes, events, Helm releases, and CRDs with live updates, filtering, sorting, logs, exec, port-forwarding, and XRay dependency trees.
+- **Single cluster or fleet in one table** — Connect to one context or hundreds. Group identical objects across clusters (`Shift-G`), compare divergence (`Ctrl-W`), and route every read or write strictly to the owning cluster.
 - **Persistent local daemon** — `scry serve` runs cluster watches and agent sessions over a local Unix domain socket (`scry.sock`), so background watches and agent history survive terminal restarts.
-- **Built-in agent and MCP server** — Ask questions about live cluster state with explicit approval before any write (`ask`, `plan`, `danger`), or expose the same tools to external MCP clients with `scry mcp`.
+- **Built-in agent & MCP server** — Ask questions about live cluster state with explicit approval before any write (`ask`, `plan`, `danger`), or expose the same tools to external MCP clients via `scry mcp`.
 - **Observability built in** — Inspect Istio multi-cluster meshes (`:mesh`), configuration drift (`:drift`), service traffic (`:flow`), Prometheus/Thanos metrics, and GPU utilization (`:gpu`).
-- **Safe by default** — Cluster secrets are never read or logged, read-only contexts reject all writes, and unreachable clusters are surfaced visibly rather than silently skipped.
