@@ -5,6 +5,8 @@ description: Switch resource views with command mode, filter tables, switch name
 
 `scry` is entirely keyboard-driven. Every Kubernetes resource — core objects, workloads, networking, storage, RBAC, and Custom Resource Definitions (CRDs) — is browsed in a live-updating table.
 
+![scry nodes table view](/labs/scry/screenshots/nodes.svg)
+
 ## Command mode (`:`)
 
 Press `:` to open the command prompt and type any resource name, short name, or GVR (`group/version/resource`):
