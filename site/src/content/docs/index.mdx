@@ -16,7 +16,17 @@ hero:
       variant: minimal
 ---
 
-![scry terminal UI showing pods across namespaces](/labs/scry/screenshots/pods.svg)
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
+<div id="scry-demo-wrap" style="border:1px solid #333;border-radius:8px;overflow:hidden;background:#141414;padding:8px;margin:1rem 0;">
+  <div id="scry-status" style="font-family:monospace;font-size:12px;color:#9ba3ae;padding:4px 8px;">Loading interactive scry demo (Go WASM)...</div>
+  <div id="scry-term" style="width:100%;height:500px;"></div>
+</div>
+<script is:inline src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+<script is:inline src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+<script is:inline src="/labs/scry/wasm/wasm_exec.js"></script>
+<script is:inline src="/labs/scry/wasm/demo.js"></script>
+
+Click inside the terminal to try `:gpu`, `:pods`, `:dp`, `:nodes`, `:ctx`, `/` (filter), `Ctrl-Z` (faults only), `G` (group), `l` (logs), `d` (describe), `y` (YAML), `Ctrl-Y` (agent), or `?` (help).
 
 ## Install
 

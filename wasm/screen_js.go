@@ -154,14 +154,12 @@ func (s *xtermScreen) flush() {
 
 	var b strings.Builder
 	b.Grow(w * h * 4)
-	b.WriteString("\x1b[?25l\x1b[H")
+	b.WriteString("\x1b[?25l")
 
 	var lastSt tcell.Style
 	hasLast := false
 	for y := range h {
-		if y > 0 {
-			b.WriteString("\r\n")
-		}
+		fmt.Fprintf(&b, "\x1b[%d;1H", y+1)
 		for x := range w {
 			c := cells[y*w+x]
 			if !hasLast || c.st != lastSt {
