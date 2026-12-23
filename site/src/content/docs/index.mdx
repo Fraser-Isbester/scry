@@ -8,25 +8,21 @@ hero:
     - text: Quickstart
       link: /labs/scry/getting-started/quickstart/
       icon: right-arrow
-    - text: Try Live Demo
-      link: /labs/scry/demo/
-      variant: secondary
     - text: Documentation
       link: /labs/scry/kubernetes/navigation/
       variant: minimal
 ---
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" crossorigin="anonymous" />
 <div id="scry-demo-wrap" style="border:1px solid #333;border-radius:8px;overflow:hidden;background:#141414;padding:8px;margin:1rem 0;">
-  <div id="scry-status" style="font-family:monospace;font-size:12px;color:#9ba3ae;padding:4px 8px;">Loading interactive scry demo (Go WASM)...</div>
-  <div id="scry-term" style="width:100%;height:500px;"></div>
+  <div id="scry-status" style="font-family:monospace;font-size:12px;color:#9ba3ae;padding:4px 8px;">Booting scry container in WebAssembly...</div>
+  <div id="scry-term" style="width:100%;height:520px;"></div>
 </div>
-<script is:inline src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
-<script is:inline src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
-<script is:inline src="/labs/scry/wasm/wasm_exec.js"></script>
-<script is:inline src="/labs/scry/wasm/demo.js"></script>
-
-Click inside the terminal to try `:gpu`, `:pods`, `:dp`, `:nodes`, `:ctx`, `/` (filter), `Ctrl-Z` (faults only), `G` (group), `l` (logs), `d` (describe), `y` (YAML), `Ctrl-Y` (agent), or `?` (help).
+<script is:inline src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js" crossorigin="anonymous"></script>
+<script is:inline src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js" crossorigin="anonymous"></script>
+<script is:inline src="https://cdn.jsdelivr.net/npm/xterm-pty@0.9.4/index.js" crossorigin="anonymous"></script>
+<script is:inline src="/labs/scry/wasm-c2w/load.js"></script>
+<script is:inline src="/labs/scry/wasm-c2w/demo.js"></script>
 
 ## Install
 

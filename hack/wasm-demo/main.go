@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/fraser-isbester/scry/internal/fakecluster"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 type demoTB struct {
@@ -23,12 +24,61 @@ type demoTB struct {
 	tmpDir string
 }
 
-func (d *demoTB) Helper()                            {}
-func (d *demoTB) Cleanup(func())                     {}
-func (d *demoTB) TempDir() string                    { return d.tmpDir }
-func (d *demoTB) Fatalf(format string, args ...any)  { log.Fatalf(format, args...) }
-func (d *demoTB) Errorf(format string, args ...any)  { log.Printf("ERROR: "+format, args...) }
-func (d *demoTB) Logf(format string, args ...any)    { _ = format; _ = args }
+func (d *demoTB) Helper()                           {}
+func (d *demoTB) Cleanup(func())                    {}
+func (d *demoTB) TempDir() string                   { return d.tmpDir }
+func (d *demoTB) Fatalf(format string, args ...any) { log.Fatalf(format, args...) }
+func (d *demoTB) Errorf(format string, args ...any) { log.Printf("ERROR: "+format, args...) }
+func (d *demoTB) Logf(format string, args ...any)   { _ = format; _ = args }
+
+func readyNode(name string, gpus int) *unstructured.Unstructured {
+	n := fakecluster.GPUNode(name, gpus)
+	st, _ := n.Object["status"].(map[string]any)
+	if st == nil {
+		st = map[string]any{}
+		n.Object["status"] = st
+	}
+	st["conditions"] = []any{
+		map[string]any{"type": "Ready", "status": "True"},
+	}
+	return n
+}
+
+func readyPod(ns, name, node, ip string, gpus int, started time.Time, crashLoop bool) *unstructured.Unstructured {
+	p := fakecluster.GPUPod(ns, name, node, gpus, started)
+	st, _ := p.Object["status"].(map[string]any)
+	if st == nil {
+		st = map[string]any{}
+		p.Object["status"] = st
+	}
+	st["podIP"] = ip
+	if crashLoop {
+		st["phase"] = "Running"
+		st["containerStatuses"] = []any{
+			map[string]any{
+				"name":         "app",
+				"ready":        false,
+				"restartCount": int64(14),
+				"state": map[string]any{
+					"waiting": map[string]any{"reason": "CrashLoopBackOff"},
+				},
+			},
+		}
+	} else {
+		st["phase"] = "Running"
+		st["containerStatuses"] = []any{
+			map[string]any{
+				"name":         "app",
+				"ready":        true,
+				"restartCount": int64(0),
+				"state": map[string]any{
+					"running": map[string]any{"startedAt": started.UTC().Format(time.RFC3339)},
+				},
+			},
+		}
+	}
+	return p
+}
 
 func main() {
 	tmpDir, err := os.MkdirTemp("", "scry-demo-*")
@@ -43,29 +93,29 @@ func main() {
 	// Cluster 1: prod-use1 (payments)
 	c1 := fakecluster.New(tb, fakecluster.Options{Name: "prod-use1"})
 	c1.Add(
-		fakecluster.GPUNode("use1-wk-01", 0),
-		fakecluster.GPUNode("use1-wk-02", 0),
-		fakecluster.GPUPod("payments", "ledger-api-7d9c6b4f8-2k9lm", "use1-wk-01", 0, now.Add(-96*time.Hour)),
-		fakecluster.GPUPod("payments", "payout-router-5c8d9f4-p3v8k", "use1-wk-02", 0, now.Add(-264*time.Hour)),
-		fakecluster.GPUPod("payments", "settlement-worker-6b5f8-m7n2r", "use1-wk-02", 0, now.Add(-22*time.Minute)),
+		readyNode("use1-wk-01", 0),
+		readyNode("use1-wk-02", 0),
+		readyPod("payments", "ledger-api-7d9c6b4f8-2k9lm", "use1-wk-01", "10.244.1.14", 0, now.Add(-96*time.Hour), false),
+		readyPod("payments", "payout-router-5c8d9f4-p3v8k", "use1-wk-02", "10.244.1.22", 0, now.Add(-264*time.Hour), false),
+		readyPod("payments", "settlement-worker-6b5f8-m7n2r", "use1-wk-02", "10.244.1.38", 0, now.Add(-22*time.Minute), true),
 	)
 
 	// Cluster 2: prod-euw1 (payments)
 	c2 := fakecluster.New(tb, fakecluster.Options{Name: "prod-euw1"})
 	c2.Add(
-		fakecluster.GPUNode("euw1-wk-01", 0),
-		fakecluster.GPUNode("euw1-wk-02", 0),
-		fakecluster.GPUPod("payments", "ledger-api-7d9c6b4f8-9x4qp", "euw1-wk-01", 0, now.Add(-96*time.Hour)),
-		fakecluster.GPUPod("payments", "payout-router-5c8d9f4-k1z9m", "euw1-wk-02", 0, now.Add(-264*time.Hour)),
+		readyNode("euw1-wk-01", 0),
+		readyNode("euw1-wk-02", 0),
+		readyPod("payments", "ledger-api-7d9c6b4f8-9x4qp", "euw1-wk-01", "10.244.2.11", 0, now.Add(-96*time.Hour), false),
+		readyPod("payments", "payout-router-5c8d9f4-k1z9m", "euw1-wk-02", "10.244.2.19", 0, now.Add(-264*time.Hour), false),
 	)
 
 	// Cluster 3: gpu-train-us (NVIDIA H100s with active training + idle GPU)
 	c3 := fakecluster.New(tb, fakecluster.Options{Name: "gpu-train-us"})
 	c3.Add(
-		fakecluster.GPUNode("h100-node-01", 4),
-		fakecluster.GPUNode("h100-node-02", 4),
-		fakecluster.GPUPod("ml-train", "llama-70b-pretrain-0", "h100-node-01", 4, now.Add(-18*time.Hour)),
-		fakecluster.GPUPod("ml-train", "eval-notebook-idle-0", "h100-node-02", 2, now.Add(-9*time.Hour)),
+		readyNode("h100-node-01", 4),
+		readyNode("h100-node-02", 4),
+		readyPod("ml-train", "llama-70b-pretrain-0", "h100-node-01", "10.244.3.10", 4, now.Add(-18*time.Hour), false),
+		readyPod("ml-train", "eval-notebook-idle-0", "h100-node-02", "10.244.3.21", 2, now.Add(-9*time.Hour), false),
 	)
 	expTrain := &fakecluster.GPUExporter{
 		Readings: func() []fakecluster.GPUReading {
@@ -84,8 +134,8 @@ func main() {
 	// Cluster 4: gpu-infer-eu (NVIDIA A100s with hot GPU)
 	c4 := fakecluster.New(tb, fakecluster.Options{Name: "gpu-infer-eu"})
 	c4.Add(
-		fakecluster.GPUNode("a100-node-01", 2),
-		fakecluster.GPUPod("ml-infer", "vllm-gateway-6f8b9-x2p1l", "a100-node-01", 2, now.Add(-144*time.Hour)),
+		readyNode("a100-node-01", 2),
+		readyPod("ml-infer", "vllm-gateway-6f8b9-x2p1l", "a100-node-01", "10.244.4.12", 2, now.Add(-144*time.Hour), false),
 	)
 	expInfer := &fakecluster.GPUExporter{
 		Readings: func() []fakecluster.GPUReading {

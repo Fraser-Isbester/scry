@@ -4,6 +4,20 @@ import starlight from '@astrojs/starlight';
 export default defineConfig({
   site: 'https://fraser.isbester.com',
   base: '/labs/scry',
+  vite: {
+    server: {
+      headers: {
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+      },
+    },
+    preview: {
+      headers: {
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+      },
+    },
+  },
   integrations: [
     starlight({
       title: 'scry',
@@ -17,7 +31,6 @@ export default defineConfig({
           items: [
             { label: 'Installation', slug: 'getting-started/installation' },
             { label: 'Quickstart', slug: 'getting-started/quickstart' },
-            { label: 'Interactive Demo', slug: 'demo' },
           ],
         },
         {
