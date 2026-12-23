@@ -17,6 +17,7 @@ export default defineConfig({
           items: [
             { label: 'Installation', slug: 'getting-started/installation' },
             { label: 'Quickstart', slug: 'getting-started/quickstart' },
+            { label: 'Interactive Demo', slug: 'demo' },
           ],
         },
         {
