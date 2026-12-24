@@ -1,12 +1,12 @@
 ---
 title: Fleets
-description: Work on several clusters as if they were one.
+description: Work with several clusters in one table.
 ---
 
 A fleet is a set of contexts that scry connects to at once. Their rows share one table, and every
 action goes to the cluster of the row it is run on.
 
-## Start one
+## Start a fleet
 
 ```sh
 scry --contexts prod-use1,prod-euw1
@@ -29,7 +29,7 @@ scry --fleet prod
 
 The first context listed is the current one. `--context` picks another member.
 
-## Change it as you go
+## Change the fleet
 
 | Command | Does |
 | --- | --- |
@@ -47,7 +47,7 @@ After any other command, `@` does the same: `:pods @a,b`, `:pods @+dev`, `:pods 
 In `:ctx` you can also mark contexts with `space` and press `u`. `ctrl-v` opens that view from
 anywhere with the unreachable clusters first.
 
-## One row for a workload
+## Grouped rows
 
 A deployment that runs on four clusters is one row, and its numbers are the sum. `CLUSTERS` counts
 where it is. A `?` after a number means that a cluster could not be read and may change it.
@@ -70,7 +70,7 @@ scry:
     ungrouped: [configmaps]
 ```
 
-## What differs
+## Drift
 
 `:drift`, or `shift-d` on a workload, compares the deployments, stateful sets and daemon sets of the
 fleet.
@@ -89,7 +89,7 @@ fleet.
 
 `d` shows the diff, `t` hides what matches, and `enter` opens the workload on every cluster.
 
-## When a cluster is down
+## Unreachable clusters
 
 The rest carry on. The header counts it as offline, its rows are marked stale and then leave, and
 they return when it does. An action on a cluster that cannot be reached is refused, never sent to

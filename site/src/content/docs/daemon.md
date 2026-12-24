@@ -1,6 +1,6 @@
 ---
-title: The background process
-description: Why scry leaves something running, and how to stop it.
+title: Background process
+description: What scry serve does, and how to turn it off.
 ---
 
 The first `scry` you open starts a second one behind it, `scry serve`. It holds the agent's
@@ -20,7 +20,7 @@ calling. Nothing listens on the network.
 `--socket` and `--sessions-dir` move them. `--workspace <name>` keeps separate sets of conversations
 in one process.
 
-## Do without it
+## Turn it off
 
 ```sh
 scry --ephemeral       # or SCRY_EPHEMERAL=1
@@ -28,7 +28,7 @@ scry --ephemeral       # or SCRY_EPHEMERAL=1
 
 Everything then runs in the one process and ends with it.
 
-## Run it yourself
+## Run it in the foreground
 
 `scry serve` runs it in the foreground, for a service manager or to watch what it does. Stop one that
 is in the background with:

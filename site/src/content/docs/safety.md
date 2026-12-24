@@ -1,33 +1,38 @@
 ---
-title: What scry will not do
-description: The rules that hold everywhere, for you and for the agent.
+title: Safety
+description: Cluster routing, read-only contexts, credentials and agent approval.
 ---
 
-**It never answers for the wrong cluster.** A cluster that cannot be found or reached is named and
-refused. scry does not fall back to another one, or show one cluster's data as another's. A figure it
-does not have is `n/a`, never `0`, and a list that is still loading is not an empty one.
+## Routing
 
-**A read-only context writes nothing.** That holds for each context, whoever asks: a key, a plugin
-marked `dangerous`, or the agent in any mode. A fleet with both kinds shows `[MIXED]`.
+A cluster that cannot be found or reached is named and refused. scry does not fall back to another
+one, or show one cluster's data as another's. A missing figure is shown as `n/a`, and a list that is
+still loading says so.
 
-**A row that stands for several clusters cannot be changed.** Pick the cluster first.
+A row that stands for several clusters cannot be changed. Pick a cluster first.
 
-**It never uses credentials it finds in a cluster.** Istio's remote secrets hold some. scry reads the
-API server's address from them, to match it with a context of your own kubeconfig, and nothing else.
+## Read-only contexts
 
-**Model keys stay where they are.** They come from an environment variable or a command you name.
-They are not saved, logged, shown or passed to other MCP servers.
+Read-only is set for each context. It applies to keys, to plugins marked `dangerous` and to the agent
+in every mode. A fleet with both kinds shows `[MIXED]`.
 
-**The agent cannot approve itself.** Approval comes from you, from the mode you chose or from a
-cluster you trusted. Text in a log or an object does not count.
+To make one session read-only, run `scry --readonly`. To make it permanent, set `readOnly: true` in `config.yaml` for all contexts, or
+in [one context's file](/labs/scry/config/#per-context-settings). `--write` lifts it for a session.
 
-## Make a context read-only
+Your cluster's own [RBAC](/labs/scry/rbac/) still applies.
 
-For a session, `scry --readonly`. For good, set `readOnly: true` in `config.yaml` for all contexts, or
-in [one context's file](/labs/scry/config/#one-context). `--write` lifts it for a session.
+## Credentials
 
-Your cluster's own [RBAC](/labs/scry/rbac/) still applies, and is the limit that cannot be lifted from
-your side.
+scry uses the credentials in your kubeconfig. When it looks for mesh peers, it reads only the API
+server's address from Istio's remote secrets, to match it with one of your contexts.
+
+Model keys come from an environment variable or a command you name. They are not saved, logged, shown
+or passed to other MCP servers.
+
+## Agent approval
+
+Approval comes from you, from the mode you chose or from a cluster you trusted. Text in a log or an
+object does not count. See [approval modes](/labs/scry/agent/#approval-modes).
 
 ## Report a vulnerability
 

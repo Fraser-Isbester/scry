@@ -27,7 +27,7 @@ You also need:
 - `kubectl` on your `PATH`, to edit resources and copy files
 - an editor in `SCRY_EDITOR`, `KUBE_EDITOR` or `EDITOR`, to edit resources
 
-## Open it
+## Run
 
 ```sh
 scry                                  # your current context
@@ -36,7 +36,7 @@ scry -c deployments -A                # start on deployments, in every namespace
 scry --readonly                       # nothing can be changed
 ```
 
-## Read the header
+## The header
 
 The first three lines stay the same whether you are on one cluster or a hundred.
 
@@ -48,7 +48,7 @@ The first three lines stay the same whether you are on one cluster or a hundred.
 
 `ctrl-e` opens the full header.
 
-## Ten keys to know
+## Basic keys
 
 | Key | Does |
 | --- | --- |
@@ -65,7 +65,7 @@ The first three lines stay the same whether you are on one cluster or a hundred.
 
 `:q` or `ctrl-c` quits.
 
-## Try it without a cluster
+## Demo clusters
 
 The repository has a simulator. It starts three fake clusters and prints the command that opens
 scry on them:

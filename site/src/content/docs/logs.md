@@ -24,14 +24,14 @@ every cluster at once.
 | `m`, `shift-c` | Mark this point, clear the screen |
 | `c`, `ctrl-s` | Copy, save to a file |
 
-How many lines are fetched and kept is set under [`logger`](/labs/scry/config/#every-key).
+How many lines are fetched and kept is set under [`logger`](/labs/scry/config/#general-settings).
 
 ## Shell, attach and copy
 
 On a pod or container, `s` opens a shell and `a` attaches. On a pod, `t` copies files in or out with
 `kubectl cp`.
 
-## Ports
+## Port forwarding
 
 `shift-f` forwards a port from a pod, container, service or workload. `f` shows the forwards of the
 row, and `:pf` all of them, where `ctrl-d` stops one.
@@ -42,10 +42,10 @@ that does.
 
 Forwards use websockets, as `kubectl` does. `KUBECTL_PORT_FORWARD_WEBSOCKETS=false` turns that off.
 
-## A shell on a node
+## Node shell
 
 This is off until you allow it, for each context, in its
-[own configuration](/labs/scry/config/#one-context):
+[own configuration](/labs/scry/config/#per-context-settings):
 
 ```yaml
 scry:

@@ -1,9 +1,9 @@
 ---
-title: Find and change things
+title: Browse and edit resources
 description: Move between resources, filter and sort them, and act on them.
 ---
 
-## Go somewhere
+## Navigation
 
 Type `:` and a resource: its plural, singular, short name or alias. `ctrl-a` lists them all. Custom
 resources work like any other.
@@ -24,7 +24,7 @@ resources work like any other.
 `-` returns to the last command, like `cd -`. `[` and `]` walk back and forward through them. The
 number keys jump to your recent namespaces, and `0` to all of them.
 
-## Filter
+## Filtering
 
 Type `/`, then:
 
@@ -37,20 +37,20 @@ Type `/`, then:
 
 `esc` clears it. `ctrl-z` keeps only the rows with a problem.
 
-## Sort
+## Sorting
 
 `shift-n`, `shift-a` and `shift-s` sort by name, age and status. For any other column, move to it
 with `shift-left` and `shift-right`, then press `shift-o`. `ctrl-w` shows the wide columns.
 
 To choose the columns yourself, see [custom views](/labs/scry/customize/#views).
 
-## Look closer
+## Inspecting
 
 `d` describes a row, `y` shows its YAML, and `shift-j` jumps to its owner. Inside those, `/`
 searches, `n` and `shift-n` step through the matches, `r` keeps the text up to date and `c` copies it.
 On a secret, `x` decodes the values.
 
-## Change it
+## Editing
 
 | Key | Does | On |
 | --- | --- | --- |
@@ -68,4 +68,4 @@ On a secret, `x` decodes the values.
 `ctrl-\` clears the marks.
 
 None of these exist in a read-only context. Set one with `--readonly`, or
-[for a single cluster](/labs/scry/config/#one-context).
+[for a single cluster](/labs/scry/config/#per-context-settings).

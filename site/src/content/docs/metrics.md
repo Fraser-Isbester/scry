@@ -51,9 +51,9 @@ scry:
 
 Without it, scry refuses a source that holds more than one cluster, instead of mixing them.
 
-## When a source fails
+## Troubleshooting
 
-The header says so beside the figure:
+The header shows the problem beside the figure:
 
 | Shown | Means |
 | --- | --- |
@@ -62,7 +62,7 @@ The header says so beside the figure:
 | `·ms fallback` | Prometheus failed and `metrics-server` answered |
 | `n/a ·prom ✗` | Nothing to show |
 
-A pod without a reading is `n/a`, never `0`.
+A pod without a reading shows `n/a`.
 
 ## Source settings
 
@@ -81,4 +81,4 @@ A pod without a reading is `n/a`, never `0`.
 | `caFile`, `insecureSkipVerify` | | TLS, for a `url` |
 | `queries` | | Your own PromQL for `podCPU`, `podMEM`, `nodeCPU`, `nodeMEM`. `${matchers}`, `${window}`, `${namespace}` and `${selector}` are filled in |
 | `labels` | | What your series call `namespace`, `pod`, `container` and `node` |
-| `gpu` | | [GPU series](/labs/scry/gpus/#another-exporter) of this source |
+| `gpu` | | [GPU series](/labs/scry/gpus/#other-exporters) of this source |

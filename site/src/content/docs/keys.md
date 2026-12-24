@@ -1,12 +1,12 @@
 ---
 title: Keys
-description: Every key, by view.
+description: Key bindings by view.
 ---
 
 `?` shows the keys of the view you are on, with your own [hotkeys](/labs/scry/customize/#hotkeys) and
 [plugins](/labs/scry/plugins/). Keys that change something are missing in a read-only context.
 
-## Everywhere
+## Global
 
 | Key | Does |
 | --- | --- |
@@ -24,12 +24,12 @@ description: Every key, by view.
 | `ctrl-r` | Reload |
 | `ctrl-x`, `ctrl-y` | [The agent](/labs/scry/agent/) |
 
-## In a table
+## Tables
 
 | Key | Does |
 | --- | --- |
 | `j`, `k`, arrows | Down and up |
-| `g`, `shift-g` | Top, bottom. In a fleet, `shift-g` [groups clusters](/labs/scry/fleets/#one-row-for-a-workload) |
+| `g`, `shift-g` | Top, bottom. In a fleet, `shift-g` [groups clusters](/labs/scry/fleets/#grouped-rows) |
 | `ctrl-f`, `ctrl-b` | Page down, page up |
 | `enter` | Go into the row |
 | `d`, `y` | Describe, YAML |
@@ -76,7 +76,7 @@ description: Every key, by view.
 | Key | Does | On |
 | --- | --- | --- |
 | `c`, `u`, `r` | Cordon, uncordon, drain | Nodes |
-| `s` | [Shell](/labs/scry/logs/#a-shell-on-a-node), if allowed | Nodes |
+| `s` | [Shell](/labs/scry/logs/#node-shell), if allowed | Nodes |
 | `u` | Use it | Namespaces |
 | `x` | Decode | Secrets |
 | `enter` | The rules it grants | Service accounts, users, groups |
@@ -84,17 +84,17 @@ description: Every key, by view.
 | `r` | Roll back to it | Helm history |
 | `ctrl-d` | Stop it | Port-forwards |
 
-## In a fleet
+## Fleets
 
 | Key | Does | On |
 | --- | --- | --- |
 | `shift-g` | One row for all clusters, or one each | Tables that can be grouped |
 | `shift-m` | Logs from every cluster | Pods, workloads |
-| `shift-d` | [Drift](/labs/scry/fleets/#what-differs) | Workloads |
+| `shift-d` | [Drift](/labs/scry/fleets/#drift) | Workloads |
 | `shift-t`, `shift-i` | [Traffic, flow](/labs/scry/mesh/) | Services |
 | `space`, `u` | Mark contexts, make them the fleet | Contexts |
 
-## In text
+## Text views
 
 | Key | Does |
 | --- | --- |
@@ -105,5 +105,5 @@ description: Every key, by view.
 | `c`, `ctrl-s` | Copy, save |
 
 The keys of [logs](/labs/scry/logs/#logs), [GPUs](/labs/scry/gpus/),
-[flow](/labs/scry/mesh/#where-traffic-goes) and the
-[agent panel](/labs/scry/agent/#keys-in-the-panel) are on their own pages.
+[flow](/labs/scry/mesh/#live-traffic) and the
+[agent panel](/labs/scry/agent/#keys) are on their own pages.

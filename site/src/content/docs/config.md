@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Where the files are, and every key in them.
+description: Configuration files and settings.
 ---
 
 Everything is optional. scry reads YAML files and `scry info` prints where they are. On Linux:
@@ -14,7 +14,7 @@ Everything is optional. scry reads YAML files and `scry info` prints where they 
 These follow `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME`. An unknown key or a wrong type is
 reported in the log.
 
-## Every key
+## General settings
 
 With its default:
 
@@ -65,12 +65,12 @@ scry:
 
 These have their own pages: [`fleets` and `fleetView`](/labs/scry/fleets/),
 [`istio`](/labs/scry/mesh/), [`metrics`](/labs/scry/metrics/) and
-[`shellPod`](/labs/scry/logs/#a-shell-on-a-node).
+[`shellPod`](/labs/scry/logs/#node-shell).
 
-## Agent
+## Agent settings
 
 `provider` and `model` are required once the section exists. Leave the section out to
-[use what is in your environment](/labs/scry/agent/#connect-a-model).
+[use what is in your environment](/labs/scry/agent/#model-setup).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -92,9 +92,9 @@ These have their own pages: [`fleets` and `fleetView`](/labs/scry/fleets/),
 | `requestTimeout` | `2m0s` | |
 | `systemPrompt` | | Your own instructions |
 | `auditLog` | beside the log | Where every tool call is recorded |
-| `mcpServers` | | [Other tools](/labs/scry/agent/#give-it-more-tools). Each has `name`, `command`, `args`, `env`, `passEnv`, `confirm` (`always` or `writes`), `timeout` (`30s`) and `disabled` |
+| `mcpServers` | | [Other tools](/labs/scry/agent/#mcp-servers). Each has `name`, `command`, `args`, `env`, `passEnv`, `confirm` (`always` or `writes`), `timeout` (`30s`) and `disabled` |
 
-## One context
+## Per-context settings
 
 `~/.local/share/scry/clusters/<cluster>/<context>/config.yaml` holds what is particular to one:
 
@@ -135,7 +135,7 @@ scry writes this file too, to remember your namespace and view. The same folder 
 | `SCRY_CLIPBOARD` | `native` uses the system's clipboard tools, `osc52` asks the terminal, `auto` tries both |
 | `SCRY_OSC52_MAX` | Longest text to copy through the terminal, in encoded bytes. `74994` |
 
-## When something is wrong
+## Troubleshooting
 
 ```sh
 scry info           # where everything is

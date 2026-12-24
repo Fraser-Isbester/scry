@@ -1,6 +1,6 @@
 ---
-title: Use it from another agent
-description: Serve your clusters as MCP tools with scry mcp.
+title: MCP server
+description: Use scry from another agent with scry mcp.
 ---
 
 `scry mcp` gives another agent the tools that scry's own has, over standard input and output:
@@ -22,7 +22,7 @@ Or in a client's configuration file:
 It takes the same `--contexts`, `--fleet` and `--kubeconfig` as scry. A read covers every cluster
 unless it names one, and says what each answered. Secret values are masked.
 
-## Tools that read
+## Read tools
 
 | Tool | Does |
 | --- | --- |
@@ -37,7 +37,7 @@ unless it names one, and says what each answered. Secret values are masked.
 | `check_permissions` | What your access allows |
 | `gpu_summary`, `inference_metrics` | GPUs, and vLLM, SGLang and TensorRT-LLM serving metrics |
 
-## Let it change things
+## Write tools
 
 Nothing can be changed until you name the contexts. There are no patterns, and no dialog will ask
 you: the flag is your approval.

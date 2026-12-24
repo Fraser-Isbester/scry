@@ -6,7 +6,7 @@ description: The Kubernetes access scry needs, and roles to grant it.
 scry has no access of its own: it uses yours, and shows what you may see. `:perm` lists what each
 cluster of the fleet allows you.
 
-## To look around
+## Read access
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -47,7 +47,7 @@ too much. Add the API groups of your custom resources.
 To keep someone to one namespace, bind the role there with a `RoleBinding`. Nodes and other
 cluster-wide resources are then out of reach, and scry shows the rest.
 
-## To debug
+## Debugging
 
 Reading logs is covered above. Shells and ports need:
 
@@ -58,7 +58,7 @@ rules:
     verbs: [create]
 ```
 
-## To change things
+## Write access
 
 ```yaml
 rules:

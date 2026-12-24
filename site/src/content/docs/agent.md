@@ -1,5 +1,5 @@
 ---
-title: The agent
+title: Agent
 description: Ask about your clusters, and approve what it changes.
 ---
 
@@ -10,7 +10,7 @@ It works on the whole fleet. "Scale api to 4" means `api` on every cluster that 
 approval. Say "on prod-use1" to narrow it. A cluster it cannot reach is named in the answer and left
 out of the change.
 
-## Connect a model
+## Model setup
 
 There is nothing to set up if one of these is in your environment:
 
@@ -34,9 +34,9 @@ scry:
     apiKeyEnv: ANTHROPIC_API_KEY   # the variable's name, never the key
 ```
 
-[Every agent setting](/labs/scry/config/#agent) is in the reference.
+[Every agent setting](/labs/scry/config/#agent-settings) is in the reference.
 
-## Who approves changes
+## Approval modes
 
 `shift-tab` in the panel moves between three modes. scry always starts in `safety`.
 
@@ -55,7 +55,7 @@ commands in pods, and changes to RBAC, secrets, service accounts and cluster-wid
 
 No mode gets past a [read-only context](/labs/scry/safety/), an unhealthy cluster or `writes: false`.
 
-## Commands in the panel
+## Commands
 
 | Command | Does |
 | --- | --- |
@@ -73,7 +73,7 @@ No mode gets past a [read-only context](/labs/scry/safety/), an unhealthy cluste
 
 Most also work outside the panel, as `:agent model` and so on.
 
-## Keys in the panel
+## Keys
 
 | Key | Does |
 | --- | --- |
@@ -89,14 +89,14 @@ Most also work outside the panel, as `:agent model` and so on.
 
 `:agents` lists the conversations.
 
-## Leave it watching
+## Watches
 
 Ask for it: "tell me when the rollout is ready", "watch for OOM kills in shop". It can wait for an
 event, a condition, a number of restarts or a PromQL threshold, then tell you or look into it.
 `:watches` lists them, and `ctrl-d` cancels one. A change it proposes on its own still asks you in
 `auto`, except on a cluster you trusted.
 
-## What leaves your machine
+## Privacy and audit log
 
 What the agent reads goes to the model's endpoint, which the panel names the first time you open it.
 Secret values are masked first, unless you set `revealSecrets: true`. In `auto`, the small model gets
@@ -105,7 +105,7 @@ your messages and the proposed changes, and nothing else.
 Every tool call is written to `agent-audit.log`, beside scry's own log, with who approved it and why.
 Results are not.
 
-## Give it more tools
+## MCP servers
 
 It can use other MCP servers. Their tools ask before they run, unless `confirm: writes` limits that
 to the ones that change something.

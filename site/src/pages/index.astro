@@ -7,13 +7,13 @@ const card = await getImage({ src: fleet, width: 1200, format: "jpg" });
 ---
 
 <Entry
-  title="Run a fleet of clusters from one terminal."
+  title="A terminal UI for one or many Kubernetes clusters"
   install="go install github.com/fraser-isbester/scry@latest"
   image={card.src}
 >
   <p>
-    scry merges your Kubernetes clusters into one table. A workload on four of them is one row, and
-    whatever you change goes to the cluster you picked. Run <code>scry --contexts a,b,c</code>.
+    Browse, debug and edit resources from the keyboard. With <code>scry --contexts a,b,c</code>, several
+    clusters share one table, and each change goes to the cluster you picked.
   </p>
   <Image
     slot="picture"

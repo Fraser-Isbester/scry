@@ -1,6 +1,6 @@
 ---
 title: GPUs
-description: Which GPUs are busy, idle, slow or broken, and who holds them.
+description: GPU use, health and allocation across clusters.
 ---
 
 `:gpu` lists every GPU of the fleet, the busiest first.
@@ -17,7 +17,7 @@ neighbours. From there `enter` goes to the pod, `l` to its logs and `n` to its n
 | `i` | Only the ones that are held but idle |
 | `shift-u` | Sort by activity |
 
-## Reading the table
+## Columns
 
 | Column | Is |
 | --- | --- |
@@ -43,7 +43,7 @@ Narrow terminals lose the least useful columns first.
 
 Clusters with GPUs also get GPU columns in their pod and node tables, and a line in the full header.
 
-## Where the figures come from
+## Data sources
 
 Which GPUs are asked for comes from Kubernetes, with no setup. scry knows the `nvidia.com/gpu`,
 `nvidia.com/gpu.shared`, `amd.com/gpu` and `gpu.intel.com/i915` resources.
@@ -52,7 +52,7 @@ How busy they are comes from [NVIDIA's DCGM exporter](https://github.com/NVIDIA/
 through the cluster's [Prometheus source](/labs/scry/metrics/). `SM%`, `TENSOR%` and `DRAM%` need its
 profiling metrics (`DCGM_FI_PROF_*`). What is not measured is `n/a`.
 
-## Another exporter
+## Other exporters
 
 Give its series and labels. These are the defaults:
 

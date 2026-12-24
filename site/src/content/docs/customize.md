@@ -1,6 +1,6 @@
 ---
 title: Aliases, hotkeys, views and jumps
-description: Shape scry to the resources you use.
+description: Set up aliases, hotkeys, table views and jumps.
 ---
 
 Each of these is a file in your [configuration directory](/labs/scry/config/). Aliases and hotkeys can

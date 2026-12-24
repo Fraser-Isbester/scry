@@ -1,9 +1,9 @@
 ---
 title: Istio meshes
-description: See a multi-cluster mesh, where traffic can go and where it goes.
+description: Inspect a multi-cluster mesh, its endpoints and its traffic.
 ---
 
-## Open the mesh
+## Mesh status
 
 `:ctx istio` makes a fleet of the current cluster and the ones its Istio knows. scry finds them from
 the remote secrets in Istio's root namespace, and keeps those that a context in your kubeconfig
@@ -21,7 +21,7 @@ scry:
 east-west gateway works (`EW`), and how many other clusters it knows (`PEERS`). A `!` marks one that
 disagrees with the others.
 
-## Where traffic can go
+## Endpoints and failover
 
 `:traffic [namespace]`, or `shift-t` on a service, shows the ready endpoints of each service on each
 cluster, and what happens when they are gone. `FLAGS` is where to look first:
@@ -37,7 +37,7 @@ cluster, and what happens when they are gone. `FLAGS` is where to look first:
 
 `d` shows the diff of the rules, and `t` keeps only the flagged services.
 
-## Where traffic goes
+## Live traffic
 
 `:flow <namespace>/<service>`, or `shift-i` on a service, follows its requests. Each cluster has a
 lane, with its share of requests, rate, errors, latency and a cell for every pod. Below it is which
@@ -60,14 +60,14 @@ read from Google Managed Prometheus with your application default credentials, w
 A cluster that cannot be read says why. One that stops answering keeps its last figures, marked
 `stale`, and leaves the shares.
 
-### What the numbers mean
+### How requests are counted
 
 - Requests are counted once, by the side that served them.
 - Errors are HTTP 5xx. A gRPC error sent with HTTP 200 is not counted.
 - Ambient mode is not supported: ztunnel does not report these metrics.
 - Pods appear only if your scrape configuration labels them. The label names are configurable.
 
-### Clusters that share a name
+### Duplicate cluster names
 
 Istio calls every cluster `Kubernetes` unless you set `clusterName`. Two with the same name cannot be
 told apart, so scry does not attribute traffic to either. Give each its own. If one Prometheus holds
