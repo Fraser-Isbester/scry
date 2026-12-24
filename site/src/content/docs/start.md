@@ -11,7 +11,7 @@ already have. Nothing is installed in them.
 With Go 1.26.10 or newer:
 
 ```sh
-go install github.com/fraser-isbester/scry@master
+go install github.com/fraser-isbester/scry@latest
 ```
 
 Or from a clone, which stamps the version into the binary and writes it to `execs/scry`:
