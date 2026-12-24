@@ -5,9 +5,7 @@ package server_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -30,6 +28,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+//nolint:gocritic // server.New takes its options by value.
 func startBufconnServer(t *testing.T, opts server.Options) (*server.Server, *grpc.ClientConn, func() *grpc.ClientConn) {
 	t.Helper()
 
@@ -232,6 +231,7 @@ type fakeTableProvider struct {
 	rows []*scryv1.TableRow
 }
 
+//nolint:gocritic // The signature is that of TableProvider.
 func (f *fakeTableProvider) WatchTable(ctx context.Context, _ workspace.FleetSelection, view workspace.TableView) (<-chan server.TableSnapshot, error) {
 	ch := make(chan server.TableSnapshot, 1)
 	ch <- server.TableSnapshot{
@@ -310,6 +310,7 @@ type approvalTestRunner struct {
 
 func (r *approvalTestRunner) ID() string { return r.id }
 
+//nolint:gocritic // The signature is that of Runner.
 func (r *approvalTestRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink server.TurnSink) error {
 	defer close(r.turnFinish)
 
@@ -437,6 +438,7 @@ func TestDurablePendingApprovalSurvivesTUIDisconnect(t *testing.T) {
 	assert.True(t, gotDone)
 }
 
+//nolint:funlen // One scenario, told in order.
 func TestPluggableExternalRunnerViaAttachRunner(t *testing.T) {
 	srv, tuiConn, newConn := startBufconnServer(t, server.Options{
 		RequireRunnerToken: true,
@@ -848,8 +850,7 @@ func TestUDSTransportPermissionsStaleCleanupAndRPC(t *testing.T) {
 
 	// A second ListenUDS while the first is active must fail with ErrSocketInUse.
 	_, err = server.ListenUDS(sockPath)
-	require.Error(t, err)
-	assert.True(t, errors.Is(err, server.ErrSocketInUse))
+	require.ErrorIs(t, err, server.ErrSocketInUse)
 
 	// Serve gRPC over the real UDS and make an RPC (verifies Linux SO_PEERCRED).
 	srv, err := server.New(server.Options{SessionDir: t.TempDir()})
@@ -886,8 +887,9 @@ type blockingTurnRunner struct {
 	once    sync.Once
 }
 
-func (r *blockingTurnRunner) ID() string { return "blocking" }
+func (*blockingTurnRunner) ID() string { return "blocking" }
 
+//nolint:gocritic // The signature is that of Runner.
 func (r *blockingTurnRunner) RunTurn(ctx context.Context, _ server.TurnRequest, _ server.TurnSink) error {
 	r.once.Do(func() { close(r.started) })
 	select {
@@ -956,7 +958,4 @@ func TestIdleTimeoutResetsOnStreamsAndActiveTurns(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("expected idle timer to fire after all streams and turns ended")
 	}
-
-	// Ensure EOF sanity import usage if needed.
-	assert.ErrorIs(t, io.EOF, io.EOF)
 }

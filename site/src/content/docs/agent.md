@@ -44,7 +44,7 @@ scry:
 | --- | --- |
 | `safety` | Every change |
 | `auto` | What you did not clearly ask for. A small model compares each change with your messages, and asks you when they do not match or it cannot tell |
-| `danger` | Nothing, deletes and commands in pods included |
+| `danger` | Nothing, deletes and commands in pods included. Only filing a bug report still asks |
 
 A job is asked about once. The agent works out every change first, tries each as a dry run, and shows
 one list, by cluster. Your answer covers that list and no more. If a change fails, the later ones on
@@ -68,7 +68,7 @@ No mode gets past a [read-only context](/labs/scry/safety/), an unhealthy cluste
 | `/perms` | What the agent may change, and what your access allows |
 | `/prom <query>` | Run a PromQL query and summarise it |
 | `/watches` | List what it is watching |
-| `/report-bug [note]` | Draft a redacted bug report and file it on GitHub |
+| `/report-bug [note]` | Draft a redacted bug report. It is filed as a public GitHub issue once you approve its text |
 | `/help` | List these |
 
 Most also work outside the panel, as `:agent model` and so on.

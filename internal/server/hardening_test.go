@@ -181,6 +181,7 @@ type recordingConversation struct {
 	canceled     atomic.Bool
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (c *recordingConversation) emit(ev agent.Event) {
 	c.mu.Lock()
 	subs := append([]func(agent.Event){}, c.subs...)
@@ -217,11 +218,11 @@ func (c *recordingConversation) SubmitEvent(text string) error {
 }
 
 func (c *recordingConversation) Cancel() { c.canceled.Store(true) }
-func (c *recordingConversation) Reset()  {}
-func (c *recordingConversation) Busy() bool {
+func (*recordingConversation) Reset()    {}
+func (*recordingConversation) Busy() bool {
 	return false
 }
-func (c *recordingConversation) Transcript() []agent.Entry { return nil }
+func (*recordingConversation) Transcript() []agent.Entry { return nil }
 func (c *recordingConversation) Subscribe(fn func(agent.Event)) func() {
 	c.mu.Lock()
 	c.subs = append(c.subs, fn)
@@ -235,7 +236,7 @@ func (c *recordingConversation) Subscribe(fn func(agent.Event)) func() {
 		c.mu.Unlock()
 	}
 }
-func (c *recordingConversation) Info() agent.Info { return agent.Info{} }
+func (*recordingConversation) Info() agent.Info { return agent.Info{} }
 func (c *recordingConversation) SetAutoApprove(ctxName string, on bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -245,9 +246,9 @@ func (c *recordingConversation) SetAutoApprove(ctxName string, on bool) error {
 	c.autoApproved[ctxName] = on
 	return nil
 }
-func (c *recordingConversation) SetMode(agent.Mode) error          { return nil }
-func (c *recordingConversation) SetModel(agent.ModelOptions) error { return nil }
-func (c *recordingConversation) Close() error                      { return nil }
+func (*recordingConversation) SetMode(agent.Mode) error          { return nil }
+func (*recordingConversation) SetModel(agent.ModelOptions) error { return nil }
+func (*recordingConversation) Close() error                      { return nil }
 
 func TestWatchRPCsIdleTrackingAndCloseSessionCleanup(t *testing.T) {
 	const idleWindow = 100 * time.Millisecond
@@ -432,7 +433,7 @@ func TestWatchFireQueuedTriageAndActionNotifyEventNotice(t *testing.T) {
 	releaseUser := make(chan struct{})
 	triageDone := make(chan struct{})
 	conv := &recordingConversation{}
-	conv.onSubmit = func(text string, isEvent bool, emit func(agent.Event)) {
+	conv.onSubmit = func(_ string, isEvent bool, emit func(agent.Event)) {
 		if !isEvent {
 			<-releaseUser
 			emit(agent.Event{Kind: agent.EventTurnEnded, Stop: agent.StopEnd})
@@ -651,7 +652,7 @@ func TestZeroConfigDiscoveryAndConfigErrAndLightModel(t *testing.T) {
 					ID:     discover.Anthropic,
 					Label:  "Anthropic",
 					Via:    "ANTHROPIC_API_KEY",
-					Config: config.Agent{Provider: config.AgentProviderAnthropic, APIKeyEnv: "ANTHROPIC_API_KEY"},
+					Config: config.Agent{Provider: config.AgentProviderAnthropic, APIKeyEnv: "ANTHROPIC_API_KEY"}, //nolint:gosec // The name of a variable, not a key.
 				}}
 			},
 			DiscoverResolve: func(_ context.Context, _ *discover.Candidate, _ bool) (discover.Choice, error) {
@@ -752,7 +753,9 @@ type blockingApprovalRunner struct {
 	started chan struct{}
 }
 
-func (r *blockingApprovalRunner) ID() string { return "blocking-approval" }
+func (*blockingApprovalRunner) ID() string { return "blocking-approval" }
+
+//nolint:gocritic // The signature is that of Runner.
 func (r *blockingApprovalRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink server.TurnSink) error {
 	close(r.started)
 	_, err := sink.RequestApproval(ctx, sessionlog.ApprovalRequestedPayload{

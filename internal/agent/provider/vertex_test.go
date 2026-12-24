@@ -110,7 +110,7 @@ func TestVertexConfig(t *testing.T) {
 func TestAuthScheme(t *testing.T) {
 	t.Setenv("SCRY_TEST_TOKEN", "tok")
 	rp := newReplay(t, fixture("anthropic_text.sse"))
-	c := &config.Agent{ //nolint:gosec // G101: names a variable or a command, holds no credential
+	c := &config.Agent{
 		Provider: config.AgentProviderAnthropic, Model: "m", BaseURL: rp.srv.URL,
 		APIKeyEnv: "SCRY_TEST_TOKEN", AuthHeader: "Authorization", AuthScheme: "Bearer",
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+//nolint:funlen // One scenario, told in order.
 func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 	gate := make(chan struct{})
 	prov := agenttest.NewProvider(
@@ -232,6 +233,7 @@ func TestBuiltinRunnerDisconnectReconnectAndNavigation(t *testing.T) {
 	assert.GreaterOrEqual(t, len(reqs[2].Messages), 3)
 }
 
+//nolint:funlen // One scenario, told in order.
 func TestBuiltinRunnerApprovalSurvivesClientDisconnect(t *testing.T) {
 	prov := agenttest.NewProvider(
 		agenttest.ToolUseStep(agenttest.Call("call-scale-1", "scale_deploy", map[string]any{
@@ -495,7 +497,7 @@ type approvalTestToolSet struct {
 	onDecision func(agent.Decision)
 }
 
-func (s *approvalTestToolSet) Specs() []agent.ToolSpec {
+func (*approvalTestToolSet) Specs() []agent.ToolSpec {
 	return []agent.ToolSpec{{
 		Name:        "scale_deploy",
 		Description: "scale deployment",
@@ -504,7 +506,7 @@ func (s *approvalTestToolSet) Specs() []agent.ToolSpec {
 	}}
 }
 
-func (s *approvalTestToolSet) Describe(c agent.ToolCall) agent.Action {
+func (*approvalTestToolSet) Describe(agent.ToolCall) agent.Action {
 	return agent.Action{
 		Verb:     "scale",
 		Object:   "deploy/api",
@@ -595,20 +597,20 @@ func TestBuiltinRunnerWatchToolRouting(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	client := scryv1.NewAgentServiceClient(conn)
-	created, err := client.CreateSession(ctx, &scryv1.CreateSessionRequest{
+	agentClient := scryv1.NewAgentServiceClient(conn)
+	created, err := agentClient.CreateSession(ctx, &scryv1.CreateSessionRequest{
 		WorkspaceId: server.DefaultWorkspaceID,
 	})
 	require.NoError(t, err)
 	sid := created.GetSession().GetSessionId()
 
-	_, err = client.SendPrompt(ctx, &scryv1.SendPromptRequest{
+	_, err = agentClient.SendPrompt(ctx, &scryv1.SendPromptRequest{
 		SessionId: sid,
 		Text:      "watch payments for OOMKilled",
 	})
 	require.NoError(t, err)
 
-	txStream, err := client.WatchTranscript(ctx, &scryv1.WatchTranscriptRequest{
+	txStream, err := agentClient.WatchTranscript(ctx, &scryv1.WatchTranscriptRequest{
 		SessionId: sid,
 		SinceSeq:  0,
 	})

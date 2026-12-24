@@ -44,9 +44,9 @@ const (
 	// released there, among those of other tools.
 	releasesURL = "https://api.github.com/repos/Fraser-Isbester/homebrew-tap/releases?per_page=30"
 	// releaseTagPrefix marks the releases that are of this tool.
-	releaseTagPrefix  = "scry-"
-	cacheSize         = 10
-	cacheExpiry       = 1 * time.Hour
+	releaseTagPrefix = "scry-"
+	cacheSize        = 10
+	cacheExpiry      = 1 * time.Hour
 	scryLatestRevKey = "scryRev"
 )
 
@@ -61,11 +61,11 @@ type ClusterInfoListener interface {
 
 // ClusterMeta represents cluster meta data.
 type ClusterMeta struct {
-	Context, Cluster      string
-	User                  string
+	Context, Cluster    string
+	User                string
 	ScryVer, ScryLatest string
-	K8sVer                string
-	Cpu, Mem, Ephemeral   int
+	K8sVer              string
+	Cpu, Mem, Ephemeral int
 	// MetricsAvailable reports whether CPU and memory figures came from a
 	// successful read, distinguishing 0% utilization from unavailable metrics.
 	MetricsAvailable bool
@@ -263,7 +263,7 @@ func NewClusterMeta() *ClusterMeta {
 		Context:   client.NA,
 		Cluster:   client.NA,
 		User:      client.NA,
-		ScryVer:  client.NA,
+		ScryVer:   client.NA,
 		K8sVer:    client.NA,
 		Cpu:       0,
 		Mem:       0,

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -153,19 +154,16 @@ func (t *Table) AddListener(l TableListener) {
 
 // RemoveListener delete a listener from the list.
 func (t *Table) RemoveListener(l TableListener) {
-	victim := -1
-	for i, lis := range t.listeners {
-		if lis == l {
-			victim = i
-			break
-		}
-	}
+	t.mx.Lock()
+	defer t.mx.Unlock()
 
-	if victim >= 0 {
-		t.mx.Lock()
-		t.listeners = append(t.listeners[:victim], t.listeners[victim+1:]...)
-		t.mx.Unlock()
+	i := slices.Index(t.listeners, l)
+	if i < 0 {
+		return
 	}
+	// A new slice: getListeners hands out the old one, and whoever goes through
+	// it does so without the lock.
+	t.listeners = slices.Concat(t.listeners[:i], t.listeners[i+1:])
 }
 
 // Watch initiates model updates without blocking on network or cache sync:

@@ -1,4 +1,4 @@
- ad-hoc [RW] · ns default                                                                                                                                                                         SCRY
+ ad-hoc [RW] · ns default                                                                                                                                                                          SCRY
  2/3 reachable · 1 offline                                                                                                                        nodes ──────────── 0/4 ready 2/3 reporting    ⇣ stale
  <enter> workloads  <d> diff  <t> toggle drifted only  <w> warp to namespace  <ctrl-y> ask agent  <ctrl-e> more                                                                             agent: idle
 ┌─────────────────────────────────────────────────────────────────────────────────── drift(default)[3/5 !bravo] ────────────────────────────────────────────────────────────────────────────────────┬──╮

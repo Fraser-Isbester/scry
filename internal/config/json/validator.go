@@ -90,7 +90,7 @@ type Validator struct {
 func NewValidator() *Validator {
 	v := Validator{
 		schemas: map[string]gojsonschema.JSONLoader{
-			ScrySchema:       gojsonschema.NewStringLoader(scrySchema),
+			ScrySchema:        gojsonschema.NewStringLoader(scrySchema),
 			ContextSchema:     gojsonschema.NewStringLoader(contextSchema),
 			AliasesSchema:     gojsonschema.NewStringLoader(aliasSchema),
 			ViewsSchema:       gojsonschema.NewStringLoader(viewsSchema),

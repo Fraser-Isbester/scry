@@ -304,6 +304,13 @@ func isDoubleBorderRune(r rune) bool {
 	}
 }
 
+// firstTwoRunes returns the first two runes of s, blanks for what it lacks.
+func firstTwoRunes(s string) (r0, r1 rune) {
+	rr := append([]rune(s), ' ', ' ')
+
+	return rr[0], rr[1]
+}
+
 func drawTabEar(
 	screen tcell.Screen,
 	spineX, railX, curY, paneY, paneH int,
@@ -358,20 +365,12 @@ func drawTabEar(
 	screen.SetContent(railX+1, curY, earRR.hBar, nil, earBorder)
 	screen.SetContent(railX+2, curY, earRR.topRight, nil, earBorder)
 
-	numStr := strconv.Itoa(tab.Index)
 	if active {
 		screen.SetContent(spineX, curY+1, ' ', nil, earBorder)
 	} else {
 		screen.SetContent(spineX, curY+1, spineVBar, nil, spineVStyle)
 	}
-	r0, r1 := ' ', ' '
-	nrr := []rune(numStr)
-	if len(nrr) >= 1 {
-		r0 = nrr[0]
-	}
-	if len(nrr) >= 2 {
-		r1 = nrr[1]
-	}
+	r0, r1 := firstTwoRunes(strconv.Itoa(tab.Index))
 	screen.SetContent(railX, curY+1, r0, nil, numStyle)
 	screen.SetContent(railX+1, curY+1, r1, nil, numStyle)
 	screen.SetContent(railX+2, curY+1, earRR.vBar, nil, earBorder)

@@ -215,8 +215,7 @@ func TestStoreNavigatorTransitionsAndCapabilityErrors(t *testing.T) {
 
 	// Root view cannot pop.
 	err := nav.Navigate(ctx, &agent.NavTarget{Back: true})
-	require.Error(t, err)
-	assert.ErrorIs(t, err, workspace.ErrIllegalTransition)
+	require.ErrorIs(t, err, workspace.ErrIllegalTransition)
 	assert.Contains(t, err.Error(), "cannot pop the root view")
 
 	// Table mutations succeed on TableView.
@@ -259,8 +258,7 @@ func TestStoreNavigatorTransitionsAndCapabilityErrors(t *testing.T) {
 	assert.Equal(t, "api", lv.Ref.Name)
 
 	err = nav.Navigate(ctx, &agent.NavTarget{FaultsOnly: boolPtr(true)})
-	require.Error(t, err)
-	assert.ErrorIs(t, err, workspace.ErrIllegalTransition)
+	require.ErrorIs(t, err, workspace.ErrIllegalTransition)
 	assert.Contains(t, err.Error(), "not supported on log view")
 
 	// Filter IS allowed on LogView.
@@ -279,14 +277,12 @@ func TestStoreNavigatorTransitionsAndCapabilityErrors(t *testing.T) {
 	assert.Equal(t, workspace.ViewGPU, snap.Top().ViewKind())
 
 	err = nav.Navigate(ctx, &agent.NavTarget{Filter: "a100"})
-	require.Error(t, err)
-	assert.ErrorIs(t, err, workspace.ErrIllegalTransition)
+	require.ErrorIs(t, err, workspace.ErrIllegalTransition)
 	assert.Contains(t, err.Error(), "not supported on gpu view")
 
 	// Switching to an unreachable cluster fails visibly.
 	err = nav.Navigate(ctx, &agent.NavTarget{Cluster: "offline-cluster"})
-	require.Error(t, err)
-	assert.ErrorIs(t, err, workspace.ErrUnreachableCluster)
+	require.ErrorIs(t, err, workspace.ErrUnreachableCluster)
 
 	// WorkspaceContext reflects the live GPUView and its denied capabilities.
 	wsCtx := nav.WorkspaceContext(ctx)
@@ -468,7 +464,7 @@ func TestClientDialBufconnAndWorkspaceNavigator(t *testing.T) {
 
 func TestClientDialUnix(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "scry.sock")
-	lis, err := net.Listen("unix", sock)
+	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", sock)
 	require.NoError(t, err)
 
 	srv := grpc.NewServer()
@@ -613,4 +609,3 @@ func TestCapabilitySetFromProtoAllCapabilities(t *testing.T) {
 	assert.Contains(t, ctxText, string(workspace.CapSetDrawer))
 	assert.Contains(t, ctxText, string(workspace.CapSelectAgent))
 }
-

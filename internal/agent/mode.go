@@ -17,7 +17,8 @@ const (
 	// ModeAuto lets a gatekeeper model approve what the user asked for. It
 	// asks the user about the rest.
 	ModeAuto
-	// ModeDanger approves everything. It was called skip.
+	// ModeDanger approves everything but what is published outside, such as a
+	// bug report: that is always the user's to approve. It was called skip.
 	ModeDanger
 
 	numModes

@@ -68,7 +68,7 @@ func (ts TextStyle) ToShortString() string {
 type (
 	// Styles tracks Scry styling options.
 	Styles struct {
-		Scry     Style `json:"scry" yaml:"scry"`
+		Scry      Style `json:"scry" yaml:"scry"`
 		listeners []StyleListener
 	}
 
@@ -200,10 +200,10 @@ type (
 
 	// Info tracks info styles.
 	Info struct {
-		SectionColor  Color `json:"sectionColor" yaml:"sectionColor"`
-		FgColor       Color `json:"fgColor" yaml:"fgColor"`
-		CPUColor      Color `json:"cpuColor" yaml:"cpuColor"`
-		MEMColor      Color `json:"memColor" yaml:"memColor"`
+		SectionColor Color `json:"sectionColor" yaml:"sectionColor"`
+		FgColor      Color `json:"fgColor" yaml:"fgColor"`
+		CPUColor     Color `json:"cpuColor" yaml:"cpuColor"`
+		MEMColor     Color `json:"memColor" yaml:"memColor"`
 		ScryRevColor Color `json:"scryRevColor" yaml:"scryRevColor"`
 	}
 
@@ -422,10 +422,10 @@ func newTitle() Title {
 
 func newInfo() Info {
 	return Info{
-		SectionColor:  colorText,
-		FgColor:       colorMuted,
-		CPUColor:      colorText,
-		MEMColor:      colorText,
+		SectionColor: colorText,
+		FgColor:      colorMuted,
+		CPUColor:     colorText,
+		MEMColor:     colorText,
 		ScryRevColor: colorFaint,
 	}
 }

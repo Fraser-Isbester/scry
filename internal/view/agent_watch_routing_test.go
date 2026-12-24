@@ -35,6 +35,7 @@ func findWatchToolSet(t *testing.T, extra []agent.Named) agent.ToolSet {
 	return nil
 }
 
+//nolint:funlen // One scenario, told in order.
 func TestAgentWatchRoutesToOwningSession(t *testing.T) {
 	e := newWireEnv(t, true)
 	e.app.agentQueue = e.pump.post

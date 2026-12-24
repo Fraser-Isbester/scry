@@ -1,4 +1,4 @@
- ad-hoc [RW] · ns default                                                                                                                                                                         SCRY
+ ad-hoc [RW] · ns default                                                                                                                                                                          SCRY
  3/3 reachable  ⇣ ~in
  <l> logs  <s> shell  <d> describe  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                                                                                                   agent: idle
 ┌─────────────────────────────────────────────────────────────────────────────────── pods(default)[9] live · 3/3 ───────────────────────────────────────────────────────────────────────────────────┬──╮

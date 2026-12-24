@@ -28,8 +28,8 @@ title that is not a conventional commit.
 - Keep PRs small and about one thing. Describe what changed and why in a few
   lines; say what you ran and what you did not.
 - No attribution lines for tools or assistants in commits, PR bodies or code.
-- Refer to the project this one grew out of as "the base project". Do not name
-  or link it.
+- The README credits the project this one was forked from by name and link.
+  Everywhere else, in commits, PRs and docs, refer to it as "the base project".
 
 ## Releases
 

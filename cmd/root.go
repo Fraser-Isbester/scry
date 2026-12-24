@@ -33,14 +33,14 @@ const (
 	shortAppDesc         = "A graphical CLI for your Kubernetes cluster management."
 	longAppDesc          = "Scry is a CLI to view and manage your Kubernetes clusters."
 	defaultWorkspaceName = "default"
-	envScryEphemeral    = "SCRY_EPHEMERAL"
+	envScryEphemeral     = "SCRY_EPHEMERAL"
 )
 
 var _ data.KubeSettings = (*client.Config)(nil)
 
 var (
 	version, commit, date = "dev", "dev", client.NA
-	scryFlags            *config.Flags
+	scryFlags             *config.Flags
 	daemonFlags           DaemonOptions
 	k8sFlags              *genericclioptions.ConfigFlags
 
@@ -127,8 +127,8 @@ func run(c *cobra.Command, _ []string) error {
 		app.Config.SetActiveView(app.Config.Scry.DefaultView)
 	}
 
-	if err := app.Init(version, int(*scryFlags.RefreshRate)); err != nil {
-		return err
+	if initErr := app.Init(version, int(*scryFlags.RefreshRate)); initErr != nil {
+		return initErr
 	}
 
 	ctx := c.Context()

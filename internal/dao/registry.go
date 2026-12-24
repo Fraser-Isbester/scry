@@ -25,7 +25,7 @@ import (
 
 const (
 	crdCat   = "crd"
-	scryCat = "scry"
+	scryCat  = "scry"
 	helmCat  = "helm"
 	scaleCat = "scale"
 

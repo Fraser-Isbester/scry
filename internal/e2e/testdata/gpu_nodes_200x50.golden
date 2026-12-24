@@ -1,4 +1,4 @@
- ad-hoc [RW] · ns all                                                                                                          cpu   ────────────   0%   mem ────────────   0% 2/3 reporting      SCRY
+ ad-hoc [RW] · ns all                                                                                                          cpu   ────────────   0%   mem ────────────   0% 2/3 reporting       SCRY
  3/3 reachable                                                                                                                 nodes ──────────── 0/3 ready  ⇣ ~in
  <d> describe  <y> yaml  <c> cordon  <u> uncordon  <r> drain  <ctrl-y> ask agent  <ctrl-e> more                                                                                             agent: idle
 ┌──────────────────────────────────────────────────────────────────────────────────── nodes(all)[3] live · 3/3 ─────────────────────────────────────────────────────────────────────────────────────┬──╮

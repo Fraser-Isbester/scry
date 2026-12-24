@@ -1,4 +1,4 @@
- ad-hoc [RW] · ns default                                                                                                      cpu   ────────────   0%   mem ────────────   0% 2/3 reporting      SCRY
+ ad-hoc [RW] · ns default                                                                                                      cpu   ────────────   0%   mem ────────────   0% 2/3 reporting       SCRY
  3/3 reachable                                                                                                                 nodes ──────────── 0/3 ready  ⇣ ~in
  <shift-g> group by node  <shift-t> cycle grouping  <i> toggle idle only  <ctrl-y> ask agent  <ctrl-e> more                                                                                 agent: idle
 ┌──────────────────────────────────────────────────────── gpu(all)[8 · alloc 6/8 · util 60% · idle 1 · 1 zombie · no GPU metrics: charlie] ─────────────────────────────────────────────────────────┬──╮

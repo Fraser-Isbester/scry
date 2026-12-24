@@ -33,8 +33,8 @@ func TestConfigSave(t *testing.T) {
 	_ = os.RemoveAll((testDir))
 
 	uu := map[string]struct {
-		ct         string
-		flags      *genericclioptions.ConfigFlags
+		ct        string
+		flags     *genericclioptions.ConfigFlags
 		scryFlags *config.Flags
 	}{
 		"happy": {
@@ -76,11 +76,11 @@ func TestSetActiveView(t *testing.T) {
 	)
 
 	uu := map[string]struct {
-		ct         string
-		flags      *genericclioptions.ConfigFlags
+		ct        string
+		flags     *genericclioptions.ConfigFlags
 		scryFlags *config.Flags
-		view       string
-		e          string
+		view      string
+		e         string
 	}{
 		"empty": {
 			view: data.DefaultView,
@@ -131,10 +131,10 @@ func TestActiveContextName(t *testing.T) {
 	)
 
 	uu := map[string]struct {
-		flags      *genericclioptions.ConfigFlags
+		flags     *genericclioptions.ConfigFlags
 		scryFlags *config.Flags
-		ct         string
-		e          string
+		ct        string
+		e         string
 	}{
 		"empty": {},
 		"happy": {
@@ -147,8 +147,8 @@ func TestActiveContextName(t *testing.T) {
 				Context:    &ct2,
 			},
 			scryFlags: &config.Flags{},
-			ct:         "ct-1-1",
-			e:          "ct-1-2",
+			ct:        "ct-1-1",
+			e:         "ct-1-2",
 		},
 	}
 
@@ -173,10 +173,10 @@ func TestActiveView(t *testing.T) {
 	)
 
 	uu := map[string]struct {
-		ct         string
-		flags      *genericclioptions.ConfigFlags
+		ct        string
+		flags     *genericclioptions.ConfigFlags
 		scryFlags *config.Flags
-		e          string
+		e         string
 	}{
 		"empty": {
 			e: data.DefaultView,
@@ -428,12 +428,12 @@ func TestConfigRefine(t *testing.T) {
 	)
 
 	uu := map[string]struct {
-		flags      *genericclioptions.ConfigFlags
+		flags     *genericclioptions.ConfigFlags
 		scryFlags *config.Flags
-		err        string
-		context    string
-		cluster    string
-		namespace  string
+		err       string
+		context   string
+		cluster   string
+		namespace string
 	}{
 		"no-override": {
 			namespace: "default",

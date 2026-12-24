@@ -20,7 +20,7 @@ import (
 
 var (
 	// logoArt is a line of the logo.
-	logoArt = regexp.MustCompile(`\| _ \)/ _ \\/ __\| \| \| \| \\\| \|`)
+	logoArt = regexp.MustCompile(`\\__ \\ \(__\| \| {2}\\_, \|`)
 	// cutHint is a key hint that ends in the ellipsis of a cut.
 	cutHint = regexp.MustCompile(`<[^>\s]*…`)
 )

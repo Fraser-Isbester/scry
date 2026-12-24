@@ -93,10 +93,11 @@ type ruling struct {
 func (r *Registry) decide(ctx context.Context, live []*change, report func(agent.ToolStatus, string)) ruling {
 	// The mode may change on the way, for instance from auto through safety back
 	// to auto. The strictest one since the changes were asked for decides.
-	since, allAuto := live[0].since, true
+	since, allAuto, public := live[0].since, true, false
 	for _, c := range live {
 		since = min(since, c.since)
-		allAuto = allAuto && c.mode == agent.ModeAuto && !c.plan.askUser
+		allAuto = allAuto && c.mode == agent.ModeAuto && !c.plan.askUser && !c.plan.public
+		public = public || c.plan.public
 	}
 	mode := r.strictestSince(since)
 	if r.trusted(live) {
@@ -115,7 +116,7 @@ func (r *Registry) decide(ctx context.Context, live []*change, report func(agent
 	}
 	out := ruling{mode: mode.String(), gate: v.Model}
 	switch {
-	case mode == agent.ModeDanger:
+	case mode == agent.ModeDanger && !public:
 		out.ok, out.decision, out.by = true, DecisionAuto, ByDanger
 		return out
 	case mode == agent.ModeAuto && v.Allow:
