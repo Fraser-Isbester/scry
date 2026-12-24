@@ -50,6 +50,9 @@ type plan struct {
 	noTrust bool
 	// askUser bypasses the gatekeeper in auto mode so the user is asked directly.
 	askUser bool
+	// public is set for what is published outside: once out it cannot be taken
+	// back, so the user is asked in every mode, danger included.
+	public bool
 	// timeout bounds run. DefaultTimeout if zero.
 	timeout time.Duration
 	// run makes the change. It keeps no object: only what is sent, and a digest

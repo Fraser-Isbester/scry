@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -20,13 +21,20 @@ const (
 	reportBugTimeout = 15 * time.Second
 )
 
-var _ agent.ToolSet = (*ReportBugTools)(nil)
+var (
+	_ agent.ToolSet = (*ReportBugTools)(nil)
+	_ agent.Stager  = (*ReportBugTools)(nil)
+)
 
 // ReportBugRunner executes the gh issue create invocation and returns stdout or an error.
 type ReportBugRunner func(ctx context.Context, title, body string) (string, error)
 
-// ReportBugTools exposes the report_bug tool for filing GitHub issues on Fraser-Isbester/scry.
+// ReportBugTools exposes the report_bug tool for filing GitHub issues on
+// Fraser-Isbester/scry. An issue is public and may tell what runs in the
+// clusters of the user, so the user approves the very text that is filed, in
+// every mode.
 type ReportBugTools struct {
+	r     *Registry
 	run   ReportBugRunner
 	specs []agent.ToolSpec
 }
@@ -36,13 +44,14 @@ type reportBugArgs struct {
 	Body  string `json:"body"`
 }
 
-// NewReportBugTools returns a ToolSet that exposes report_bug using the gh CLI.
-func NewReportBugTools() *ReportBugTools {
-	return NewReportBugToolsWithRunner(defaultReportBugRunner)
+// NewReportBugTools returns a ToolSet that exposes report_bug using the
+// gh CLI. The registry asks for the approvals and keeps the audit log.
+func NewReportBugTools(r *Registry) *ReportBugTools {
+	return NewReportBugToolsWithRunner(r, defaultReportBugRunner)
 }
 
 // NewReportBugToolsWithRunner returns a ToolSet using a custom runner (for tests).
-func NewReportBugToolsWithRunner(run ReportBugRunner) *ReportBugTools {
+func NewReportBugToolsWithRunner(r *Registry, run ReportBugRunner) *ReportBugTools {
 	if run == nil {
 		run = defaultReportBugRunner
 	}
@@ -52,26 +61,28 @@ func NewReportBugToolsWithRunner(run ReportBugRunner) *ReportBugTools {
 	})
 
 	return &ReportBugTools{
+		r:   r,
 		run: run,
 		specs: []agent.ToolSpec{
 			{
 				Name: toolReportBug,
 				Description: "File a redacted bug report as a GitHub issue on " + reportBugRepo + " using the gh CLI. " +
+					"The user is shown the report and must approve it. " +
 					"Falls back to returning the formatted markdown report if gh is unavailable or fails.",
 				InputSchema: schema,
-				Mutating:    false,
+				Mutating:    true,
 			},
 		},
 	}
 }
 
 // Specs implements agent.ToolSet.
-func (r *ReportBugTools) Specs() []agent.ToolSpec {
-	if r == nil {
+func (t *ReportBugTools) Specs() []agent.ToolSpec {
+	if t == nil {
 		return nil
 	}
 
-	return r.specs
+	return t.specs
 }
 
 // Describe implements agent.ToolSet.
@@ -80,54 +91,94 @@ func (*ReportBugTools) Describe(c agent.ToolCall) agent.Action {
 	_ = json.Unmarshal(c.Args, &a)
 
 	return agent.Action{
-		Verb:   "report_bug",
-		Object: strings.TrimSpace(a.Title),
+		Verb:     toolReportBug,
+		Object:   scrubReport(a.Title),
+		Mutating: true,
 	}
 }
 
+// Stages implements agent.Stager.
+func (*ReportBugTools) Stages(c agent.ToolCall) bool { return c.Name == toolReportBug }
+
+// Stage implements agent.Stager.
+func (t *ReportBugTools) Stage(ctx context.Context, c agent.ToolCall) agent.Staged {
+	rec := t.r.baseRecord(t.r.o.Now(), toolReportBug, c.Args)
+	// The title stays out of the audit log: it is free text of the model.
+	rec.Verb, rec.Object, rec.Mutating = toolReportBug, reportBugRepo, true
+	mode, since := t.r.asked()
+
+	var title, body string
+	ch := &change{
+		ctx: ctx, r: t.r, rec: rec, start: rec.At, external: true, object: reportBugRepo, mode: mode, since: since,
+		// The budget is for changes to clusters.
+		check: func() error { return nil },
+	}
+	ch.prepare = func(context.Context) (*plan, error) {
+		var a reportBugArgs
+		if err := json.Unmarshal(c.Args, &a); err != nil {
+			return nil, fmt.Errorf("invalid arguments: %w", err)
+		}
+		// Scrubbed before it is shown: what is approved is what is filed.
+		title, body = scrubReport(a.Title), scrubReport(a.Body)
+		if title == "" {
+			return nil, errors.New("invalid arguments: title is required")
+		}
+		if body == "" {
+			return nil, errors.New("invalid arguments: body is required")
+		}
+
+		return &plan{
+			summary: "file a PUBLIC GitHub issue on " + reportBugRepo,
+			detail:  fmt.Sprintf("Anyone can read this. Check it for names of clusters, workloads and hosts.\n\nTitle: %s\n\n%s", title, body),
+			noTrust: true,
+			public:  true,
+		}, nil
+	}
+	ch.run = func(ctx context.Context, _ *plan) agent.ToolResult { return t.file(ctx, rec, title, body) }
+
+	return single(ctx, c.ID, ch)
+}
+
 // Call implements agent.ToolSet.
-func (r *ReportBugTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {
-	if c.Name != toolReportBug {
+func (t *ReportBugTools) Call(ctx context.Context, c agent.ToolCall) agent.ToolResult {
+	if !t.Stages(c) {
 		return callError(c.ID, fmt.Sprintf("unknown tool %q", c.Name))
 	}
-	var a reportBugArgs
-	if len(c.Args) > 0 {
-		if err := json.Unmarshal(c.Args, &a); err != nil {
-			return callError(c.ID, fmt.Sprintf("invalid arguments: %v", err))
-		}
-	}
-	title := strings.TrimSpace(a.Title)
-	body := strings.TrimSpace(a.Body)
-	if title == "" {
-		return callError(c.ID, "invalid arguments: title is required")
-	}
-	if body == "" {
-		return callError(c.ID, "invalid arguments: body is required")
-	}
 
+	return t.r.Settle([]agent.Staged{t.Stage(ctx, c)})[0]
+}
+
+// file files an approved report.
+func (t *ReportBugTools) file(ctx context.Context, rec *Record, title, body string) agent.ToolResult {
 	rctx, cancel := context.WithTimeout(ctx, reportBugTimeout)
 	defer cancel()
 
-	out, err := r.run(rctx, title, body)
+	out, err := t.run(rctx, title, body)
+	if ctx.Err() != nil {
+		return t.r.canceled(rec)
+	}
 	if err != nil {
-		return agent.ToolResult{
-			CallID: c.ID,
-			Text:   formatReportBugFallback(title, body, err),
-		}
+		rec.Outcome = OutcomeError
+		agent.Report(ctx, agent.ToolDone, "not filed")
+
+		return agent.ToolResult{Text: formatReportBugFallback(title, body, err)}
+	}
+	rec.Outcome = OutcomeOK
+	agent.Report(ctx, agent.ToolDone, "")
+	if url := strings.TrimSpace(out); url != "" {
+		return agent.ToolResult{Text: "Filed GitHub issue: " + url}
 	}
 
-	url := strings.TrimSpace(out)
-	if url == "" {
-		return agent.ToolResult{
-			CallID: c.ID,
-			Text:   "GitHub issue created on " + reportBugRepo + ".",
-		}
-	}
+	return agent.ToolResult{Text: "GitHub issue created on " + reportBugRepo + "."}
+}
 
-	return agent.ToolResult{
-		CallID: c.ID,
-		Text:   "Filed GitHub issue: " + url,
-	}
+// scrubReport takes the credentials it can recognize out of a text. It is a
+// backstop: names of clusters and workloads look like any other word, and only
+// the user can tell.
+func scrubReport(s string) string {
+	s, _ = redactArgString(strings.TrimSpace(s))
+
+	return scrubText(s)
 }
 
 func defaultReportBugRunner(ctx context.Context, title, body string) (string, error) {

@@ -1066,7 +1066,8 @@ func buildReportBugPrompt(note, version string) string {
 	b.WriteString("1. Analyze the recent conversation, any errors, and the current Scry context to understand the bug.\n")
 	fmt.Fprintf(&b, "2. Draft a concise bug report with: Title, Summary, Steps to Reproduce, Expected vs Actual behavior, and Environment (Scry %s, %s/%s).\n", ver, runtime.GOOS, runtime.GOARCH)
 	b.WriteString("3. STRICTLY REDACT ALL USER PRIVATE CONTEXT before filing: replace every real cluster name, kube context, namespace, pod/service/deployment/resource name, IP address, hostname, URL, secret, token, email address, and local file path with generic placeholders such as <cluster>, <namespace>, <workload>, <ip>, <host>, <url>, <path>.\n")
-	b.WriteString("4. Call the `report_bug` tool with the redacted `title` and `body`. If filing fails or `gh` is unavailable, display the full formatted markdown report in your response so the user can copy it.")
+	b.WriteString("4. Call the `report_bug` tool with the redacted `title` and `body`. The user is shown the report and asked to approve it. " +
+		"If filing fails or `gh` is unavailable, display the full formatted markdown report in your response so the user can copy it.")
 
 	return b.String()
 }
