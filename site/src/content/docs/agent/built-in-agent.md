@@ -25,14 +25,16 @@ Supported providers include Anthropic, OpenAI, Google Vertex AI (Gemini & Claude
 
 The agent operates over the same kubeconfig, RBAC, and read-only boundaries as your TUI session:
 
-- **`ask` (default)** — Read-only tools run automatically; every write/mutation requires explicit interactive approval.
-- **`plan`** — Strictly read-only; no mutations are proposed or executed.
-- **`danger`** — Auto-approves mutations in writable (`[RW]`) contexts (read-only contexts still block all writes).
+- **`safety` (default)** — Read-only tools run automatically; every write requires your approval.
+- **`auto`** — A small gatekeeper model compares each write with what you typed. What you clearly asked for runs; you are asked about the rest.
+- **`danger`** — Approves every write in writable (`[RW]`) contexts (read-only contexts still block all writes).
+
+Filing a bug report asks in every mode, `danger` included, because the GitHub issue is public.
 
 Tool outputs can never self-approve a mutation.
 
 ## Slash commands & multi-tab sessions
 
-- Use `/model` to switch models, `/mode` to change approval mode, `/clear` to start fresh, and `/report-bug` to file a structured bug report.
+- Use `/model` to switch models, `/mode` to change approval mode, `/clear` to start fresh, and `/report-bug` to draft a structured bug report, which is filed as a public GitHub issue once you approve its text.
 - Open multiple agent tabs; each tab persists its transcript to disk (`internal/sessionlog`) and can run background resource watches that notify you when conditions fire.
 - Agent API keys come only from `apiKeyEnv` or `apiKeyCommand` and are never logged, displayed, or passed to child MCP servers.

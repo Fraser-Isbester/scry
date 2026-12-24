@@ -1,5 +1,7 @@
 # scry
 
+Forked, with love, from [derailed/k9s](https://github.com/derailed/k9s).
+
 **Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.**
 
 `scry` connects to one Kubernetes cluster or merges an entire fleet into a single keyboard-driven table. Every read and mutation routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that inspects live cluster state, runs over the same RBAC and read-only boundaries you already hold, and requires explicit approval before any mutation.
@@ -14,7 +16,7 @@
 
 - **Fleet-native tables** — Connect to one context or hundreds (`--contexts`, `--fleet`, `@istio`). Group identical objects across clusters (`Shift-G`), compare divergence (`Ctrl-W`), and route every action strictly to the owning cluster. Unreachable clusters are surfaced, never hidden or substituted.
 - **Persistent UDS daemon (`scry serve`)** — Separates the terminal UI from the cluster watch, workspace FSM, and agent session runtime over a local Unix domain socket (`scry.sock`). Agent sessions and watches survive TUI restarts.
-- **Built-in agent & MCP server** — Context-aware operator agent with explicit approval modes (`ask`, `plan`, `danger`), session replay, and multi-tab background watches. Expose the same cluster tools to any external MCP client via `scry mcp`.
+- **Built-in agent & MCP server** — Context-aware operator agent with explicit approval modes (`safety`, `auto`, `danger`), session replay, and multi-tab background watches. Expose the same cluster tools to any external MCP client via `scry mcp`.
 - **Istio multi-cluster & Flow** — Discover mesh peers (`@istio`), inspect east-west gateways (`:mesh`), detect configuration drift (`:drift`), and trace service-to-service traffic (`:flow`).
 - **Metrics & GPU visibility** — Pull CPU/memory from Prometheus, Thanos, or VictoriaMetrics per context or fleet; inspect GPU requests, utilization, and idle accelerators (`:gpu`).
 - **Keyboard-first workflow** — Full resource browsing, filtering, describe, YAML, edit, logs, exec, port-forward, custom views, jumps, plugins, hotkeys, and skins (`skins/scry.yaml`).

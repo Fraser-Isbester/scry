@@ -1,6 +1,6 @@
 ---
-title: Workloads & XRay
-description: Drill into deployments, statefulsets, jobs, Helm releases, and XRay dependency trees.
+title: Workloads & Helm
+description: Drill into deployments, statefulsets, jobs, and Helm releases.
 ---
 
 ## Workload drill-downs
@@ -21,22 +21,10 @@ In writable (`[RW]`) contexts:
 
 | Key | View | Action |
 | --- | --- | --- |
-| `s` | Deployments, StatefulSets, ReplicaSets | Scale replica count |
+| `s` | Deployments, StatefulSets | Scale replica count |
 | `r` | Deployments, StatefulSets, DaemonSets | Trigger rolling restart |
 | `t` | CronJobs | Trigger an immediate Job run |
-| `z` | Deployments, StatefulSets, DaemonSets, Pods | Open XRay tree for the selected resource |
-
-## XRay (`:xray`)
-
-`:xray` renders a live hierarchical dependency tree showing how workloads connect to their Pods, Containers, Services, ConfigMaps, Secrets, ServiceAccounts, and PersistentVolumeClaims:
-
-```text
-:xray deploy
-:xray pod default
-:xray svc
-```
-
-Unhealthy leaves bubble their status up the tree so you can immediately spot broken dependencies.
+| `s` | CronJobs | Suspend or resume the schedule |
 
 ## Helm releases (`:helm`)
 

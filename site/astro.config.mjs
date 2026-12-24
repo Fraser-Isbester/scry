@@ -24,7 +24,7 @@ export default defineConfig({
           items: [
             { label: 'Browsing & Navigation', slug: 'kubernetes/navigation' },
             { label: 'Logs, Shell & Port-Forwarding', slug: 'kubernetes/logs-and-shell' },
-            { label: 'Workloads & XRay', slug: 'kubernetes/workloads-and-xray' },
+            { label: 'Workloads & Helm', slug: 'kubernetes/workloads-and-helm' },
           ],
         },
         {
