@@ -188,6 +188,7 @@ func (r *BuiltinRunner) SetWatchFireHandler(fn func(watch.FireEvent)) {
 	r.mu.Unlock()
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (r *BuiltinRunner) handleWatchFire(ev watch.FireEvent) {
 	r.mu.Lock()
 	fn := r.onWatchFire
@@ -221,7 +222,7 @@ func (r *BuiltinRunner) RunTurn(ctx context.Context, req TurnRequest, sink TurnS
 	sess.turnMu.Lock()
 	defer sess.turnMu.Unlock()
 
-	if err := ctx.Err(); err != nil {
+	if err = ctx.Err(); err != nil {
 		return err
 	}
 
@@ -307,9 +308,10 @@ func (r *BuiltinRunner) CloseSession(sessionID string) {
 	r.mu.Unlock()
 
 	if r.watchMgr != nil {
-		for _, w := range r.watchMgr.List() {
-			if w.SessionID == sessionID {
-				r.watchMgr.Cancel(w.ID)
+		ww := r.watchMgr.List()
+		for i := range ww {
+			if ww[i].SessionID == sessionID {
+				r.watchMgr.Cancel(ww[i].ID)
 			}
 		}
 	}
@@ -393,7 +395,7 @@ func (r *BuiltinRunner) lightModelFor(cfg *config.Agent) func(context.Context) (
 	}
 }
 
-func configMatchesModel(cfg config.Agent, model string) bool {
+func configMatchesModel(cfg *config.Agent, model string) bool {
 	m := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(model), "google/"))
 	switch {
 	case strings.HasPrefix(m, "claude-"):
@@ -424,7 +426,7 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 	r.mu.Lock()
 	cached := r.discoveredCfg
 	r.mu.Unlock()
-	if cached != nil && (reqModel == "" || configMatchesModel(*cached, reqModel)) {
+	if cached != nil && (reqModel == "" || configMatchesModel(cached, reqModel)) {
 		c := *cached
 		if reqModel != "" {
 			c.Model = reqModel
@@ -452,14 +454,14 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 	ordered := cc
 	if reqModel != "" {
 		var matched, rest []discover.Candidate
-		for _, cand := range cc {
-			if configMatchesModel(cand.Config, reqModel) {
-				matched = append(matched, cand)
+		for i := range cc {
+			if configMatchesModel(&cc[i].Config, reqModel) {
+				matched = append(matched, cc[i])
 			} else {
-				rest = append(rest, cand)
+				rest = append(rest, cc[i])
 			}
 		}
-		ordered = append(matched, rest...)
+		ordered = slices.Concat(matched, rest)
 	}
 
 	var (
@@ -467,7 +469,8 @@ func (r *BuiltinRunner) resolveConfig(ctx context.Context, reqModel string) (*co
 		picked   bool
 		lastErr  error
 	)
-	for _, cand := range ordered {
+	for i := range ordered {
+		cand := ordered[i]
 		if reqModel != "" {
 			cand.Config.Model = reqModel
 		} else if cand.Config.Model == "" {
@@ -678,7 +681,7 @@ func (a *sessionApprover) Approve(ctx context.Context, req *agent.Approval) (age
 
 	summary := strings.TrimSpace(req.Summary)
 	if summary == "" {
-		summary = strings.TrimSpace(strings.Join([]string{req.Action.Verb, req.Action.Object}, " "))
+		summary = strings.TrimSpace(req.Action.Verb + " " + req.Action.Object)
 	}
 	if summary == "" {
 		summary = req.Tool
@@ -730,6 +733,7 @@ func newEventQueue() *eventQueue {
 	return &eventQueue{notify: make(chan struct{}, 1)}
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (q *eventQueue) push(ev agent.Event) {
 	q.mu.Lock()
 	q.items = append(q.items, ev)

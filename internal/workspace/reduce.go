@@ -342,6 +342,7 @@ func applyOpenDetail(next *State, c OpenDetail, env Env) ([]Effect, error) {
 	return viewEffect(next.Fleet, dv), nil
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func applyOpenLogs(next *State, c OpenLogs, env Env) ([]Effect, error) {
 	tv, ok := next.Top().(TableView)
 	if !ok {

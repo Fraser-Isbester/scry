@@ -28,7 +28,7 @@ func TestServeCmdFlagsAndDefaultSocketPath(t *testing.T) {
 
 	t.Run("XDG_RUNTIME_DIR set", func(t *testing.T) {
 		t.Setenv("XDG_RUNTIME_DIR", "/run/user/4242")
-		assert.Equal(t, filepath.Join("/run/user/4242", "scry", "scry.sock"), defaultSocketPath())
+		assert.Equal(t, filepath.FromSlash("/run/user/4242/scry/scry.sock"), defaultSocketPath())
 	})
 
 	t.Run("XDG_RUNTIME_DIR empty falls back to temp dir", func(t *testing.T) {

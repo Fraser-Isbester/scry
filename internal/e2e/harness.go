@@ -192,20 +192,20 @@ func Start(t testing.TB, opts Options) *Harness { //nolint:gocritic // options a
 func (h *Harness) env(overrides map[string]string) []string {
 	cfg := filepath.Join(h.Dir, "config")
 	env := map[string]string{
-		"HOME":             filepath.Join(h.Dir, "home"),
-		"XDG_CONFIG_HOME":  filepath.Join(h.Dir, "xdg", "config"),
-		"XDG_DATA_HOME":    filepath.Join(h.Dir, "xdg", "data"),
-		"XDG_STATE_HOME":   filepath.Join(h.Dir, "xdg", "state"),
-		"XDG_RUNTIME_DIR":  filepath.Join(h.Dir, "run"),
+		"HOME":            filepath.Join(h.Dir, "home"),
+		"XDG_CONFIG_HOME": filepath.Join(h.Dir, "xdg", "config"),
+		"XDG_DATA_HOME":   filepath.Join(h.Dir, "xdg", "data"),
+		"XDG_STATE_HOME":  filepath.Join(h.Dir, "xdg", "state"),
+		"XDG_RUNTIME_DIR": filepath.Join(h.Dir, "run"),
 		"SCRY_CONFIG_DIR": cfg,
 		"SCRY_LOGS_DIR":   filepath.Join(h.Dir, "logs"),
 		"SCRY_EPHEMERAL":  "1",
-		"KUBECACHEDIR":     filepath.Join(h.Dir, "kubecache"),
-		"TERM":             "xterm-256color",
-		"LC_ALL":           "C.UTF-8",
-		"NO_PROXY":         "127.0.0.1,localhost",
-		"no_proxy":         "127.0.0.1,localhost",
-		"KUBECONFIG":       h.Lab.Kubeconfig,
+		"KUBECACHEDIR":    filepath.Join(h.Dir, "kubecache"),
+		"TERM":            "xterm-256color",
+		"LC_ALL":          "C.UTF-8",
+		"NO_PROXY":        "127.0.0.1,localhost",
+		"no_proxy":        "127.0.0.1,localhost",
+		"KUBECONFIG":      h.Lab.Kubeconfig,
 	}
 	for k, v := range overrides {
 		env[k] = v

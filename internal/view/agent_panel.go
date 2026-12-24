@@ -530,29 +530,41 @@ func (p *agentPanel) Blur() {
 	p.in.Blur()
 }
 
+// approvalKey answers the pending approval, if there is one and the key is an
+// answer to it.
+func (p *agentPanel) approvalKey(evt *tcell.EventKey) bool {
+	pa := p.pendingApproval
+	if pa == nil {
+		return false
+	}
+	switch evt.Key() {
+	case tcell.KeyEscape:
+		p.resolvePendingApproval(agent.Deny)
+		return true
+	case tcell.KeyRune:
+		switch evt.Rune() {
+		case 'y', 'Y':
+			p.resolvePendingApproval(agent.ApproveOnce)
+			return true
+		case 'a', 'A':
+			if pa.ap.CanTrust {
+				p.resolvePendingApproval(agent.ApproveContext)
+				return true
+			}
+		case 'n', 'N':
+			p.resolvePendingApproval(agent.Deny)
+			return true
+		}
+	}
+
+	return false
+}
+
 // InputHandler handles the keys of the panel.
 func (p *agentPanel) InputHandler() func(*tcell.EventKey, func(tview.Primitive)) {
 	return p.WrapInputHandler(func(evt *tcell.EventKey, setFocus func(tview.Primitive)) {
-		if pa := p.pendingApproval; pa != nil {
-			switch evt.Key() {
-			case tcell.KeyEscape:
-				p.resolvePendingApproval(agent.Deny)
-				return
-			case tcell.KeyRune:
-				switch evt.Rune() {
-				case 'y', 'Y':
-					p.resolvePendingApproval(agent.ApproveOnce)
-					return
-				case 'a', 'A':
-					if pa.ap.CanTrust {
-						p.resolvePendingApproval(agent.ApproveContext)
-						return
-					}
-				case 'n', 'N':
-					p.resolvePendingApproval(agent.Deny)
-					return
-				}
-			}
+		if p.approvalKey(evt) {
+			return
 		}
 		switch evt.Key() {
 		case tcell.KeyEscape:

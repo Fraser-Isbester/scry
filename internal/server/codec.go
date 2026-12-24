@@ -603,6 +603,7 @@ func TranscriptEventToProto(ev *sessionlog.Event) (*scryv1.TranscriptEvent, erro
 	return out, nil
 }
 
+//nolint:funlen // A flat switch, one case per kind: splitting it would only scatter the mapping.
 func populateTranscriptOneof(ev *sessionlog.Event, out *scryv1.TranscriptEvent) error {
 	switch ev.Kind {
 	case sessionlog.EventSessionCreated:

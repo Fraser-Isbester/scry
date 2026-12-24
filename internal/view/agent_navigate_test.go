@@ -149,7 +149,7 @@ func TestAppNavigateNamespaceAll(t *testing.T) {
 		})
 	}
 	assert.Equal(t, "prod", normalizeNavNamespace(" prod "))
-	assert.Equal(t, "", normalizeNavNamespace("   "))
+	assert.Empty(t, normalizeNavNamespace("   "))
 
 	e := newWireEnv(t, true)
 	e.open()
@@ -291,8 +291,7 @@ func TestAppNavigateDetailViews(t *testing.T) {
 
 	// Missing resource with no selected row returns a clear Workspace FSM error.
 	err = runNavSync(t, e, &agent.NavTarget{View: "logs"})
-	require.Error(t, err)
-	assert.ErrorIs(t, err, workspace.ErrInvalidTarget)
+	require.ErrorIs(t, err, workspace.ErrInvalidTarget)
 
 	// Interleaved deployment logs opens a *Log component on the main pane.
 	require.NoError(t, runNavSync(t, e, &agent.NavTarget{
@@ -323,6 +322,6 @@ func TestAppNavigateDetailViews(t *testing.T) {
 	}))
 	yv, ok := e.app.Content.Top().(*LiveView)
 	require.True(t, ok, "expected *LiveView for yaml, got %T", e.app.Content.Top())
-	assert.Equal(t, yamlAction, yv.Name())
+	assert.Equal(t, "YAML", yv.Name())
 	assert.True(t, e.app.agentFocused())
 }

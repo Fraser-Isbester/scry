@@ -27,7 +27,7 @@ var (
 
 	// Provider API keys: Anthropic/OpenAI (sk-), GitHub (ghp_/gho_/ghu_/ghs_/ghr_/github_pat_),
 	// AWS access keys (AKIA/ASIA), and Google/Gemini (AIza).
-	providerKeyRe = regexp.MustCompile(`\b(?:sk-(?:ant-[A-Za-z0-9_-]{8,}|proj-[A-Za-z0-9_-]{8,}|svcacct-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]{16,})|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}\b|AIza[0-9A-Za-z_-]{20,})`)
+	providerKeyRe = regexp.MustCompile(`\b(?:sk-(?:ant-[A-Za-z0-9_-]{8,}|proj-[A-Za-z0-9_-]{8,}|svcacct-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]{16,})|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}\b|AIza[0-9A-Za-z_-]{20,})`) //nolint:lll // One pattern, kept whole.
 
 	// Bearer tokens in Authorization headers or log lines.
 	bearerTokenRe = regexp.MustCompile(`(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}`)
@@ -39,8 +39,8 @@ var (
 	unquotedAPIKeyHeaderRe   = regexp.MustCompile(`(?i)(\bx-api-key\s*[:=]\s*)([^\s"',;\]\}]+)`)
 
 	// Kubeconfig and credential key-value pairs in quoted or unquoted forms.
-	quotedCredFieldRe       = regexp.MustCompile(`(?i)((?:"(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token)"|\b(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token))\s*[:=]\s*")[^"\n]+(")`)
-	singleQuotedCredFieldRe = regexp.MustCompile(`(?i)((?:'(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token)'|\b(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token))\s*[:=]\s*')[^'\n]+(')`)
+	quotedCredFieldRe       = regexp.MustCompile(`(?i)((?:"(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token)"|\b(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token))\s*[:=]\s*")[^"\n]+(")`) //nolint:lll // One pattern, kept whole.
+	singleQuotedCredFieldRe = regexp.MustCompile(`(?i)((?:'(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token)'|\b(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token))\s*[:=]\s*')[^'\n]+(')`) //nolint:lll // One pattern, kept whole.
 	unquotedCredFieldRe     = regexp.MustCompile(`(?i)(\b(?:client-key-data|client-key|password|token|id-token|refresh-token|access-token)\s*[:=]\s*)([^\s"',;\]\}]+)`)
 )
 

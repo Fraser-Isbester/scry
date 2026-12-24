@@ -119,12 +119,12 @@ func (l *peerCredListener) Accept() (net.Conn, error) {
 
 // ListenBufconn creates an in-memory gRPC listener and matching context dialer
 // for tests and --ephemeral single-process mode.
-func ListenBufconn(bufSize int) (*bufconn.Listener, func(context.Context, string) (net.Conn, error)) {
+func ListenBufconn(bufSize int) (lis *bufconn.Listener, dialer func(context.Context, string) (net.Conn, error)) {
 	if bufSize <= 0 {
 		bufSize = defaultBufconnSize
 	}
-	lis := bufconn.Listen(bufSize)
-	dialer := func(ctx context.Context, _ string) (net.Conn, error) {
+	lis = bufconn.Listen(bufSize)
+	dialer = func(ctx context.Context, _ string) (net.Conn, error) {
 		return lis.DialContext(ctx)
 	}
 

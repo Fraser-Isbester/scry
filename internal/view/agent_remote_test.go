@@ -48,7 +48,7 @@ func newRemoteWireEnv(t *testing.T, clusterName string) *wireEnv {
 	return e
 }
 
-func startRemoteAgentServer(t *testing.T, opener agent.Opener) (*server.Server, remote.Dialer) {
+func startRemoteAgentServer(t *testing.T, opener agent.Opener) remote.Dialer {
 	t.Helper()
 	store, err := sessionlog.NewStore(t.TempDir())
 	require.NoError(t, err)
@@ -72,7 +72,7 @@ func startRemoteAgentServer(t *testing.T, opener agent.Opener) (*server.Server, 
 		return lis.DialContext(ctx)
 	}
 
-	return srv, dialer
+	return dialer
 }
 
 func panelTranscriptText(p *agentPanel) string {
@@ -115,7 +115,7 @@ func TestAgentRemoteReattachHydration(t *testing.T) {
 		}), nil
 	}
 
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	// --- TUI #1: attach, create 2 tabs, send prompts, then detach (Ctrl-C) ---
 	client1, err := remote.DialBufconn(dialer)
@@ -209,7 +209,7 @@ func TestAgentRemoteExplicitCloseDoesNotResurrect(t *testing.T) {
 		}), nil
 	}
 
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	// --- TUI #1: create 2 tabs, send prompt on tab 1, explicitly close tab 2 ---
 	client1, err := remote.DialBufconn(dialer)
@@ -271,7 +271,7 @@ func TestAgentRemoteSetModePersistsAcrossReattach(t *testing.T) {
 		}), nil
 	}
 
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	client1, err := remote.DialBufconn(dialer)
 	require.NoError(t, err)
@@ -871,7 +871,7 @@ func TestAgentRemoteNoCredentialsShowsSetupInstructions(t *testing.T) {
 		t.Fatal("opener must not be called when no credentials exist")
 		return nil, errors.New("unexpected")
 	}
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	rc, err := remote.DialBufconn(dialer)
 	require.NoError(t, err)
@@ -915,7 +915,7 @@ func TestAgentRemoteActiveTurnEndMarksReadAndCtrlLFlashesTabLabel(t *testing.T) 
 			Context:  d.WorkspaceContext,
 		}), nil
 	}
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	rc, err := remote.DialBufconn(dialer)
 	require.NoError(t, err)
@@ -977,7 +977,7 @@ func TestAgentRemoteActiveTurnEndMarksReadAndCtrlLFlashesTabLabel(t *testing.T) 
 	assert.Equal(t, "agent: started Agent #2", lastFlash)
 
 	// Drain any WatchSessions updates triggered by creating Tab #2.
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		select {
 		case fn := <-e.pump.ch:
 			fn()

@@ -238,8 +238,8 @@ func (a *App) drainRemoteWorkspaceCmds(
 		select {
 		case <-ctx.Done():
 			return
-		case cmd := <-ch:
-			if cmd == nil {
+		case wsCmd := <-ch:
+			if wsCmd == nil {
 				a.wsMu.Lock()
 				if a.pendingLocalCmds > 0 {
 					a.pendingLocalCmds--
@@ -247,7 +247,7 @@ func (a *App) drainRemoteWorkspaceCmds(
 				a.wsMu.Unlock()
 				continue
 			}
-			pbCmd, err := remote.CommandToProto(cmd)
+			pbCmd, err := remote.CommandToProto(wsCmd)
 			if err != nil {
 				a.wsMu.Lock()
 				if a.pendingLocalCmds > 0 {
@@ -660,16 +660,8 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 
 	// Handle stack pops (Back).
 	if hasPrev && len(st.Stack) < len(prev.Stack) {
-		pops := len(prev.Stack) - len(st.Stack)
-		for range pops {
-			if a.Content.Empty() {
-				break
-			}
-			a.PrevCmd(nil)
-		}
-		a.lastProjected = st.Clone()
-		a.lastProjectedRev = st.Revision
-		a.hasProjected = true
+		a.popViews(len(prev.Stack) - len(st.Stack))
+		a.markProjected(&st)
 		if tv, ok := st.Top().(workspace.TableView); ok {
 			return a.applyTableProjectionOptions(tv, prev, true, hint)
 		}
@@ -678,20 +670,15 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 
 	top := st.Top()
 	if top == nil {
-		a.lastProjected = st.Clone()
-		a.lastProjectedRev = st.Revision
-		a.hasProjected = true
+		a.markProjected(&st)
 		return nil
 	}
 
 	isPush := a.Content.Top() == nil
-	if !isPush && hasPrev {
-		if !sameViewIdentity(prev.Top(), top) {
-			isPush = true
-		}
-	}
-	if !isPush && !hasPrev && hint != nil && strings.TrimSpace(hint.View) != "" {
-		isPush = true
+	if hasPrev {
+		isPush = isPush || !sameViewIdentity(prev.Top(), top)
+	} else {
+		isPush = isPush || (hint != nil && strings.TrimSpace(hint.View) != "")
 	}
 
 	var err error
@@ -715,11 +702,26 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 		return err
 	}
 
+	a.markProjected(&st)
+
+	return nil
+}
+
+// markProjected remembers st as what the TUI shows.
+func (a *App) markProjected(st *workspace.State) {
 	a.lastProjected = st.Clone()
 	a.lastProjectedRev = st.Revision
 	a.hasProjected = true
+}
 
-	return nil
+// popViews goes back n views, or as many as there are.
+func (a *App) popViews(n int) {
+	for range n {
+		if a.Content.Empty() {
+			return
+		}
+		a.PrevCmd(nil)
+	}
 }
 
 func sameViewIdentity(a, b workspace.ViewState) bool {
@@ -832,15 +834,11 @@ func (a *App) applyTableProjectionOptions(tv workspace.TableView, prev workspace
 	}
 
 	if tbl := topTable(a.Content.Top()); tbl != nil {
-		if !hadPrevTV || tv.FaultsOnly != prevTV.FaultsOnly || (hint != nil && hint.FaultsOnly != nil) {
-			tbl.SetToast(tv.FaultsOnly)
+		var was *workspace.TableView
+		if hadPrevTV {
+			was = &prevTV
 		}
-		if tv.SortCol != "" && (!hadPrevTV || tv.SortCol != prevTV.SortCol || tv.SortAsc != prevTV.SortAsc || (hint != nil && strings.TrimSpace(hint.SortColumn) != "")) {
-			tbl.SortBy(tv.SortCol, tv.SortAsc)
-		}
-		if !hadPrevTV || tv.Wide != prevTV.Wide || (hint != nil && hint.Wide != nil) {
-			tbl.SetWide(tv.Wide)
-		}
+		projectTableOptions(tbl, &tv, was, hint)
 	}
 
 	groupedChanged := hadPrevTV && tv.Grouped != prevTV.Grouped
@@ -853,7 +851,21 @@ func (a *App) applyTableProjectionOptions(tv workspace.TableView, prev workspace
 	return nil
 }
 
-func (a *App) tableComponentFor(gvr *client.GVR) ResourceViewer {
+// projectTableOptions sets what differs from the table shown before, nil if there
+// was none, and what the hint asks for.
+func projectTableOptions(tbl *Table, tv, was *workspace.TableView, hint *agent.NavTarget) {
+	if was == nil || tv.FaultsOnly != was.FaultsOnly || (hint != nil && hint.FaultsOnly != nil) {
+		tbl.SetToast(tv.FaultsOnly)
+	}
+	if tv.SortCol != "" && (was == nil || tv.SortCol != was.SortCol || tv.SortAsc != was.SortAsc || (hint != nil && strings.TrimSpace(hint.SortColumn) != "")) {
+		tbl.SortBy(tv.SortCol, tv.SortAsc)
+	}
+	if was == nil || tv.Wide != was.Wide || (hint != nil && hint.Wide != nil) {
+		tbl.SetWide(tv.Wide)
+	}
+}
+
+func (*App) tableComponentFor(gvr *client.GVR) ResourceViewer {
 	if gvr != nil {
 		target := gvr.String()
 		for k, mv := range customViewers {
@@ -870,6 +882,7 @@ func (a *App) tableComponentFor(gvr *client.GVR) ResourceViewer {
 	return NewBrowser(gvr)
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (a *App) projectDetailView(st *workspace.State, dv workspace.DetailView, isPush bool, hint *agent.NavTarget) error {
 	if !isPush {
 		return nil
@@ -993,6 +1006,7 @@ func (a *App) projectDriftView(dv workspace.DriftView, isPush bool) error {
 	return a.inject(NewDrift(client.DriftGVR), false)
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (a *App) detailViewGVR(st *workspace.State, dv workspace.DetailView, hint *agent.NavTarget) *client.GVR {
 	if dv.GVR.String() != "" {
 		gvr := dv.GVR
@@ -1013,6 +1027,7 @@ func (a *App) detailViewGVR(st *workspace.State, dv workspace.DetailView, hint *
 	return client.PodGVR
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (a *App) logViewGVR(st *workspace.State, lv workspace.LogView, hint *agent.NavTarget) *client.GVR {
 	if lv.GVR.String() != "" {
 		gvr := lv.GVR

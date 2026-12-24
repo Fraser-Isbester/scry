@@ -170,14 +170,41 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 		Drawer: workspace.DrawerClosed,
 	}
 
-	rt.envProvider = func() workspace.Env {
+	rt.envProvider = serveEnv(scryCfg, sel.Contexts, fl, &srvRef)
+
+	rt.fleet = fl
+	rt.builtinRunner = server.NewBuiltinRunner(server.BuiltinRunnerOptions{
+		Config:       agentCfg,
+		ConfigErr:    agentErr,
+		Fleet:        agentFleet,
+		FleetManager: fl,
+		ReadOnly:     scryCfg.IsReadOnlyFor,
+		Aliases:      func() map[string]string { return scryCfg.FleetSelection().Aliases },
+		RootNS:       scryCfg.Scry.IstioRootNamespace(),
+		Source:       "daemon",
+	})
+	rt.bindServer = func(s *server.Server) {
+		srvRef.Store(s)
+	}
+	rt.cleanup = func() {
+		cancelFleet()
+		fl.Close()
+	}
+
+	return rt
+}
+
+// serveEnv tells what the workspaces may do: which contexts are read-only, and
+// which can be reached.
+func serveEnv(cfg *config.Config, contexts []string, fl *fleet.Fleet, srvRef *atomic.Pointer[server.Server]) func() workspace.Env {
+	return func() workspace.Env {
 		ro := make(map[string]bool)
 		markRO := func(ctxName string) {
-			if ctxName != "" && scryCfg.IsReadOnlyFor(ctxName) {
+			if ctxName != "" && cfg.IsReadOnlyFor(ctxName) {
 				ro[ctxName] = true
 			}
 		}
-		for _, c := range sel.Contexts {
+		for _, c := range contexts {
 			markRO(c)
 		}
 		if s := srvRef.Load(); s != nil {
@@ -203,27 +230,6 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 
 		return env
 	}
-
-	rt.fleet = fl
-	rt.builtinRunner = server.NewBuiltinRunner(server.BuiltinRunnerOptions{
-		Config:       agentCfg,
-		ConfigErr:    agentErr,
-		Fleet:        agentFleet,
-		FleetManager: fl,
-		ReadOnly:     scryCfg.IsReadOnlyFor,
-		Aliases:      func() map[string]string { return scryCfg.FleetSelection().Aliases },
-		RootNS:       scryCfg.Scry.IstioRootNamespace(),
-		Source:       "daemon",
-	})
-	rt.bindServer = func(s *server.Server) {
-		srvRef.Store(s)
-	}
-	rt.cleanup = func() {
-		cancelFleet()
-		fl.Close()
-	}
-
-	return rt
 }
 
 func defaultSocketPath() string {

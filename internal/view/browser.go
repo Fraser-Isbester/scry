@@ -1104,8 +1104,8 @@ func (b *Browser) simpleDelete(selections []string, groupMembers map[string][]st
 
 // deleteRows deletes rows, each on the cluster it lives on. A cluster that
 // fails, or may not be written to, is reported while the others carry on.
-func (b *Browser) deleteRows(selections []string, propagation *metav1.DeletionPropagation, grace dao.Grace) []error {
-	return b.deleteRowsWithGroups(selections, nil, propagation, grace)
+func (b *Browser) deleteRows(selections []string) []error {
+	return b.deleteRowsWithGroups(selections, nil, nil, dao.DefaultGrace)
 }
 
 func (b *Browser) deleteRowsWithGroups(selections []string, groupMembers map[string][]string, propagation *metav1.DeletionPropagation, grace dao.Grace) []error {

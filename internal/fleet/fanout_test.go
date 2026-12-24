@@ -37,20 +37,20 @@ func TestEachPreservesOrderAndIsolatesFailures(t *testing.T) {
 	require.Len(t, results, 4)
 	assert.Equal(t, "alpha", results[0].Member)
 	assert.Equal(t, "ok:alpha", results[0].Value)
-	assert.NoError(t, results[0].Err)
+	require.NoError(t, results[0].Err)
 	assert.False(t, results[0].TimedOut)
 
 	assert.Equal(t, "beta", results[1].Member)
-	assert.ErrorIs(t, results[1].Err, errBoom)
+	require.ErrorIs(t, results[1].Err, errBoom)
 	assert.False(t, results[1].TimedOut)
 
 	assert.Equal(t, "gamma", results[2].Member)
-	assert.ErrorIs(t, results[2].Err, context.DeadlineExceeded)
+	require.ErrorIs(t, results[2].Err, context.DeadlineExceeded)
 	assert.True(t, results[2].TimedOut)
 
 	assert.Equal(t, "delta", results[3].Member)
 	assert.Equal(t, "ok:delta", results[3].Value)
-	assert.NoError(t, results[3].Err)
+	require.NoError(t, results[3].Err)
 }
 
 func TestEachBoundsConcurrency(t *testing.T) {
@@ -80,7 +80,7 @@ func TestEachBoundsConcurrency(t *testing.T) {
 	assert.LessOrEqual(t, peak.Load(), int32(3))
 	for i, r := range results {
 		assert.Equal(t, i*2, r.Value)
-		assert.NoError(t, r.Err)
+		require.NoError(t, r.Err)
 	}
 }
 
@@ -100,7 +100,7 @@ func TestEachEmptyAndCancelledContext(t *testing.T) {
 	require.Len(t, results, 2)
 	assert.Zero(t, called.Load())
 	for _, r := range results {
-		assert.ErrorIs(t, r.Err, context.Canceled)
+		require.ErrorIs(t, r.Err, context.Canceled)
 		assert.False(t, r.TimedOut)
 	}
 }

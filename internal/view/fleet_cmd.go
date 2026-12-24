@@ -113,9 +113,12 @@ func (a *App) removeFleet(name string) error {
 	return nil
 }
 
+// noneLabel stands for an empty list, or for what is not set.
+const noneLabel = "none"
+
 func availableList(names []string) string {
 	if len(names) == 0 {
-		return "none"
+		return noneLabel
 	}
 
 	return strings.Join(names, ", ")

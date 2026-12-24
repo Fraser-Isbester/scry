@@ -57,7 +57,8 @@ func NewReportBugToolsWithRunner(r *Registry, run ReportBugRunner) *ReportBugToo
 	}
 	schema := objectSchema([]string{"title", "body"}, props{
 		"title": sStr("Concise, redacted GitHub issue title."),
-		"body":  sStr("Markdown bug report body with all private cluster names, namespaces, workloads, IPs, hostnames, URLs, secrets, tokens, emails, and file paths redacted."),
+		"body": sStr("Markdown bug report body with all private cluster names, namespaces, workloads, IPs, hostnames, URLs, secrets, " +
+			"tokens, emails, and file paths redacted."),
 	})
 
 	return &ReportBugTools{

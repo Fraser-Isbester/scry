@@ -334,7 +334,7 @@ func TestDeleteRoutesToRowCluster(t *testing.T) {
 	e := newRouteEnv(t)
 	b := e.browser(t, client.PodGVR)
 
-	errs := b.deleteRows([]string{pathOf(cB, "default/web")}, nil, dao.DefaultGrace)
+	errs := b.deleteRows([]string{pathOf(cB, "default/web")})
 	assert.Empty(t, errs)
 	assert.Equal(t, 1, count(e.b, http.MethodDelete, "/pods/web"))
 	assert.Equal(t, 0, count(e.a, http.MethodDelete, ""))
@@ -350,7 +350,7 @@ func TestBulkDeletePerCluster(t *testing.T) {
 		b := e.browser(t, client.PodGVR)
 
 		sel := []string{pathOf(cA, "default/web"), pathOf(cB, "default/web")}
-		assert.Empty(t, b.deleteRows(sel, nil, dao.DefaultGrace))
+		assert.Empty(t, b.deleteRows(sel))
 		assert.Equal(t, 1, count(e.a, http.MethodDelete, "/pods/web"))
 		assert.Equal(t, 1, count(e.b, http.MethodDelete, "/pods/web"))
 	})
@@ -360,7 +360,7 @@ func TestBulkDeletePerCluster(t *testing.T) {
 		b := e.browser(t, client.PodGVR)
 
 		sel := []string{pathOf(cA, "default/web"), pathOf(cB, "default/ghost")}
-		errs := b.deleteRows(sel, nil, dao.DefaultGrace)
+		errs := b.deleteRows(sel)
 		require.Len(t, errs, 1)
 		assert.Contains(t, errs[0].Error(), "ghost@"+cB)
 		assert.Equal(t, 1, count(e.a, http.MethodDelete, "/pods/web"), "alpha still deleted")
@@ -587,12 +587,12 @@ func TestReadOnlyPerContext(t *testing.T) {
 		e.setContextRO(t, cB, true)
 		b := e.browser(t, client.PodGVR)
 
-		errs := b.deleteRows([]string{pathOf(cB, "default/web")}, nil, dao.DefaultGrace)
+		errs := b.deleteRows([]string{pathOf(cB, "default/web")})
 		require.Len(t, errs, 1)
 		assert.Contains(t, errs[0].Error(), "read-only")
 		assert.Zero(t, count(e.b, http.MethodDelete, ""))
 
-		assert.Empty(t, b.deleteRows([]string{pathOf(cA, "default/web")}, nil, dao.DefaultGrace))
+		assert.Empty(t, b.deleteRows([]string{pathOf(cA, "default/web")}))
 		assert.Equal(t, 1, count(e.a, http.MethodDelete, "/pods/web"))
 		assert.Zero(t, count(e.b, http.MethodDelete, ""))
 
@@ -610,7 +610,7 @@ func TestReadOnlyPerContext(t *testing.T) {
 		e.app.Config.Scry.Override(&config.Flags{ReadOnly: &ro})
 		b := e.browser(t, client.PodGVR)
 
-		errs := b.deleteRows([]string{pathOf(cA, "default/web"), pathOf(cB, "default/web")}, nil, dao.DefaultGrace)
+		errs := b.deleteRows([]string{pathOf(cA, "default/web"), pathOf(cB, "default/web")})
 		assert.Len(t, errs, 2)
 		assert.Zero(t, count(e.a, http.MethodDelete, ""))
 		assert.Zero(t, count(e.b, http.MethodDelete, ""))

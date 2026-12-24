@@ -252,8 +252,7 @@ func TestWorkspaceContextCapabilitiesAndIllegalTransitions(t *testing.T) {
 	// Attempting faults_only on LogView is rejected by the Workspace FSM.
 	faultsOn := true
 	err := runNavSync(t, e, &agent.NavTarget{FaultsOnly: &faultsOn})
-	require.Error(t, err)
-	assert.ErrorIs(t, err, workspace.ErrIllegalTransition)
+	require.ErrorIs(t, err, workspace.ErrIllegalTransition)
 	assert.Contains(t, err.Error(), "not supported on log view")
 
 	// Legal LogView filter transition succeeds and stays on *Log.
@@ -381,5 +380,3 @@ func TestProjectLogViewUsesPlainPathAndCluster(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "fun-demo/hello", lv.model.GetPath())
 }
-
-

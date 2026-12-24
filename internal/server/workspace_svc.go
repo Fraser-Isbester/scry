@@ -32,7 +32,7 @@ func (w *workspaceService) Dispatch(ctx context.Context, req *scryv1.DispatchReq
 	entry := w.srv.getOrCreateWorkspace(wsID)
 
 	if sf, ok := cmd.(workspace.SetFleet); ok {
-		if _, err := w.srv.reconcileFleet(ctx, sf.Fleet, wsID); err != nil {
+		if _, err = w.srv.reconcileFleet(ctx, sf.Fleet, wsID); err != nil {
 			return nil, err
 		}
 	}
