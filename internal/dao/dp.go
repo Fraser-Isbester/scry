@@ -18,7 +18,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
-	"k8s.io/kubectl/pkg/polymorphichelpers"
 	"k8s.io/kubectl/pkg/scheme"
 )
 
@@ -229,7 +228,7 @@ func restartRes[T runtime.Object](ctx context.Context, f Factory, gvr *client.GV
 	if err != nil {
 		return err
 	}
-	after, err := polymorphichelpers.ObjectRestarterFn(*r)
+	after, err := restartObject(*r)
 	if err != nil {
 		return err
 	}

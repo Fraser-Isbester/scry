@@ -11,7 +11,6 @@ import (
 	"github.com/derailed/tview"
 	"github.com/fraser-isbester/scry/internal/model1"
 	"github.com/fraser-isbester/scry/internal/slogs"
-	"k8s.io/kubectl/pkg/cmd/get"
 )
 
 var fullRX = regexp.MustCompile(`^([\w\s%/-]+):?([\w\W]*?)(?:\|([NTWSLRH]{0,3}))?$`)
@@ -80,7 +79,7 @@ type colDef struct {
 func parse(s string) (colDef, error) {
 	mm := fullRX.FindStringSubmatch(s)
 	if len(mm) == 4 {
-		spec, err := get.RelaxedJSONPathExpression(mm[2])
+		spec, err := relaxedJSONPath(mm[2])
 		if err != nil {
 			return colDef{idx: -1}, err
 		}

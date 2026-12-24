@@ -18,7 +18,6 @@ import (
 	"github.com/fraser-isbester/scry/internal/config/data"
 	"github.com/fraser-isbester/scry/internal/config/json"
 	"github.com/fraser-isbester/scry/internal/slogs"
-	"github.com/karrick/godirwalk"
 	"gopkg.in/yaml.v3"
 )
 
@@ -201,21 +200,5 @@ func (p Plugins) loadDir(dir string) error {
 		return nil
 	}
 
-	var errs error
-	errs = errors.Join(errs, godirwalk.Walk(dir, &godirwalk.Options{
-		FollowSymbolicLinks: true,
-		Callback: func(path string, de *godirwalk.Dirent) error {
-			if de.IsDir() || !isYamlFile(de.Name()) {
-				return nil
-			}
-			errs = errors.Join(errs, p.load(path))
-			return nil
-		},
-		ErrorCallback: func(osPathname string, err error) godirwalk.ErrorAction {
-			slog.Warn("Unable to read plugin dir entry, skipping", slogs.Path, osPathname, slogs.Error, err)
-			return godirwalk.SkipNode
-		},
-	}))
-
-	return errs
+	return walkPluginDir(dir, p.load)
 }

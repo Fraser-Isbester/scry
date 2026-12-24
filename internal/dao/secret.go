@@ -16,7 +16,6 @@ import (
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/cli-runtime/pkg/printers"
 )
 
 // Secret represents a secret K8s resource.
@@ -69,11 +68,8 @@ func (s *Secret) decodeYAML(path string, showManaged bool) (string, error) {
 		u.Object["data"] = decoded
 	}
 
-	var (
-		buff bytes.Buffer
-		p    printers.YAMLPrinter
-	)
-	if err := p.PrintObj(o, &buff); err != nil {
+	var buff bytes.Buffer
+	if err := printYAML(o, true, &buff); err != nil {
 		slog.Error("PrintObj failed", slogs.Error, err)
 		return "", err
 	}

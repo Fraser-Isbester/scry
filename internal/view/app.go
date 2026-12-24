@@ -9,12 +9,10 @@ import (
 	"log/slog"
 	"maps"
 	"os"
-	"os/signal"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/cenkalti/backoff/v4"
@@ -215,16 +213,6 @@ func (a *App) layout(ctx context.Context) {
 		a.Main.AddPage("splash", a.splash, true, true)
 		a.splashUp = true
 	}
-}
-
-func (*App) initSignals() {
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGHUP)
-
-	go func(sig chan os.Signal) {
-		<-sig
-		os.Exit(0)
-	}(sig)
 }
 
 func (a *App) suggestCommand() model.SuggestionFunc {

@@ -17,8 +17,6 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	cmdutil "k8s.io/kubectl/pkg/cmd/util"
-	"k8s.io/kubectl/pkg/polymorphichelpers"
 )
 
 var (
@@ -112,16 +110,6 @@ func (r *ReplicaSet) Rollback(fqn string) error {
 		return err
 	}
 
-	rb, err := polymorphichelpers.RollbackerFor(schema.GroupKind{
-		Group: apiGroup,
-		Kind:  kind,
-	},
-		dial,
-	)
-	if err != nil {
-		return err
-	}
-
 	var ddp Deployment
 	ddp.Init(r.Factory, client.DpGVR)
 	dp, err := ddp.GetInstance(client.FQN(rs.Namespace, name))
@@ -129,10 +117,5 @@ func (r *ReplicaSet) Rollback(fqn string) error {
 		return err
 	}
 
-	_, err = rb.Rollback(dp, map[string]string{}, version, cmdutil.DryRunNone)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return rollbackObject(schema.GroupKind{Group: apiGroup, Kind: kind}, dial, dp, version)
 }

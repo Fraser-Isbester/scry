@@ -15,7 +15,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/cli-runtime/pkg/printers"
 )
 
 const (
@@ -67,15 +66,8 @@ func ToYAML(o runtime.Object, showManaged bool) (string, error) {
 		return "", errors.New("no object to yamlize")
 	}
 
-	var p printers.ResourcePrinter = &printers.YAMLPrinter{}
-
-	if !showManaged {
-		o = o.DeepCopyObject()
-		p = &printers.OmitManagedFieldsPrinter{Delegate: p}
-	}
-
 	var buff bytes.Buffer
-	if err := p.PrintObj(o, &buff); err != nil {
+	if err := printYAML(o, showManaged, &buff); err != nil {
 		slog.Error("PrintObj failed", slogs.Error, err)
 		return "", err
 	}

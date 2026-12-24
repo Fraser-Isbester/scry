@@ -23,7 +23,6 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/portforward"
 	"k8s.io/client-go/transport/spdy"
-	cmdutil "k8s.io/kubectl/pkg/cmd/util"
 )
 
 const defaultTimeout = 30 * time.Second
@@ -210,7 +209,7 @@ func (p *PortForwarder) forwardPorts(method string, u *url.URL, addr, portMap st
 	}
 	dialer := spdy.NewDialer(upgrader, &http.Client{Transport: transport, Timeout: defaultTimeout}, method, u)
 
-	if !cmdutil.PortForwardWebsockets.IsDisabled() {
+	if portForwardWebsocketsEnabled() {
 		tunnelingDialer, err := portforward.NewSPDYOverWebsocketDialer(u, cfg)
 		if err != nil {
 			return nil, err

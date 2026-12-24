@@ -107,7 +107,7 @@ func New(t testing.TB, opts Options) *Cluster {
 		closed:    make(chan struct{}),
 	}
 	c.addDefaults()
-	c.srv = httptest.NewServer(http.HandlerFunc(c.serve))
+	c.startServer()
 	t.Cleanup(c.Close)
 
 	return c
@@ -117,14 +117,13 @@ func New(t testing.TB, opts Options) *Cluster {
 func (c *Cluster) Name() string { return c.name }
 
 // URL returns the api server address.
-func (c *Cluster) URL() string { return c.srv.URL }
+func (c *Cluster) URL() string { return c.serverURL() }
 
 // Close stops the server. It is called automatically at the end of the test.
 func (c *Cluster) Close() {
 	c.closeOnce.Do(func() { close(c.closed) })
 	c.dropWatchers()
-	c.srv.CloseClientConnections()
-	c.srv.Close()
+	c.stopServer()
 }
 
 // SetReachable toggles the cluster. While unreachable, every request is
