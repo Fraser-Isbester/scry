@@ -28,7 +28,6 @@ rules:
       - pods/log
       - replicationcontrollers
       - resourcequotas
-      - secrets
       - serviceaccounts
       - services
     verbs: [get, list, watch]
@@ -59,8 +58,9 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 ```
 
-The first rule includes secrets. Leave out what a person should not read. Do not shorten it to `"*"`:
-that would also grant `nodes/proxy`, which gives access to the kubelet and so to every pod. Add the API groups of your custom resources.
+Secrets are left out. Add `secrets` to the first rule for people who may read every secret in the
+cluster. Do not shorten the rule to `"*"`: that would grant them too, and `nodes/proxy`, which gives
+access to the kubelet and so to every pod. Add the API groups of your custom resources.
 
 To keep someone to one namespace, bind the role there with a `RoleBinding`. Nodes and other
 cluster-wide resources are then out of reach, and scry shows the rest.
