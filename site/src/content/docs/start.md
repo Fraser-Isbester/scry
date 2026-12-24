@@ -8,17 +8,18 @@ already have. Nothing is installed in them.
 
 ## Install
 
-With Go 1.26.10 or newer:
-
 ```sh
-go install github.com/fraser-isbester/scry@latest
+brew install fraser-isbester/tap/scry
 ```
 
-Or from a clone, which stamps the version into the binary and writes it to `execs/scry`:
+Archives for macOS, Linux and Windows are in the tap's
+[releases](https://github.com/Fraser-Isbester/homebrew-tap/releases), tagged `scry-<version>`.
+
+To build it, with Go 1.26.10 or newer:
 
 ```sh
 git clone https://github.com/Fraser-Isbester/scry
-cd scry && make build
+cd scry && make build    # writes execs/scry
 ```
 
 You also need:
