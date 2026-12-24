@@ -37,7 +37,7 @@ func (k EventKind) String() string {
 	case EventDelta:
 		return "delta"
 	default:
-		return "unknown"
+		return nameUnknown
 	}
 }
 
@@ -52,6 +52,7 @@ type Event struct {
 	Capabilities CapabilitySet
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (e Event) clone() Event {
 	return Event{
 		Kind:         e.Kind,
@@ -207,8 +208,8 @@ func (s *Store) Subscribe(ctx context.Context, sinceRev uint64) (<-chan Event, e
 	}
 
 	initialEvents := s.buildReplayLocked(sinceRev, env)
-	for _, ev := range initialEvents {
-		sub.ch <- ev
+	for i := range initialEvents {
+		sub.ch <- initialEvents[i]
 	}
 
 	s.nextSubID++
@@ -242,9 +243,9 @@ func (s *Store) buildReplayLocked(sinceRev uint64, env Env) []Event {
 		oldestBase := s.history[0].Revision - 1
 		if sinceRev >= oldestBase {
 			deltas := make([]Event, 0, len(s.history))
-			for _, ev := range s.history {
-				if ev.Revision > sinceRev {
-					deltas = append(deltas, ev.clone())
+			for i := range s.history {
+				if s.history[i].Revision > sinceRev {
+					deltas = append(deltas, s.history[i].clone())
 				}
 			}
 			if len(deltas) <= s.subBuffer {
@@ -265,6 +266,8 @@ func (s *Store) buildReplayLocked(sinceRev uint64, env Env) []Event {
 // If a subscriber's buffer is full, it drops the oldest buffered event and
 // attempts to enqueue an EventSnapshot of the latest state so the consumer
 // recovers cleanly without stalling Dispatch.
+//
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (s *Store) broadcastLocked(ev Event) {
 	for _, sub := range s.subs {
 		cloned := ev.clone()

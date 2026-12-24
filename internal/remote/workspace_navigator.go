@@ -370,6 +370,7 @@ func appendTableOnlyOptions(target *agent.NavTarget, sortCol string, sortAsc boo
 	return cmds
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func activeNamespace(st workspace.State) string {
 	switch v := st.Top().(type) {
 	case workspace.TableView:
@@ -553,6 +554,7 @@ func resolveTableGVR(lower, raw string) *client.GVR {
 	return client.NewGVR(raw)
 }
 
+//nolint:funlen // A flat switch, one case per kind: splitting it would only scatter the mapping.
 func resolveKnownGVR(kind string) (*client.GVR, bool) {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "pod", "pods", "po":
@@ -1106,6 +1108,47 @@ func FormatProtoWorkspaceContext(st *scryv1.WorkspaceState) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
+func writeTableHeader(b *strings.Builder, v *workspace.TableView) {
+	fmt.Fprintf(b, "active view: table %s", v.GVR.String())
+	if v.Namespace != "" {
+		fmt.Fprintf(b, " in namespace %s", v.Namespace)
+	}
+	if v.Filter != "" {
+		fmt.Fprintf(b, ", filter %q", v.Filter)
+	}
+	if v.FaultsOnly {
+		b.WriteString(", faults_only=true")
+	}
+	if v.SortCol != "" {
+		dir := "asc"
+		if !v.SortAsc {
+			dir = "desc"
+		}
+		fmt.Fprintf(b, ", sort=%s:%s", v.SortCol, dir)
+	}
+	if v.Wide {
+		b.WriteString(", wide=true")
+	}
+	if v.Grouped {
+		b.WriteString(", grouped=true")
+	}
+	b.WriteByte('\n')
+	if !v.SelectedRef.IsZero() {
+		if v.SelectedRef.IsGroup() {
+			fmt.Fprintf(b, "selected row: %s (multi-cluster group row)\n", v.SelectedRef.Display())
+		} else {
+			fmt.Fprintf(b, "selected row: %s\n", v.SelectedRef.Display())
+		}
+	}
+	if len(v.MarkedRefs) > 0 {
+		marked := make([]string, len(v.MarkedRefs))
+		for i, m := range v.MarkedRefs {
+			marked[i] = m.Display()
+		}
+		fmt.Fprintf(b, "marked rows (%d): %s\n", len(marked), strings.Join(marked, ", "))
+	}
+}
+
 func writeWorkspaceHeader(b *strings.Builder, state *workspace.State) {
 	wsID := state.WorkspaceID
 	if wsID == "" {
@@ -1129,44 +1172,7 @@ func writeWorkspaceHeader(b *strings.Builder, state *workspace.State) {
 
 	switch v := top.(type) {
 	case workspace.TableView:
-		fmt.Fprintf(b, "active view: table %s", v.GVR.String())
-		if v.Namespace != "" {
-			fmt.Fprintf(b, " in namespace %s", v.Namespace)
-		}
-		if v.Filter != "" {
-			fmt.Fprintf(b, ", filter %q", v.Filter)
-		}
-		if v.FaultsOnly {
-			b.WriteString(", faults_only=true")
-		}
-		if v.SortCol != "" {
-			dir := "asc"
-			if !v.SortAsc {
-				dir = "desc"
-			}
-			fmt.Fprintf(b, ", sort=%s:%s", v.SortCol, dir)
-		}
-		if v.Wide {
-			b.WriteString(", wide=true")
-		}
-		if v.Grouped {
-			b.WriteString(", grouped=true")
-		}
-		b.WriteByte('\n')
-		if !v.SelectedRef.IsZero() {
-			if v.SelectedRef.IsGroup() {
-				fmt.Fprintf(b, "selected row: %s (multi-cluster group row)\n", v.SelectedRef.Display())
-			} else {
-				fmt.Fprintf(b, "selected row: %s\n", v.SelectedRef.Display())
-			}
-		}
-		if len(v.MarkedRefs) > 0 {
-			marked := make([]string, len(v.MarkedRefs))
-			for i, m := range v.MarkedRefs {
-				marked[i] = m.Display()
-			}
-			fmt.Fprintf(b, "marked rows (%d): %s\n", len(marked), strings.Join(marked, ", "))
-		}
+		writeTableHeader(b, &v)
 	case workspace.DetailView:
 		fmt.Fprintf(b, "active view: detail (%s) %s\n", v.Kind.String(), v.Ref.Display())
 	case workspace.LogView:

@@ -12,23 +12,23 @@ import (
 
 func Test_getScreenDumpDirForInfo(t *testing.T) {
 	tests := map[string]struct {
-		scryConfigFile       string
+		scryConfigFile        string
 		expectedScreenDumpDir string
 	}{
 		"withScryConfigFile": {
-			scryConfigFile:       "testdata/scry.yaml",
+			scryConfigFile:        "testdata/scry.yaml",
 			expectedScreenDumpDir: "/tmp",
 		},
 		"withEmptyScryConfigFile": {
-			scryConfigFile:       "",
+			scryConfigFile:        "",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
 		"withInvalidScryConfigFilePath": {
-			scryConfigFile:       "invalid",
+			scryConfigFile:        "invalid",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
 		"withScreenDumpDirEmptyInScryConfigFile": {
-			scryConfigFile:       "testdata/scry1.yaml",
+			scryConfigFile:        "testdata/scry1.yaml",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
 	}

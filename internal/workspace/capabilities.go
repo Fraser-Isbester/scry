@@ -147,6 +147,8 @@ func (cs *CapabilitySet) deny(c Capability, reason string) {
 }
 
 // Capabilities computes the exact legal capabilities for state under env.
+//
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func Capabilities(state State, env Env) CapabilitySet {
 	cs := CapabilitySet{
 		allowed: make(map[Capability]bool, 18),

@@ -24,7 +24,7 @@ import (
 
 // Config tracks Scry configuration options.
 type Config struct {
-	Scry    *Scry `yaml:"scry" json:"scry"`
+	Scry     *Scry `yaml:"scry" json:"scry"`
 	conn     client.Connection
 	settings data.KubeSettings
 	fleet    FleetSelection
@@ -35,7 +35,7 @@ type Config struct {
 func NewConfig(ks data.KubeSettings) *Config {
 	return &Config{
 		settings: ks,
-		Scry:    NewScry(nil, ks),
+		Scry:     NewScry(nil, ks),
 	}
 }
 

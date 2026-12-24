@@ -141,7 +141,7 @@ func TestHelmDeleteActsOnRowCluster(t *testing.T) {
 	e := helmEnv(t)
 	_, b := helmView(t, e)
 
-	errs := b.deleteRows([]string{pathOf(cB, "default/rel-beta")}, nil, dao.DefaultGrace)
+	errs := b.deleteRows([]string{pathOf(cB, "default/rel-beta")})
 	require.Empty(t, errs)
 	assert.Positive(t, count(e.b, http.MethodDelete, "/secrets/sh.helm.release.v1.rel-beta.v1"))
 	assert.Zero(t, count(e.a, http.MethodDelete, "/secrets"), "alpha's releases are untouched")
@@ -156,12 +156,12 @@ func TestHelmWritesFollowTheContextReadOnly(t *testing.T) {
 	e.setContextRO(t, cB, true)
 	_, b := helmView(t, e)
 
-	errs := b.deleteRows([]string{pathOf(cB, "default/rel-beta")}, nil, dao.DefaultGrace)
+	errs := b.deleteRows([]string{pathOf(cB, "default/rel-beta")})
 	require.Len(t, errs, 1)
 	assert.Contains(t, errs[0].Error(), "read-only")
 	assert.Zero(t, count(e.b, http.MethodDelete, "/secrets"))
 
-	errs = b.deleteRows([]string{pathOf(cA, "default/rel-alpha")}, nil, dao.DefaultGrace)
+	errs = b.deleteRows([]string{pathOf(cA, "default/rel-alpha")})
 	require.Empty(t, errs, "the other context is writable")
 	assert.Positive(t, count(e.a, http.MethodDelete, "/secrets/sh.helm.release.v1.rel-alpha.v1"))
 }

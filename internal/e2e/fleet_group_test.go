@@ -193,7 +193,7 @@ func TestGroupRowIsRefused(t *testing.T) {
 			h.WaitGone(msg, 15*time.Second)
 		})
 	}
-	t.Run("Shift-F", func(t *testing.T) {
+	t.Run("Shift-F", func(_ *testing.T) {
 		h.Press("Shift-F")
 		h.WaitFor("Select cluster for port-forward", 10*time.Second)
 		h.Press("Escape")

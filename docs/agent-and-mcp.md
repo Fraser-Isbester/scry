@@ -104,7 +104,7 @@ hotKeys:
 |--------------------|-----------------------------------------------------------------------------------------------|
 | `safety`           | Every change.                                                                                 |
 | `auto`             | What you did not clearly ask for. A small model, the gatekeeper, compares the changes with your messages: what you asked for runs, whatever its size and deletes included; if the changes go further, or the request was ambiguous, you are asked, with the reason. If it fails or does not answer in 20 seconds, you are asked too. |
-| `danger`           | Nothing, deletes, exec, RBAC and the tools of other MCP servers included. It was called `skip`. |
+| `danger`           | Nothing, deletes, exec, RBAC and the tools of other MCP servers included, except filing a bug report: the issue is public, so you always approve its text. It was called `skip`. |
 
 A job is asked about once, however many changes and clusters it takes: the agent finds everything first, every change is checked with a dry run, and one dialog lists them all by cluster. Your answer covers exactly that list. If a change fails, or a command exits with an error, the later ones on the same cluster are not made; other clusters go on.
 

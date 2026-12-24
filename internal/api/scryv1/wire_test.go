@@ -5,6 +5,7 @@ package scryv1_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"testing"
@@ -300,7 +301,7 @@ type stubTerminalServer struct {
 func (stubTerminalServer) Exec(stream grpc.BidiStreamingServer[scryv1.ExecRequest, scryv1.ExecResponse]) error {
 	for {
 		req, err := stream.Recv()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return stream.Send(&scryv1.ExecResponse{
 				Payload: &scryv1.ExecResponse_Exit{Exit: &scryv1.ExecExit{Code: 0}},
 			})

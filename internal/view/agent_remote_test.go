@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/derailed/tcell/v2"
 	"github.com/fraser-isbester/scry/internal/agent"
 	"github.com/fraser-isbester/scry/internal/agent/agenttest"
 	"github.com/fraser-isbester/scry/internal/agent/discover"
@@ -48,7 +49,7 @@ func newRemoteWireEnv(t *testing.T, clusterName string) *wireEnv {
 	return e
 }
 
-func startRemoteAgentServer(t *testing.T, opener agent.Opener) (*server.Server, remote.Dialer) {
+func startRemoteAgentServer(t *testing.T, opener agent.Opener) remote.Dialer {
 	t.Helper()
 	store, err := sessionlog.NewStore(t.TempDir())
 	require.NoError(t, err)
@@ -72,7 +73,7 @@ func startRemoteAgentServer(t *testing.T, opener agent.Opener) (*server.Server, 
 		return lis.DialContext(ctx)
 	}
 
-	return srv, dialer
+	return dialer
 }
 
 func panelTranscriptText(p *agentPanel) string {
@@ -115,7 +116,7 @@ func TestAgentRemoteReattachHydration(t *testing.T) {
 		}), nil
 	}
 
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	// --- TUI #1: attach, create 2 tabs, send prompts, then detach (Ctrl-C) ---
 	client1, err := remote.DialBufconn(dialer)
@@ -209,7 +210,7 @@ func TestAgentRemoteExplicitCloseDoesNotResurrect(t *testing.T) {
 		}), nil
 	}
 
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	// --- TUI #1: create 2 tabs, send prompt on tab 1, explicitly close tab 2 ---
 	client1, err := remote.DialBufconn(dialer)
@@ -271,7 +272,7 @@ func TestAgentRemoteSetModePersistsAcrossReattach(t *testing.T) {
 		}), nil
 	}
 
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	client1, err := remote.DialBufconn(dialer)
 	require.NoError(t, err)
@@ -446,6 +447,14 @@ func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
 	require.Len(t, tabs, 2)
 	assert.Equal(t, tabStateIdle, tabs[0].State)
 	assert.Equal(t, tabStateNeedsYou, tabs[1].State)
+
+	// The banner tells less than there is to approve: it leads to the dialog.
+	require.True(t, e.app.switchAgentSession("sess-2"))
+	for _, k := range []rune{'a', 'y'} {
+		assert.Equal(t, k == 'y', s2.Panel.approvalKey(tcell.NewEventKey(tcell.KeyRune, k, tcell.ModNone)))
+		assert.NotNil(t, s2.Panel.pendingApproval, "not approved unseen")
+	}
+	assert.Equal(t, "sess-2", e.app.approvalModalSessionID, "the dialog shows")
 
 	// Clearing s2's approval must not touch s1.
 	e.app.clearRemoteApproval(s2, "ap-2")
@@ -871,7 +880,7 @@ func TestAgentRemoteNoCredentialsShowsSetupInstructions(t *testing.T) {
 		t.Fatal("opener must not be called when no credentials exist")
 		return nil, errors.New("unexpected")
 	}
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	rc, err := remote.DialBufconn(dialer)
 	require.NoError(t, err)
@@ -915,7 +924,7 @@ func TestAgentRemoteActiveTurnEndMarksReadAndCtrlLFlashesTabLabel(t *testing.T) 
 			Context:  d.WorkspaceContext,
 		}), nil
 	}
-	_, dialer := startRemoteAgentServer(t, opener)
+	dialer := startRemoteAgentServer(t, opener)
 
 	rc, err := remote.DialBufconn(dialer)
 	require.NoError(t, err)
@@ -977,7 +986,7 @@ func TestAgentRemoteActiveTurnEndMarksReadAndCtrlLFlashesTabLabel(t *testing.T) 
 	assert.Equal(t, "agent: started Agent #2", lastFlash)
 
 	// Drain any WatchSessions updates triggered by creating Tab #2.
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		select {
 		case fn := <-e.pump.ch:
 			fn()

@@ -16,7 +16,6 @@ import (
 	"github.com/fraser-isbester/scry/internal/client"
 	"github.com/fraser-isbester/scry/internal/config"
 	"github.com/fraser-isbester/scry/internal/config/data"
-	"github.com/fraser-isbester/scry/internal/dao"
 	"github.com/fraser-isbester/scry/internal/fakecluster"
 	"github.com/fraser-isbester/scry/internal/fleet"
 	"github.com/fraser-isbester/scry/internal/ui"
@@ -345,7 +344,7 @@ func TestUnmarkOnlyWhatWasDeleted(t *testing.T) {
 	pa, pb := pathOf(cA, "default/web"), pathOf(cB, "default/web")
 	mark(t, b, pa, pb)
 
-	errs := b.deleteRows(marked(b), nil, dao.DefaultGrace)
+	errs := b.deleteRows(marked(b))
 	require.Len(t, errs, 1)
 	assert.Equal(t, []string{pb}, marked(b), "beta's pod failed: it stays marked")
 }

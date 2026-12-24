@@ -24,7 +24,7 @@ import (
 
 func TestBrowserNilMetaNameGuard(t *testing.T) {
 	var nilBrowser *Browser
-	assert.Equal(t, "", nilBrowser.Name())
+	assert.Empty(t, nilBrowser.Name())
 	assert.Empty(t, nilBrowser.Aliases())
 
 	uninit := NewBrowser(client.PodGVR).(*Browser)
@@ -113,6 +113,6 @@ func TestGPUFirstEmptyPaintRendersHeaders(t *testing.T) {
 	require.NotEmpty(t, hdr)
 	data := model1.NewTableData(client.GpuGVR)
 	data.SetHeader("", hdr)
-	assert.Greater(t, data.HeaderCount(), 0)
+	assert.Positive(t, data.HeaderCount())
 	assert.Equal(t, 0, data.RowCount())
 }

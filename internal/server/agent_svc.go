@@ -180,9 +180,10 @@ func (a *agentService) CloseSession(_ context.Context, req *scryv1.CloseSessionR
 		closer.CloseSession(sessionID)
 	}
 	if mgr := a.srv.watchManager(); mgr != nil {
-		for _, w := range mgr.List() {
-			if w.SessionID == sessionID {
-				mgr.Cancel(w.ID)
+		ww := mgr.List()
+		for i := range ww {
+			if ww[i].SessionID == sessionID {
+				mgr.Cancel(ww[i].ID)
 			}
 		}
 	}
@@ -473,7 +474,7 @@ func (a *agentService) WatchSessions(req *scryv1.WatchSessionsRequest, stream sc
 
 func buildSessionsEvent(byID map[string]sessionlog.SessionSnapshot, includeClosed bool) *scryv1.SessionsEvent {
 	snaps := make([]sessionlog.SessionSnapshot, 0, len(byID))
-	for _, snap := range byID {
+	for _, snap := range byID { //nolint:gocritic // Values of a map cannot be pointed at.
 		if snap.Closed && !includeClosed {
 			continue
 		}
@@ -1007,6 +1008,7 @@ func (k *inProcessTurnSink) Append(kind sessionlog.EventKind, payload any) (sess
 	return k.srv.sessions.Append(k.sessionID, kind, payload)
 }
 
+//nolint:gocritic // The signature is that of TurnSink.
 func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.ApprovalRequestedPayload) (scryv1.ApprovalDecision, error) {
 	if req.ApprovalID == "" {
 		req.ApprovalID = newRandomID("appr")
@@ -1052,6 +1054,7 @@ func (k *inProcessTurnSink) WorkspaceStore() *workspace.Store {
 	return k.srv.Workspace(k.wsID)
 }
 
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (s *Server) handleWatchFire(ev watch.FireEvent) {
 	defer s.rearmIdleTimer()
 

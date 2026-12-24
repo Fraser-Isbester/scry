@@ -65,11 +65,11 @@ func TestRootRegistersServeSubcommandAndDaemonFlags(t *testing.T) {
 
 	socketFlag := rootCmd.Flags().Lookup("socket")
 	require.NotNil(t, socketFlag)
-	assert.Equal(t, "", socketFlag.DefValue)
+	assert.Empty(t, socketFlag.DefValue)
 
 	sessionsDirFlag := rootCmd.Flags().Lookup("sessions-dir")
 	require.NotNil(t, sessionsDirFlag)
-	assert.Equal(t, "", sessionsDirFlag.DefValue)
+	assert.Empty(t, sessionsDirFlag.DefValue)
 
 	workspaceFlag := rootCmd.Flags().Lookup("workspace")
 	require.NotNil(t, workspaceFlag)

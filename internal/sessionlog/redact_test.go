@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,12 +34,12 @@ func TestRedactSecrets(t *testing.T) {
 			mustNotHas: []string{"ghp_1234567890abcdef1234567890", "github_pat_11ABCDEF1234567890_xyz"},
 			mustHave:   []string{RedactedPlaceholder},
 		},
-		"aws access key": {
+		"aws access key": { //nolint:gosec // An example, to be redacted.
 			in:         "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
 			mustNotHas: []string{"AKIAIOSFODNN7EXAMPLE"},
 			mustHave:   []string{RedactedPlaceholder},
 		},
-		"gemini api key": {
+		"gemini api key": { //nolint:gosec // An example, to be redacted.
 			in:         "GEMINI_API_KEY=AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGewQe",
 			mustNotHas: []string{"AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGewQe"},
 			mustHave:   []string{RedactedPlaceholder},
@@ -202,7 +201,7 @@ func TestStoreAppendRedactsSecretsBeforeDiskWrite(t *testing.T) {
 	for _, secret := range secrets {
 		assert.NotContains(t, diskText, secret, "secret %q must never be persisted to disk", secret)
 	}
-	assert.True(t, strings.Contains(diskText, RedactedPlaceholder))
+	assert.Contains(t, diskText, RedactedPlaceholder)
 }
 
 func TestSessionSnapshotNewFieldsAndPendingApprovalClearing(t *testing.T) {

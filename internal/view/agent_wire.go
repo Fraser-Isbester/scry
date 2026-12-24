@@ -366,6 +366,8 @@ func (a *App) findAgentSession(id string) *agentSession {
 // handleWatchFire routes a fired watch event to its owning agent session,
 // falling back to the active panel if the watch has no owner or its session
 // was closed.
+//
+//nolint:gocritic // Passed by value: a snapshot the callee may keep.
 func (a *App) handleWatchFire(ev watch.FireEvent) {
 	owner := a.findAgentSession(ev.SessionID)
 	var targetPanel *agentPanel
@@ -506,15 +508,7 @@ func (a *App) createAgentSession() bool {
 		Panel:  p,
 		Cancel: cancel,
 	}
-	host.onPrompt = func(prompt string) { onAgentPrompt(sess, prompt) }
-	host.onTurnEnd = func(stop agent.StopReason) { a.onAgentTurnEnd(sess, stop) }
-	host.onFocus = func() { sess.Unread = false }
-	host.tabInfo = func() (int, string) { return a.agentSessionTabInfo(sess) }
-	host.tabs = a.agentTabs
-	host.selectTab = a.jumpAgentTab
-	host.nextTab = func() { a.cycleAgentTab(1) }
-	host.prevTab = func() { a.cycleAgentTab(-1) }
-	host.closeSession = a.closeActiveAgentTab
+	a.bindAgentHost(host, sess)
 
 	a.agentSessions = append(a.agentSessions, sess)
 	a.activeSessionID = id
@@ -524,6 +518,19 @@ func (a *App) createAgentSession() bool {
 	}
 
 	return true
+}
+
+// bindAgentHost ties the callbacks of a panel to its session.
+func (a *App) bindAgentHost(host *agentHost, sess *agentSession) {
+	host.onPrompt = func(prompt string) { onAgentPrompt(sess, prompt) }
+	host.onTurnEnd = func(stop agent.StopReason) { a.onAgentTurnEnd(sess, stop) }
+	host.onFocus = func() { sess.Unread = false }
+	host.tabInfo = func() (int, string) { return a.agentSessionTabInfo(sess) }
+	host.tabs = a.agentTabs
+	host.selectTab = a.jumpAgentTab
+	host.nextTab = func() { a.cycleAgentTab(1) }
+	host.prevTab = func() { a.cycleAgentTab(-1) }
+	host.closeSession = a.closeActiveAgentTab
 }
 
 // newAgentSession spawns a new concurrent session and switches the active panel
@@ -718,7 +725,7 @@ func (a *App) listWatches() []*render.WatchEntry {
 		if cluster == "" {
 			cluster = "default"
 		}
-		exp := "none"
+		exp := noneLabel
 		if !w.ExpiresAt.IsZero() {
 			exp = time.Until(w.ExpiresAt).Truncate(time.Second).String()
 		}
@@ -806,6 +813,7 @@ func (a *App) newAgentHost() *agentHost {
 	if c, _ := a.agentConfig(); c != nil {
 		h.auditPath = c.AuditLog
 	}
+	h.review = a.reviewApproval
 	h.cycleMode = func() { a.agentSetMode(a.agentMode.Next()) }
 	h.newSession = a.newAgentSession
 	h.slash = a.agentSlashCmd
@@ -1064,9 +1072,13 @@ func buildReportBugPrompt(note, version string) string {
 	b.WriteString(".\n\n")
 	b.WriteString("Please:\n")
 	b.WriteString("1. Analyze the recent conversation, any errors, and the current Scry context to understand the bug.\n")
-	fmt.Fprintf(&b, "2. Draft a concise bug report with: Title, Summary, Steps to Reproduce, Expected vs Actual behavior, and Environment (Scry %s, %s/%s).\n", ver, runtime.GOOS, runtime.GOARCH)
-	b.WriteString("3. STRICTLY REDACT ALL USER PRIVATE CONTEXT before filing: replace every real cluster name, kube context, namespace, pod/service/deployment/resource name, IP address, hostname, URL, secret, token, email address, and local file path with generic placeholders such as <cluster>, <namespace>, <workload>, <ip>, <host>, <url>, <path>.\n")
-	b.WriteString("4. Call the `report_bug` tool with the redacted `title` and `body`. If filing fails or `gh` is unavailable, display the full formatted markdown report in your response so the user can copy it.")
+	fmt.Fprintf(&b, "2. Draft a concise bug report with: Title, Summary, Steps to Reproduce, Expected vs Actual behavior, "+
+		"and Environment (Scry %s, %s/%s).\n", ver, runtime.GOOS, runtime.GOARCH)
+	b.WriteString("3. STRICTLY REDACT ALL USER PRIVATE CONTEXT before filing: replace every real cluster name, kube context, namespace, " +
+		"pod/service/deployment/resource name, IP address, hostname, URL, secret, token, email address, and local file path with " +
+		"generic placeholders such as <cluster>, <namespace>, <workload>, <ip>, <host>, <url>, <path>.\n")
+	b.WriteString("4. Call the `report_bug` tool with the redacted `title` and `body`. The user is shown the report and asked to approve it. " +
+		"If filing fails or `gh` is unavailable, display the full formatted markdown report in your response so the user can copy it.")
 
 	return b.String()
 }
@@ -1520,6 +1532,22 @@ func (a *App) askApprovalForSession(ctx context.Context, sess *agentSession, ap 
 		}
 	}
 
+	a.showApproval(sess, ap, label, answer, before)
+}
+
+// reviewApproval shows the dialog of the approval that waits in the active tab.
+func (a *App) reviewApproval() {
+	sess := a.activeAgentSession()
+	if sess == nil || sess.Panel == nil || sess.Panel.pendingApproval == nil {
+		return
+	}
+	pa := sess.Panel.pendingApproval
+	a.showApproval(sess, pa.ap, pa.clusterLabel, pa.answer, a.GetFocus())
+}
+
+// showApproval shows the dialog of an approval, whole. before gets the focus
+// once it is answered.
+func (a *App) showApproval(sess *agentSession, ap *agent.Approval, label string, answer chan<- agent.Decision, before tview.Primitive) {
 	st := a.Styles
 	d := st.Dialog()
 	fr := st.Frame().Status

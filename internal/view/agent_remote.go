@@ -488,6 +488,7 @@ func (c *remoteConversation) emit(ev agent.Event) { //nolint:gocritic // matches
 	}
 }
 
+//nolint:gocyclo,funlen // One case per event, all under one lock.
 func (c *remoteConversation) handleTranscriptEvent(pb *scryv1.TranscriptEvent) {
 	if pb == nil || pb.Event == nil {
 		return
@@ -649,18 +650,19 @@ func (c *remoteConversation) handleTranscriptEvent(pb *scryv1.TranscriptEvent) {
 		updated := false
 		if eid, ok := c.toolEntries[p.ToolResult.GetCallId()]; ok {
 			for i := len(c.entries) - 1; i >= 0; i-- {
-				if c.entries[i].ID == eid && c.entries[i].Tool != nil {
-					c.entries[i].Tool.Status = st
-					c.entries[i].Tool.Note = note
-					c.entries[i].Tool.Detail = output
-					events = append(events, agent.Event{
-						Kind:   agent.EventEntryUpdated,
-						Entry:  cloneAgentEntry(&c.entries[i]),
-						Replay: replay,
-					})
-					updated = true
-					break
+				if c.entries[i].ID != eid || c.entries[i].Tool == nil {
+					continue
 				}
+				c.entries[i].Tool.Status = st
+				c.entries[i].Tool.Note = note
+				c.entries[i].Tool.Detail = output
+				events = append(events, agent.Event{
+					Kind:   agent.EventEntryUpdated,
+					Entry:  cloneAgentEntry(&c.entries[i]),
+					Replay: replay,
+				})
+				updated = true
+				break
 			}
 		}
 		if !updated {
@@ -1195,7 +1197,7 @@ func (a *App) listRemoteWatches(rc *remote.Client) []*render.WatchEntry {
 		if cluster == "" {
 			cluster = "default"
 		}
-		exp := "none"
+		exp := noneLabel
 		if ts := w.GetExpiresAt(); ts != nil && !ts.AsTime().IsZero() {
 			exp = time.Until(ts.AsTime()).Truncate(time.Second).String()
 		}
@@ -1327,9 +1329,12 @@ func (a *App) clearRemoteApproval(sess *agentSession, approvalID string) {
 	a.dropApprovalForSession(sess)
 }
 
+// levelError is how the server names an error.
+const levelError = "error"
+
 func parseNoticeLevel(level string) agent.NoticeLevel {
 	switch strings.ToLower(strings.TrimSpace(level)) {
-	case "error", "err":
+	case levelError, "err":
 		return agent.NoticeError
 	case "warn", "warning":
 		return agent.NoticeWarn
@@ -1410,7 +1415,7 @@ func parseStopReason(s string) agent.StopReason {
 		return agent.StopCanceled
 	case "refusal":
 		return agent.StopRefusal
-	case "error":
+	case levelError:
 		return agent.StopError
 	default:
 		return agent.StopEnd

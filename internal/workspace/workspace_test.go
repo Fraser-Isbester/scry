@@ -356,6 +356,7 @@ func TestNamespaceNormalization(t *testing.T) {
 	}
 }
 
+//nolint:gocyclo // One scenario, told in order.
 func TestReduceValidationAndEffects(t *testing.T) {
 	env := baseEnv()
 	cur := State{
@@ -820,7 +821,7 @@ func TestDetailAndLogViewGVRAndFilterPropagation(t *testing.T) {
 	if len(effects) != 1 {
 		t.Fatalf("effects len = %d, want 1", len(effects))
 	}
-	if eff, ok := effects[0].(EffectFetchDetail); !ok || eff.View.GVR != podGVR {
+	if eff, isFetch := effects[0].(EffectFetchDetail); !isFetch || eff.View.GVR != podGVR {
 		t.Fatalf("effect = %#v, want EffectFetchDetail with GVR %q", effects[0], podGVR)
 	}
 

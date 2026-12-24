@@ -9,6 +9,9 @@ import (
 	"github.com/fraser-isbester/scry/internal/client"
 )
 
+// nameUnknown is the name of a value that is not defined.
+const nameUnknown = "unknown"
+
 // DrawerState describes the layout state of the agent drawer.
 type DrawerState uint8
 
@@ -31,7 +34,7 @@ func (d DrawerState) String() string {
 	case DrawerTakeover:
 		return "takeover"
 	default:
-		return "unknown"
+		return nameUnknown
 	}
 }
 
@@ -62,7 +65,7 @@ func (k DetailKind) String() string {
 	case DetailEvents:
 		return "events"
 	default:
-		return "unknown"
+		return nameUnknown
 	}
 }
 
@@ -135,6 +138,8 @@ func (TableView) viewState() {}
 func (TableView) ViewKind() ViewKind { return ViewTable }
 
 // CloneView returns a deep copy of TableView.
+//
+//nolint:gocritic // Views are values: they are compared and type-asserted as such.
 func (v TableView) CloneView() ViewState {
 	v.MarkedRefs = slices.Clone(v.MarkedRefs)
 	return v
@@ -153,6 +158,8 @@ func (DetailView) viewState() {}
 func (DetailView) ViewKind() ViewKind { return ViewDetail }
 
 // CloneView returns a copy of DetailView.
+//
+//nolint:gocritic // Views are values: they are compared and type-asserted as such.
 func (v DetailView) CloneView() ViewState { return v }
 
 // LogView represents a container or workload log stream view.
@@ -171,6 +178,8 @@ func (LogView) viewState() {}
 func (LogView) ViewKind() ViewKind { return ViewLog }
 
 // CloneView returns a copy of LogView.
+//
+//nolint:gocritic // Views are values: they are compared and type-asserted as such.
 func (v LogView) CloneView() ViewState { return v }
 
 // FlowView represents the network/mesh flow graph view.

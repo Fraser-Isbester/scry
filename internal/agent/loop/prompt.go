@@ -28,7 +28,8 @@ var rules = strings.Join([]string{
 		`rather than dumping long list_resources or get_logs text in chat. Pass namespace: "all" when the user wants all namespaces ` +
 		`(e.g. "show me all the pods" -> navigate_view with view: "pods", namespace: "all"). ` +
 		`Use faults_only: true (Ctrl-Z) for non-ready, unhealthy, or failing resources — never invent kubectl field selectors like status!=Running in filter. ` +
-		`Use navigate_view(view: "logs", resource: "deployment/<name>", namespace: "<ns>") for interleaved workload logs in the UI (and similarly view: "describe" or view: "yaml"). ` +
+		`Use navigate_view(view: "logs", resource: "deployment/<name>", namespace: "<ns>") for interleaved workload logs in the UI ` +
+		`(and similarly view: "describe" or view: "yaml"). ` +
 		"When the <scry> block advertises workspace state and legal workspace actions (capabilities), only invoke UI actions that are legal for the current view; " +
 		"if a requested UI action is unavailable or not supported by navigate_view, state the limitation clearly instead of guessing parameters or dumping raw text.",
 	"- Scry TUI reference (for answering how-to questions about Scry): " +
