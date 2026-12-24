@@ -380,3 +380,29 @@ func TestProjectLogViewUsesPlainPathAndCluster(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "fun-demo/hello", lv.model.GetPath())
 }
+
+// The first snapshot of a fresh server workspace is of revision 0, and may
+// reach the UI after the acknowledgment of what the TUI pushed since.
+func TestProjectWorkspaceStateIgnoresALateFirstSnapshot(t *testing.T) {
+	pods := func(rev uint64, grouped bool) workspace.State {
+		return workspace.State{
+			Revision: rev,
+			Stack:    []workspace.ViewState{workspace.TableView{GVR: *client.PodGVR, Namespace: "default", Grouped: grouped}},
+		}
+	}
+
+	for name, ackedRev := range map[string]uint64{"acknowledged": 2, "projected only": 0} {
+		t.Run(name, func(t *testing.T) {
+			a := newRouteEnv(t).app
+			a.setGrouping(true)
+			acked := pods(2, true)
+			a.markProjected(&acked)
+			a.localAckedRev = ackedRev
+
+			require.NoError(t, a.projectWorkspaceState(pods(0, false), nil))
+
+			assert.True(t, a.grouping(), "the server's default is not the user's choice")
+			assert.Equal(t, uint64(2), a.lastProjectedRev)
+		})
+	}
+}

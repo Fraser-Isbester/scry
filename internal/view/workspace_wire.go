@@ -617,7 +617,7 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 		pending := a.pendingLocalCmds
 		acked := a.localAckedRev
 		a.wsMu.RUnlock()
-		if pending > 0 || (st.Revision > 0 && st.Revision <= acked) {
+		if pending > 0 || (acked > 0 && st.Revision <= acked) {
 			return nil
 		}
 	}
@@ -625,8 +625,10 @@ func (a *App) projectWorkspaceState(st workspace.State, hint *agent.NavTarget) e
 	prev := a.lastProjected
 	hasPrev := a.hasProjected
 
-	// Ignore stale or already-projected revisions.
-	if hasPrev && st.Revision > 0 && st.Revision <= a.lastProjectedRev {
+	// Ignore stale or already-projected revisions. The first snapshot of a fresh
+	// server workspace is of revision 0 and can come late, so from the server
+	// (no hint) 0 is as stale as any other.
+	if hasPrev && (hint == nil || st.Revision > 0) && st.Revision <= a.lastProjectedRev {
 		return nil
 	}
 
