@@ -16,8 +16,13 @@ A row that stands for several clusters cannot be changed. Pick a cluster first.
 Read-only is set for each context. It applies to keys, to plugins marked `dangerous` and to the agent
 in every mode. A fleet with both kinds shows `[MIXED]`.
 
-To make one session read-only, run `scry --readonly`. To make it permanent, set `readOnly: true` in `config.yaml` for all contexts, or
-in [one context's file](/labs/scry/config/#per-context-settings). `--write` lifts it for a session.
+Three places set it. The first one that says something wins:
+
+1. `scry --readonly` or `--write`, for every context in that session
+2. `readOnly` in [one context's file](/labs/scry/config/#per-context-settings)
+3. `readOnly: true` in `config.yaml`, the default for the other contexts
+
+A configuration file that scry cannot read makes its contexts read-only, unless `--write` is given.
 
 Your cluster's own [RBAC](/labs/scry/rbac/) still applies.
 
