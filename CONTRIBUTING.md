@@ -31,6 +31,19 @@ When changing views, fleet routing, or configuration loading, also run the end-t
 go test -tags e2e -count=1 -timeout 30m ./internal/e2e/...
 ```
 
+## Website
+
+The site and user documentation live in `site/`. `npm run cli` regenerates the command reference from the binary; the
+plugin and skin pages are read from `plugins/` and `skins/` at build time.
+
+```shell
+go build -o execs/scry .
+cd site && npm ci && npm run cli
+npm run dev
+```
+
+Every picture of scry is a capture of it running. `make screenshots` retakes them; do not redraw or recolour them.
+
 ## Pull Request & Commit Conventions
 
 Pull requests are squash-merged into `master`, and releases/changelogs are generated automatically from PR titles via `release-please`. Use Conventional Commits:

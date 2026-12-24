@@ -27,6 +27,7 @@ const (
 	gpusPerNode = 4
 
 	condTrue        = "True"
+	condReady       = "Ready"
 	fieldStatus     = "status"
 	fieldType       = "type"
 	labelGPUProduct = "nvidia.com/gpu.product"
@@ -372,7 +373,7 @@ func makeGPUNode(name string, labels map[string]string) *unstructured.Unstructur
 		allocMap["memory"] = "1000Gi"
 	}
 	status["conditions"] = []any{
-		map[string]any{fieldType: "Ready", fieldStatus: condTrue},
+		map[string]any{fieldType: condReady, fieldStatus: condTrue},
 	}
 	return n
 }
@@ -389,7 +390,7 @@ func makeGPUPod(ns, name, node, image string, gpus int, started time.Time) *unst
 	}
 	if status, ok := p.Object[fieldStatus].(map[string]any); ok {
 		status["conditions"] = []any{
-			map[string]any{fieldType: "Ready", fieldStatus: condTrue},
+			map[string]any{fieldType: condReady, fieldStatus: condTrue},
 			map[string]any{fieldType: "PodScheduled", fieldStatus: condTrue},
 		}
 		status["containerStatuses"] = []any{

@@ -1,0 +1,9 @@
+#!/bin/sh
+# scry's help prints the paths and user id of whoever runs it. The command reference must read the
+# same on every machine, so run it with a home and a runtime directory of its own.
+set -eu
+home=$(mktemp -d)
+trap 'rm -rf "$home"' EXIT
+out=$(HOME=$home XDG_STATE_HOME=$home/.local/state XDG_RUNTIME_DIR=/run/user/1000 \
+  "$(dirname "$0")/../../execs/scry" "$@")
+printf '%s\n' "$out" | sed "s|$home|~|g"

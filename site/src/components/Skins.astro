@@ -1,0 +1,14 @@
+---
+// The names of the skins in skins/.
+const names = Object.keys(import.meta.glob("../../../skins/*.yaml"))
+  .map((path) => path.split("/").at(-1)!.replace(".yaml", ""))
+  .sort();
+---
+
+<ul class="skins">
+  {names.map((name) => <li><code>{name}</code></li>)}
+</ul>
+
+<style>
+  .skins { columns: 15rem; }
+</style>

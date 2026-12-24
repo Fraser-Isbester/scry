@@ -2,15 +2,11 @@
 
 Forked, with love, from [derailed/k9s](https://github.com/derailed/k9s).
 
-**Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.**
+**A Kubernetes ops agent harness, with a terminal UI for one cluster or a whole fleet.**
 
 `scry` connects to one Kubernetes cluster or merges an entire fleet into a single keyboard-driven table. Every read and mutation routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that inspects live cluster state, runs over the same RBAC and read-only boundaries you already hold, and requires explicit approval before any mutation.
 
-```text
- prod-east [RW] · ns default                             cpu   ━━━━────────  41%   mem ━━━━━━━─────  63%           SCRY
- 118/124 reachable · 4 syncing · 2 offline               nodes ━━━━━━━━━━━─ 2391/2410 ready                 ⇣ 42/s live
- <l> logs  <s> shell  <d> describe  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                   agent: idle
-```
+![The deployments of four simulated clusters in one scry table](site/src/assets/fleet.png)
 
 ## Capabilities
 
@@ -96,14 +92,7 @@ The compact header keeps the same layout for 1 cluster or 500:
 
 ## Documentation
 
-| Guide | Covers |
-| --- | --- |
-| [Key bindings, logs & port-forwarding](docs/key-bindings.md) | Navigation keys, debug logs (`scry.log`), node shell, WebSocket port-forwarding, FastForwards |
-| [Configuration](docs/configuration.md) | `config.yaml` (`scry:` root key), XDG paths, `SCRY_*` environment variables, CLI flags |
-| [Multi-cluster, Istio, Flow, Metrics & GPU](docs/multi-cluster.md) | Fleets, grouped rows, `@istio`, `:mesh`, `:drift`, `:flow`, Prometheus/Thanos, GPU views |
-| [Agent & MCP server](docs/agent-and-mcp.md) | Provider setup, slash commands, approval modes, redaction guarantees, `scry mcp` |
-| [Customization](docs/customization.md) | Command aliases, hotkeys, custom views, resource jumps, plugins, skins ([`SKINS.md`](SKINS.md)) |
-| [RBAC](docs/rbac.md) | Minimum cluster-scoped and namespace-scoped RBAC manifests |
+[fraser.isbester.com/labs/scry](https://fraser.isbester.com/labs/scry/start/), written in [`site/src/content/docs`](site/src/content/docs).
 
 ## Security & non-negotiable guarantees
 

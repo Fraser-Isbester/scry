@@ -35,3 +35,10 @@ jobs:
         run: make test
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the command reference matches --help
+        run: |
+          go build -o execs/scry .
+          cd site
+          npm ci
+          npm run cli -- --check

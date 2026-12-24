@@ -27,6 +27,17 @@ func TestStartFleet(t *testing.T) {
 	assert.Contains(t, banner, "scry --kubeconfig "+sess.kubeconfig+" --contexts alpha,bravo,charlie")
 }
 
+func TestStartShop(t *testing.T) {
+	var out bytes.Buffer
+	sess, err := startShop(t, time.Now(), &out)
+	require.NoError(t, err)
+
+	raw, err := os.ReadFile(filepath.Join(sess.configDir, "config.yaml"))
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "contexts: [prod-use1, prod-usw2, prod-euw1, prod-apse2]")
+	assert.Contains(t, out.String(), "scry --kubeconfig "+sess.kubeconfig+" --fleet prod -A -c deployments")
+}
+
 func TestStartGPU(t *testing.T) {
 	var out bytes.Buffer
 	sess, err := startGPU(t, time.Now(), &out)
