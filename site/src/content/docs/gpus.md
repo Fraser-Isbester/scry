@@ -7,6 +7,8 @@ description: GPU use, health and allocation across clusters.
 
 ![The GPU view of three clusters: twenty GPUs with their activity, memory, temperature, workloads and topology. One reports XID 79, one is throttling and one is held by an idle notebook.](../../assets/gpus.png)
 
+This screenshot is of demo clusters.
+
 `enter` opens a GPU, with what limits it, its hardware health, the pods that share it and its
 neighbours. From there `enter` goes to the pod, `l` to its logs and `n` to its node.
 

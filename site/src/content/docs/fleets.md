@@ -77,6 +77,8 @@ fleet.
 
 ![The drift view. Eleven of fifteen deployments differ: most in replicas, three are missing from a cluster, and one runs two images.](../../assets/drift.png)
 
+This screenshot is of demo clusters.
+
 `DRIFT` says what is different:
 
 | Value | Means |
