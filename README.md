@@ -6,11 +6,7 @@ Forked, with love, from [derailed/k9s](https://github.com/derailed/k9s).
 
 `scry` connects to one Kubernetes cluster or merges an entire fleet into a single keyboard-driven table. Every read and mutation routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that inspects live cluster state, runs over the same RBAC and read-only boundaries you already hold, and requires explicit approval before any mutation.
 
-```text
- prod-east [RW] · ns default                             cpu   ━━━━────────  41%   mem ━━━━━━━─────  63%           SCRY
- 118/124 reachable · 4 syncing · 2 offline               nodes ━━━━━━━━━━━─ 2391/2410 ready                 ⇣ 42/s live
- <l> logs  <s> shell  <d> describe  <y> yaml  <e> edit  <ctrl-y> ask agent  <ctrl-e> more                   agent: idle
-```
+![The deployments of four simulated clusters in one scry table](site/src/assets/fleet.png)
 
 ## Capabilities
 

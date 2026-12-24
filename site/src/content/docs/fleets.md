@@ -77,7 +77,7 @@ fleet.
 
 ![The drift view. Eleven of fifteen deployments differ: most in replicas, three are missing from a cluster, and one runs two images.](../../assets/drift.png)
 
-This screenshot is of demo clusters.
+These are simulated clusters: `go run ./hack/fleetlab -profile shop`.
 
 `DRIFT` says what is different:
 

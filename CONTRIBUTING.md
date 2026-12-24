@@ -42,6 +42,8 @@ cd site && npm ci && npm run cli
 npm run dev
 ```
 
+Every picture of scry is a capture of it running. `make screenshots` retakes them; do not redraw or recolour them.
+
 ## Pull Request & Commit Conventions
 
 Pull requests are squash-merged into `master`, and releases/changelogs are generated automatically from PR titles via `release-please`. Use Conventional Commits:

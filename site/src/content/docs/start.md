@@ -67,11 +67,12 @@ The first three lines stay the same whether you are on one cluster or a hundred.
 
 ## Demo clusters
 
-The repository has a simulator. It starts three fake clusters and prints the command that opens
-scry on them:
+The repository has a simulator. It starts fake clusters and prints the command that opens scry on
+them:
 
 ```sh
 go run ./hack/fleetlab                 # pods and deployments
+go run ./hack/fleetlab -profile shop   # four clusters with the same applications, and some drift
 go run ./hack/fleetlab -profile gpu    # GPU nodes with live metrics
 ```
 

@@ -6,6 +6,7 @@
 // exercised locally without real clusters.
 //
 //	go run ./hack/fleetlab                     # 3 generic clusters with pods & deployments
+//	go run ./hack/fleetlab -profile shop       # 4 clusters running the same applications, with drift
 //	go run ./hack/fleetlab -profile gpu        # 3 GPU + vLLM clusters with DCGM telemetry
 package main
 
@@ -90,7 +91,7 @@ type simSession struct {
 }
 
 func main() {
-	profile := flag.String("profile", "fleet", "simulator profile: fleet or gpu")
+	profile := flag.String("profile", "fleet", "simulator profile: fleet, shop or gpu")
 	clusters := flag.Int("clusters", 3, "number of fake clusters (fleet profile)")
 	pods := flag.Int("pods", 20, "pods seeded in each cluster (fleet profile)")
 	dir := flag.String("dir", "", "optional base directory for kubeconfig and scry config")
@@ -120,12 +121,16 @@ func run(profile string, clusters, pods int, baseDir string, out io.Writer) erro
 		if _, err := startFleet(tb, clusters, pods, out); err != nil {
 			return err
 		}
+	case "shop":
+		if _, err := startShop(tb, time.Now(), out); err != nil {
+			return err
+		}
 	case "gpu":
 		if _, err := startGPU(tb, time.Now(), out); err != nil {
 			return err
 		}
 	default:
-		return fmt.Errorf("unknown profile %q (want fleet or gpu)", profile)
+		return fmt.Errorf("unknown profile %q (want fleet, shop or gpu)", profile)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

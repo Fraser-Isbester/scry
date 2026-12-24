@@ -2,25 +2,25 @@
 import Entry from "labs/theme/Entry.astro";
 import { getImage, Image } from "astro:assets";
 import fleet from "../assets/fleet.png";
+import phone from "../assets/fleet-phone.png";
 
-const card = await getImage({ src: fleet, width: 1200, format: "jpg" });
+const card = await getImage({ src: fleet, width: 1200, format: "png" });
+const alt =
+  "scry showing the deployments of four clusters in one table. checkout-api is orange: 36 of its 38 replicas are ready.";
 ---
 
 <Entry
-  title="A terminal UI for one or many Kubernetes clusters"
+  title="A terminal UI for one or many Kubernetes clusters."
   install="go install github.com/fraser-isbester/scry@latest"
   image={card.src}
 >
   <p>
-    Browse, debug and edit resources from the keyboard. With <code>scry --contexts a,b,c</code>, several
-    clusters share one table, and each change goes to the cluster you picked.
+    Browse, debug and edit resources from the keyboard. With <code style="white-space: nowrap">--contexts a,b,c</code>,
+    several clusters share one table, and each change goes to the cluster you picked.
   </p>
-  <Image
-    slot="picture"
-    src={fleet}
-    widths={[720, 1440, 2380]}
-    sizes="(max-width: 90rem) 92vw, 90rem"
-    loading="eager"
-    alt="scry showing the deployments of a four-cluster demo fleet, one row each with a count of the clusters it runs on. checkout-api is orange: 36 of its 38 replicas are ready."
-  />
+  <Fragment slot="picture">
+    <Image class="wide" src={fleet} widths={[1132, 2264]} sizes="(max-width: 74rem) 95vw, 72rem" loading="eager" alt={alt} />
+    <Image class="narrow" src={phone} widths={[520, 1040]} sizes="95vw" loading="eager" alt={alt} />
+  </Fragment>
+  <Fragment slot="caption">The deployments of four simulated clusters.</Fragment>
 </Entry>
