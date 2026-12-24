@@ -69,7 +69,9 @@ go test -tags e2e -count=1 -timeout 30m ./internal/e2e/...   # ~8 min; run it wh
   "this cluster has none".
 - **Writes are gated per context.** A read-only context writes nothing, and a
   row that stands for a group of clusters never reaches a mutation.
-- **No `pods/proxy` or `services/proxy`.** No feature may need them.
+- **No `pods/proxy`, and `services/proxy` only for metrics sources.** A source
+  the user configures as a `service`, or finds with `discover`, is read through
+  it with `get`. No other feature may use it, and none may need it.
 - **Agent keys** come from the environment, `apiKeyEnv` or `apiKeyCommand` only.
   They are never logged, audited, displayed or passed to child MCP servers.
   Cloud tokens (ADC) never reach a log or an error message. A tool result never
