@@ -7,10 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/fraser-isbester/scry/internal/agent"
 	"github.com/fraser-isbester/scry/internal/agent/tools"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/ui"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -146,4 +149,38 @@ func TestReportBugValidation(t *testing.T) {
 	assert.Contains(t, res.Text, "unknown tool")
 	assert.Empty(t, *filed)
 	assert.Empty(t, e.asked, "what cannot be filed is not asked about")
+}
+
+// Whatever shows the approval, a dialog or a session log that redacts again,
+// shows all of the text that is filed.
+func TestReportBugFilesNothingThatIsNotShown(t *testing.T) {
+	e := setup(t, nil, []string{"east"})
+	e.answer = func(*agent.Approval) agent.Decision { return agent.ApproveOnce }
+	rt, filed := bugTools(e, "", nil)
+	key := "sk-ant-" + "api03-abcdef1234567890"
+	res := rt.Call(context.Background(), bugCall(t,
+		"Crash "+key,
+		"one\r\ntwo \x1b]hidden\u202e tail\u200b\U000e0041\n\tkey sk-ant-\u200bapi03-abcdef1234567890"))
+	require.False(t, res.IsError, res.Text)
+
+	require.Len(t, *filed, 1)
+	f := (*filed)[0]
+	assert.NotContains(t, f.title+f.body, "abcdef1234567890")
+	assert.Contains(t, f.body, "one\ntwo ]hidden tail\n\tkey ")
+	detail := e.asked[0].Detail
+	assert.Contains(t, detail, f.title)
+	assert.Contains(t, detail, f.body)
+	assert.Equal(t, detail, sessionlog.RedactSecrets(detail), "redacted again, it is the same")
+	assert.Equal(t, strings.ReplaceAll(detail, "\t", "    "), ui.PlainText(detail), "nothing is hidden")
+}
+
+func TestReportBugNeedsAnAuditLog(t *testing.T) {
+	e := setup(t, func(o *tools.Options) { o.Auditor = nil }, []string{"east"})
+	e.answer = func(*agent.Approval) agent.Decision { return agent.ApproveOnce }
+	rt, filed := bugTools(e, "", nil)
+	res := rt.Call(context.Background(), bugCall(t, "a", "b"))
+	assert.True(t, res.IsError)
+	assert.Contains(t, res.Text, "audit log")
+	assert.Empty(t, *filed)
+	assert.Empty(t, e.asked)
 }

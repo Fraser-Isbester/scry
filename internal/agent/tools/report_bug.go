@@ -12,8 +12,10 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/fraser-isbester/scry/internal/agent"
+	"github.com/fraser-isbester/scry/internal/sessionlog"
 )
 
 const (
@@ -115,6 +117,9 @@ func (t *ReportBugTools) Stage(ctx context.Context, c agent.ToolCall) agent.Stag
 		check: func() error { return nil },
 	}
 	ch.prepare = func(context.Context) (*plan, error) {
+		if err := t.audited(); err != nil {
+			return nil, err
+		}
 		var a reportBugArgs
 		if err := json.Unmarshal(c.Args, &a); err != nil {
 			return nil, fmt.Errorf("invalid arguments: %w", err)
@@ -173,13 +178,39 @@ func (t *ReportBugTools) file(ctx context.Context, rec *Record, title, body stri
 	return agent.ToolResult{Text: "GitHub issue created on " + reportBugRepo + "."}
 }
 
-// scrubReport takes the credentials it can recognize out of a text. It is a
-// backstop: names of clusters and workloads look like any other word, and only
-// the user can tell.
-func scrubReport(s string) string {
-	s, _ = redactArgString(strings.TrimSpace(s))
+// audited refuses to file when nothing records it. The agent runs without an
+// audit log while it cannot change clusters, which says nothing of reports.
+func (t *ReportBugTools) audited() error {
+	if _, ok := t.r.o.Auditor.(nopAuditor); ok {
+		return errors.New("there is no audit log to record the report in: set agent.auditLog")
+	}
 
-	return scrubText(s)
+	return nil
+}
+
+// scrubReport takes the credentials it can recognize out of a text, and what a
+// screen would not show. It is a backstop: names of clusters and workloads look
+// like any other word, and only the user can tell.
+func scrubReport(s string) string {
+	// First: a hidden character can split a credential.
+	s, _ = redactArgString(strings.TrimSpace(visible(s)))
+
+	return sessionlog.RedactSecrets(scrubText(s))
+}
+
+// visible drops the characters that a terminal acts on or does not show, for
+// the user to see all of what they approve. What follows an escape stays, as
+// text.
+func visible(s string) string {
+	s = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u2028", "\n", "\u2029", "\n").Replace(s)
+
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && unicode.In(r, unicode.Cc, unicode.Cf) {
+			return -1
+		}
+
+		return r
+	}, s)
 }
 
 func defaultReportBugRunner(ctx context.Context, title, body string) (string, error) {

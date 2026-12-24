@@ -813,6 +813,7 @@ func (a *App) newAgentHost() *agentHost {
 	if c, _ := a.agentConfig(); c != nil {
 		h.auditPath = c.AuditLog
 	}
+	h.review = a.reviewApproval
 	h.cycleMode = func() { a.agentSetMode(a.agentMode.Next()) }
 	h.newSession = a.newAgentSession
 	h.slash = a.agentSlashCmd
@@ -1531,6 +1532,22 @@ func (a *App) askApprovalForSession(ctx context.Context, sess *agentSession, ap 
 		}
 	}
 
+	a.showApproval(sess, ap, label, answer, before)
+}
+
+// reviewApproval shows the dialog of the approval that waits in the active tab.
+func (a *App) reviewApproval() {
+	sess := a.activeAgentSession()
+	if sess == nil || sess.Panel == nil || sess.Panel.pendingApproval == nil {
+		return
+	}
+	pa := sess.Panel.pendingApproval
+	a.showApproval(sess, pa.ap, pa.clusterLabel, pa.answer, a.GetFocus())
+}
+
+// showApproval shows the dialog of an approval, whole. before gets the focus
+// once it is answered.
+func (a *App) showApproval(sess *agentSession, ap *agent.Approval, label string, answer chan<- agent.Decision, before tview.Primitive) {
 	st := a.Styles
 	d := st.Dialog()
 	fr := st.Frame().Status

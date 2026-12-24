@@ -63,6 +63,7 @@ type agentHost struct {
 	selectTab    func(index int)        // click on inner strip tab
 	nextTab      func()                 // Ctrl-] / Alt-Right: next tab
 	prevTab      func()                 // Ctrl-P / Alt-Left: previous tab
+	review       func()                 // shows the whole of the pending approval, to answer there
 	slash        func(string) bool      // /cmd in the input box; returns true if handled
 	slashCmds    []slashSpec            // what is hinted while a /cmd is typed
 	watchCount   func() int             // active background watches
@@ -82,6 +83,10 @@ type inlineApproval struct {
 	clusterLabel string
 	answer       chan<- agent.Decision
 }
+
+// needsReview returns true if there is more to the approval than its banner
+// tells: it can be denied from there, but is approved where all of it shows.
+func (i *inlineApproval) needsReview() bool { return i.ap != nil && i.ap.Detail != "" }
 
 // agentPanel is the chat with the model: the transcript, a status line and the
 // input, in a frame. Everything but the callbacks runs on the UI goroutine.
@@ -478,10 +483,14 @@ func (p *agentPanel) leave() {
 // Hints returns the keys the menu shows while the panel has the focus.
 func (p *agentPanel) Hints() model.MenuHints {
 	if pa := p.pendingApproval; pa != nil {
-		hh := model.MenuHints{
-			{Mnemonic: "y", Description: "Approve", Visible: true},
+		yes := "Approve"
+		if pa.needsReview() {
+			yes = "Review"
 		}
-		if pa.ap.CanTrust {
+		hh := model.MenuHints{
+			{Mnemonic: "y", Description: yes, Visible: true},
+		}
+		if pa.ap.CanTrust && !pa.needsReview() {
 			hh = append(hh, model.MenuHint{Mnemonic: "a", Description: "Trust Cluster", Visible: true})
 		}
 		hh = append(hh, model.MenuHint{Mnemonic: "n", Description: "Deny", Visible: true})
@@ -544,10 +553,16 @@ func (p *agentPanel) approvalKey(evt *tcell.EventKey) bool {
 	case tcell.KeyRune:
 		switch evt.Rune() {
 		case 'y', 'Y':
+			if pa.needsReview() {
+				if p.host.review != nil {
+					p.host.review()
+				}
+				return true
+			}
 			p.resolvePendingApproval(agent.ApproveOnce)
 			return true
 		case 'a', 'A':
-			if pa.ap.CanTrust {
+			if pa.ap.CanTrust && !pa.needsReview() {
 				p.resolvePendingApproval(agent.ApproveContext)
 				return true
 			}
@@ -780,7 +795,10 @@ func (p *agentPanel) drawApprovalBanner(screen tcell.Screen, x, y, w int) {
 		header += " (" + oneLine(ui.PlainText(r)) + ")"
 	}
 	choices := "[y] Approve  [n] Deny"
-	if pa.ap.CanTrust {
+	switch {
+	case pa.needsReview():
+		choices = "[y] Review  [n] Deny"
+	case pa.ap.CanTrust:
 		choices = "[y] Approve  [a] Trust cluster  [n] Deny"
 	}
 	printAt(screen, x+1, y, w-2, header, th.waiting)

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/derailed/tcell/v2"
 	"github.com/fraser-isbester/scry/internal/agent"
 	"github.com/fraser-isbester/scry/internal/agent/agenttest"
 	"github.com/fraser-isbester/scry/internal/agent/discover"
@@ -446,6 +447,14 @@ func TestAgentRemoteMultiTabApprovalsAndStructuredFields(t *testing.T) {
 	require.Len(t, tabs, 2)
 	assert.Equal(t, tabStateIdle, tabs[0].State)
 	assert.Equal(t, tabStateNeedsYou, tabs[1].State)
+
+	// The banner tells less than there is to approve: it leads to the dialog.
+	require.True(t, e.app.switchAgentSession("sess-2"))
+	for _, k := range []rune{'a', 'y'} {
+		assert.Equal(t, k == 'y', s2.Panel.approvalKey(tcell.NewEventKey(tcell.KeyRune, k, tcell.ModNone)))
+		assert.NotNil(t, s2.Panel.pendingApproval, "not approved unseen")
+	}
+	assert.Equal(t, "sess-2", e.app.approvalModalSessionID, "the dialog shows")
 
 	// Clearing s2's approval must not touch s1.
 	e.app.clearRemoteApproval(s2, "ap-2")
