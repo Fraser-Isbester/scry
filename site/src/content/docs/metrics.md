@@ -15,18 +15,18 @@ Name a source, then say which contexts use it:
 scry:
   metrics:
     sources:
-      prom:                      # through the API server, with your own access
-        service: {namespace: monitoring, name: prometheus-operated, port: 9090}
       central:                   # straight to a URL. No cluster credentials are sent
         url: https://prometheus.example.com
         caFile: /etc/ssl/prometheus-ca.pem
+      prom:                      # through the API server, with your own access
+        service: {namespace: monitoring, name: prometheus-operated, port: 9090}
     contexts:
       prod-euw1: {source: prom}
       prod-use1: {source: central, matchers: 'cluster="use1"'}
 ```
 
-A `service` source needs `get` on [`services/proxy`](/labs/scry/rbac/#prometheus). A `url` source
-needs no access to the cluster.
+Use a `url` where you can: it needs no access to the cluster. A `service` source needs `get` on
+[`services/proxy`](/labs/scry/rbac/#prometheus).
 
 The first of these that names a source is used:
 
@@ -45,7 +45,7 @@ scry:
   metrics:
     sources:
       thanos:
-        service: {namespace: monitoring, name: thanos-query, port: 9090}
+        url: https://thanos.example.com
         matchers: 'cluster="${context}"'
 ```
 

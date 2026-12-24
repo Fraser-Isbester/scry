@@ -52,8 +52,10 @@ can hold several plugins or just one.
 
 Use braces inside other text or for odd names: `${NAME}-copy`, `${COL-%CPU/L}`.
 
-Always pass `--context $CONTEXT` to `kubectl`. Without it the command goes to your kubeconfig's
-current context, whatever row you are on.
+Always tell `kubectl` both the kubeconfig and the context, as in the example below. Without
+`--context=$CONTEXT` the command goes to your kubeconfig's current context, whatever row you are on.
+Without `KUBECONFIG=$KUBECONFIG` it does not see the file you gave scry with `--kubeconfig`, and may
+find a context of the same name in another one.
 
 ## Inputs
 
@@ -64,8 +66,10 @@ plugins:
     description: Resize
     scopes: [pvc]
     dangerous: true
-    command: kubectl
+    command: env
     args:
+      - KUBECONFIG=$KUBECONFIG
+      - kubectl
       - patch
       - pvc/$NAME
       - --namespace=$NAMESPACE
