@@ -3,8 +3,12 @@ title: Get started
 description: Install scry, connect to your clusters and find your way around.
 ---
 
-scry is one binary. It reads your kubeconfig and talks to the clusters with the credentials you
-already have. Nothing is installed in them.
+scry is a Kubernetes ops agent harness: an agent that reads and changes your clusters, the approvals and
+limits around it, and a terminal UI where you both work. The same tools are open to other agents
+[over MCP](/labs/scry/mcp/).
+
+It is one binary. It reads your kubeconfig and talks to the clusters with the credentials you
+already have. Nothing is installed in them. Only the [agent](/labs/scry/agent/) needs access to a model.
 
 ## Install
 

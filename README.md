@@ -2,7 +2,7 @@
 
 Forked, with love, from [derailed/k9s](https://github.com/derailed/k9s).
 
-**Kubernetes fleet terminal UI with a built-in operator agent and persistent local daemon.**
+**A Kubernetes ops agent harness, with a terminal UI for one cluster or a whole fleet.**
 
 `scry` connects to one Kubernetes cluster or merges an entire fleet into a single keyboard-driven table. Every read and mutation routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that inspects live cluster state, runs over the same RBAC and read-only boundaries you already hold, and requires explicit approval before any mutation.
 
