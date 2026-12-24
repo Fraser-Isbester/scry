@@ -94,14 +94,7 @@ The compact header keeps the same layout for 1 cluster or 500:
 
 ## Documentation
 
-| Guide | Covers |
-| --- | --- |
-| [Key bindings, logs & port-forwarding](docs/key-bindings.md) | Navigation keys, debug logs (`scry.log`), node shell, WebSocket port-forwarding, FastForwards |
-| [Configuration](docs/configuration.md) | `config.yaml` (`scry:` root key), XDG paths, `SCRY_*` environment variables, CLI flags |
-| [Multi-cluster, Istio, Flow, Metrics & GPU](docs/multi-cluster.md) | Fleets, grouped rows, `@istio`, `:mesh`, `:drift`, `:flow`, Prometheus/Thanos, GPU views |
-| [Agent & MCP server](docs/agent-and-mcp.md) | Provider setup, slash commands, approval modes, redaction guarantees, `scry mcp` |
-| [Customization](docs/customization.md) | Command aliases, hotkeys, custom views, resource jumps, plugins, skins ([`SKINS.md`](SKINS.md)) |
-| [RBAC](docs/rbac.md) | Minimum cluster-scoped and namespace-scoped RBAC manifests |
+[fraser.isbester.com/labs/scry](https://fraser.isbester.com/labs/scry/start/), written in [`site/src/content/docs`](site/src/content/docs).
 
 ## Security & non-negotiable guarantees
 

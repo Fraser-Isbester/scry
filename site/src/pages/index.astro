@@ -1,0 +1,26 @@
+---
+import Entry from "labs/theme/Entry.astro";
+import { getImage, Image } from "astro:assets";
+import fleet from "../assets/fleet.png";
+
+const card = await getImage({ src: fleet, width: 1200, format: "jpg" });
+---
+
+<Entry
+  title="Run a fleet of clusters from one terminal."
+  install="go install github.com/fraser-isbester/scry@master"
+  image={card.src}
+>
+  <p>
+    scry merges your Kubernetes clusters into one table. A workload on four of them is one row, and
+    whatever you change goes to the cluster you picked. Run <code>scry --contexts a,b,c</code>.
+  </p>
+  <Image
+    slot="picture"
+    src={fleet}
+    widths={[720, 1440, 2380]}
+    sizes="(max-width: 90rem) 92vw, 90rem"
+    loading="eager"
+    alt="scry showing the deployments of a four-cluster fleet, one row each with a count of the clusters it runs on. checkout-api is orange: 36 of its 38 replicas are ready."
+  />
+</Entry>

@@ -1,0 +1,41 @@
+---
+// Every skin in skins/, drawn with its own colours.
+import { parse } from "yaml";
+
+const files = import.meta.glob<string>("../../../skins/*.yaml", { query: "?raw", import: "default", eager: true });
+// "default" is the terminal's own colour: drawn here as a plain dark terminal.
+const css = (color: string | undefined, terminal: string) => (!color || color === "default" ? terminal : color);
+const skins = Object.entries(files)
+  .map(([path, text]) => {
+    const { body, frame } = parse(text, { merge: true }).scry;
+    return {
+      name: path.split("/").at(-1)!.replace(".yaml", ""),
+      bg: css(body?.bgColor, "#1a1a1a"),
+      fg: css(body?.fgColor, "#e6e6e6"),
+      marks: ["addColor", "modifyColor", "highlightColor", "errorColor"].map((k) => css(frame?.status?.[k], "#e6e6e6")),
+    };
+  })
+  // The default first.
+  .sort((a, b) => Number(b.name === "scry") - Number(a.name === "scry") || a.name.localeCompare(b.name));
+---
+
+<ul class="skins not-content">
+  {
+    skins.map((s) => (
+      <li style={{ background: s.bg, color: s.fg }}>
+        <code>{s.name}</code>
+        <span aria-hidden="true">
+          {s.marks.map((c) => <i style={{ color: c }}>●</i>)}
+        </span>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .skins { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
+  li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--rule); border-radius: 6px; font: 0.8125rem/1.5 var(--mono); }
+  code { font: inherit; }
+  span { flex: none; }
+  i { font-style: normal; margin-left: 0.2rem; }
+</style>

@@ -1,0 +1,31 @@
+---
+title: Skins
+description: Change the colours, everywhere or for one cluster.
+---
+
+import Skins from "../../components/Skins.astro";
+
+Copy a file from [`skins/`](https://github.com/Fraser-Isbester/scry/tree/master/skins) to
+`~/.config/scry/skins`, and name it in `config.yaml`:
+
+```yaml
+scry:
+  ui:
+    skin: nord
+```
+
+`SCRY_SKIN=nord` does it for one session. A `skin` in
+[one context's file](/labs/scry/config/#one-context) does it for that cluster, which is a good way to
+make production look different.
+
+`ui.invert: true`, or `--invert`, turns a dark skin light and a light one dark.
+
+## All of them
+
+<Skins />
+
+## Make your own
+
+Start from [`scry.yaml`](https://github.com/Fraser-Isbester/scry/blob/master/skins/scry.yaml), which
+has every key. A colour is a name or a hex value, and `default` leaves your terminal's background. With
+`ui.reactive: true`, changes show as you save.

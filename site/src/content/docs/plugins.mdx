@@ -1,0 +1,88 @@
+---
+title: Plugins
+description: Bind a key to a command of your own, or use one of these.
+---
+
+import Plugins from "../../components/Plugins.astro";
+
+A plugin runs a command on the selected row. This one, in `plugins.yaml`, opens an image in
+[dive](https://github.com/wagoodman/dive):
+
+```yaml
+plugins:
+  dive:
+    shortCut: d
+    description: Dive image
+    scopes: [containers]
+    command: dive
+    args: [$COL-IMAGE]
+```
+
+scry reads `plugins.yaml` in your [configuration directory](/labs/scry/config/) and in a context's
+own folder, and every file under `~/.config/scry/plugins` and `~/.local/share/scry/plugins`. Those
+can hold several plugins or just one.
+
+## Fields
+
+| Field | Meaning |
+| --- | --- |
+| `shortCut` | `a`, `Shift-A` or `Ctrl-A` |
+| `description` | What the menu says |
+| `scopes` | The resources it is for, by name or short name, or `all` |
+| `command`, `args` | What to run |
+| `background` | Run it without leaving the table |
+| `confirm` | Show the command and ask first. On by default when there are `inputs` |
+| `dangerous` | Not available in a read-only context |
+| `override` | Replace scry's own use of the key |
+| `overwriteOutput` | Show what the command prints as the message |
+| `inputs` | Ask for values first, up to five |
+
+## Variables
+
+| Variable | Is |
+| --- | --- |
+| `$NAME`, `$NAMESPACE` | The row |
+| `$CONTEXT`, `$CLUSTER` | Its cluster. In a fleet, that of the row |
+| `$CONTAINER`, `$POD` | In a container view |
+| `$RESOURCE_GROUP`, `$RESOURCE_VERSION`, `$RESOURCE_NAME` | The kind of resource |
+| `$COL-<NAME>` | Any column, such as `$COL-IMAGE` |
+| `$FILTER` | The current filter |
+| `$KUBECONFIG`, `$USER`, `$GROUPS` | How you are connected |
+| `$INPUT_<NAME>` | What was typed for an input |
+
+Use braces inside other text or for odd names: `${NAME}-copy`, `${COL-%CPU/L}`.
+
+Always pass `--context $CONTEXT` to `kubectl`. Without it the command goes to your kubeconfig's
+current context, whatever row you are on.
+
+## Inputs
+
+```yaml
+plugins:
+  resize:
+    shortCut: Shift-R
+    description: Resize
+    scopes: [pvc]
+    dangerous: true
+    command: kubectl
+    args:
+      - patch
+      - pvc/$NAME
+      - --namespace=$NAMESPACE
+      - --context=$CONTEXT
+      - --patch={"spec":{"resources":{"requests":{"storage":"$INPUT_SIZE"}}}}
+    inputs:
+      - name: size
+        label: New size
+        type: dropdown       # or string, number, bool
+        options: [10Gi, 50Gi, 100Gi]
+        required: true
+        default: 10Gi
+```
+
+## Ready-made
+
+These are in the repository. Copy a file to `~/.config/scry/plugins`. Some need another tool, which
+the file names, and they come from many authors, so read one before you use it.
+
+<Plugins />

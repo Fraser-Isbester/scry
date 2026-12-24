@@ -1,0 +1,34 @@
+---
+// Every plugin in plugins/, read from its file.
+import { tool } from "virtual:labs/tool";
+import { parse } from "yaml";
+
+const files = import.meta.glob<string>("../../../plugins/*.yaml", { query: "?raw", import: "default", eager: true });
+const plugins = Object.entries(files)
+  .map(([path, text]) => {
+    const file = path.split("/").at(-1)!;
+    const doc = parse(text, { merge: true });
+    // A file holds a `plugins:` map, a bare map of them, or a single one.
+    const all = doc.plugins ?? (doc.shortCut ? { [file]: doc } : doc);
+    return { file, actions: Object.values<any>(all).filter((p) => p?.shortCut) };
+  })
+  .sort((a, b) => a.file.localeCompare(b.file));
+---
+
+<table>
+  <thead><tr><th>File</th><th>Key</th><th>Does</th><th>In</th></tr></thead>
+  <tbody>
+    {
+      plugins.flatMap(({ file, actions }) =>
+        actions.map((p, i) => (
+          <tr>
+            <td>{i === 0 && <a href={`${tool.repo}/blob/master/plugins/${file}`}>{file.replace(".yaml", "")}</a>}</td>
+            <td><code>{p.shortCut}</code></td>
+            <td>{p.description}</td>
+            <td>{p.scopes?.join(", ")}</td>
+          </tr>
+        )),
+      )
+    }
+  </tbody>
+</table>
