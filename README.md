@@ -1,10 +1,8 @@
 # scry
 
-Forked, with love, from [derailed/k9s](https://github.com/derailed/k9s).
+> ❤️ Forked, with love, from [derailed/k9s](https://github.com/derailed/k9s).
 
-**A Kubernetes ops agent harness, with a terminal UI for one cluster or a whole fleet.**
-
-`scry` connects to one Kubernetes cluster or merges an entire fleet into a single keyboard-driven table. Every read and mutation routes strictly to the cluster of the selected row. Beside the table sits a built-in agent that inspects live cluster state, runs over the same RBAC and read-only boundaries you already hold, and requires explicit approval before any mutation.
+[scry](https://en.wikipedia.org/wiki/Scrying) is built for the operational management of large scale Kubernetes fleets with specific support for accelerated heterogeneous nodes. The built in agent harness can be used to manage the entire fleet. Distributed GPU backed fleets and their SM activation is a first class concern for scry.
 
 ![The deployments of four simulated clusters in one scry table](site/src/assets/fleet.png)
 
