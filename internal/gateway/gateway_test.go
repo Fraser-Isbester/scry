@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -65,6 +66,12 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+
+	return newRigWith(t, unaryTimeout)
+}
+
+func newRigWith(t *testing.T, readTimeout time.Duration) *rig {
+	t.Helper()
 	runner := &askingRunner{got: make(chan scryv1.ApprovalDecision, 1)}
 	srv, err := server.New(server.Options{SessionDir: t.TempDir(), BuiltinRunner: runner})
 	require.NoError(t, err)
@@ -77,7 +84,10 @@ func newRig(t *testing.T) *rig {
 	store := NewDeviceStore(t.TempDir())
 	g := New(client.Fleet(), client.Agent(), store)
 	g.pingEvery, g.coalesce = 20*time.Millisecond, 10*time.Millisecond
-	hs := httptest.NewServer(g.Handler())
+	g.readTimeout = readTimeout
+	hs := httptest.NewUnstartedServer(nil)
+	hs.Config = g.HTTPServer(context.Background())
+	hs.Start()
 	t.Cleanup(func() {
 		hs.CloseClientConnections()
 		hs.Close()
@@ -446,4 +456,36 @@ func TestTitlesFromPhonesAreCut(t *testing.T) {
 	title := body["title"].(string)
 	assert.Len(t, []rune(title), maxTitle)
 	assert.NotContains(t, title, "\x1b")
+}
+
+func TestStalledBodyIsCutOffAndStreamsAreNot(t *testing.T) {
+	const limit = 150 * time.Millisecond
+	r := newRigWith(t, limit)
+	token := r.token(AccessOperator)
+	sid := r.newSession(token)
+	events := r.stream("/v1/events", token, eventSessions)
+
+	var d net.Dialer
+	conn, err := d.DialContext(t.Context(), "tcp", strings.TrimPrefix(r.url, "http://"))
+	require.NoError(t, err)
+	defer func() { _ = conn.Close() }()
+	_, err = io.WriteString(conn, "POST /v1/sessions HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n{")
+	require.NoError(t, err)
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	_, err = io.ReadAll(conn)
+	require.NoError(t, err, "the server hangs up")
+
+	time.Sleep(2 * limit)
+	_, err = r.agent.CloseSession(t.Context(), &scryv1.CloseSessionRequest{SessionId: sid})
+	require.NoError(t, err)
+	var last string
+	require.Eventually(t, func() bool {
+		select {
+		case ev, ok := <-events:
+			require.True(t, ok, "the stream ended")
+			last = ev
+		default:
+		}
+		return last != "" && !strings.Contains(last, sid)
+	}, 3*time.Second, 5*time.Millisecond)
 }

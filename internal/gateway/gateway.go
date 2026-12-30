@@ -34,7 +34,9 @@ const (
 	unaryTimeout      = 30 * time.Second
 	readHeaderTimeout = 10 * time.Second
 	idleTimeout       = 2 * time.Minute
-	bearerPrefix      = "Bearer "
+	// readTimeout also cuts off a handler still running, so it comes last.
+	readTimeout  = unaryTimeout + readHeaderTimeout
+	bearerPrefix = "Bearer "
 
 	// Every client gets the titles of all sessions in one message.
 	maxTitle = 200
@@ -49,6 +51,8 @@ type Gateway struct {
 	devices   *DeviceStore
 	pingEvery time.Duration
 	coalesce  time.Duration
+
+	readTimeout time.Duration
 }
 
 // New returns a gateway to the daemon behind the two clients.
@@ -59,6 +63,8 @@ func New(fleet scryv1.FleetServiceClient, agent scryv1.AgentServiceClient, devic
 		devices:   devices,
 		pingEvery: 10 * time.Second,
 		coalesce:  500 * time.Millisecond,
+
+		readTimeout: unaryTimeout,
 	}
 }
 
@@ -85,11 +91,13 @@ func CheckAddr(addr string, tls bool) error {
 // end with ctx.
 func (g *Gateway) HTTPServer(ctx context.Context) *http.Server {
 	return &http.Server{
-		Handler: g.Handler(),
-		// No ReadTimeout: it would also end the streams. readBody has its own.
+		Handler:           g.Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
-		IdleTimeout:       idleTimeout,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+		// Covers the body of a request refused before anything read it. It ends
+		// with the body, so it does not limit streams.
+		ReadTimeout: g.readTimeout,
+		IdleTimeout: idleTimeout,
+		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 }
 
@@ -324,11 +332,6 @@ func bearer(r *http.Request) string {
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, dst any) error {
-	rc := http.NewResponseController(w)
-	if err := rc.SetReadDeadline(time.Now().Add(unaryTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		return err
-	}
-	defer func() { _ = rc.SetReadDeadline(time.Time{}) }()
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	if err := dec.Decode(dst); err != nil && !errors.Is(err, io.EOF) {
 		return status.Errorf(codes.InvalidArgument, "bad request body: %v", err)
