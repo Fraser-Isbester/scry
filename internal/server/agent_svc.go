@@ -525,17 +525,22 @@ func (a *agentService) SetAutoApprove(_ context.Context, req *scryv1.SetAutoAppr
 		return nil, status.Error(codes.FailedPrecondition, "this session's runner cannot take trust back: close the session instead")
 	}
 
-	if aa, ok := a.srv.builtinRunner.(autoApprover); ok {
-		if err := aa.SetAutoApprove(sessionID, cluster, req.GetApproved()); err != nil {
+	aa, _ := a.srv.builtinRunner.(autoApprover)
+	if req.GetApproved() {
+		if _, err := a.srv.trust(sessionID, []string{cluster}, aa); err != nil {
 			return nil, status.Errorf(codes.FailedPrecondition, "set auto-approve: %v", err)
 		}
-	}
-
-	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventAutoApproveChanged, sessionlog.AutoApprovePayload{
-		Cluster:  cluster,
-		Approved: req.GetApproved(),
-	}); err != nil {
-		return nil, status.Errorf(codes.Internal, "persist auto-approve: %v", err)
+	} else {
+		// The other way around than trusting: if this fails halfway, the log says
+		// that changes go unasked, and not that they are asked about.
+		if aa != nil {
+			if err := aa.SetAutoApprove(sessionID, cluster, false); err != nil {
+				return nil, status.Errorf(codes.FailedPrecondition, "set auto-approve: %v", err)
+			}
+		}
+		if err := a.srv.logTrust(sessionID, cluster, false); err != nil {
+			return nil, status.Errorf(codes.Internal, "persist auto-approve: %v", err)
+		}
 	}
 
 	snap, _ = a.srv.sessions.Snapshot(sessionID)

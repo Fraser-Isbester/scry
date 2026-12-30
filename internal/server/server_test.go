@@ -1309,3 +1309,20 @@ func TestTrustIsForAllClustersOrNone(t *testing.T) {
 	assert.Empty(t, snap.AutoApproved)
 	assert.Nil(t, snap.PendingApproval)
 }
+
+func TestTrustThatCannotBeLoggedIsNotSet(t *testing.T) {
+	r := &trustRunner{trusted: map[string]bool{}, answer: make(chan scryv1.ApprovalDecision, 1)}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	require.NoError(t, srv.Sessions().Close())
+
+	_, err = c.SetAutoApprove(t.Context(), &scryv1.SetAutoApproveRequest{
+		SessionId: created.GetSession().GetSessionId(), Cluster: "prod", Approved: true,
+	})
+	require.Error(t, err)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	assert.False(t, r.trusted["prod"])
+}
