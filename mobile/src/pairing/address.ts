@@ -10,9 +10,8 @@ export interface ServerAddress {
   host: string;
 }
 
-// Loopback, and the Android emulator's name for the machine it runs on.
-// Nothing here leaves the machine, so there is nobody to read the token.
-const plainHttpHosts = new Set(['localhost', '127.0.0.1', '10.0.2.2']);
+// Nothing here leaves the device, so there is nobody to read the token.
+const plainHttpHosts = new Set(['localhost', '127.0.0.1']);
 
 export function parseServerAddress(input: string): Parsed<ServerAddress> {
   const raw = input.trim();

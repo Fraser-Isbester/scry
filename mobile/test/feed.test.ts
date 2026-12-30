@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clusterRows, fleetTally } from '../src/fleet/rows.ts';
+import { clusterRows, fleetTally, statusOf } from '../src/fleet/rows.ts';
 import { decodeFleet, decodeSession } from '../src/api/decode.ts';
 import { FleetFeed } from '../src/state/fleet-feed.ts';
 
@@ -73,6 +73,17 @@ test('a context the server says nothing about is listed as such, before healthy 
   );
   assert.deepEqual(rows.map((r) => r.context), ['b', 'c', 'd', 'a']);
   assert.equal(fleetTally(rows), '1 live · 1 offline · 2 not reported');
+});
+
+test('a cluster that has the name of a context does not lend it its health', () => {
+  const { clusters } = decodeFleet({
+    clusters: [
+      { context: 'ops', clusterName: 'prod', health: 'CLUSTER_HEALTH_LIVE' },
+      { context: 'prod', clusterName: 'p1', health: 'CLUSTER_HEALTH_OFFLINE' },
+    ],
+  });
+  assert.equal(statusOf(clusters, 'prod')?.health, 'CLUSTER_HEALTH_OFFLINE');
+  assert.equal(statusOf(clusters, 'p1'), undefined);
 });
 
 test('an unknown mode or status is never taken for a safe one', () => {

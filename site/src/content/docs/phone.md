@@ -46,6 +46,8 @@ scry devices                  # list
 scry devices revoke <id>      # ends its open connections within seconds
 ```
 
+Each daemon has its own phones. If yours runs with `--socket`, give `scry devices` the same one.
+
 ## What a phone may do
 
 A paired phone acts with your credentials, within the same limits as the terminal: a read-only context

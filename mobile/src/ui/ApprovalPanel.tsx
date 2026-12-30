@@ -12,6 +12,7 @@ import { attempts } from '../approval/attempts.ts';
 import { decide, type Outcome, sameApproval } from '../approval/decide.ts';
 import { movedOn, report } from '../approval/report.ts';
 import { clusterList, headline, unlockPrompt, warnings } from '../approval/wording.ts';
+import { statusOf } from '../fleet/rows.ts';
 import { usePaired } from '../state/app.tsx';
 import { hasLock, identify } from '../state/identity.ts';
 import { visible } from '../text/visible.ts';
@@ -242,7 +243,7 @@ function Clusters({ names, known }: { names: string[]; known: ClusterStatus[] | 
         {names.length === 1 ? 'on 1 cluster' : `on ${names.length} clusters`}
       </Txt>
       {names.map((name) => {
-        const status = known?.find((c) => c.context === name || c.clusterName === name);
+        const status = known === null ? undefined : statusOf(known, name);
         const look = clusterLook(status?.health ?? null);
         return (
           <Txt key={name} mono selectable>

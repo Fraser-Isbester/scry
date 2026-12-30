@@ -31,7 +31,6 @@ for (const [name, impl] of [
       ['https://ops.example:443', 'https://ops.example', 'ops.example'],
       ['http://localhost:7433', 'http://localhost:7433', 'localhost:7433'],
       ['http://127.0.0.1:7433/', 'http://127.0.0.1:7433', '127.0.0.1:7433'],
-      ['http://10.0.2.2:7433', 'http://10.0.2.2:7433', '10.0.2.2:7433'],
     ];
     for (const [input, baseUrl, host] of ok) {
       test(`accepts ${input.trim()}`, () => {
@@ -43,6 +42,7 @@ for (const [name, impl] of [
       '',
       'http://ops.example',
       'http://192.168.1.4:7433',
+      'http://10.0.2.2:7433', // The host of an emulator, but on a phone anyone's.
       'http://localhost.evil.example',
       'http://localhost@evil.example',
       'http://127.0.0.1.evil.example',

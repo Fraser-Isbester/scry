@@ -24,6 +24,9 @@ const rank = (r: ClusterRow) => {
   return r.healthy ? 5 : order[r.status.health];
 };
 
+/** By context alone: a cluster's name can be the context name of another. */
+export const statusOf = (known: ClusterStatus[], context: string) => known.find((c) => c.context === context);
+
 /** Every context of the fleet, the troubled ones first. None is left out. */
 export function clusterRows(fleet: FleetStatus): ClusterRow[] {
   const rows: ClusterRow[] = fleet.clusters.map((status) => ({

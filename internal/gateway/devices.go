@@ -92,9 +92,15 @@ func NewDeviceStore(dir string) *DeviceStore {
 	return &DeviceStore{dir: dir, now: time.Now}
 }
 
-// DefaultStoreDir returns $XDG_STATE_HOME/scry/gateway, usually
-// ~/.local/state/scry/gateway.
-func DefaultStoreDir() (string, error) {
+// StoreDir returns where the daemon on a socket keeps its phones, under
+// $XDG_STATE_HOME/scry/gateway, usually ~/.local/state/scry/gateway. Each daemon
+// has its own: one may serve other clusters, or have fewer limits, than another
+// that a phone was paired with.
+func StoreDir(socketPath string) (string, error) {
+	abs, err := filepath.Abs(socketPath)
+	if err != nil {
+		return "", fmt.Errorf("find the daemon's socket: %w", err)
+	}
 	stateHome := os.Getenv("XDG_STATE_HOME")
 	if stateHome == "" {
 		home, err := os.UserHomeDir()
@@ -104,7 +110,9 @@ func DefaultStoreDir() (string, error) {
 		stateHome = filepath.Join(home, ".local", "state")
 	}
 
-	return filepath.Join(stateHome, "scry", "gateway"), nil
+	sum := sha256.Sum256([]byte(abs))
+
+	return filepath.Join(stateHome, "scry", "gateway", hex.EncodeToString(sum[:8])), nil
 }
 
 // NewPairing makes a single-use code that grants access until PairingTTL passes.

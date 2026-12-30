@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/fraser-isbester/scry/internal/api/scryv1"
 	"github.com/stretchr/testify/assert"
@@ -50,6 +51,13 @@ func TestDevicesCommand(t *testing.T) {
 	require.NoError(t, err)
 	assert.Regexp(t, `Pairing code: [A-Z2-9]{5}-[A-Z2-9]{5}\n`, got)
 	assert.Contains(t, got, "viewer")
+
+	home := os.Getenv("XDG_STATE_HOME")
+	_, err = run("pair", "--socket", "/tmp/other.sock")
+	require.NoError(t, err)
+	stores, err := os.ReadDir(filepath.Join(home, "scry", "gateway"))
+	require.NoError(t, err)
+	assert.Len(t, stores, 2, "daemons do not share their phones")
 
 	_, err = run("revoke", "../../etc")
 	require.Error(t, err)
@@ -95,4 +103,17 @@ users: [{name: prod, user: {}}]
 	require.NoError(t, client.Close())
 	cancel()
 	require.NoError(t, <-done)
+}
+
+func TestServeRefusesAnUnreadableKubeconfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SCRY_CONFIG_DIR", dir)
+	kubeconfig := filepath.Join(dir, "kubeconfig")
+	require.NoError(t, os.WriteFile(kubeconfig, []byte("contexts: ["), 0o600))
+	t.Setenv("KUBECONFIG", kubeconfig)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	err := runServe(ctx, &serveFlags{socketPath: filepath.Join(dir, "s.sock"), sessionsDir: filepath.Join(dir, "sessions")})
+	require.ErrorContains(t, err, "kubeconfig")
 }

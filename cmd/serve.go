@@ -73,12 +73,8 @@ func (f dynamicFleet) Current() *fleet.Session {
 	return s
 }
 
-func initServeRuntime(ctx context.Context, readOnly, write bool) (*serveRuntime, error) {
-	rt := &serveRuntime{
-		bindServer: func(*server.Server) {},
-		cleanup:    func() {},
-	}
-
+// loadServeConfig reads the config, with the fleet that the flags select.
+func loadServeConfig(readOnly, write bool) (k8sCfg *client.Config, scryCfg *config.Config, err error) {
 	kf := k8sFlags
 	if kf == nil {
 		kf = genericclioptions.NewConfigFlags(false)
@@ -96,18 +92,31 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) (*serveRuntime,
 		bf.Write = &v
 	}
 
-	k8sCfg := client.NewConfig(kf)
-	scryCfg := config.NewConfig(k8sCfg)
+	k8sCfg = client.NewConfig(kf)
+	scryCfg = config.NewConfig(k8sCfg)
 	if err := scryCfg.Load(config.AppConfigFile, false); err != nil {
 		slog.Warn("Scry serve config load skipped or partial", slogs.Error, err)
 	}
 	scryCfg.Scry.Override(bf)
-	if sel, err := scryCfg.ResolveFleet(bf, kf); err == nil {
-		scryCfg.SetFleetSelection(sel)
-	} else if len(*bf.Contexts) > 0 || *bf.Fleet != "" {
-		return nil, fmt.Errorf("fleet selection failed: %w", err)
-	} else {
-		slog.Debug("Scry serve fleet resolution skipped", slogs.Error, err)
+	selected, err := scryCfg.ResolveFleet(bf, kf)
+	if err != nil {
+		// Without it the daemon would run, and show clients an empty fleet.
+		return nil, nil, fmt.Errorf("fleet selection failed: %w", err)
+	}
+	scryCfg.SetFleetSelection(selected)
+
+	return k8sCfg, scryCfg, nil
+}
+
+func initServeRuntime(ctx context.Context, readOnly, write bool) (*serveRuntime, error) {
+	rt := &serveRuntime{
+		bindServer: func(*server.Server) {},
+		cleanup:    func() {},
+	}
+
+	k8sCfg, scryCfg, err := loadServeConfig(readOnly, write)
+	if err != nil {
+		return nil, err
 	}
 
 	sel := scryCfg.FleetSelection()

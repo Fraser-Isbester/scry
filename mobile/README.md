@@ -14,7 +14,8 @@ no account and no service in between.
   with `scry serve --phone-addr`. Type in the daemon's address and the code, or
   open a `scry://pair?url=<encoded>&code=<code>` link, which fills in the
   form and waits for a tap. Only `https://` is accepted, except for
-  `localhost`, `127.0.0.1` and `10.0.2.2` (the Android emulator's host).
+  `localhost` and `127.0.0.1`. An Android emulator reaches a daemon on its
+  host that way after `adb reverse tcp:7433 tcp:7433`.
 - **The key** is kept in the iOS keychain or Android keystore, on this device
   only, and never logged or shown.
 - **Approving** asks for the phone's lock first (face, finger or passcode). A
@@ -92,5 +93,5 @@ Beyond Expo, React and React Native:
 - A session's mode and its trusted clusters can only be changed on the desktop.
   Sessions that apply changes without asking cannot be prompted from a phone.
 - Not signed and not in any store.
-- A release build on Android refuses plain `http://`, so the emulator exception
+- A release build on Android refuses plain `http://`, so the `localhost` exception
   works in development builds only.

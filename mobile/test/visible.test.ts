@@ -7,8 +7,15 @@ import { test } from 'node:test';
 import { visible } from '../src/text/visible.ts';
 import { parseMarkdown } from '../src/transcript/markdown.ts';
 
-test('terminal colours go, newlines and tabs stay', () => {
-  assert.equal(visible('\u001b[31mred\u001b[0m\r\n\tx\u001b]0;title\u0007'), 'red\n\tx');
+test('newlines and tabs stay', () => {
+  assert.equal(visible('a\r\n\tx'), 'a\n\tx');
+});
+
+test('a terminal sequence cannot hide what it encloses', () => {
+  assert.equal(
+    visible('printf SAFE #\u001b]0;\nprintf HIDDEN\n#\u0007\u001b[31m'),
+    'printf SAFE #⟨U+001B⟩]0;\nprintf HIDDEN\n#⟨U+0007⟩⟨U+001B⟩[31m',
+  );
 });
 
 test('characters that hide or reorder text are spelled out', () => {

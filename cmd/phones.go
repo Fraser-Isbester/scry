@@ -39,7 +39,11 @@ func servePhones(ctx context.Context, srv *server.Server, f *serveFlags) (stop f
 	if err = gateway.CheckAddr(f.phoneAddr, useTLS); err != nil {
 		return nil, nil, fmt.Errorf("--phone-addr: %w", err)
 	}
-	storeDir, err := gateway.DefaultStoreDir()
+	socketPath := f.socketPath
+	if socketPath == "" {
+		socketPath = defaultSocketPath()
+	}
+	storeDir, err := gateway.StoreDir(socketPath)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -84,19 +88,22 @@ func servePhones(ctx context.Context, srv *server.Server, f *serveFlags) (stop f
 }
 
 func devicesCmd() *cobra.Command {
+	var socketPath string
 	cmd := &cobra.Command{
 		Use:   "devices",
 		Short: "List, pair and revoke the phones that may reach the daemon",
 		Args:  cobra.NoArgs,
-		RunE: withDevices(func(cmd *cobra.Command, store *gateway.DeviceStore, _ []string) error {
+		RunE: withDevices(&socketPath, func(cmd *cobra.Command, store *gateway.DeviceStore, _ []string) error {
 			return listDevices(cmd.OutOrStdout(), store)
 		}),
 	}
-	cmd.AddCommand(devicesPairCmd(), &cobra.Command{
+	cmd.PersistentFlags().StringVar(&socketPath, "socket", defaultSocketPath(),
+		"Unix domain socket path of the daemon that serves the phones")
+	cmd.AddCommand(devicesPairCmd(&socketPath), &cobra.Command{
 		Use:   "revoke ID",
 		Short: "Unpair a phone. Its open connections end within seconds",
 		Args:  cobra.ExactArgs(1),
-		RunE: withDevices(func(cmd *cobra.Command, store *gateway.DeviceStore, args []string) error {
+		RunE: withDevices(&socketPath, func(cmd *cobra.Command, store *gateway.DeviceStore, args []string) error {
 			if err := store.Revoke(args[0]); err != nil {
 				return fmt.Errorf("revoke %q: %w", args[0], err)
 			}
@@ -108,7 +115,7 @@ func devicesCmd() *cobra.Command {
 	return cmd
 }
 
-func devicesPairCmd() *cobra.Command {
+func devicesPairCmd(socketPath *string) *cobra.Command {
 	var viewer bool
 	cmd := &cobra.Command{
 		Use:   "pair",
@@ -117,7 +124,7 @@ func devicesPairCmd() *cobra.Command {
 			"The phone can read agent sessions, prompt the agent and answer its approvals,\n" +
 			"with your credentials to your clusters. With --viewer it only reads.",
 		Args: cobra.NoArgs,
-		RunE: withDevices(func(cmd *cobra.Command, store *gateway.DeviceStore, _ []string) error {
+		RunE: withDevices(socketPath, func(cmd *cobra.Command, store *gateway.DeviceStore, _ []string) error {
 			access := gateway.AccessOperator
 			if viewer {
 				access = gateway.AccessViewer
@@ -137,9 +144,12 @@ func devicesPairCmd() *cobra.Command {
 	return cmd
 }
 
-func withDevices(run func(*cobra.Command, *gateway.DeviceStore, []string) error) func(*cobra.Command, []string) error {
+func withDevices(
+	socketPath *string,
+	run func(*cobra.Command, *gateway.DeviceStore, []string) error,
+) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
-		dir, err := gateway.DefaultStoreDir()
+		dir, err := gateway.StoreDir(*socketPath)
 		if err != nil {
 			return err
 		}

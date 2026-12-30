@@ -81,7 +81,8 @@ Available Commands:
   revoke      Unpair a phone. Its open connections end within seconds
 
 Flags:
-  -h, --help   help for devices
+  -h, --help            help for devices
+      --socket string   Unix domain socket path of the daemon that serves the phones (default "/run/user/1000/scry/scry.sock")
 
 Use "scry devices [command] --help" for more information about a command.
 ```
@@ -100,6 +101,9 @@ Usage:
 Flags:
   -h, --help     help for pair
       --viewer   The phone may only read
+
+Global Flags:
+      --socket string   Unix domain socket path of the daemon that serves the phones (default "/run/user/1000/scry/scry.sock")
 ```
 
 ## scry devices revoke
@@ -112,6 +116,9 @@ Usage:
 
 Flags:
   -h, --help   help for revoke
+
+Global Flags:
+      --socket string   Unix domain socket path of the daemon that serves the phones (default "/run/user/1000/scry/scry.sock")
 ```
 
 ## scry info
