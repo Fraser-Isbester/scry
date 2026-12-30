@@ -848,6 +848,16 @@ func (s *Server) applyRunnerEvent(
 	if !ends || turn == nil {
 		return false, nil
 	}
+	if kind == sessionlog.EventAssistantDone {
+		// As for the builtin runner. The turn is over, so a status the runner
+		// sends after this is stale.
+		if _, err := s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+			Unread: true,
+		}); err != nil {
+			return false, err
+		}
+	}
 	s.finishTurn(turn)
 
 	return true, nil

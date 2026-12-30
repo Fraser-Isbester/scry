@@ -1055,6 +1055,10 @@ func TestLateEventsOfAReplacedTurnAreDropped(t *testing.T) {
 	}
 	require.ErrorContains(t, ask(), "busy")
 	done(second, "done")
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.Status == sessionlog.StatusIdle && snap.Unread
+	}, 2*time.Second, 5*time.Millisecond, "a finished turn leaves the session idle")
 	require.Eventually(t, func() bool { return ask() == nil }, 2*time.Second, 10*time.Millisecond)
 }
 
