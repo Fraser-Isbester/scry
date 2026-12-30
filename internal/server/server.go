@@ -220,6 +220,9 @@ type Server struct {
 	fleetWatchers  map[uint64]chan *scryv1.FleetStatusEvent
 	nextFleetSub   uint64
 
+	// sessionLocks holds a *sync.Mutex by session id. See lockSession.
+	sessionLocks sync.Map
+
 	agentMu       sync.Mutex
 	sessionMeta   map[string]*agentSessionMeta
 	activeTurns   map[string]*activeTurn

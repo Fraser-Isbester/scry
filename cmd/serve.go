@@ -39,6 +39,10 @@ type serveFlags struct {
 	idleTimeout time.Duration
 	readOnly    bool
 	write       bool
+
+	phoneAddr string
+	phoneCert string
+	phoneKey  string
 }
 
 type serveRuntime struct {
@@ -69,12 +73,8 @@ func (f dynamicFleet) Current() *fleet.Session {
 	return s
 }
 
-func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
-	rt := &serveRuntime{
-		bindServer: func(*server.Server) {},
-		cleanup:    func() {},
-	}
-
+// loadServeConfig reads the config, with the fleet that the flags select.
+func loadServeConfig(readOnly, write bool) (k8sCfg *client.Config, scryCfg *config.Config, err error) {
 	kf := k8sFlags
 	if kf == nil {
 		kf = genericclioptions.NewConfigFlags(false)
@@ -92,16 +92,31 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 		bf.Write = &v
 	}
 
-	k8sCfg := client.NewConfig(kf)
-	scryCfg := config.NewConfig(k8sCfg)
-	if err := scryCfg.Load(config.AppConfigFile, false); err != nil {
-		slog.Debug("Scry serve config load skipped or partial", slogs.Error, err)
+	k8sCfg = client.NewConfig(kf)
+	scryCfg = config.NewConfig(k8sCfg)
+	if err = scryCfg.Load(config.AppConfigFile, false); err != nil {
+		slog.Warn("Scry serve config load skipped or partial", slogs.Error, err)
 	}
 	scryCfg.Scry.Override(bf)
-	if sel, err := scryCfg.ResolveFleet(bf, kf); err == nil {
-		scryCfg.SetFleetSelection(sel)
-	} else {
-		slog.Debug("Scry serve fleet resolution skipped", slogs.Error, err)
+	selected, err := scryCfg.ResolveFleet(bf, kf)
+	if err != nil {
+		// Without it the daemon would run, and show clients an empty fleet.
+		return nil, nil, fmt.Errorf("fleet selection failed: %w", err)
+	}
+	scryCfg.SetFleetSelection(selected)
+
+	return k8sCfg, scryCfg, nil
+}
+
+func initServeRuntime(ctx context.Context, readOnly, write bool) (*serveRuntime, error) {
+	rt := &serveRuntime{
+		bindServer: func(*server.Server) {},
+		cleanup:    func() {},
+	}
+
+	k8sCfg, scryCfg, err := loadServeConfig(readOnly, write)
+	if err != nil {
+		return nil, err
 	}
 
 	sel := scryCfg.FleetSelection()
@@ -140,12 +155,11 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 	}
 	agentFleet := dynamicFleet{Fleet: fl, primary: primaryFn}
 
-	var (
-		agentCfg *config.Agent
-		agentErr = scryCfg.Scry.AgentError()
-	)
-	if agentErr == nil {
-		agentCfg = scryCfg.Scry.AgentConfig()
+	agentCfg := scryCfg.Scry.AgentConfig()
+	var agentErr error
+	if agentCfg != nil {
+		// Loading does not validate, and it is validation that sets the audit log.
+		agentErr = agentCfg.Validate()
 	}
 
 	initialPrimary := sel.Current
@@ -191,7 +205,7 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) *serveRuntime {
 		fl.Close()
 	}
 
-	return rt
+	return rt, nil
 }
 
 // serveEnv tells what the workspaces may do: which contexts are read-only, and
@@ -244,9 +258,14 @@ func serveCmd() *cobra.Command {
 		Long: "Run the scry core gRPC daemon over a local Unix domain socket.\n\n" +
 			"Clients attach to the daemon to share warm caches, workspace state, and\n" +
 			"durable agent sessions across TUI restarts. The daemon exits cleanly once\n" +
-			"it has been idle for --idle-timeout (or stays up when set to 0).",
+			"it has been idle for --idle-timeout (or stays up when set to 0).\n\n" +
+			"With --phone-addr it also serves phones paired with `scry devices pair`, and\n" +
+			"stays up unless --idle-timeout is given.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if f.phoneAddr != "" && !cmd.Flags().Changed("idle-timeout") {
+				f.idleTimeout = 0
+			}
 			return runServe(cmd.Context(), &f)
 		},
 	}
@@ -261,6 +280,15 @@ func serveCmd() *cobra.Command {
 		"Sets readOnly mode by overriding readOnly configuration setting")
 	cmd.Flags().BoolVar(&f.write, "write", false,
 		"Sets write mode by overriding the readOnly configuration setting")
+	for _, name := range []string{"kubeconfig", "context", "contexts", "fleet"} {
+		if fl := rootCmd.Flags().Lookup(name); fl != nil {
+			cmd.Flags().AddFlag(fl)
+		}
+	}
+	cmd.Flags().StringVar(&f.phoneAddr, "phone-addr", "",
+		"Serve paired phones over HTTP on this address, such as 127.0.0.1:7433. Other than loopback needs TLS")
+	cmd.Flags().StringVar(&f.phoneCert, "phone-tls-cert", "", "TLS certificate file for --phone-addr")
+	cmd.Flags().StringVar(&f.phoneKey, "phone-tls-key", "", "TLS private key file for --phone-addr")
 
 	return cmd
 }
@@ -287,7 +315,16 @@ func runServe(ctx context.Context, f *serveFlags) error {
 	}
 	defer func() { _ = store.Close() }()
 
-	rt := initServeRuntime(ctx, f.readOnly, f.write)
+	// Without its locations the config file is never found, and with it goes
+	// every readOnly it sets.
+	err = config.InitLocs()
+	if err != nil {
+		return err
+	}
+	rt, err := initServeRuntime(ctx, f.readOnly, f.write)
+	if err != nil {
+		return err
+	}
 	defer rt.cleanup()
 
 	srv, err := server.New(server.Options{
@@ -313,6 +350,12 @@ func runServe(ctx context.Context, f *serveFlags) error {
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	stopPhones, phoneErr, err := servePhones(ctx, srv, f)
+	if err != nil {
+		return err
+	}
+	defer stopPhones()
+
 	slog.Info("Scry daemon listening",
 		slogs.Path, socketPath,
 		slogs.Dir, sessionsDir,
@@ -330,27 +373,33 @@ func runServe(ctx context.Context, f *serveFlags) error {
 			return fmt.Errorf("serve scry daemon: %w", err)
 		}
 		return nil
+	case err := <-phoneErr:
+		gracefulStop(srv)
+		<-serveErr
+		return fmt.Errorf("serve phones on %q: %w", f.phoneAddr, err)
 	case <-sigCtx.Done():
 		slog.Info("Scry daemon shutting down on signal")
-		gracefulStopWithTimeout(srv, serveShutdownTimeout)
+		stopPhones() // Its streams would hold up a graceful stop.
+		gracefulStop(srv)
 		<-serveErr
 		return nil
 	case <-srv.IdleNotify():
 		slog.Info("Scry daemon shutting down after idle timeout", slogs.Duration, f.idleTimeout)
-		gracefulStopWithTimeout(srv, serveShutdownTimeout)
+		stopPhones()
+		gracefulStop(srv)
 		<-serveErr
 		return nil
 	}
 }
 
-func gracefulStopWithTimeout(srv *server.Server, timeout time.Duration) {
+func gracefulStop(srv *server.Server) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		srv.GracefulStop()
 	}()
 
-	timer := time.NewTimer(timeout)
+	timer := time.NewTimer(serveShutdownTimeout)
 	defer timer.Stop()
 
 	select {

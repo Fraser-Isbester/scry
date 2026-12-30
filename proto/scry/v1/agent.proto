@@ -135,6 +135,9 @@ message SendPromptRequest {
   string text = 2;
   string workspace_id = 3;
   bool is_event = 4;
+  // Refuse, with FAILED_PRECONDITION, unless the session is idle and asks about
+  // every change. Without it a prompt replaces a running turn.
+  bool only_if_asking = 5;
 }
 
 message SendPromptResponse {
@@ -355,6 +358,10 @@ message RunnerMessage {
     TranscriptEvent event = 2;
     RunnerHeartbeat heartbeat = 3;
   }
+  // The turn an event belongs to, from RunnerAssignTurn. Events of a turn that
+  // was stopped or replaced are dropped. Without it, the daemon has to take a
+  // late event of an earlier turn for one of the current turn.
+  string turn_id = 4;
 }
 
 message RunnerAssignTurn {
@@ -363,10 +370,13 @@ message RunnerAssignTurn {
   WorkspaceState workspace_state = 3;
   AgentMode mode = 4;
   string model = 5;
+  // Send it back with every event of the turn.
+  string turn_id = 6;
 }
 
 message RunnerCancelTurn {
   string session_id = 1;
+  string turn_id = 2;
 }
 
 message RunnerApprovalResult {

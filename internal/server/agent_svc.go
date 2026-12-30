@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -16,7 +18,9 @@ import (
 	"github.com/fraser-isbester/scry/internal/agent/watch"
 	"github.com/fraser-isbester/scry/internal/api/scryv1"
 	"github.com/fraser-isbester/scry/internal/sessionlog"
+	"github.com/fraser-isbester/scry/internal/slogs"
 	"github.com/fraser-isbester/scry/internal/workspace"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
@@ -86,9 +90,9 @@ type approvalWaiter struct {
 }
 
 type activeTurn struct {
+	id        string
 	sessionID string
-	runnerID  string
-	external  bool
+	ext       *attachedRunner // Nil for the builtin runner.
 	cancel    context.CancelFunc
 
 	mu     sync.Mutex
@@ -103,14 +107,36 @@ type attachedRunner struct {
 	capabilities []string
 	out          chan *scryv1.DaemonMessage
 	done         chan struct{}
+	once         sync.Once // Closes done.
 }
 
+// send queues a message, and tells whether the runner is there to take it. It
+// never blocks, as callers hold the lock of a session. A runner that lets its
+// queue fill up is detached: it could miss that it has to stop.
 func (r *attachedRunner) send(msg *scryv1.DaemonMessage) bool {
-	select {
-	case <-r.done:
+	if r.left() { // With room in out as well, the select picks either.
 		return false
+	}
+	select {
 	case r.out <- msg:
 		return true
+	default:
+		slog.Warn("Detaching an agent runner that does not read its messages", slogs.ID, r.id)
+		r.detach()
+		return false
+	}
+}
+
+func (r *attachedRunner) detach() {
+	r.once.Do(func() { close(r.done) })
+}
+
+func (r *attachedRunner) left() bool {
+	select {
+	case <-r.done:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -171,11 +197,11 @@ func (a *agentService) CloseSession(_ context.Context, req *scryv1.CloseSessionR
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
-	a.srv.agentMu.Lock()
-	delete(a.srv.pendingTriage, sessionID)
-	a.srv.agentMu.Unlock()
-
-	a.srv.stopSessionTurn(sessionID)
+	if err := a.srv.markClosed(sessionID); err != nil {
+		return nil, status.Errorf(codes.Internal, "close session: %v", err)
+	}
+	// Without the lock of the session: this waits for the turn, and the turn may
+	// be waiting for the lock to log something.
 	if closer, ok := a.srv.builtinRunner.(sessionCloser); ok {
 		closer.CloseSession(sessionID)
 	}
@@ -189,17 +215,26 @@ func (a *agentService) CloseSession(_ context.Context, req *scryv1.CloseSessionR
 	}
 	a.srv.rearmIdleTimer()
 
-	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventSessionClosed, sessionlog.SessionClosedPayload{
-		Reason: "closed by client",
-	}); err != nil {
-		return nil, status.Errorf(codes.Internal, "close session: %v", err)
-	}
-
 	snap, _ := a.srv.sessions.Snapshot(sessionID)
 
 	return &scryv1.CloseSessionResponse{
 		Session: SessionSnapshotToProto(&snap),
 	}, nil
+}
+
+// markClosed stops the turn of a session, and keeps new ones from starting.
+func (s *Server) markClosed(sessionID string) error {
+	defer s.lockSession(sessionID)()
+	s.agentMu.Lock()
+	delete(s.pendingTriage, sessionID)
+	s.agentMu.Unlock()
+
+	s.stopSessionTurn(sessionID)
+	_, err := s.sessions.Append(sessionID, sessionlog.EventSessionClosed, sessionlog.SessionClosedPayload{
+		Reason: "closed by client",
+	})
+
+	return err
 }
 
 func (a *agentService) SendPrompt(_ context.Context, req *scryv1.SendPromptRequest) (*scryv1.SendPromptResponse, error) {
@@ -210,12 +245,18 @@ func (a *agentService) SendPrompt(_ context.Context, req *scryv1.SendPromptReque
 	if req.GetText() == "" {
 		return nil, status.Error(codes.InvalidArgument, "prompt text must not be empty")
 	}
+	defer a.srv.lockSession(sessionID)()
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 	if snap.Closed {
 		return nil, status.Errorf(codes.FailedPrecondition, "session %q is closed", sessionID)
+	}
+	if req.GetOnlyIfAsking() {
+		if reason := a.srv.notAsking(&snap); reason != "" {
+			return nil, status.Error(codes.FailedPrecondition, reason)
+		}
 	}
 
 	wsID, runnerID := a.srv.resolveSessionMeta(sessionID, req.GetWorkspaceId())
@@ -251,6 +292,7 @@ func (a *agentService) StopTurn(_ context.Context, req *scryv1.StopTurnRequest) 
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
+	defer a.srv.lockSession(sessionID)()
 	stopped := a.srv.stopSessionTurn(sessionID)
 	if stopped || snap.PendingApproval != nil || snap.Status != sessionlog.StatusIdle {
 		_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
@@ -271,6 +313,8 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
+	defer a.srv.lockSession(sessionID)()
+
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
@@ -285,17 +329,102 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		return nil, status.Errorf(codes.FailedPrecondition, "approval %q does not match pending approval %q", approvalID, snap.PendingApproval.ApprovalID)
 	}
 
-	ev, err := a.srv.sessions.Append(sessionID, sessionlog.EventApprovalResolved, sessionlog.ApprovalResolvedPayload{
-		ApprovalID: approvalID,
-		Decision:   decStr,
-	})
+	claim := a.srv.claimApproval(sessionID, approvalID)
+	if claim == nil {
+		// The daemon restarted, or the turn died. Saying "approved" would claim a
+		// change that nothing is left to make.
+		if !a.srv.hasActiveTurn(sessionID) {
+			_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+				Status: sessionlog.StatusIdle,
+			})
+		}
+		return nil, status.Errorf(codes.FailedPrecondition, "the turn that asked for approval %q has ended: nothing was changed", approvalID)
+	}
+
+	logged := func(d string) (sessionlog.Event, error) {
+		return a.srv.sessions.Append(sessionID, sessionlog.EventApprovalResolved, sessionlog.ApprovalResolvedPayload{
+			ApprovalID: approvalID,
+			Decision:   d,
+		})
+	}
+	decision := req.GetDecision()
+	untrust := func() {}
+	if decision == scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT && snap.PendingApproval.CanTrust {
+		// The agent trusts the clusters from here on. Those who ask the session
+		// whether it still asks about changes must hear of it before it acts.
+		var setter autoApprover
+		if claim.ext == nil {
+			setter, _ = a.srv.builtinRunner.(autoApprover)
+		}
+		untrust, err = a.srv.trust(sessionID, snap.PendingApproval.Clusters, setter)
+		if err != nil {
+			_, _ = logged(decisionDeny)
+			claim.answer(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
+			return nil, status.Errorf(codes.FailedPrecondition, "%v: nothing was changed", err)
+		}
+		if setter != nil {
+			// The trust is set, under the lock that revoking takes. Left to the
+			// turn, it could come after a revocation and undo it.
+			decision = scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE
+		}
+	}
+	ev, err := logged(decStr)
 	if err != nil {
+		untrust()
+		claim.answer(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
 		return nil, status.Errorf(codes.Internal, "append approval resolved: %v", err)
 	}
 
-	a.srv.deliverApproval(sessionID, approvalID, req.GetDecision())
+	if !claim.answer(decision) {
+		untrust()
+		// The log goes on to say that the turn failed, once the lock is free.
+		return nil, status.Error(codes.FailedPrecondition, "the runner left before it got the answer")
+	}
 
 	return &scryv1.ResolveApprovalResponse{Seq: ev.Seq}, nil
+}
+
+// trust stops the session from asking about changes to the clusters: all of them,
+// or none if it fails. What was trusted before stays so when it is undone.
+func (s *Server) trust(sessionID string, clusters []string, setter autoApprover) (undo func(), err error) {
+	snap, _ := s.sessions.Snapshot(sessionID)
+	var added []string
+	undo = func() {
+		for _, c := range added {
+			if setter != nil {
+				_ = setter.SetAutoApprove(sessionID, c, false)
+			}
+			_ = s.logTrust(sessionID, c, false)
+		}
+	}
+	for _, c := range clusters {
+		if !slices.Contains(snap.AutoApproved, c) {
+			added = append(added, c)
+			if err := s.logTrust(sessionID, c, true); err != nil {
+				undo()
+				return nil, fmt.Errorf("persist auto-approve: %w", err)
+			}
+		}
+		if setter == nil {
+			continue
+		}
+		// Even if the log has it: a daemon that restarted trusts nothing yet.
+		if err := setter.SetAutoApprove(sessionID, c, true); err != nil {
+			undo()
+			return nil, fmt.Errorf("trust %s: %w", c, err)
+		}
+	}
+
+	return undo, nil
+}
+
+func (s *Server) logTrust(sessionID, cluster string, trusted bool) error {
+	_, err := s.sessions.Append(sessionID, sessionlog.EventAutoApproveChanged, sessionlog.AutoApprovePayload{
+		Cluster:  cluster,
+		Approved: trusted,
+	})
+
+	return err
 }
 
 func (a *agentService) SetMode(_ context.Context, req *scryv1.SetModeRequest) (*scryv1.SetModeResponse, error) {
@@ -311,6 +440,7 @@ func (a *agentService) SetMode(_ context.Context, req *scryv1.SetModeRequest) (*
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
+	defer a.srv.lockSession(sessionID)()
 	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventModeChanged, sessionlog.ModeChangedPayload{
 		Mode: mode,
 	}); err != nil {
@@ -350,6 +480,7 @@ func (a *agentService) MarkRead(_ context.Context, req *scryv1.MarkReadRequest) 
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
 	}
+	defer a.srv.lockSession(sessionID)()
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
@@ -380,6 +511,7 @@ func (a *agentService) SetAutoApprove(_ context.Context, req *scryv1.SetAutoAppr
 	if cluster == "" {
 		return nil, status.Error(codes.InvalidArgument, "cluster is required")
 	}
+	defer a.srv.lockSession(sessionID)()
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
@@ -388,17 +520,27 @@ func (a *agentService) SetAutoApprove(_ context.Context, req *scryv1.SetAutoAppr
 		return nil, status.Errorf(codes.FailedPrecondition, "session %q is closed", sessionID)
 	}
 
-	if aa, ok := a.srv.builtinRunner.(autoApprover); ok {
-		if err := aa.SetAutoApprove(sessionID, cluster, req.GetApproved()); err != nil {
-			return nil, status.Errorf(codes.FailedPrecondition, "set auto-approve: %v", err)
-		}
+	if !req.GetApproved() && slices.Contains(snap.AutoApproved, cluster) && a.srv.runsExternally(sessionID) {
+		// Its runner keeps the trust, and the protocol has no way to take it back.
+		return nil, status.Error(codes.FailedPrecondition, "this session's runner cannot take trust back: close the session instead")
 	}
 
-	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventAutoApproveChanged, sessionlog.AutoApprovePayload{
-		Cluster:  cluster,
-		Approved: req.GetApproved(),
-	}); err != nil {
-		return nil, status.Errorf(codes.Internal, "persist auto-approve: %v", err)
+	aa, _ := a.srv.builtinRunner.(autoApprover)
+	if req.GetApproved() {
+		if _, err := a.srv.trust(sessionID, []string{cluster}, aa); err != nil {
+			return nil, status.Errorf(codes.FailedPrecondition, "set auto-approve: %v", err)
+		}
+	} else {
+		// The other way around than trusting: if this fails halfway, the log says
+		// that changes go unasked, and not that they are asked about.
+		if aa != nil {
+			if err := aa.SetAutoApprove(sessionID, cluster, false); err != nil {
+				return nil, status.Errorf(codes.FailedPrecondition, "set auto-approve: %v", err)
+			}
+		}
+		if err := a.srv.logTrust(sessionID, cluster, false); err != nil {
+			return nil, status.Errorf(codes.Internal, "persist auto-approve: %v", err)
+		}
 	}
 
 	snap, _ = a.srv.sessions.Snapshot(sessionID)
@@ -552,59 +694,62 @@ func (a *agentService) AttachRunner(stream scryv1.AgentService_AttachRunnerServe
 	}
 
 	a.srv.agentMu.Lock()
-	if prev, ok := a.srv.extRunners[runnerID]; ok {
-		close(prev.done)
+	prev := a.srv.extRunners[runnerID]
+	if prev != nil {
+		prev.detach()
 	}
 	a.srv.extRunners[runnerID] = runner
 	a.srv.agentMu.Unlock()
+	if prev != nil {
+		a.srv.failTurnsOf(prev)
+	}
 
 	defer func() {
 		a.srv.detachRunner(runner)
 	}()
 
-	writeErrCh := make(chan error, 1)
+	errc := make(chan error, 2)
 	go func() {
 		for {
 			select {
 			case <-ctx.Done():
-				writeErrCh <- nil
 				return
 			case <-runner.done:
-				writeErrCh <- nil
 				return
 			case msg := <-runner.out:
 				if sendErr := stream.Send(msg); sendErr != nil {
-					writeErrCh <- sendErr
+					errc <- sendErr
 					return
 				}
 			}
 		}
 	}()
+	// Apart from the wait below: handling an event takes the lock of its session,
+	// and must not keep a runner that is gone from being detached.
+	go func() { errc <- a.srv.receiveRunner(stream, runner) }()
 
+	select {
+	case err := <-errc:
+		return err
+	case <-runner.done:
+		return status.Error(codes.Aborted, "the runner was replaced, or did not read its messages")
+	}
+}
+
+func (s *Server) receiveRunner(stream grpc.BidiStreamingServer[scryv1.RunnerMessage, scryv1.DaemonMessage], runner *attachedRunner) error {
 	for {
-		msg, recvErr := stream.Recv()
-		if recvErr != nil {
-			if errors.Is(recvErr, io.EOF) || errors.Is(recvErr, context.Canceled) {
-				return nil
-			}
-			return recvErr
+		msg, err := stream.Recv()
+		if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) {
+			return nil
 		}
-
-		switch payload := msg.Payload.(type) {
-		case *scryv1.RunnerMessage_Heartbeat:
-			// Heartbeat keeps the runner stream alive; nothing to persist.
-		case *scryv1.RunnerMessage_Event:
-			if handleErr := a.srv.handleRunnerEvent(payload.Event); handleErr != nil {
-				return handleErr
-			}
-		case *scryv1.RunnerMessage_Hello:
-			// Ignore duplicate hello frames.
+		if err != nil {
+			return err
 		}
-
-		select {
-		case werr := <-writeErrCh:
-			return werr
-		default:
+		// A heartbeat only keeps the stream alive, and a second hello is ignored.
+		if ev, ok := msg.Payload.(*scryv1.RunnerMessage_Event); ok {
+			if err := s.handleRunnerEvent(runner, msg.GetTurnId(), ev.Event); err != nil {
+				return err
+			}
 		}
 	}
 }
@@ -648,7 +793,7 @@ func extractRunnerToken(ctx context.Context) string {
 	return ""
 }
 
-func (s *Server) handleRunnerEvent(pb *scryv1.TranscriptEvent) error {
+func (s *Server) handleRunnerEvent(runner *attachedRunner, turnID string, pb *scryv1.TranscriptEvent) error {
 	if pb == nil || pb.GetSessionId() == "" {
 		return status.Error(codes.InvalidArgument, "runner transcript event requires session_id")
 	}
@@ -656,39 +801,114 @@ func (s *Server) handleRunnerEvent(pb *scryv1.TranscriptEvent) error {
 	if err != nil {
 		return status.Errorf(codes.InvalidArgument, "invalid runner event: %v", err)
 	}
-	if _, err := s.sessions.Append(pb.GetSessionId(), kind, payload); err != nil {
-		return status.Errorf(codes.Internal, "append runner event: %v", err)
+	ended := kind == sessionlog.EventAssistantDone || kind == sessionlog.EventError
+	if p, ok := payload.(sessionlog.StatusChangedPayload); ok && p.Status == sessionlog.StatusIdle {
+		ended = true
 	}
 
-	switch kind {
-	case sessionlog.EventAssistantDone, sessionlog.EventError:
-		s.finishTurnBySession(pb.GetSessionId())
-	case sessionlog.EventStatusChanged:
-		if p, ok := payload.(sessionlog.StatusChangedPayload); ok && p.Status == sessionlog.StatusIdle {
-			s.finishTurnBySession(pb.GetSessionId())
-		}
+	sid := pb.GetSessionId()
+	ended, err = s.applyRunnerEvent(runner, turnID, sid, kind, payload, ended)
+	if err != nil {
+		return status.Errorf(codes.Internal, "append runner event: %v", err)
+	}
+	if ended {
+		s.drainPendingTriage(sid)
 	}
 
 	return nil
 }
 
+// tellsWhatHappened is true for the events worth logging even after their turn
+// was stopped or replaced: it may have changed a cluster by then. The others
+// would end, or speak for, the turn that took its place.
+func tellsWhatHappened(kind sessionlog.EventKind) bool {
+	return kind == sessionlog.EventToolCall || kind == sessionlog.EventToolResult || kind == sessionlog.EventNotice
+}
+
+// applyRunnerEvent logs an event of the runner's current turn, and tells
+// whether it ended that turn.
+func (s *Server) applyRunnerEvent(
+	runner *attachedRunner,
+	turnID, sessionID string,
+	kind sessionlog.EventKind,
+	payload any,
+	ends bool,
+) (ended bool, err error) {
+	defer s.lockSession(sessionID)()
+
+	s.agentMu.Lock()
+	turn := s.activeTurns[sessionID]
+	s.agentMu.Unlock()
+	stale := (turnID != "" && (turn == nil || turn.id != turnID)) || (turn != nil && turn.ext != runner)
+	if stale && !tellsWhatHappened(kind) {
+		slog.Debug("Dropped a runner event of another turn", slogs.ID, sessionID)
+		return false, nil
+	}
+	if _, err := s.sessions.Append(sessionID, kind, payload); err != nil {
+		return false, err
+	}
+	if stale {
+		return false, nil
+	}
+	if !ends || turn == nil {
+		return false, nil
+	}
+	if kind == sessionlog.EventAssistantDone {
+		// As for the builtin runner. The turn is over, so a status the runner
+		// sends after this is stale.
+		if _, err := s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+			Unread: true,
+		}); err != nil {
+			return false, err
+		}
+	}
+	s.finishTurn(turn)
+
+	return true, nil
+}
+
 func (s *Server) detachRunner(runner *attachedRunner) {
-	var orphaned []string
 	s.agentMu.Lock()
 	if cur, ok := s.extRunners[runner.id]; ok && cur == runner {
 		delete(s.extRunners, runner.id)
-		close(runner.done)
 	}
-	for sid, turn := range s.activeTurns {
-		if turn.external && turn.runnerID == runner.id {
-			orphaned = append(orphaned, sid)
+	s.agentMu.Unlock()
+
+	runner.detach()
+	s.failTurnsOf(runner)
+}
+
+func (s *Server) failTurnsOf(runner *attachedRunner) {
+	var orphaned []*activeTurn
+	s.agentMu.Lock()
+	for _, turn := range s.activeTurns {
+		if turn.ext == runner {
+			orphaned = append(orphaned, turn)
 		}
 	}
 	s.agentMu.Unlock()
 
-	for _, sid := range orphaned {
-		s.finishTurnBySession(sid)
+	for _, turn := range orphaned {
+		if s.failTurn(turn, "the runner disconnected before the turn ended") {
+			s.drainPendingTriage(turn.sessionID)
+		}
 	}
+}
+
+// failTurn ends a turn whose runner is gone, unless another took its place. It
+// waits for an answer being given to the turn, so the log shows the failure
+// after it.
+func (s *Server) failTurn(turn *activeTurn, reason string) bool {
+	defer s.lockSession(turn.sessionID)()
+
+	if !s.isCurrent(turn) {
+		return false
+	}
+	_, _ = s.sessions.Append(turn.sessionID, sessionlog.EventError, sessionlog.ErrorPayload{Message: reason})
+	s.finishTurn(turn)
+
+	return true
 }
 
 func (s *Server) resolveSessionMeta(sessionID, overrideWS string) (wsID, runnerID string) {
@@ -739,6 +959,35 @@ func (s *Server) selectRunner(runnerID string) (*attachedRunner, Runner, error) 
 	return nil, nil, nil
 }
 
+// lockSession makes one step of checking a session and acting on what was
+// found: starting or stopping a turn, answering an approval, changing who
+// approves. Clients act on a session at the same time, and two turns started
+// at once would leave one that nothing can stop.
+func (s *Server) lockSession(id string) (unlock func()) {
+	v, _ := s.sessionLocks.LoadOrStore(id, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+
+	return mu.Unlock
+}
+
+// notAsking tells why a prompt could cut a turn short, or change a cluster
+// without a question. It is blank for an idle session that asks every time.
+func (s *Server) notAsking(snap *sessionlog.SessionSnapshot) string {
+	switch {
+	case s.hasActiveTurn(snap.ID):
+		return "the agent is busy: stop it or wait for it first"
+	case snap.Mode != "" && snap.Mode != modeSafety:
+		return fmt.Sprintf("this session is in %s mode and can change clusters without asking", snap.Mode)
+	case len(snap.AutoApproved) > 0:
+		return fmt.Sprintf("this session changes %s without asking", strings.Join(snap.AutoApproved, ", "))
+	default:
+		return ""
+	}
+}
+
+// dispatchTurn starts a turn in place of any running one. Callers hold the
+// lock of the session.
 func (s *Server) dispatchTurn(
 	sessionID, wsID, prompt string,
 	isEvent bool,
@@ -747,6 +996,12 @@ func (s *Server) dispatchTurn(
 	builtin Runner,
 ) {
 	s.stopSessionTurn(sessionID)
+	if cur, ok := s.sessions.Snapshot(sessionID); ok && cur.PendingApproval != nil {
+		// Idle withdraws the question of the turn just stopped.
+		_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+		})
+	}
 
 	_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
 		Status: sessionlog.StatusWorking,
@@ -758,9 +1013,9 @@ func (s *Server) dispatchTurn(
 
 	if ext != nil {
 		turn := &activeTurn{
+			id:        newRandomID("turn"),
 			sessionID: sessionID,
-			runnerID:  ext.id,
-			external:  true,
+			ext:       ext,
 		}
 		s.agentMu.Lock()
 		s.activeTurns[sessionID] = turn
@@ -775,10 +1030,14 @@ func (s *Server) dispatchTurn(
 					WorkspaceState: WorkspaceStateToProto(&wsState, wsCaps),
 					Mode:           AgentModeToProto(snap.Mode),
 					Model:          snap.Model,
+					TurnId:         turn.id,
 				},
 			},
 		})
 		if !ok {
+			_, _ = s.sessions.Append(sessionID, sessionlog.EventError, sessionlog.ErrorPayload{
+				Message: "the runner left before it got the prompt",
+			})
 			s.finishTurn(turn)
 		}
 		return
@@ -787,8 +1046,6 @@ func (s *Server) dispatchTurn(
 	turnCtx, cancel := context.WithCancel(context.Background())
 	turn := &activeTurn{
 		sessionID: sessionID,
-		runnerID:  builtin.ID(),
-		external:  false,
 		cancel:    cancel,
 	}
 	s.agentMu.Lock()
@@ -818,25 +1075,59 @@ func (s *Server) dispatchTurn(
 		defer cancel()
 
 		runErr := builtin.RunTurn(turnCtx, req, sink)
-		if runErr != nil && !errors.Is(runErr, context.Canceled) {
-			_, _ = s.sessions.Append(sessionID, sessionlog.EventError, sessionlog.ErrorPayload{
-				Message: runErr.Error(),
-			})
-			s.finishTurn(turn)
-			s.drainPendingTriage(sessionID)
-			return
-		}
-		if runErr == nil {
-			_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
-				Status: sessionlog.StatusIdle,
-				Unread: true,
-			})
-		}
-		s.finishTurn(turn)
-		if runErr == nil {
+		s.settleTurn(turn, runErr)
+		if !errors.Is(runErr, context.Canceled) {
 			s.drainPendingTriage(sessionID)
 		}
 	}()
+}
+
+// settleTurn ends a turn of the builtin runner, and logs how it went unless it
+// was stopped or replaced before.
+func (s *Server) settleTurn(turn *activeTurn, runErr error) {
+	defer s.lockSession(turn.sessionID)()
+	defer s.finishTurn(turn)
+
+	switch {
+	case errors.Is(runErr, context.Canceled) || !s.isCurrent(turn):
+	case runErr != nil:
+		_, _ = s.sessions.Append(turn.sessionID, sessionlog.EventError, sessionlog.ErrorPayload{Message: runErr.Error()})
+	default:
+		_, _ = s.sessions.Append(turn.sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+			Unread: true,
+		})
+	}
+}
+
+// isCurrent is false once the turn was stopped or replaced.
+func (s *Server) isCurrent(turn *activeTurn) bool {
+	s.agentMu.Lock()
+	defer s.agentMu.Unlock()
+
+	return s.activeTurns[turn.sessionID] == turn
+}
+
+func (s *Server) runsExternally(sessionID string) bool {
+	s.agentMu.Lock()
+	defer s.agentMu.Unlock()
+	if turn := s.activeTurns[sessionID]; turn != nil {
+		return turn.ext != nil
+	}
+	meta := s.sessionMeta[sessionID]
+	if meta == nil || meta.runnerID == "" {
+		return s.builtinRunner == nil
+	}
+
+	return s.builtinRunner == nil || meta.runnerID != s.builtinRunner.ID()
+}
+
+func (s *Server) hasActiveTurn(sessionID string) bool {
+	s.agentMu.Lock()
+	defer s.agentMu.Unlock()
+	_, ok := s.activeTurns[sessionID]
+
+	return ok
 }
 
 func (s *Server) isClosed() bool {
@@ -850,6 +1141,7 @@ func (s *Server) drainPendingTriage(sessionID string) {
 	if s.isClosed() {
 		return
 	}
+	defer s.lockSession(sessionID)()
 	s.agentMu.Lock()
 	if _, busy := s.activeTurns[sessionID]; busy {
 		s.agentMu.Unlock()
@@ -894,32 +1186,21 @@ func (s *Server) stopSessionTurn(sessionID string) bool {
 		s.agentMu.Unlock()
 		return false
 	}
-	ext := s.extRunners[turn.runnerID]
 	s.agentMu.Unlock()
 
 	if turn.cancel != nil {
 		turn.cancel()
 	}
-	if turn.external && ext != nil {
-		ext.send(&scryv1.DaemonMessage{
+	if turn.ext != nil {
+		turn.ext.send(&scryv1.DaemonMessage{
 			Payload: &scryv1.DaemonMessage_CancelTurn{
-				CancelTurn: &scryv1.RunnerCancelTurn{SessionId: sessionID},
+				CancelTurn: &scryv1.RunnerCancelTurn{SessionId: sessionID, TurnId: turn.id},
 			},
 		})
 	}
 	s.finishTurn(turn)
 
 	return true
-}
-
-func (s *Server) finishTurnBySession(sessionID string) {
-	s.agentMu.Lock()
-	turn := s.activeTurns[sessionID]
-	s.agentMu.Unlock()
-	if turn != nil {
-		s.finishTurn(turn)
-		s.drainPendingTriage(sessionID)
-	}
 }
 
 func (s *Server) finishTurn(turn *activeTurn) {
@@ -957,44 +1238,60 @@ func (s *Server) cancelAllTurns() {
 	}
 }
 
-func (s *Server) deliverApproval(sessionID, approvalID string, decision scryv1.ApprovalDecision) {
+// approvalClaim is the right to answer an approval, held by one caller.
+type approvalClaim struct {
+	ext    *attachedRunner // Nil for the builtin runner.
+	result func(scryv1.ApprovalDecision) *scryv1.DaemonMessage
+	waiter *approvalWaiter
+}
+
+// answer lets the turn go on, and tells whether its runner was there to hear it.
+// The turn acts at once, so what it may do is logged before.
+func (c *approvalClaim) answer(d scryv1.ApprovalDecision) bool {
+	if c.ext != nil {
+		return c.ext.send(c.result(d))
+	}
+	c.waiter.ch <- d // Buffered, and claimed once. Later answers are not sent.
+
+	return true
+}
+
+// claimApproval takes the right to answer an approval. It is nil when the turn
+// that asked is no longer there to hear the answer.
+func (s *Server) claimApproval(sessionID, approvalID string) *approvalClaim {
 	s.agentMu.Lock()
 	turn := s.activeTurns[sessionID]
-	var ext *attachedRunner
-	if turn != nil && turn.external {
-		ext = s.extRunners[turn.runnerID]
-	}
 	s.agentMu.Unlock()
 
 	if turn == nil {
-		return
+		return nil
 	}
-
-	if turn.external {
-		if ext != nil {
-			ext.send(&scryv1.DaemonMessage{
+	if turn.ext != nil {
+		if turn.ext.left() {
+			return nil
+		}
+		return &approvalClaim{ext: turn.ext, result: func(d scryv1.ApprovalDecision) *scryv1.DaemonMessage {
+			return &scryv1.DaemonMessage{
 				Payload: &scryv1.DaemonMessage_ApprovalResult{
 					ApprovalResult: &scryv1.RunnerApprovalResult{
 						SessionId:  sessionID,
 						ApprovalId: approvalID,
-						Decision:   decision,
+						Decision:   d,
 					},
 				},
-			})
-		}
-		return
+			}
+		}}
 	}
 
 	turn.mu.Lock()
+	defer turn.mu.Unlock()
 	w := turn.waiter
-	if w != nil && (w.approvalID == "" || w.approvalID == approvalID) {
-		turn.waiter = nil
-		select {
-		case w.ch <- decision:
-		default:
-		}
+	if w == nil || (w.approvalID != "" && w.approvalID != approvalID) {
+		return nil
 	}
-	turn.mu.Unlock()
+	turn.waiter = nil
+
+	return &approvalClaim{waiter: w}
 }
 
 type inProcessTurnSink struct {
@@ -1005,6 +1302,11 @@ type inProcessTurnSink struct {
 }
 
 func (k *inProcessTurnSink) Append(kind sessionlog.EventKind, payload any) (sessionlog.Event, error) {
+	defer k.srv.lockSession(k.sessionID)()
+	if !tellsWhatHappened(kind) && !k.srv.isCurrent(k.turn) {
+		return sessionlog.Event{}, context.Canceled
+	}
+
 	return k.srv.sessions.Append(k.sessionID, kind, payload)
 }
 
@@ -1023,7 +1325,7 @@ func (k *inProcessTurnSink) RequestApproval(ctx context.Context, req sessionlog.
 	k.turn.waiter = w
 	k.turn.mu.Unlock()
 
-	if _, err := k.srv.sessions.Append(k.sessionID, sessionlog.EventApprovalRequested, req); err != nil {
+	if _, err := k.Append(sessionlog.EventApprovalRequested, req); err != nil {
 		k.turn.mu.Lock()
 		if k.turn.waiter == w {
 			k.turn.waiter = nil
@@ -1061,6 +1363,7 @@ func (s *Server) handleWatchFire(ev watch.FireEvent) {
 	if ev.SessionID == "" {
 		return
 	}
+	defer s.lockSession(ev.SessionID)()
 	snap, ok := s.sessions.Snapshot(ev.SessionID)
 	if !ok || snap.Closed {
 		return

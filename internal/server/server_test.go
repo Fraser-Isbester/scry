@@ -5,6 +5,7 @@ package server_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -958,4 +959,370 @@ func TestIdleTimeoutResetsOnStreamsAndActiveTurns(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("expected idle timer to fire after all streams and turns ended")
 	}
+}
+
+// An approval outlives its turn in the session log when the daemon is killed.
+func TestApprovalOfDeadTurnIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	store, err := sessionlog.NewStore(dir)
+	require.NoError(t, err)
+	_, err = store.Append("sess-ghost", sessionlog.EventApprovalRequested, sessionlog.ApprovalRequestedPayload{ApprovalID: "appr-ghost"})
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
+
+	srv, conn, _ := startBufconnServer(t, server.Options{SessionDir: dir})
+	_, err = scryv1.NewAgentServiceClient(conn).ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId:  "sess-ghost",
+		ApprovalId: "appr-ghost",
+		Decision:   scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
+	})
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	snap, ok := srv.Sessions().Snapshot("sess-ghost")
+	require.True(t, ok)
+	assert.Nil(t, snap.PendingApproval)
+}
+
+func attachTestRunner(t *testing.T, c scryv1.AgentServiceClient, id string) (stream grpc.BidiStreamingClient[scryv1.RunnerMessage, scryv1.DaemonMessage], sid string) {
+	t.Helper()
+	stream, err := c.AttachRunner(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, stream.Send(&scryv1.RunnerMessage{
+		Payload: &scryv1.RunnerMessage_Hello{Hello: &scryv1.RunnerHello{RunnerId: id}},
+	}))
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{RunnerId: id})
+	require.NoError(t, err)
+	sid = created.GetSession().GetSessionId()
+	require.Eventually(t, func() bool {
+		_, err := c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "first"})
+		return err == nil
+	}, 2*time.Second, 10*time.Millisecond)
+
+	return stream, sid
+}
+
+// A runner may finish a turn after another took its place.
+func TestLateEventsOfAReplacedTurnAreDropped(t *testing.T) {
+	srv, conn, _ := startBufconnServer(t, server.Options{})
+	c := scryv1.NewAgentServiceClient(conn)
+	stream, sid := attachTestRunner(t, c, "ext")
+
+	msg, err := stream.Recv()
+	require.NoError(t, err)
+	first := msg.GetAssignTurn().GetTurnId()
+	require.NotEmpty(t, first)
+
+	_, err = c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "second"})
+	require.NoError(t, err)
+	msg, err = stream.Recv()
+	require.NoError(t, err)
+	assert.Equal(t, first, msg.GetCancelTurn().GetTurnId())
+	msg, err = stream.Recv()
+	require.NoError(t, err)
+	second := msg.GetAssignTurn().GetTurnId()
+	require.NotEqual(t, first, second)
+
+	done := func(turnID, text string) {
+		require.NoError(t, stream.Send(&scryv1.RunnerMessage{
+			TurnId: turnID,
+			Payload: &scryv1.RunnerMessage_Event{Event: &scryv1.TranscriptEvent{
+				SessionId: sid,
+				Event:     &scryv1.TranscriptEvent_AssistantDone{AssistantDone: &scryv1.AssistantDoneEvent{Text: text}},
+			}},
+		}))
+	}
+	delta := func(turnID, text string) {
+		require.NoError(t, stream.Send(&scryv1.RunnerMessage{
+			TurnId: turnID,
+			Payload: &scryv1.RunnerMessage_Event{Event: &scryv1.TranscriptEvent{
+				SessionId: sid,
+				Event:     &scryv1.TranscriptEvent_AssistantDelta{AssistantDelta: &scryv1.AssistantDeltaEvent{Text: text}},
+			}},
+		}))
+	}
+	before, _ := srv.Sessions().Snapshot(sid)
+	done(first, "late")
+	delta(second, "still here")
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.LastSeq > before.LastSeq
+	}, 2*time.Second, 5*time.Millisecond)
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.Equal(t, before.LastSeq+1, snap.LastSeq, "only the event of the current turn is logged")
+
+	ask := func() error {
+		_, err := c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "third", OnlyIfAsking: true})
+		return err
+	}
+	require.ErrorContains(t, ask(), "busy")
+	done(second, "done")
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.Status == sessionlog.StatusIdle && snap.Unread
+	}, 2*time.Second, 5*time.Millisecond, "a finished turn leaves the session idle")
+	require.Eventually(t, func() bool { return ask() == nil }, 2*time.Second, 10*time.Millisecond)
+}
+
+func TestApprovalAfterTheRunnerLeftIsRefused(t *testing.T) {
+	srv, conn, _ := startBufconnServer(t, server.Options{})
+	c := scryv1.NewAgentServiceClient(conn)
+	stream, sid := attachTestRunner(t, c, "ext")
+	msg, err := stream.Recv()
+	require.NoError(t, err)
+	require.NoError(t, stream.Send(&scryv1.RunnerMessage{
+		TurnId: msg.GetAssignTurn().GetTurnId(),
+		Payload: &scryv1.RunnerMessage_Event{Event: &scryv1.TranscriptEvent{
+			SessionId: sid,
+			Event: &scryv1.TranscriptEvent_ApprovalRequested{ApprovalRequested: &scryv1.ApprovalRequestedEvent{
+				Approval: &scryv1.PendingApproval{ApprovalId: "a1", Summary: "scale"},
+			}},
+		}},
+	}))
+	pending := func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.PendingApproval != nil
+	}
+	require.Eventually(t, pending, 2*time.Second, 5*time.Millisecond)
+	require.NoError(t, stream.CloseSend())
+	require.Eventually(t, func() bool { return !pending() }, 2*time.Second, 5*time.Millisecond)
+
+	_, err = c.ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId: sid, ApprovalId: "a1", Decision: scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
+	})
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.Equal(t, sessionlog.StatusError, snap.Status, "the log says that the turn did not end well")
+}
+
+// trustRunner asks once per turn and reports the answer it got.
+type trustRunner struct {
+	mu      sync.Mutex
+	trusted map[string]bool
+	refuse  string // The cluster that can't be trusted.
+	answer  chan scryv1.ApprovalDecision
+}
+
+func (*trustRunner) ID() string { return "trust" }
+
+//nolint:gocritic // The signature is that of Runner.
+func (r *trustRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink server.TurnSink) error {
+	d, err := sink.RequestApproval(ctx, sessionlog.ApprovalRequestedPayload{ApprovalID: "a1", Clusters: []string{"prod", "ops"}, CanTrust: true})
+	r.answer <- d
+
+	return err
+}
+
+func (r *trustRunner) SetAutoApprove(_, cluster string, on bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if on && cluster == r.refuse {
+		return errors.New("read-only")
+	}
+	r.trusted[cluster] = on
+
+	return nil
+}
+
+// The turn must not set the trust itself: it could do so after a revocation.
+func TestTrustIsSetBeforeTheTurnGoesOn(t *testing.T) {
+	r := &trustRunner{trusted: map[string]bool{}, answer: make(chan scryv1.ApprovalDecision, 1)}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	sid := created.GetSession().GetSessionId()
+	_, err = c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "scale"})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.PendingApproval != nil
+	}, 2*time.Second, 5*time.Millisecond)
+
+	_, err = c.ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId: sid, ApprovalId: "a1", Decision: scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT,
+	})
+	require.NoError(t, err)
+	r.mu.Lock()
+	assert.True(t, r.trusted["prod"])
+	r.mu.Unlock()
+	assert.Equal(t, scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE, <-r.answer)
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.ElementsMatch(t, []string{"prod", "ops"}, snap.AutoApproved)
+
+	_, err = c.SetAutoApprove(t.Context(), &scryv1.SetAutoApproveRequest{SessionId: sid, Cluster: "prod"})
+	require.NoError(t, err)
+	r.mu.Lock()
+	assert.False(t, r.trusted["prod"])
+	r.mu.Unlock()
+}
+
+// An approval that is not in the log must not reach the runner.
+func TestUnloggedApprovalIsDeniedToTheRunner(t *testing.T) {
+	srv, conn, _ := startBufconnServer(t, server.Options{})
+	c := scryv1.NewAgentServiceClient(conn)
+	stream, sid := attachTestRunner(t, c, "ext")
+	msg, err := stream.Recv()
+	require.NoError(t, err)
+	require.NoError(t, stream.Send(&scryv1.RunnerMessage{
+		TurnId: msg.GetAssignTurn().GetTurnId(),
+		Payload: &scryv1.RunnerMessage_Event{Event: &scryv1.TranscriptEvent{
+			SessionId: sid,
+			Event: &scryv1.TranscriptEvent_ApprovalRequested{ApprovalRequested: &scryv1.ApprovalRequestedEvent{
+				Approval: &scryv1.PendingApproval{ApprovalId: "a1", Summary: "scale"},
+			}},
+		}},
+	}))
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.PendingApproval != nil
+	}, 2*time.Second, 5*time.Millisecond)
+	require.NoError(t, srv.Sessions().Close())
+
+	_, err = c.ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId: sid, ApprovalId: "a1", Decision: scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
+	})
+	require.Equal(t, codes.Internal, status.Code(err))
+	msg, err = stream.Recv()
+	require.NoError(t, err)
+	assert.Equal(t, scryv1.ApprovalDecision_APPROVAL_DECISION_DENY, msg.GetApprovalResult().GetDecision())
+}
+
+// lateRunner fails its first turn only when told to, whatever was canceled. The
+// second turn asks for approval.
+type lateRunner struct {
+	turns    atomic.Int32
+	fail     chan struct{}
+	returned chan struct{}
+}
+
+func (*lateRunner) ID() string { return "late" }
+
+//nolint:gocritic // The signature is that of Runner.
+func (r *lateRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink server.TurnSink) error {
+	if r.turns.Add(1) == 1 {
+		<-r.fail
+		_, _ = sink.Append(sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{Status: sessionlog.StatusIdle})
+		_, _ = sink.Append(sessionlog.EventToolResult, sessionlog.ToolResultPayload{CallID: "c1", Output: "scaled"})
+		defer close(r.returned)
+		return errors.New("late failure")
+	}
+	_, err := sink.RequestApproval(ctx, sessionlog.ApprovalRequestedPayload{ApprovalID: "a2"})
+
+	return err
+}
+
+func TestReplacedBuiltinTurnLeavesTheNewApprovalAlone(t *testing.T) {
+	r := &lateRunner{fail: make(chan struct{}), returned: make(chan struct{})}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	sid := created.GetSession().GetSessionId()
+	prompt := func() {
+		_, promptErr := c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "go"})
+		require.NoError(t, promptErr)
+	}
+	prompt()
+	require.Eventually(t, func() bool { return r.turns.Load() == 1 }, 2*time.Second, time.Millisecond)
+	prompt()
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.PendingApproval != nil
+	}, 2*time.Second, 5*time.Millisecond)
+	before, _ := srv.Sessions().Snapshot(sid)
+
+	close(r.fail)
+	<-r.returned
+	require.Never(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.PendingApproval == nil
+	}, 100*time.Millisecond, 5*time.Millisecond)
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.Equal(t, before.LastSeq+1, snap.LastSeq, "what the old turn did is still logged")
+
+	_, err = c.ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId: sid, ApprovalId: "a2", Decision: scryv1.ApprovalDecision_APPROVAL_DECISION_DENY,
+	})
+	require.NoError(t, err)
+}
+
+// closingRunner waits for its turn when the session closes, as the builtin
+// runner does, and the turn logs something on its way out.
+type closingRunner struct{ started, ended chan struct{} }
+
+func (*closingRunner) ID() string { return "closing" }
+
+//nolint:gocritic // The signature is that of Runner.
+func (r *closingRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink server.TurnSink) error {
+	defer close(r.ended)
+	close(r.started)
+	<-ctx.Done()
+	_, err := sink.RequestApproval(context.Background(), sessionlog.ApprovalRequestedPayload{ApprovalID: "a1"})
+
+	return err
+}
+
+func (r *closingRunner) CloseSession(string) { <-r.ended }
+
+func TestCloseSessionDoesNotBlockItsTurn(t *testing.T) {
+	r := &closingRunner{started: make(chan struct{}), ended: make(chan struct{})}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	sid := created.GetSession().GetSessionId()
+	_, err = c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "go"})
+	require.NoError(t, err)
+	<-r.started
+
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	_, err = c.CloseSession(ctx, &scryv1.CloseSessionRequest{SessionId: sid})
+	require.NoError(t, err)
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.True(t, snap.Closed)
+	assert.Nil(t, snap.PendingApproval)
+}
+
+func TestTrustIsForAllClustersOrNone(t *testing.T) {
+	r := &trustRunner{trusted: map[string]bool{}, refuse: "ops", answer: make(chan scryv1.ApprovalDecision, 1)}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	sid := created.GetSession().GetSessionId()
+	_, err = c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "scale"})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.PendingApproval != nil
+	}, 2*time.Second, 5*time.Millisecond)
+
+	_, err = c.ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId: sid, ApprovalId: "a1", Decision: scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT,
+	})
+	require.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Equal(t, scryv1.ApprovalDecision_APPROVAL_DECISION_DENY, <-r.answer)
+	r.mu.Lock()
+	assert.False(t, r.trusted["prod"])
+	r.mu.Unlock()
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.Empty(t, snap.AutoApproved)
+	assert.Nil(t, snap.PendingApproval)
+}
+
+func TestTrustThatCannotBeLoggedIsNotSet(t *testing.T) {
+	r := &trustRunner{trusted: map[string]bool{}, answer: make(chan scryv1.ApprovalDecision, 1)}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	require.NoError(t, srv.Sessions().Close())
+
+	_, err = c.SetAutoApprove(t.Context(), &scryv1.SetAutoApproveRequest{
+		SessionId: created.GetSession().GetSessionId(), Cluster: "prod", Approved: true,
+	})
+	require.Error(t, err)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	assert.False(t, r.trusted["prod"])
 }

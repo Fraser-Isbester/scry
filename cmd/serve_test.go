@@ -284,7 +284,8 @@ func TestInitServeRuntimeAlwaysCreatesFleetAndReadOnlyEnv(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	rt := initServeRuntime(ctx, true, false)
+	rt, err := initServeRuntime(ctx, true, false)
+	require.NoError(t, err)
 	defer rt.cleanup()
 
 	assert.NotNil(t, rt.fleet, "fleet.Fleet must always be constructed even with 0 contexts")

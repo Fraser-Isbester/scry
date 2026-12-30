@@ -931,8 +931,9 @@ func TestFlowTellsWhetherTheMeshIDIsUnique(t *testing.T) {
 			for len(a.targets) > 0 {
 				<-a.targets
 			}
-			e.tick(4)
-			assert.False(t, nextTarget(t, a, func(*source.Target) bool { return true }).MeshIDUnique)
+			// A tick that finds a lane still sampling is dropped, so one may not do.
+			tg := e.tickUntil(a, 4, func(*source.Target) bool { return true })
+			assert.False(t, tg.MeshIDUnique)
 		})
 	}
 }

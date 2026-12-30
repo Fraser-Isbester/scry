@@ -995,3 +995,51 @@ func TestAgentRemoteActiveTurnEndMarksReadAndCtrlLFlashesTabLabel(t *testing.T) 
 	}
 	assert.False(t, sess1.Unread, "opening Tab #2 must not flip Tab #1 to unread")
 }
+
+// The daemon marks a session unread in the event after the one that ends the
+// turn, so MarkRead can reach it too early and the unread snapshot can arrive
+// once another tab is active.
+func TestAgentRemoteLateUnreadOfAViewedTurn(t *testing.T) {
+	e := newRemoteWireEnv(t, "remote-late-unread")
+	snap := func(seq uint64, st scryv1.SessionStatus, unread bool) []*scryv1.SessionSnapshot {
+		return []*scryv1.SessionSnapshot{{SessionId: "s1", LastSeq: seq, Status: st, Unread: unread}}
+	}
+	const (
+		idle    = scryv1.SessionStatus_SESSION_STATUS_IDLE
+		running = scryv1.SessionStatus_SESSION_STATUS_RUNNING
+	)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	dialer := startRemoteAgentServer(t, func(context.Context, agent.Deps) (agent.Conversation, error) {
+		return nil, errors.New("no turns in this test")
+	})
+	rc, err := remote.DialBufconn(dialer)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = rc.Close() })
+	apply := func(s []*scryv1.SessionSnapshot) { e.app.applyRemoteSessions(ctx, rc, "default", s) }
+
+	apply(snap(3, running, false))
+	sess := e.app.findAgentSession("s1")
+	require.NotNil(t, sess)
+	e.app.showAgent(true)
+	e.app.activeSessionID = "s1"
+	conv, ok := sess.Conv.(*remoteConversation)
+	require.True(t, ok)
+	conv.mu.Lock()
+	conv.lastSeq = 4 // The event that ended the turn.
+	conv.mu.Unlock()
+
+	e.app.onAgentTurnEnd(sess, agent.StopEnd)
+	e.app.activeSessionID = "s2"
+
+	apply(snap(2, idle, false)) // Queued before the turn: settles nothing.
+	apply(snap(4, running, false))
+	apply(snap(5, idle, true))
+	assert.False(t, sess.Unread, "the turn was seen as it ended")
+	apply(snap(5, idle, true))
+	assert.False(t, sess.Unread, "the same mark, sent again before MarkRead lands")
+
+	apply(snap(6, idle, false)) // MarkRead landed.
+	apply(snap(8, idle, true))
+	assert.True(t, sess.Unread, "news after that is unread")
+}

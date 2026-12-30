@@ -10,7 +10,7 @@ It stops by itself after 15 minutes with nothing to do. `--idle-timeout` changes
 it up.
 
 Only you can reach it. It listens on a Unix socket that other users cannot open, and it checks who is
-calling. Nothing listens on the network.
+calling. Nothing listens on the network, unless you [serve phones](/labs/scry/phone/).
 
 | | Where |
 | --- | --- |

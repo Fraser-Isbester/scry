@@ -5,7 +5,7 @@ export default defineConfig(
   site("scry", {
     branch: "master",
     sidebar: [
-      { label: "Guides", items: ["start", "agent", "mcp", "browse", "logs", "fleets"] },
+      { label: "Guides", items: ["start", "agent", "mcp", "browse", "logs", "fleets", "phone"] },
       { label: "Concepts", items: ["safety", "mesh", "metrics", "gpus", "daemon"] },
       { label: "Reference", items: ["keys", "config", "customize", "plugins", "skins", "rbac", "cli"] },
     ],
