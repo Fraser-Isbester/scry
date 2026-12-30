@@ -94,7 +94,7 @@ func loadServeConfig(readOnly, write bool) (k8sCfg *client.Config, scryCfg *conf
 
 	k8sCfg = client.NewConfig(kf)
 	scryCfg = config.NewConfig(k8sCfg)
-	if err := scryCfg.Load(config.AppConfigFile, false); err != nil {
+	if err = scryCfg.Load(config.AppConfigFile, false); err != nil {
 		slog.Warn("Scry serve config load skipped or partial", slogs.Error, err)
 	}
 	scryCfg.Scry.Override(bf)
