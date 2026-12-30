@@ -20,6 +20,7 @@ import (
 	"github.com/fraser-isbester/scry/internal/sessionlog"
 	"github.com/fraser-isbester/scry/internal/slogs"
 	"github.com/fraser-isbester/scry/internal/workspace"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
@@ -106,18 +107,28 @@ type attachedRunner struct {
 	capabilities []string
 	out          chan *scryv1.DaemonMessage
 	done         chan struct{}
+	once         sync.Once // Closes done.
 }
 
+// send queues a message, and tells whether the runner is there to take it. It
+// never blocks, as callers hold the lock of a session. A runner that lets its
+// queue fill up is detached: it could miss that it has to stop.
 func (r *attachedRunner) send(msg *scryv1.DaemonMessage) bool {
 	if r.left() { // With room in out as well, the select picks either.
 		return false
 	}
 	select {
-	case <-r.done:
-		return false
 	case r.out <- msg:
 		return true
+	default:
+		slog.Warn("Detaching an agent runner that does not read its messages", slogs.ID, r.id)
+		r.detach()
+		return false
 	}
+}
+
+func (r *attachedRunner) detach() {
+	r.once.Do(func() { close(r.done) })
 }
 
 func (r *attachedRunner) left() bool {
@@ -432,6 +443,7 @@ func (a *agentService) MarkRead(_ context.Context, req *scryv1.MarkReadRequest) 
 	if sessionID == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id is required")
 	}
+	defer a.srv.lockSession(sessionID)()
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
@@ -642,7 +654,7 @@ func (a *agentService) AttachRunner(stream scryv1.AgentService_AttachRunnerServe
 	a.srv.agentMu.Lock()
 	prev := a.srv.extRunners[runnerID]
 	if prev != nil {
-		close(prev.done)
+		prev.detach()
 	}
 	a.srv.extRunners[runnerID] = runner
 	a.srv.agentMu.Unlock()
@@ -654,49 +666,48 @@ func (a *agentService) AttachRunner(stream scryv1.AgentService_AttachRunnerServe
 		a.srv.detachRunner(runner)
 	}()
 
-	writeErrCh := make(chan error, 1)
+	errc := make(chan error, 2)
 	go func() {
 		for {
 			select {
 			case <-ctx.Done():
-				writeErrCh <- nil
 				return
 			case <-runner.done:
-				writeErrCh <- nil
 				return
 			case msg := <-runner.out:
 				if sendErr := stream.Send(msg); sendErr != nil {
-					writeErrCh <- sendErr
+					errc <- sendErr
 					return
 				}
 			}
 		}
 	}()
+	// Apart from the wait below: handling an event takes the lock of its session,
+	// and must not keep a runner that is gone from being detached.
+	go func() { errc <- a.srv.receiveRunner(stream, runner) }()
 
+	select {
+	case err := <-errc:
+		return err
+	case <-runner.done:
+		return status.Error(codes.Aborted, "the runner was replaced, or did not read its messages")
+	}
+}
+
+func (s *Server) receiveRunner(stream grpc.BidiStreamingServer[scryv1.RunnerMessage, scryv1.DaemonMessage], runner *attachedRunner) error {
 	for {
-		msg, recvErr := stream.Recv()
-		if recvErr != nil {
-			if errors.Is(recvErr, io.EOF) || errors.Is(recvErr, context.Canceled) {
-				return nil
-			}
-			return recvErr
+		msg, err := stream.Recv()
+		if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) {
+			return nil
 		}
-
-		switch payload := msg.Payload.(type) {
-		case *scryv1.RunnerMessage_Heartbeat:
-			// Heartbeat keeps the runner stream alive; nothing to persist.
-		case *scryv1.RunnerMessage_Event:
-			if handleErr := a.srv.handleRunnerEvent(runner, msg.GetTurnId(), payload.Event); handleErr != nil {
-				return handleErr
-			}
-		case *scryv1.RunnerMessage_Hello:
-			// Ignore duplicate hello frames.
+		if err != nil {
+			return err
 		}
-
-		select {
-		case werr := <-writeErrCh:
-			return werr
-		default:
+		// A heartbeat only keeps the stream alive, and a second hello is ignored.
+		if ev, ok := msg.Payload.(*scryv1.RunnerMessage_Event); ok {
+			if err := s.handleRunnerEvent(runner, msg.GetTurnId(), ev.Event); err != nil {
+				return err
+			}
 		}
 	}
 }
@@ -809,10 +820,10 @@ func (s *Server) detachRunner(runner *attachedRunner) {
 	s.agentMu.Lock()
 	if cur, ok := s.extRunners[runner.id]; ok && cur == runner {
 		delete(s.extRunners, runner.id)
-		close(runner.done)
 	}
 	s.agentMu.Unlock()
 
+	runner.detach()
 	s.failTurnsOf(runner)
 }
 
@@ -972,6 +983,9 @@ func (s *Server) dispatchTurn(
 			},
 		})
 		if !ok {
+			_, _ = s.sessions.Append(sessionID, sessionlog.EventError, sessionlog.ErrorPayload{
+				Message: "the runner left before it got the prompt",
+			})
 			s.finishTurn(turn)
 		}
 		return
