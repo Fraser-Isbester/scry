@@ -10,6 +10,7 @@ import { ApiError, messageOf } from '../api/errors.ts';
 import { useFeed, usePaired } from '../state/app.tsx';
 import { leaveDraft } from '../state/drafts.ts';
 import { visible } from '../text/visible.ts';
+import { useAnnounce } from '../ui/announce.tsx';
 import { sendFailure } from '../ui/Composer.tsx';
 import { Button, Field, Note, Txt } from '../ui/kit.tsx';
 import { Screen } from '../ui/Screen.tsx';
@@ -24,6 +25,7 @@ export default function NewSessionScreen() {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useAnnounce(failure);
 
   const blocked = !sessionsCurrent
     ? 'Not connected. A session can be started once the server is back.'

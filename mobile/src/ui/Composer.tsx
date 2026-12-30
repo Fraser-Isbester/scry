@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-import { useState } from 'react';
+import { type Dispatch, type SetStateAction, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, messageOf } from '../api/errors.ts';
+import type { Draft } from '../state/drafts.ts';
 import { visible } from '../text/visible.ts';
+import { useAnnounce } from './announce.tsx';
 import { Button, inputStyle, Note, Txt } from './kit.tsx';
 import { gutter, useTheme } from './theme.ts';
+import { useKeyboardUp } from './use-keyboard.ts';
 
 export function sendFailure(err: unknown): string {
   return err instanceof ApiError
@@ -18,30 +21,34 @@ export function sendFailure(err: unknown): string {
 
 export function Composer({
   blocked,
-  initial,
-  initialError,
+  draft,
+  setDraft,
   onSend,
 }: {
   /** Why a prompt cannot be sent now, or null. */
   blocked: string | null;
-  initial: string;
-  initialError: string | null;
+  /** Held by the screen: an approval takes the composer away in mid-sentence. */
+  draft: Draft;
+  setDraft: Dispatch<SetStateAction<Draft>>;
   onSend: (text: string) => Promise<void>;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [text, setText] = useState(initial);
-  const [error, setError] = useState(initialError);
+  const keyboardUp = useKeyboardUp();
+  const { text, error } = draft;
   const [busy, setBusy] = useState(false);
+
+  useAnnounce(error);
 
   const send = async () => {
     setBusy(true);
-    setError(null);
+    setDraft({ text, error: null });
     try {
       await onSend(text.trim());
-      setText('');
+      // The composer may have come back meanwhile, with something new typed.
+      setDraft((now) => (now.text === text ? { text: '', error: null } : now));
     } catch (err) {
-      setError(sendFailure(err));
+      setDraft((now) => ({ ...now, error: sendFailure(err) }));
     } finally {
       setBusy(false);
     }
@@ -54,14 +61,14 @@ export function Composer({
         borderTopColor: theme.line,
         paddingHorizontal: gutter,
         paddingTop: 10,
-        paddingBottom: 10 + insets.bottom,
+        paddingBottom: 10 + (keyboardUp ? 0 : insets.bottom),
         gap: 8,
       }}
     >
       {error ? <Note tone="orange">{error}</Note> : null}
       {blocked ? (
         <Txt size={14} tone="muted" accessibilityLiveRegion="polite">
-          {blocked}
+          {visible(blocked)}
         </Txt>
       ) : null}
       {/* Text already typed stays visible while blocked: it is the person's. */}
@@ -75,7 +82,7 @@ export function Composer({
             multiline
             editable={blocked === null && !busy}
             value={text}
-            onChangeText={setText}
+            onChangeText={(next) => setDraft((now) => ({ ...now, text: next }))}
             style={[inputStyle(theme), { flex: 1, maxHeight: 140 }]}
           />
           <Button

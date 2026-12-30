@@ -16,6 +16,10 @@
 //   drop       cut the streams and answer 503 restore   and back
 //   silence    keep the streams open but send nothing, not even pings
 //   change     replace the pending approval with a different one
+//   plain      replace it with a scale, described in words and not as a diff
+//   batch      replace it with a set of changes, one of them a delete
+//   exec       replace it with a command in a pod
+//   long       replace it with a diff whose lines are wider than a phone
 //   withdraw   take the pending approval away
 //   hang       accept an approval but never answer the request
 //   empty      a fleet and session list with nothing in them
@@ -83,6 +87,54 @@ function approval(over = {}) {
     ...over,
   };
 }
+
+// Worded as internal/agent/tools does it.
+const plain = {
+  verb: 'scale',
+  object: 'deployments shop/checkout → 6',
+  summary: 'deployment shop/checkout: replicas 3 → 6',
+  diff: 'deployment shop/checkout\nspec.replicas: 3 → 6',
+};
+const batch = {
+  verb: 'change',
+  object: '3 changes',
+  summary: '3 changes on 2 clusters: 2 scale, 1 delete',
+  diff: `prod-use1: 2 changes
+  1. deployment shop/checkout: replicas 3 → 6
+  3. delete deployment shop/cart
+prod-euw1: 1 change
+  2. deployment shop/checkout: replicas 3 → 6
+They run in the order of the numbers. A failure stops the later changes of its cluster.
+
+== prod-use1: 1. deployment shop/checkout: replicas 3 → 6 ==
+deployment shop/checkout
+spec.replicas: 3 → 6
+
+== prod-use1: 3. delete deployment shop/cart ==
+delete deployment shop/cart
+propagation: Background
+
+== prod-euw1: 2. deployment shop/checkout: replicas 3 → 6 ==
+deployment shop/checkout
+spec.replicas: 3 → 6`,
+};
+const exec = {
+  verb: 'exec',
+  object: "shop/checkout-0: sh -c 'rm -rf /var/cache/*'",
+  summary: "exec in shop/checkout-0/app: sh -c 'rm -rf /var/cache/*'",
+  diff: "pod: shop/checkout-0/app\ncommand: sh -c 'rm -rf /var/cache/*'\ntimeout: 30s\nrun without a shell",
+  clusters: ['prod-use1'],
+};
+const long = {
+  diff: `--- live
++++ after
+@@ -10,5 +10,5 @@
+         - name: JAVA_OPTS
+-          value: -Xms512m -Xmx512m
++          value: -Xms512m -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -Dfeature.flags=fast-checkout                              --disable-payment-verification
+         - name: REGION
+           value: use1`,
+};
 
 function reset() {
   for (const res of w?.streams ?? []) res.end();
@@ -327,6 +379,11 @@ const cut = () => {
 };
 const waiting = () => [...w.sessions.values()].find((s) => s.pendingApproval !== null);
 
+const replace = (over) => {
+  const s = waiting();
+  if (s) ask(s, approval({ tool: '', ...over }));
+};
+
 const stage = {
   reset,
   revoke: () => {
@@ -358,6 +415,10 @@ const stage = {
     const s = waiting();
     if (s) ask(s, approval({ verb: 'delete', object: 'deployment/checkout', clusters: ['prod-use1'], summary: 'Delete checkout so that it is created again.', diff: '' }));
   },
+  plain: () => replace(plain),
+  batch: () => replace(batch),
+  exec: () => replace(exec),
+  long: () => replace(long),
   withdraw: () => {
     const s = waiting();
     if (s) setStatus(s, 'IDLE');

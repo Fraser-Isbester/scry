@@ -20,13 +20,17 @@ const shown: PendingApproval = {
 };
 const other = { ...shown, approvalId: 'two' };
 
-function setup(opts: { identity?: Identity; duringUnlock?: PendingApproval | null | 'stale'; fail?: Error } = {}) {
+function setup(opts: { identity?: Identity; duringUnlock?: PendingApproval | null | 'stale'; fail?: Error; leaveDuringSettle?: boolean } = {}) {
   let current: PendingApproval | null | 'stale' = shown;
   const sent: string[] = [];
   let asked = 0;
+  let present = true;
   const deps: DecideDeps = {
     current: () => current,
-    settle: async () => {},
+    settle: async () => {
+      if (opts.leaveDuringSettle) present = false;
+    },
+    present: () => present,
     identify: async () => {
       asked++;
       if (opts.duringUnlock !== undefined) current = opts.duringUnlock;
@@ -80,6 +84,12 @@ test('a failed unlock sends nothing; a missing one asks for confirmation', async
     assert.equal((await decide(shown, 'approve', { confirmed: false }, s.deps)).kind, kind);
     assert.deepEqual(s.sent, []);
   }
+});
+
+test('going back while the unlock or the reconnect is under way sends nothing', async () => {
+  const s = setup({ leaveDuringSettle: true });
+  assert.equal((await decide(shown, 'approve', { confirmed: false }, s.deps)).kind, 'left');
+  assert.deepEqual(s.sent, []);
 });
 
 test('a confirmed approve is still checked against what is pending', async () => {

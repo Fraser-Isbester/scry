@@ -158,6 +158,31 @@ test('a refusal ends it, until someone asks again', async () => {
   s.stream.dispose();
 });
 
+test('coming back to the app retries a refusal, but not a revoked key or an ended stream', async () => {
+  const passing = setup((n) => (n === 1 ? new ApiError(404, 'not_found', 'no such session') : undefined));
+  passing.stream.resume();
+  await settle();
+  assert.equal(passing.phase(), 'stopped');
+  passing.stream.pause();
+  passing.stream.resume();
+  await settle();
+  assert.equal(passing.phase(), 'live');
+  passing.stream.dispose();
+  passing.stream.resume();
+  await settle();
+  assert.equal(passing.opens(), 2);
+
+  const revoked = setup(() => new ApiError(401, 'unauthorized', 'revoked'));
+  revoked.stream.resume();
+  await settle();
+  revoked.stream.pause();
+  revoked.stream.resume();
+  await settle();
+  assert.equal(revoked.opens(), 1);
+  assert.equal(revoked.phase(), 'stopped');
+  revoked.stream.dispose();
+});
+
 test('a server error is retried', async () => {
   const s = setup((n) => (n === 1 ? new ApiError(503, 'unavailable', 'starting') : undefined));
   s.stream.resume();

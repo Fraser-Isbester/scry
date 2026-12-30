@@ -7,7 +7,7 @@ import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { PendingApproval, SessionSnapshot } from '../api/types.ts';
-import { clusterList, headline, isDestructive } from '../approval/wording.ts';
+import { clusterList, headline, warnings } from '../approval/wording.ts';
 import { type ClusterRow, clusterRows, fleetTally } from '../fleet/rows.ts';
 import { modeName } from '../session/rules.ts';
 import { useFeed, usePaired } from '../state/app.tsx';
@@ -186,10 +186,15 @@ function ApprovalRow({
   const since = ageSince(session.updatedAt, now);
   const what = headline(approval);
   const where = clusterList(approval);
+  const careful = warnings(approval);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Needs approval: ${what} on ${where}. Session ${session.title}`}
+      accessibilityLabel={[
+        `${current ? 'Needs approval' : 'Not current. Needed approval when last connected'}: ${what} on ${where}.`,
+        ...careful,
+        `Session ${visible(session.title || 'Untitled session')}`,
+      ].join(' ')}
       accessibilityHint="Opens the full change, where you can approve or deny it"
       onPress={onPress}
       style={({ pressed }) => ({
@@ -202,7 +207,7 @@ function ApprovalRow({
         backgroundColor: pressed ? theme.pressed : theme.surface,
       })}
     >
-      <Txt mono bold size={16} tone={isDestructive(approval) ? 'orange' : 'bright'}>
+      <Txt mono bold size={16} tone={careful.length > 0 ? 'orange' : 'bright'}>
         {what}
       </Txt>
       <Txt mono size={14}>{`on ${where}`}</Txt>

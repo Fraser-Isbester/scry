@@ -9,6 +9,7 @@ import type { ClusterStatus } from '../api/types.ts';
 import type { ClusterRow } from '../fleet/rows.ts';
 import { ageSince } from '../text/age.ts';
 import { visible } from '../text/visible.ts';
+import { useAnnounce } from './announce.tsx';
 import { Button, Tag, Txt } from './kit.tsx';
 import { clusterLook } from './status.ts';
 import { gutter, useTheme } from './theme.ts';
@@ -28,6 +29,7 @@ export function ClusterItem({
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  useAnnounce(result);
   const { status } = row;
   const look = clusterLook(status?.health ?? null);
   const synced = ageSince(status?.lastSync ?? null, now);

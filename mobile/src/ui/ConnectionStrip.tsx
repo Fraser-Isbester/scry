@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import type { StreamStatus } from '../api/stream.ts';
 import { age } from '../text/age.ts';
+import { visible } from '../text/visible.ts';
 import { Button, Note, Txt } from './kit.tsx';
 import { gutter, useTheme } from './theme.ts';
 import { useNow } from './use-now.ts';
@@ -78,7 +79,7 @@ function Broken({
       {old ? <Txt size={14}>{old}</Txt> : null}
       {error ? (
         <Txt size={13} tone="muted">
-          {`${host}: ${error}`}
+          {visible(`${host}: ${error}`)}
         </Txt>
       ) : null}
     </Note>

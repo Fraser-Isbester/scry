@@ -9,9 +9,10 @@ import { ApiError, messageOf } from '../../api/errors.ts';
 import type { StreamStatus } from '../../api/stream.ts';
 import { canStop, modeName, promptBlock } from '../../session/rules.ts';
 import { useFeed, usePaired } from '../../state/app.tsx';
-import { takeDraft } from '../../state/drafts.ts';
+import { type Draft, takeDraft } from '../../state/drafts.ts';
 import { useTranscript } from '../../state/use-transcript.ts';
 import { visible } from '../../text/visible.ts';
+import { useAnnounce } from '../../ui/announce.tsx';
 import { ApprovalPanel } from '../../ui/ApprovalPanel.tsx';
 import { Composer } from '../../ui/Composer.tsx';
 import { ConnectionStrip } from '../../ui/ConnectionStrip.tsx';
@@ -34,9 +35,10 @@ function SessionView({ id }: { id: string }) {
   const { client, credentials, access, feed } = usePaired();
   const { stream, sessions, sessionsCurrent: live, fleet, fleetCurrent } = useFeed();
   const { transcript, status, retry } = useTranscript(client, id);
-  const [draft] = useState(() => takeDraft(id));
+  const [draft, setDraft] = useState<Draft>(() => takeDraft(id) ?? { text: '', error: null });
   const [stopping, setStopping] = useState(false);
   const [stopNote, setStopNote] = useState<string | null>(null);
+  useAnnounce(stopNote);
 
   const session = sessions?.find((s) => s.sessionId === id);
   const look = session ? sessionLook(session.status) : null;
@@ -114,7 +116,7 @@ function SessionView({ id }: { id: string }) {
             <Tag
               tone="yellow"
               label={`trusts ${session.autoApproved.length}`}
-              a11y={`Changes to ${session.autoApproved.join(', ')} apply without asking`}
+              a11y={visible(`Changes to ${session.autoApproved.join(', ')} apply without asking`)}
             />
           ) : null}
           <Txt mono size={13} tone={live ? look.tone : 'muted'}>
@@ -151,8 +153,8 @@ function SessionView({ id }: { id: string }) {
       {session?.pendingApproval ? null : (
         <Composer
           blocked={promptBlock(session, access, live)}
-          initial={draft?.text ?? ''}
-          initialError={draft?.error ?? null}
+          draft={draft}
+          setDraft={setDraft}
           onSend={(text) => client.prompt(id, text)}
         />
       )}

@@ -57,6 +57,8 @@ export class ReconnectingStream {
   private attempt = 0;
   private liveSince: number | null = null;
   private disposed = false;
+  /** The key itself was refused, so only a person can decide to try again. */
+  private unauthorized = false;
   private status: StreamStatus = {
     phase: 'paused',
     connection: 0,
@@ -71,9 +73,14 @@ export class ReconnectingStream {
     this.random = deps.random ?? Math.random;
   }
 
-  /** Starts, or comes back from pause. Harmless when already running. */
+  /**
+   * Starts, or comes back from pause. Harmless when already running. A refusal
+   * gets another try too: a proxy or a restarting server can answer a passing
+   * 404, and coming back to the app is when to find out. Not after a 401.
+   */
   resume(): void {
-    if (this.status.phase !== 'paused') return;
+    if (this.disposed || this.unauthorized) return;
+    if (this.status.phase !== 'paused' && this.status.phase !== 'stopped') return;
     this.attempt = 0;
     void this.connect();
   }
@@ -144,6 +151,7 @@ export class ReconnectingStream {
       const body = await this.deps.open(abort.signal);
       if (generation !== this.generation) return;
 
+      this.unauthorized = false;
       this.liveSince = this.now();
       const connection = this.status.connection + 1;
       this.set({ phase: 'live', connection, lastByteAt: this.liveSince, error: null });
@@ -169,6 +177,7 @@ export class ReconnectingStream {
       if (generation !== this.generation) return;
       if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429) {
         this.teardown();
+        this.unauthorized = err.status === 401;
         this.set({ phase: 'stopped', retryAt: null, error: err.message });
         this.deps.onRefused(err);
         return;

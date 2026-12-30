@@ -14,6 +14,8 @@ export type Outcome =
   /** The phone cannot check who is holding it; ask the person to confirm instead. */
   | { kind: 'needsConfirm' }
   | { kind: 'cancelled' }
+  /** The person went away from the request before it could be sent. */
+  | { kind: 'left' }
   | { kind: 'stale' }
   /** Something else is pending now, or nothing is. */
   | { kind: 'changed'; now: PendingApproval | null }
@@ -31,6 +33,11 @@ export interface DecideDeps {
    */
   settle(): Promise<void>;
   identify(): Promise<Identity>;
+  /**
+   * Whether the person is still on the screen that asked. Unlocking and
+   * reconnecting take long enough to go back, and going back is a no.
+   */
+  present(): boolean;
   send(approvalId: string, decision: Decision): Promise<void>;
 }
 
@@ -53,6 +60,7 @@ export async function decide(
     if (identity === 'cancelled') return { kind: 'cancelled' };
     if (identity === 'unavailable') return { kind: 'needsConfirm' };
     await deps.settle();
+    if (!deps.present()) return { kind: 'left' };
     const after = check(shown, deps.current());
     if (after) return after;
   }

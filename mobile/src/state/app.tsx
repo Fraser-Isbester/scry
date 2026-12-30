@@ -32,11 +32,17 @@ export interface Paired {
 
 type State =
   | { phase: 'loading' }
+  /** The keychain did not answer. There may well be a key in it. */
+  | { phase: 'unreadable'; reason: string }
   | { phase: 'unpaired'; notice: string | null }
   | { phase: 'paired'; paired: Paired };
 
 interface App {
   state: State;
+  /** Tries the keychain again, after it could not be read. */
+  readKey(): Promise<void>;
+  /** Goes to pairing although a stored key may exist. It stays until a new one replaces it. */
+  pairAnew(): void;
   /** Resolves with a warning to show, or null. Rejects when pairing failed. */
   pair(server: ServerAddress, code: string, name: string): Promise<string | null>;
   /** Forgets the server here even when it cannot be told. */
@@ -50,6 +56,9 @@ export const defaultDeviceName = Constants.deviceName ?? 'Phone';
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const current = useRef<Paired | null>(null);
+  const unreadable = useRef(false);
+  // Counts reads of the keychain, so that a slow one cannot undo what came after it.
+  const reading = useRef(0);
 
   const leave = useCallback(async (notice: string | null) => {
     current.current?.feed.dispose();
@@ -96,37 +105,56 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [leave],
   );
 
+  const readKey = useCallback(async () => {
+    const mine = ++reading.current;
+    try {
+      const credentials = await loadCredentials();
+      if (mine !== reading.current) return;
+      unreadable.current = false;
+      if (credentials) enter(credentials);
+      else setState({ phase: 'unpaired', notice: null });
+    } catch (err) {
+      if (mine !== reading.current) return;
+      // Not the same as having no key: iOS refuses while the phone is locked,
+      // and Android's keystore has bad moments. The key is left alone.
+      unreadable.current = true;
+      setState({ phase: 'unreadable', reason: messageOf(err) });
+    }
+  }, [enter]);
+
   useEffect(() => {
-    let cancelled = false;
-    loadCredentials().then(
-      (credentials) => {
-        if (cancelled) return;
-        if (credentials) enter(credentials);
-        else setState({ phase: 'unpaired', notice: null });
-      },
-      (err) => {
-        if (cancelled) return;
-        setState({ phase: 'unpaired', notice: `The saved pairing could not be read: ${messageOf(err)}` });
-      },
-    );
+    void readKey();
     return () => {
-      cancelled = true;
+      reading.current++;
       current.current?.feed.dispose();
     };
-  }, [enter]);
+  }, [readKey]);
 
   useEffect(() => {
     // Not on 'inactive': iOS reports that while Face ID is on screen.
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') current.current?.feed.pause();
-      if (next === 'active') current.current?.feed.resume();
+      if (next !== 'active') return;
+      current.current?.feed.resume();
+      if (unreadable.current) void readKey();
     });
     return () => sub.remove();
-  }, []);
+  }, [readKey]);
 
   const app = useMemo<App>(
     () => ({
       state,
+      readKey,
+      pairAnew: () => {
+        reading.current++;
+        unreadable.current = false;
+        setState({
+          phase: 'unpaired',
+          notice:
+            'The key this phone may still hold is kept until a new pairing replaces it. ' +
+            'Afterwards, remove the old entry of this phone on its server.',
+        });
+      },
       pair: async (server, code, name) => {
         const { token, device } = await pairRequest(transport, server.baseUrl, code, name);
         const credentials = { ...server, token, device };
@@ -169,7 +197,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await leave(notice);
       },
     }),
-    [state, enter, leave],
+    [state, readKey, enter, leave],
   );
 
   return <AppContext value={app}>{children}</AppContext>;

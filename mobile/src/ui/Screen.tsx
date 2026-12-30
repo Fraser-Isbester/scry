@@ -29,7 +29,8 @@ export function Screen({
       // Android draws edge to edge, so the window no longer resizes for the
       // keyboard and both platforms need the padding.
       behavior="padding"
-      style={{ flex: 1, backgroundColor: theme.bg }}
+      // The sides are for the notch in landscape, on every screen alike.
+      style={{ flex: 1, backgroundColor: theme.bg, paddingLeft: insets.left, paddingRight: insets.right }}
     >
       <View style={{ paddingTop: insets.top, backgroundColor: theme.bg }}>
         <View
@@ -37,8 +38,8 @@ export function Screen({
             flexDirection: 'row',
             alignItems: 'center',
             minHeight: 52,
-            paddingLeft: back ? 4 : gutter + insets.left,
-            paddingRight: 8 + insets.right,
+            paddingLeft: back ? 4 : gutter,
+            paddingRight: 8,
             borderBottomWidth: 1,
             borderBottomColor: theme.line,
           }}

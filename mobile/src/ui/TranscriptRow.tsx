@@ -96,7 +96,7 @@ function Prompt({ text, isEvent }: { text: string; isEvent: boolean }) {
     <View
       style={{ flexDirection: 'row', gap: 10, backgroundColor: theme.surface, padding: 12 }}
       accessible
-      accessibilityLabel={`${isEvent ? 'From a watch' : 'Prompt'}: ${text}`}
+      accessibilityLabel={`${isEvent ? 'From a watch' : 'Prompt'}: ${visible(text)}`}
     >
       <Txt mono bold tone={isEvent ? 'steel' : 'yellow'}>
         {isEvent ? '⏲' : '>'}

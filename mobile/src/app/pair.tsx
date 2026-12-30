@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, messageOf } from '../api/errors.ts';
 import { parseCode, parseServerAddress } from '../pairing/address.ts';
 import { defaultDeviceName, useApp } from '../state/app.tsx';
 import { visible } from '../text/visible.ts';
+import { useAnnounce } from '../ui/announce.tsx';
 import { Button, Field, Note, Txt } from '../ui/kit.tsx';
 import { Screen } from '../ui/Screen.tsx';
 import { gutter, mono, useTheme } from '../ui/theme.ts';
@@ -37,6 +38,16 @@ function PairForm({ url, code: linkCode }: { url: string; code: string }) {
   const [failure, setFailure] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
+  useAnnounce(failure ?? warning);
+
+  // A link can land here on top of screens of the server that was just left.
+  // Not dismissTo('/'): when a link opened the app on a session, home is not
+  // in the stack, and dismissTo would keep that session below it.
+  const goHome = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+  };
+
   const server = parseServerAddress(address);
   const parsedCode = parseCode(code);
   const fromLink = url !== '' || linkCode !== '';
@@ -50,7 +61,7 @@ function PairForm({ url, code: linkCode }: { url: string; code: string }) {
     setFailure(null);
     try {
       const left = await pair(server.value, parsedCode.value, name.trim());
-      if (left === null) router.replace('/');
+      if (left === null) goHome();
       else setWarning(left);
     } catch (err) {
       setFailure(
@@ -64,14 +75,7 @@ function PairForm({ url, code: linkCode }: { url: string; code: string }) {
   };
 
   if (warning !== null) {
-    return (
-      <Screen title="Paired">
-        <View style={{ padding: gutter, gap: 16 }}>
-          <Note tone="yellow">{warning}</Note>
-          <Button kind="primary" label="Continue" onPress={() => router.replace('/')} />
-        </View>
-      </Screen>
-    );
+    return <Warned text={warning} onContinue={goHome} />;
   }
 
   return (
@@ -145,6 +149,26 @@ function PairForm({ url, code: linkCode }: { url: string; code: string }) {
           onPress={() => void submit()}
         />
       </ScrollView>
+    </Screen>
+  );
+}
+
+/** Paired, with something to tell. Every way out leads home, not back to the old server's screens. */
+function Warned({ text, onContinue }: { text: string; onContinue: () => void }) {
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onContinue();
+      return true;
+    });
+    return () => sub.remove();
+  });
+  return (
+    <Screen title="Paired">
+      <Stack.Screen options={{ gestureEnabled: false }} />
+      <View style={{ padding: gutter, gap: 16 }}>
+        <Note tone="yellow">{visible(text)}</Note>
+        <Button kind="primary" label="Continue" onPress={onContinue} />
+      </View>
     </Screen>
   );
 }

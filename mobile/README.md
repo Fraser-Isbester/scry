@@ -23,6 +23,9 @@ no account and no service in between.
   changed, nothing is sent. An approval is for one change, never for a cluster.
 - **Losing the connection** does not clear the screen. Everything is marked as
   old, with its age, and nothing can be approved until the server is back.
+- **Leaving the screen** before an approval went out stops it.
+- **A key store that does not answer** is not taken for an unpaired phone: the
+  key is left alone and the app offers to read it again.
 
 ## Develop
 

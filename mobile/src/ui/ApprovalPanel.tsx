@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Authors of K9s
 
+import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Decision } from '../api/client.ts';
 import type { ClusterStatus, PendingApproval } from '../api/types.ts';
+import { attempts } from '../approval/attempts.ts';
 import { decide, type Outcome, sameApproval } from '../approval/decide.ts';
-import { clusterList, headline, isDestructive } from '../approval/wording.ts';
+import { movedOn, report } from '../approval/report.ts';
+import { clusterList, headline, unlockPrompt, warnings } from '../approval/wording.ts';
 import { usePaired } from '../state/app.tsx';
 import { hasLock, identify } from '../state/identity.ts';
 import { visible } from '../text/visible.ts';
+import { useAnnounce } from './announce.tsx';
 import { Diff } from './Diff.tsx';
 import { Button, Note, Txt } from './kit.tsx';
 import { clusterLook } from './status.ts';
@@ -44,6 +48,7 @@ export function ApprovalPanel({ sessionId, pending, live, clusters }: Props) {
   const [tall, setTall] = useState(false);
   const locked = useHasLock();
   const inFlight = useRef(false);
+  const present = usePresent();
 
   const show = (next: PendingApproval | null) => {
     setShown(next);
@@ -60,6 +65,13 @@ export function ApprovalPanel({ sessionId, pending, live, clusters }: Props) {
     else if (shown !== null && settled && live && (pending === null || !sameApproval(shown, pending))) show(pending);
   }, [shown, pending, busy, settled, live]);
 
+  const replaced =
+    shown !== null && live && !settled && busy === null && (pending === null || !sameApproval(shown, pending));
+  const maybeSent = shown !== null && busy === null && attempts.maybeSent(shown.approvalId);
+  const news = report(outcome, maybeSent);
+  const moved = replaced ? movedOn(pending !== null, outcome, maybeSent) : null;
+  useAnnounce(moved ?? news?.text ?? null);
+
   if (shown === null) return null;
 
   const answer = async (decision: Decision, confirmed: boolean) => {
@@ -73,8 +85,10 @@ export function ApprovalPanel({ sessionId, pending, live, clusters }: Props) {
         await decide(shown, decision, { confirmed }, {
           current: () => feed.pending(sessionId),
           settle: () => feed.settle(settleMs),
-          identify: () => identify(`Approve: ${headline(shown)} on ${clusterList(shown)}`),
-          send: (approvalId, d) => client.resolveApproval(sessionId, approvalId, d),
+          identify: () => identify(unlockPrompt(shown)),
+          present: () => present.current,
+          send: (approvalId, d) =>
+            attempts.track(approvalId, () => client.resolveApproval(sessionId, approvalId, d)),
         }),
       );
     } catch (err) {
@@ -86,8 +100,8 @@ export function ApprovalPanel({ sessionId, pending, live, clusters }: Props) {
     }
   };
 
-  const replaced = live && !settled && busy === null && (pending === null || !sameApproval(shown, pending));
   const what = headline(shown);
+  const careful = warnings(shown);
   const confirming = outcome?.kind === 'needsConfirm' && !replaced;
 
   return (
@@ -108,21 +122,21 @@ export function ApprovalPanel({ sessionId, pending, live, clusters }: Props) {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 14, gap: 12 }}>
-        <Txt mono bold size={18} tone={isDestructive(shown) ? 'orange' : 'bright'} selectable>
+        <Txt mono bold size={18} tone={careful.length > 0 ? 'orange' : 'bright'} selectable>
           {what}
         </Txt>
-        {isDestructive(shown) ? (
-          <Txt size={14} tone="orange">
-            This removes something that is running or stored.
+        {careful.map((text) => (
+          <Txt key={text} size={14} tone="orange">
+            {text}
           </Txt>
-        ) : null}
+        ))}
         <Clusters names={shown.clusters} known={live ? clusters : null} />
         {shown.reason ? <Labelled label="why" text={shown.reason} /> : null}
         {shown.summary && visible(shown.summary) !== what ? <Labelled label="summary" text={shown.summary} /> : null}
         {shown.diff.trim() ? (
           <Diff text={shown.diff} />
         ) : (
-          <Note tone="yellow">The server sent no diff for this change. The lines above are all there is to go on.</Note>
+          <Note tone="yellow">The server sent no details of this change. The lines above are all there is to go on.</Note>
         )}
         {shown.tool ? <Labelled label="tool" text={shown.tool} /> : null}
       </ScrollView>
@@ -137,9 +151,9 @@ export function ApprovalPanel({ sessionId, pending, live, clusters }: Props) {
           gap: 10,
         }}
       >
-        {replaced ? (
+        {moved !== null ? (
           <>
-            <Note tone="yellow">{movedOn(pending !== null, outcome)}</Note>
+            <Note tone="yellow">{moved}</Note>
             <Button
               label={pending === null ? 'Close' : 'Show the new request'}
               onPress={() => show(pending)}
@@ -163,18 +177,14 @@ export function ApprovalPanel({ sessionId, pending, live, clusters }: Props) {
               />
             </Actions>
           </>
-        ) : settled ? (
-          <Note tone="sage">
-            {outcome.decision === 'approve'
-              ? 'Approved. The server recorded it.'
-              : 'Denied. The server recorded it.'}
-          </Note>
+        ) : settled && news ? (
+          <Note tone={news.tone}>{news.text}</Note>
         ) : (
           <>
             {!live ? (
               <Note tone="yellow">Not connected, so this may be out of date. It can be answered once the connection is back.</Note>
-            ) : outcome ? (
-              <Result outcome={outcome} />
+            ) : news ? (
+              <Note tone={news.tone}>{news.text}</Note>
             ) : null}
             <Actions>
               <Button
@@ -249,38 +259,17 @@ function Clusters({ names, known }: { names: string[]; known: ClusterStatus[] | 
   );
 }
 
-/** Explains a request that is gone or replaced, without claiming more than is known. */
-function movedOn(another: boolean, outcome: Outcome | null): string {
-  if (outcome?.kind === 'unknown') {
-    return another
-      ? 'Your answer may have been recorded, but no clear reply came back. Something else is waiting now.'
-      : 'This request is no longer waiting. Your answer may be the reason, but no clear reply came back; the conversation shows what was recorded.';
-  }
-  const how = another
-    ? 'The request changed while you were looking at it.'
-    : 'This request is no longer waiting: it was answered somewhere else or withdrawn.';
-  return outcome?.kind === 'refused'
-    ? `${how} The server refused your answer: ${visible(outcome.reason)}.`
-    : `${how} Nothing was sent from this phone.`;
-}
-
-function Result({ outcome }: { outcome: Outcome }) {
-  switch (outcome.kind) {
-    case 'cancelled':
-      return <Note tone="muted">Not approved: the unlock did not go through. Nothing was sent.</Note>;
-    case 'stale':
-      return <Note tone="yellow">The connection dropped before this could be sent. Nothing was sent.</Note>;
-    case 'refused':
-      return <Note tone="orange">{`Not recorded. ${visible(outcome.reason)}`}</Note>;
-    case 'unknown':
-      return (
-        <Note tone="orange">
-          {`No clear answer came back (${visible(outcome.reason)}). It may or may not have been recorded. If it is still listed here once connected, it was not.`}
-        </Note>
-      );
-    default:
-      return null;
-  }
+/** Whether this screen is the one in front of the person, readable after an await. */
+function usePresent() {
+  const focused = useIsFocused();
+  const present = useRef(focused);
+  useEffect(() => {
+    present.current = focused;
+    return () => {
+      present.current = false;
+    };
+  }, [focused]);
+  return present;
 }
 
 function useHasLock(): boolean | null {

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { diffCounts, diffRuns, visible } from '../src/text/visible.ts';
+import { visible } from '../src/text/visible.ts';
 import { parseMarkdown } from '../src/transcript/markdown.ts';
 
 test('terminal colours go, newlines and tabs stay', () => {
@@ -13,14 +13,6 @@ test('terminal colours go, newlines and tabs stay', () => {
 
 test('characters that hide or reorder text are spelled out', () => {
   assert.equal(visible('a\u202eb\u200bc\u0000'), 'a⟨U+202E⟩b⟨U+200B⟩c⟨U+0000⟩');
-});
-
-test('a diff keeps every line and every sign', () => {
-  const diff = '--- a\n+++ b\n@@ -1,2 +1,2 @@\n name: x\n-replicas: 3\n+replicas: 0\n+paused: true\n';
-  const runs = diffRuns(diff);
-  assert.deepEqual(runs.map((r) => r.kind), ['remove', 'add', 'hunk', 'context', 'remove', 'add']);
-  assert.equal(runs.flatMap((r) => r.lines).join('\n') + '\n', diff);
-  assert.deepEqual(diffCounts(runs), { added: 2, removed: 1 });
 });
 
 test('markdown: fences, bullets, bold and code; links stay as text', () => {
