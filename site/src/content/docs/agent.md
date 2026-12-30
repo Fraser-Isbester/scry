@@ -35,7 +35,8 @@ scry:
 ```
 
 `provider` is the wire protocol and must be `anthropic` or `openai`. `apiKeyCommand` takes a command
-that prints the key, in place of `apiKeyEnv`. `baseURL` points at another endpoint.
+that prints the key, in place of `apiKeyEnv`. The command runs without a shell, and its output is
+kept in memory for 5 minutes before it is run again. `baseURL` points at another endpoint.
 
 [Every agent setting](/labs/scry/config/#agent-settings) is in the reference.
 
@@ -53,8 +54,18 @@ A server under `mcpServers` has a `timeout` of `30s` unless you set one.
 
 ## Tools
 
-The agent uses the [read and write tools](/labs/scry/mcp/#read-tools) that `scry mcp` serves. Reads
-run without asking. Writes follow the approval mode below.
+The agent uses the [read and write tools](/labs/scry/mcp/#read-tools) that `scry mcp` serves. scry's
+own reads run without asking. Writes follow the approval mode below.
+
+The panel adds these:
+
+| Tool | Does |
+| --- | --- |
+| `navigate_view` | Drives the screen: opens a view, sets or clears a filter, sorts a table, switches the fleet or the primary cluster, or goes back. It changes nothing on a cluster |
+| `apply_changes` | Makes several changes, on one or many clusters, as one job with one approval. A set holds 200 changes at most |
+| `watch_condition` | Starts a [watch](#watches) |
+| `list_watches` | Lists the active watches |
+| `cancel_watch` | Cancels a watch by its ID |
 
 ## Approval modes
 
@@ -70,8 +81,13 @@ A job is asked about once. The agent works out every change first, tries each as
 one list, by cluster. Your answer covers that list and no more. If a change fails, the later ones on
 that cluster are not made.
 
-`/trust <cluster>` stops the questions for one cluster until the conversation ends. Deletes,
-commands in pods, and changes to RBAC, secrets, service accounts and cluster-wide objects still ask.
+`/trust <cluster>` stops the questions for one cluster until the conversation ends. So does `a` on a
+question, when every change in it is on one cluster. `/untrust <cluster>` or `/untrust all` takes it
+back.
+
+Trust does not cover deletes, commands in pods, or changes to RBAC, secrets, service accounts and
+objects that are not in a namespace. It does not cover tools from other MCP servers or filing a bug
+report either. Those follow the mode.
 
 No mode gets past a [read-only context](/labs/scry/safety/), an unhealthy cluster or `writes: false`.
 
@@ -91,7 +107,8 @@ No mode gets past a [read-only context](/labs/scry/safety/), an unhealthy cluste
 | `/report-bug [note]` | Draft a redacted bug report. It is filed as a public GitHub issue once you approve its text |
 | `/help` | List these |
 
-Most also work outside the panel, as `:agent model` and so on.
+`tab` completes a command. `new`, `use`, `model`, `mode`, `auto`, `trust` and `untrust` also work
+outside the panel, as `:agent model` and so on.
 
 ## Keys
 
@@ -104,26 +121,41 @@ Most also work outside the panel, as `:agent model` and so on.
 | `ctrl-t` | Show or hide the details of each step |
 | `ctrl-o` | Change the width |
 | `ctrl-l` | New conversation, in a tab of its own |
-| `ctrl-p`, `ctrl-]` | Previous and next tab. `alt-1` to `alt-9` jump to one |
+| `ctrl-w` | Close the conversation |
+| `ctrl-p`, `ctrl-]` | Previous and next tab. `alt-left` and `alt-right` do the same, and `alt-1` to `alt-9` jump to one |
 | `pgup`, `pgdn`, `ctrl-e` | Scroll, and return to the end |
+| `shift-tab` | Next approval mode |
+| `tab`, `ctrl-f` | Complete a command |
+
+When the agent asks about a change:
+
+| Key | Does |
+| --- | --- |
+| `y` | Approve |
+| `a` | Approve and trust the cluster, when it is offered |
+| `n`, `esc` | Deny |
 
 `:agents` lists the conversations.
 
 ## Watches
 
 Ask for it: "tell me when the rollout is ready", "watch for OOM kills in shop". It can wait for an
-event, a condition, a number of restarts or a PromQL threshold, then tell you or look into it.
-`:watches` lists them, and `ctrl-d` cancels one. A change it proposes on its own still asks you in
-`auto`, except on a cluster you trusted.
+event, a condition, a number of restarts or a PromQL threshold, then tell you or look into it. A
+watch can have a timeout, and fires when it runs out. A watch costs no tokens while it waits.
+
+`:watches` and `/watches` list them. In the `:watches` view, `d` describes one and `ctrl-d` cancels
+it.
 
 ## Privacy and audit log
 
-What the agent reads goes to the model's endpoint, which the panel names the first time you open it.
-Secret values are masked first, unless you set `revealSecrets: true`. In `auto`, the small model gets
-your messages and the proposed changes, and nothing else.
+What the tools return goes to the model's endpoint, which the panel names. Secret values are masked
+first, unless you set `revealSecrets: true`. That setting never shows a cluster's own credentials:
+Istio remote secrets, service account tokens and anything shaped like a kubeconfig stay hidden. In
+`auto`, the small model gets your messages and the proposed changes with their dry-run results, at
+the same endpoint. Secret values are masked there too.
 
-Every tool call is written to `agent-audit.log`, beside scry's own log, with who approved it and why.
-Results are not.
+Every tool call is written to `agent-audit.log`, with the mode, who decided and why. Results and
+arguments are not written, only a digest of the arguments.
 
 ## MCP servers
 
