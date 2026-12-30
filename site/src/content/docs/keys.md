@@ -39,7 +39,7 @@ description: Key bindings by view.
 | `ctrl-d` | Delete, once confirmed |
 | `c`, `n` | Copy the name, the namespace |
 | `w` | Go to the row's namespace |
-| `0` to `9` | All namespaces, or a recent one |
+| `0` to `9` | `0` is all namespaces, the others your [favorite namespaces](/labs/scry/config/#per-context-settings) |
 | `shift-j` | Go to the owner |
 | `space`, `ctrl-space`, `ctrl-\` | Mark, mark a range, clear |
 | `ctrl-w` | Wide columns |

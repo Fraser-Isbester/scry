@@ -55,9 +55,10 @@ for it. A cluster with neither has none to show. See [metrics](/labs/scry/metric
 ## Edit does nothing
 
 Editing runs `kubectl`, so it must be on your `PATH`. Without it the error is
-`kubectl command is not in your path`. It also needs an editor in `SCRY_EDITOR`, `KUBE_EDITOR` or
-`EDITOR`. `SCRY_EDITOR` is read first and may carry arguments, such as `code -w`, but its first
-word must be a program on your `PATH`.
+`kubectl command is not in your path`. It also needs an editor: scry reads only `SCRY_EDITOR` and
+passes it to `kubectl` as `KUBE_EDITOR`, and `kubectl` itself honours `KUBE_EDITOR` and `EDITOR`.
+`SCRY_EDITOR` may carry arguments, such as `code -w`, but its first word must be a program on your
+`PATH`.
 
 ## Changes are refused
 
@@ -82,8 +83,8 @@ the terminal and could not. `SCRY_CLIPBOARD=native` uses the system's clipboard 
 
 ## A change to the configuration is ignored
 
-`scry config reload failed. Check scry logs!` means scry could not load the file you saved, and
-keeps the settings it had. The reason is in [the log](#find-the-log). Fix the file and save again.
+`scry config reload failed. Check scry logs!` means scry could not load the file you saved. The
+reason is in [the log](#find-the-log). Fix the file and save again.
 
 ## Reset scry
 

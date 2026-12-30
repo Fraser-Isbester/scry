@@ -24,6 +24,8 @@ neighbours. From there up and down (or `k` and `j`) pick a pod, `enter` goes to 
 
 | Column | Is |
 | --- | --- |
+| `NODE` | The node the GPU is on |
+| `GPU` | Its index on that node |
 | `SM%` | How much of the GPU's compute is active. A better guide than plain utilisation |
 | `TENSOR%` | How much of its tensor cores |
 | `DRAM%` | How busy its memory bandwidth is |
@@ -32,6 +34,8 @@ neighbours. From there up and down (or `k` and `j`) pick a pod, `enter` goes to 
 | `MODEL` | The model of the GPU |
 | `WORKLOADS` | The pod that holds it, or how many share it |
 | `TOPOLOGY` | The group it is wired into, such as an NVL72 rack, a GKE block or an UltraServer |
+| `CLUSTER` | Its cluster. Shown for a fleet only |
+| `AGE` | How long ago its exporter last reported |
 
 `FAULTS` can say:
 

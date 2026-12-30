@@ -86,8 +86,8 @@ cd scry && make build    # writes execs/scry
 - a terminal with 256 colours (`TERM=xterm-256color`)
 - a kubeconfig. `--kubeconfig`, `KUBECONFIG` and `--context` work as they do in `kubectl`
 - `kubectl` on your `PATH`, to edit resources and copy files
-- an editor in `SCRY_EDITOR`, `KUBE_EDITOR` or `EDITOR`, to edit resources. `SCRY_EDITOR` wins when
-  it is set.
+- an editor, to edit resources. scry reads only `SCRY_EDITOR` and passes it to `kubectl` as
+  `KUBE_EDITOR`, and `kubectl` itself honours `KUBE_EDITOR` and `EDITOR`.
 
 Only the [agent](/labs/scry/agent/) needs access to a model.
 

@@ -72,8 +72,9 @@ cluster calls which.
 | `d`, `shift-d` | On to `:traffic`, or the workload's drift |
 
 It needs a fleet, and Istio's standard metrics in the
-[Prometheus of each cluster](/labs/scry/metrics/). On GKE, a context with its usual `gke_…` name is
-read from Google Managed Prometheus with your application default credentials, without setup.
+[Prometheus of each cluster](/labs/scry/metrics/). On GKE, a context with its usual `gke_…` name and
+no Prometheus source of its own is read from Google Managed Prometheus with your application default
+credentials, without setup.
 
 A cluster that cannot be read says why. One that stops answering keeps its last figures, marked
 `stale`, and leaves the shares.
@@ -81,8 +82,8 @@ A cluster that cannot be read says why. One that stops answering keeps its last 
 ### How requests are counted
 
 - Requests are counted once, by the side that served them.
-- Errors are HTTP 5xx. A gRPC error sent with HTTP 200 is not counted.
-- Ambient mode is not supported: ztunnel does not report these metrics.
+- Errors are responses with a 5xx code. No other status is read, so a gRPC error sent with HTTP 200
+  is not counted.
 - Pods appear only if your scrape configuration labels them. The label names are configurable.
 
 ### Duplicate cluster names

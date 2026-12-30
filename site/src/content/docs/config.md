@@ -134,9 +134,9 @@ scry writes this file too, to remember your namespace and view. The same folder 
 | `SCRY_EDITOR` | The editor. Before `KUBE_EDITOR` and `EDITOR` |
 | `SCRY_DEFAULT_PF_ADDRESS` | Replaces `portForwardAddress` |
 | `SCRY_FEATURE_GATE_NODE_SHELL` | The default of `nodeShell` |
-| `SCRY_EPHEMERAL` | `1`: no [background process](/labs/scry/daemon/) |
-| `SCRY_CLIPBOARD` | `native` uses the system's clipboard tools, `osc52` asks the terminal, `auto` tries both |
-| `SCRY_OSC52_MAX` | Longest text to copy through the terminal, in encoded bytes. `74994` |
+| `SCRY_EPHEMERAL` | `1` or `true`: the same as `--ephemeral`, no persistent [background process](/labs/scry/daemon/) |
+| `SCRY_CLIPBOARD` | `native` uses the system's clipboard tools, `osc52` asks the terminal. `auto`, the default, tries the first and then the second |
+| `SCRY_OSC52_MAX` | Longest text to copy through the terminal, in encoded bytes. `74994` by default |
 
 ## Troubleshooting
 

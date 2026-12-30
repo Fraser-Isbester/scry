@@ -58,6 +58,7 @@ On a secret, `x` decodes the values.
 | `e` | Edit in your editor | Anything |
 | `ctrl-d` | Delete, once confirmed | Anything |
 | `ctrl-k` | Kill at once, without asking | Pods |
+| `z` | Sanitize: delete all pods in a completed or error state in the namespace, once confirmed | Pods |
 | `s` | Scale | Deployments, stateful sets |
 | `r` | Restart, rolling | Deployments, stateful sets, daemon sets |
 | `i` | Set an image | Pods and the workloads that own them |
