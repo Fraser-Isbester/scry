@@ -341,36 +341,38 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		return nil, status.Errorf(codes.FailedPrecondition, "the turn that asked for approval %q has ended: nothing was changed", approvalID)
 	}
 
-	ev, err := a.srv.sessions.Append(sessionID, sessionlog.EventApprovalResolved, sessionlog.ApprovalResolvedPayload{
-		ApprovalID: approvalID,
-		Decision:   decStr,
-	})
-	if err != nil {
-		claim.answer(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
-		return nil, status.Errorf(codes.Internal, "append approval resolved: %v", err)
+	logged := func(d string) (sessionlog.Event, error) {
+		return a.srv.sessions.Append(sessionID, sessionlog.EventApprovalResolved, sessionlog.ApprovalResolvedPayload{
+			ApprovalID: approvalID,
+			Decision:   d,
+		})
 	}
 	decision := req.GetDecision()
+	untrust := func() {}
 	if decision == scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT && snap.PendingApproval.CanTrust {
-		// The agent trusts the cluster from here on. Those who ask the session
+		// The agent trusts the clusters from here on. Those who ask the session
 		// whether it still asks about changes must hear of it before it acts.
-		aa, _ := a.srv.builtinRunner.(autoApprover)
-		for _, cluster := range snap.PendingApproval.Clusters {
-			if err := a.srv.logTrust(sessionID, cluster, true); err != nil {
-				claim.answer(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
-				return nil, status.Errorf(codes.Internal, "persist auto-approve: %v", err)
-			}
-			if claim.ext != nil || aa == nil {
-				continue
-			}
-			// Set here, under the lock that revoking takes. Left to the turn, it
-			// could come after a revocation and undo it.
-			if err := aa.SetAutoApprove(sessionID, cluster, true); err != nil {
-				_ = a.srv.logTrust(sessionID, cluster, false)
-				claim.answer(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
-				return nil, status.Errorf(codes.FailedPrecondition, "trust %s: %v: nothing was changed", cluster, err)
-			}
+		var setter autoApprover
+		if claim.ext == nil {
+			setter, _ = a.srv.builtinRunner.(autoApprover)
+		}
+		untrust, err = a.srv.trust(sessionID, snap.PendingApproval.Clusters, setter)
+		if err != nil {
+			_, _ = logged(decisionDeny)
+			claim.answer(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
+			return nil, status.Errorf(codes.FailedPrecondition, "%v: nothing was changed", err)
+		}
+		if setter != nil {
+			// The trust is set, under the lock that revoking takes. Left to the
+			// turn, it could come after a revocation and undo it.
 			decision = scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE
 		}
+	}
+	ev, err := logged(decStr)
+	if err != nil {
+		untrust()
+		claim.answer(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
+		return nil, status.Errorf(codes.Internal, "append approval resolved: %v", err)
 	}
 
 	if !claim.answer(decision) {
@@ -379,6 +381,40 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 	}
 
 	return &scryv1.ResolveApprovalResponse{Seq: ev.Seq}, nil
+}
+
+// trust stops the session from asking about changes to the clusters: all of them,
+// or none if it fails. What was trusted before stays so when it is undone.
+func (s *Server) trust(sessionID string, clusters []string, setter autoApprover) (undo func(), err error) {
+	snap, _ := s.sessions.Snapshot(sessionID)
+	var added []string
+	undo = func() {
+		for _, c := range added {
+			if setter != nil {
+				_ = setter.SetAutoApprove(sessionID, c, false)
+			}
+			_ = s.logTrust(sessionID, c, false)
+		}
+	}
+	for _, c := range clusters {
+		if !slices.Contains(snap.AutoApproved, c) {
+			added = append(added, c)
+			if err := s.logTrust(sessionID, c, true); err != nil {
+				undo()
+				return nil, fmt.Errorf("persist auto-approve: %w", err)
+			}
+		}
+		if setter == nil {
+			continue
+		}
+		// Even if the log has it: a daemon that restarted trusts nothing yet.
+		if err := setter.SetAutoApprove(sessionID, c, true); err != nil {
+			undo()
+			return nil, fmt.Errorf("trust %s: %w", c, err)
+		}
+	}
+
+	return undo, nil
 }
 
 func (s *Server) logTrust(sessionID, cluster string, trusted bool) error {

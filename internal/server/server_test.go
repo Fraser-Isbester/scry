@@ -1093,6 +1093,7 @@ func TestApprovalAfterTheRunnerLeftIsRefused(t *testing.T) {
 type trustRunner struct {
 	mu      sync.Mutex
 	trusted map[string]bool
+	refuse  string // The cluster that can't be trusted.
 	answer  chan scryv1.ApprovalDecision
 }
 
@@ -1100,7 +1101,7 @@ func (*trustRunner) ID() string { return "trust" }
 
 //nolint:gocritic // The signature is that of Runner.
 func (r *trustRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink server.TurnSink) error {
-	d, err := sink.RequestApproval(ctx, sessionlog.ApprovalRequestedPayload{ApprovalID: "a1", Clusters: []string{"prod"}, CanTrust: true})
+	d, err := sink.RequestApproval(ctx, sessionlog.ApprovalRequestedPayload{ApprovalID: "a1", Clusters: []string{"prod", "ops"}, CanTrust: true})
 	r.answer <- d
 
 	return err
@@ -1109,6 +1110,9 @@ func (r *trustRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink se
 func (r *trustRunner) SetAutoApprove(_, cluster string, on bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if on && cluster == r.refuse {
+		return errors.New("read-only")
+	}
 	r.trusted[cluster] = on
 
 	return nil
@@ -1138,7 +1142,7 @@ func TestTrustIsSetBeforeTheTurnGoesOn(t *testing.T) {
 	r.mu.Unlock()
 	assert.Equal(t, scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE, <-r.answer)
 	snap, _ := srv.Sessions().Snapshot(sid)
-	assert.Equal(t, []string{"prod"}, snap.AutoApproved)
+	assert.ElementsMatch(t, []string{"prod", "ops"}, snap.AutoApproved)
 
 	_, err = c.SetAutoApprove(t.Context(), &scryv1.SetAutoApproveRequest{SessionId: sid, Cluster: "prod"})
 	require.NoError(t, err)
@@ -1272,5 +1276,32 @@ func TestCloseSessionDoesNotBlockItsTurn(t *testing.T) {
 	require.NoError(t, err)
 	snap, _ := srv.Sessions().Snapshot(sid)
 	assert.True(t, snap.Closed)
+	assert.Nil(t, snap.PendingApproval)
+}
+
+func TestTrustIsForAllClustersOrNone(t *testing.T) {
+	r := &trustRunner{trusted: map[string]bool{}, refuse: "ops", answer: make(chan scryv1.ApprovalDecision, 1)}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	sid := created.GetSession().GetSessionId()
+	_, err = c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "scale"})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		snap, _ := srv.Sessions().Snapshot(sid)
+		return snap.PendingApproval != nil
+	}, 2*time.Second, 5*time.Millisecond)
+
+	_, err = c.ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId: sid, ApprovalId: "a1", Decision: scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT,
+	})
+	require.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Equal(t, scryv1.ApprovalDecision_APPROVAL_DECISION_DENY, <-r.answer)
+	r.mu.Lock()
+	assert.False(t, r.trusted["prod"])
+	r.mu.Unlock()
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.Empty(t, snap.AutoApproved)
 	assert.Nil(t, snap.PendingApproval)
 }
