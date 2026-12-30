@@ -67,6 +67,9 @@ These have their own pages: [`fleets` and `fleetView`](/labs/scry/fleets/),
 [`istio`](/labs/scry/mesh/), [`metrics`](/labs/scry/metrics/) and
 [`shellPod`](/labs/scry/logs/#node-shell).
 
+`gpuVendors` maps a vendor's name to the resource name of its GPUs, for the [GPU view](/labs/scry/gpus/).
+scry already knows `nvidia.com/gpu`, `nvidia.com/gpu.shared`, `amd.com/gpu` and `gpu.intel.com/i915`.
+
 ## Agent settings
 
 `provider` and `model` are required once the section exists. Leave the section out to
@@ -87,8 +90,8 @@ These have their own pages: [`fleets` and `fleetView`](/labs/scry/fleets/),
 | `maxSteps` | `16` | Rounds of tools in one reply, up to 64 |
 | `maxTokens` | `32000` | Longest reply |
 | `maxTokensParam` | | `max_tokens` or `max_completion_tokens`, for `openai` |
-| `contextBudget` | `60000` | Tokens of conversation to keep |
-| `maxResultBytes` | `32768` | Longest result of one tool |
+| `contextBudget` | `60000` | Tokens of conversation to keep, at least 4000 |
+| `maxResultBytes` | `32768` | Longest result of one tool, from 4096 to 1048576 |
 | `requestTimeout` | `2m0s` | |
 | `systemPrompt` | | Your own instructions |
 | `auditLog` | beside the log | Where every tool call is recorded |
@@ -125,9 +128,9 @@ scry writes this file too, to remember your namespace and view. The same folder 
 
 | Variable | Does |
 | --- | --- |
-| `SCRY_CONFIG_DIR` | One directory for all configuration. The log then goes to a temporary directory |
-| `SCRY_LOGS_DIR` | Where `scry.log` goes |
-| `SCRY_SKIN` | The skin to use |
+| `SCRY_CONFIG_DIR` | One directory for all configuration, with `skins/` and `screen-dumps/` inside it. The log then goes to a temporary directory |
+| `SCRY_LOGS_DIR` | Where `scry.log` goes. Before `SCRY_CONFIG_DIR` |
+| `SCRY_SKIN` | The [skin](/labs/scry/skins/) to use. Before any `skin` in a file |
 | `SCRY_EDITOR` | The editor. Before `KUBE_EDITOR` and `EDITOR` |
 | `SCRY_DEFAULT_PF_ADDRESS` | Replaces `portForwardAddress` |
 | `SCRY_FEATURE_GATE_NODE_SHELL` | The default of `nodeShell` |

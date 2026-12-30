@@ -16,8 +16,9 @@ already have. Nothing is installed in them. Only the [agent](/labs/scry/agent/) 
 brew install fraser-isbester/tap/scry
 ```
 
-Archives for macOS, Linux and Windows are in the tap's
-[releases](https://github.com/Fraser-Isbester/homebrew-tap/releases), tagged `scry-<version>`.
+For other ways to install, see [Install](/labs/scry/install/). Archives for macOS, Linux and Windows
+are in the tap's [releases](https://github.com/Fraser-Isbester/homebrew-tap/releases), tagged
+`scry-<version>`.
 
 To build it, with Go 1.26.10 or newer:
 
@@ -68,7 +69,15 @@ The first three lines stay the same whether you are on one cluster or a hundred.
 | `ctrl-y` | Ask the agent about what you are looking at |
 | `?` | Every key of the current view |
 
-`:q` or `ctrl-c` quits.
+`:q` or `ctrl-c` quits. All keys are listed in [Keys](/labs/scry/keys/).
+
+## Next
+
+- [Browse and edit resources](/labs/scry/browse/)
+- [Logs, shells and ports](/labs/scry/logs/)
+- [Fleets](/labs/scry/fleets/)
+- [Configuration](/labs/scry/config/) and the [command line](/labs/scry/cli/)
+- [Troubleshooting](/labs/scry/troubleshooting/)
 
 ## Demo clusters
 
@@ -76,7 +85,8 @@ The repository has a simulator. It starts fake clusters and prints the command t
 them:
 
 ```sh
-go run ./hack/fleetlab                 # pods and deployments
+go run ./hack/fleetlab                 # pods and deployments, on three clusters
+go run ./hack/fleetlab -clusters 5 -pods 50   # more clusters, more pods in each
 go run ./hack/fleetlab -profile shop   # four clusters with the same applications, and some drift
 go run ./hack/fleetlab -profile gpu    # GPU nodes with live metrics
 ```

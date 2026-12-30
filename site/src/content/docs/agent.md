@@ -16,10 +16,10 @@ There is nothing to set up if one of these is in your environment:
 
 | Provider | Found from |
 | --- | --- |
-| Anthropic | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ant auth login` |
+| Anthropic | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ant auth login`, and `ANTHROPIC_BASE_URL` if set |
 | OpenAI | `OPENAI_API_KEY`, and `OPENAI_BASE_URL` if set |
 | Gemini | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
-| Claude or Gemini on Vertex AI | `gcloud auth application-default login`, with the project from `GOOGLE_CLOUD_PROJECT` or gcloud, and the region from `CLOUD_ML_REGION` |
+| Claude or Gemini on Vertex AI | `gcloud auth application-default login` or `GOOGLE_APPLICATION_CREDENTIALS`. The project comes from `ANTHROPIC_VERTEX_PROJECT_ID`, `GOOGLE_CLOUD_PROJECT`, `GCLOUD_PROJECT`, `CLOUDSDK_CORE_PROJECT` or gcloud, and the region from `CLOUD_ML_REGION`, `GOOGLE_CLOUD_LOCATION` or `VERTEX_LOCATION` |
 
 With several, the panel asks which to use. scry then picks the newest everyday model your account can
 call. `ANTHROPIC_MODEL`, `OPENAI_MODEL` and `GEMINI_MODEL` choose one instead, and so does `/model`.
@@ -34,7 +34,25 @@ scry:
     apiKeyEnv: ANTHROPIC_API_KEY   # the variable's name, never the key
 ```
 
+`provider` is the wire protocol and must be `anthropic` or `openai`. `apiKeyCommand` takes a command
+that prints the key, in place of `apiKeyEnv`. `baseURL` points at another endpoint.
+
 [Every agent setting](/labs/scry/config/#agent-settings) is in the reference.
+
+## Limits
+
+| Setting | Default | Limits |
+| --- | --- | --- |
+| `maxSteps` | 16 | Tool steps in one reply, 64 at most |
+| `maxTokens` | 32000 | Output tokens in one reply, thinking included |
+| `contextBudget` | 60000 | Tokens of conversation kept, 4000 at least |
+| `requestTimeout` | `120s` | One request to the model |
+| `maxResultBytes` | 32768 | Size of one tool result, from 4096 to 1048576 |
+
+## Tools
+
+The agent uses the [read and write tools](/labs/scry/mcp/#read-tools) that `scry mcp` serves. Reads
+run without asking. Writes follow the approval mode below.
 
 ## Approval modes
 

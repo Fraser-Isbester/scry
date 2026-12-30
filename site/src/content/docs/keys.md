@@ -22,7 +22,9 @@ description: Key bindings by view.
 | `ctrl-e` | The full header |
 | `ctrl-g` | The breadcrumbs |
 | `ctrl-r` | Reload |
-| `ctrl-x`, `ctrl-y` | [The agent](/labs/scry/agent/) |
+| `ctrl-u`, `ctrl-q` | Clear the filter |
+| `ctrl-p` | Save the [settings of this context](/labs/scry/config/#per-context-settings) |
+| `ctrl-x`, `ctrl-y` | Open [the agent](/labs/scry/agent/), ask it |
 
 ## Tables
 
@@ -83,6 +85,9 @@ description: Key bindings by view.
 | `r`, `v` | History, values | Helm releases |
 | `r` | Roll back to it | Helm history |
 | `ctrl-d` | Stop it | Port-forwards |
+| `shift-p`, `shift-u` | Sort by ports, URL | Port-forwards |
+| `r`, `ctrl-d` | Rename, delete | Contexts |
+| `shift-k`, `shift-r` | Sort by kind, ready | The workloads view |
 
 ## Fleets
 
@@ -100,7 +105,9 @@ description: Key bindings by view.
 | --- | --- |
 | `/`, `n`, `shift-n` | Search, next, previous |
 | `r` | Keep it up to date |
+| `e` | Edit |
 | `m` | Show managed fields |
+| `x` | Decode or encode the values of a secret |
 | `f` | Full screen |
 | `c`, `ctrl-s` | Copy, save |
 

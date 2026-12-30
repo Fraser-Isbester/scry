@@ -32,10 +32,11 @@ Type `/`, then:
 | --- | --- |
 | `api\|web` | Rows matching the regular expression |
 | `!api` | Rows that do not match |
-| `-l app=api` | Rows with the label |
+| `-l app=api` or `app=api` | Rows with the label |
 | `-f api` | Rows that fuzzy-match |
 
-`esc` clears it. `ctrl-z` keeps only the rows with a problem.
+`esc` or `q` clears it. `ctrl-z` keeps only the rows with a problem. `ctrl-s` saves the table to a
+file.
 
 ## Sorting
 
@@ -68,4 +69,8 @@ On a secret, `x` decodes the values.
 `ctrl-\` clears the marks.
 
 None of these exist in a read-only context. Set one with `--readonly`, or
-[for a single cluster](/labs/scry/config/#per-context-settings).
+[for a single cluster](/labs/scry/config/#per-context-settings). `--write` overrides a read-only
+setting in the configuration.
+
+See also [all keys](/labs/scry/keys/), [logs, shells and ports](/labs/scry/logs/),
+[fleets](/labs/scry/fleets/) and [safety](/labs/scry/safety/).

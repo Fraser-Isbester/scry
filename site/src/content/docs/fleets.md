@@ -41,6 +41,8 @@ The first context listed is the current one. `--context` picks another member.
 | `:ctx a` | Back to one cluster |
 | `:fleet save <name>` | Keep this fleet in the configuration |
 | `:fleet` | List the saved ones. `enter` uses one, `ctrl-d` deletes it |
+| `:fleet rm <name>` | Delete a saved fleet |
+| `:fleet mode on`, `:fleet mode off` | Group rows across clusters by default, or not |
 
 After any other command, `@` does the same: `:pods @a,b`, `:pods @+dev`, `:pods @fleet:prod`.
 
@@ -58,17 +60,21 @@ cluster and back, and `:fleet mode off` makes that the default.
 | On a shared row | You get |
 | --- | --- |
 | `enter` | The pods from every cluster |
-| `l` | The logs from every cluster |
+| `l` | The [logs](/labs/scry/logs/) from every cluster |
 | `d`, `y` | The first cluster's. `tab` steps through the others |
 | Anything that writes | A refusal. `shift-g`, then pick the cluster |
 
-Pods, nodes, events and jobs always have a row for each cluster. Add to them with:
+Pods, nodes, events, replica sets, jobs, endpoints, endpoint slices, leases, persistent volumes,
+certificate signing requests and custom resource definitions always have a row for each cluster. Add
+to them with:
 
 ```yaml
 scry:
   fleetView:
     ungrouped: [configmaps]
 ```
+
+Name a resource as `deployments`, `apps/deployments` or `apps/v1/deployments`.
 
 ## Drift
 
