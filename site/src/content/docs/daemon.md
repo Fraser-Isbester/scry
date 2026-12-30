@@ -9,8 +9,9 @@ conversations, so closing the terminal does not end them. The next `scry` finds 
 It stops by itself after 15 minutes with nothing to do. `--idle-timeout` changes that, and `0` keeps
 it up.
 
-Only you can reach it. It listens on a Unix socket that other users cannot open, and it checks who is
-calling. Nothing listens on the network.
+Only you can reach it. It listens on a Unix socket with mode `0600`, in a directory with mode `0700`,
+and where the operating system allows it checks that the caller is the same user. Nothing listens on
+the network.
 
 | | Where |
 | --- | --- |
@@ -30,8 +31,9 @@ Everything then runs in the one process and ends with it.
 
 ## Run it in the foreground
 
-`scry serve` runs it in the foreground, for a service manager or to watch what it does. Stop one that
-is in the background with:
+`scry serve` runs it in the foreground, for a service manager or to watch what it does. It takes
+`--socket`, `--sessions-dir`, `--idle-timeout`, and `--readonly` or `--write` for
+[read-only contexts](/labs/scry/safety/#read-only-contexts). Stop one that is in the background with:
 
 ```sh
 pkill -f 'scry serve'

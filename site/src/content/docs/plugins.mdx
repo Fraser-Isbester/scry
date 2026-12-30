@@ -19,8 +19,9 @@ plugins:
 ```
 
 scry reads `plugins.yaml` in your [configuration directory](/labs/scry/config/) and in a context's
-own folder, and every file under `~/.config/scry/plugins` and `~/.local/share/scry/plugins`. Those
-can hold several plugins or just one.
+own folder, and every file under `~/.config/scry/plugins`, `~/.local/share/scry/plugins` and
+`scry/plugins` in each of the system's data directories (`XDG_DATA_DIRS`). Those can hold several
+plugins or just one.
 
 ## Fields
 
@@ -30,6 +31,7 @@ can hold several plugins or just one.
 | `description` | What the menu says |
 | `scopes` | The resources it is for, by name or short name, or `all` |
 | `command`, `args` | What to run |
+| `pipes` | Commands to pipe its output through, in order. Each needs at least one argument, or it is skipped |
 | `background` | Run it without leaving the table |
 | `confirm` | Show the command and ask first. On by default when there are `inputs` |
 | `dangerous` | Not available in a read-only context |
@@ -43,14 +45,16 @@ can hold several plugins or just one.
 | --- | --- |
 | `$NAME`, `$NAMESPACE` | The row |
 | `$CONTEXT`, `$CLUSTER` | Its cluster. In a fleet, that of the row |
-| `$CONTAINER`, `$POD` | In a container view |
+| `$POD` | The pod, in a container view |
 | `$RESOURCE_GROUP`, `$RESOURCE_VERSION`, `$RESOURCE_NAME` | The kind of resource |
 | `$COL-<NAME>` | Any column, such as `$COL-IMAGE` |
-| `$FILTER` | The current filter |
+| `$FILTER` | The current filter. With none, the row's name |
 | `$KUBECONFIG`, `$USER`, `$GROUPS` | How you are connected |
-| `$INPUT_<NAME>` | What was typed for an input |
+| `$INPUT_<NAME>` | What was typed for an input, its name in upper case |
 
-Use braces inside other text or for odd names: `${NAME}-copy`, `${COL-%CPU/L}`.
+Use braces inside other text or for odd names: `${NAME}-copy`, `${COL-%CPU/L}`. Names are not
+case sensitive. `$!NAME` gives the opposite of a value that is true or false. `$GROUPS` is separated
+by commas.
 
 Always tell `kubectl` both the kubeconfig and the context, as in the example below. Without
 `--context=$CONTEXT` the command goes to your kubeconfig's current context, whatever row you are on.

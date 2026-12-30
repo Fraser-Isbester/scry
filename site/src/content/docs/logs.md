@@ -23,8 +23,10 @@ every cluster at once.
 | `f` | Full screen |
 | `m`, `shift-c` | Mark this point, clear the screen |
 | `c`, `ctrl-s` | Copy, save to a file |
+| `esc`, `q` | Go back |
 
-How many lines are fetched and kept is set under [`logger`](/labs/scry/config/#general-settings).
+How many lines are fetched and kept is set under [`logger`](/labs/scry/config/#general-settings). By
+default scry fetches the last 100 lines (`tail`) and keeps 5000 (`buffer`).
 
 ## Shell, attach and copy
 

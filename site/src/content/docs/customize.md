@@ -36,7 +36,8 @@ hotKeys:
     override: true             # replace scry's own Shift-S
 ```
 
-They can use the [variables that plugins have](/labs/scry/plugins/#variables).
+They can use the [variables that plugins have](/labs/scry/plugins/#variables), and `?` lists them
+with scry's own [keys](/labs/scry/keys/).
 
 ## Views
 

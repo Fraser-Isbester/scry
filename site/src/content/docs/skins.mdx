@@ -18,7 +18,14 @@ scry:
 [one context's file](/labs/scry/config/#per-context-settings) does it for that cluster, which is a good way to
 make production look different.
 
+scry looks at `SCRY_SKIN` first, then the context's `skin`, then `ui.skin`. A name with no file in
+the skins directory is skipped. With [`SCRY_CONFIG_DIR`](/labs/scry/config/#environment-variables)
+set, the directory is `skins` inside it.
+
 `ui.invert: true`, or `--invert`, turns a dark skin light and a light one dark.
+
+Known problem: the light skins draw the heading of the sorted column white on white, so it cannot
+be read.
 
 ## Included skins
 

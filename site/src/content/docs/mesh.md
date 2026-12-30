@@ -17,9 +17,21 @@ scry:
     rootNamespace: istio-control
 ```
 
-`:mesh` then shows a row for each cluster: its health, network, Istio version and region, whether its
-east-west gateway works (`EW`), and how many other clusters it knows (`PEERS`). A `!` marks one that
-disagrees with the others.
+The remote secrets are the ones labelled `istio/multiCluster=true`. scry reads only the API server URL
+from each, to match it to a context. It never uses the credentials in them. Listing them needs
+[its own permission](/labs/scry/rbac/#istio-meshes).
+
+`:mesh` then shows a row for each cluster. A `!` marks one that disagrees with the others.
+
+| Column | Is |
+| --- | --- |
+| `HEALTH` | The health of the cluster |
+| `EW` | Whether its east-west gateway works |
+| `PEERS` | How many other clusters it knows |
+| `NETWORK` | Its mesh network |
+| `ISTIO` | Its Istio version |
+| `REGION` | Its region |
+| `CONTEXT`, `MESH-ID` | Shown in the wide view only |
 
 ## Endpoints and failover
 
@@ -35,7 +47,11 @@ cluster, and what happens when they are gone. `FLAGS` is where to look first:
 | `global-off` | Exported to its own namespace only |
 | `ew-down` | A cluster that has the service has no working east-west gateway |
 
-`d` shows the diff of the rules, and `t` keeps only the flagged services.
+`d` shows the diff of the rules, `t` keeps only the flagged services, and `shift-i` follows the
+service's [live traffic](#live-traffic).
+
+It reads services, endpoint slices, destination rules and virtual services on each cluster. See the
+[permissions](/labs/scry/rbac/#istio-meshes) this needs.
 
 ## Live traffic
 
@@ -45,8 +61,10 @@ cluster calls which.
 
 | Key | Does |
 | --- | --- |
-| arrows | Move between clusters and pods |
+| up, down, `k`, `j` | Move between clusters |
+| left, right, `h`, `l` | Move between pods |
 | `enter` | Open the pods |
+| `esc` | Back |
 | `t` | Show the split of traffic |
 | `s` | One scale for all lanes, or one each |
 | `b` | Bars only |
@@ -54,8 +72,9 @@ cluster calls which.
 | `d`, `shift-d` | On to `:traffic`, or the workload's drift |
 
 It needs a fleet, and Istio's standard metrics in the
-[Prometheus of each cluster](/labs/scry/metrics/). On GKE, a context with its usual `gke_…` name is
-read from Google Managed Prometheus with your application default credentials, without setup.
+[Prometheus of each cluster](/labs/scry/metrics/). On GKE, a context with its usual `gke_…` name and
+no Prometheus source of its own is read from Google Managed Prometheus with your application default
+credentials, without setup.
 
 A cluster that cannot be read says why. One that stops answering keeps its last figures, marked
 `stale`, and leaves the shares.
@@ -63,8 +82,8 @@ A cluster that cannot be read says why. One that stops answering keeps its last 
 ### How requests are counted
 
 - Requests are counted once, by the side that served them.
-- Errors are HTTP 5xx. A gRPC error sent with HTTP 200 is not counted.
-- Ambient mode is not supported: ztunnel does not report these metrics.
+- Errors are responses with a 5xx code. No other status is read, so a gRPC error sent with HTTP 200
+  is not counted.
 - Pods appear only if your scrape configuration labels them. The label names are configurable.
 
 ### Duplicate cluster names

@@ -19,7 +19,8 @@ Or in a client's configuration file:
 }
 ```
 
-It takes the same `--contexts`, `--fleet` and `--kubeconfig` as scry. A read covers every cluster
+It takes the same `--contexts`, `--fleet`, `--context`, `--namespace` and `--kubeconfig` as scry,
+with the other [connection flags](/labs/scry/cli/). A read covers every cluster
 unless it names one, and says what each answered. Secret values are masked.
 
 ## Read tools
@@ -47,7 +48,17 @@ scry mcp --fleet prod --allow-writes prod-staging
 ```
 
 This adds `apply_manifest`, `patch_resource`, `scale`, `restart`, `label_resource`,
-`annotate_resource` and `delete_resource`, for those contexts alone. `--allow-exec` adds `exec`.
+`annotate_resource` and `delete_resource`, for those contexts alone. A
+[read-only context](/labs/scry/safety/#read-only-contexts) stays read-only.
 
-A run may make 25 changes; `--max-writes` moves that. A read-only context stays read-only. Every call
-is recorded in the audit log.
+## Options
+
+| Flag | Default | Does |
+| --- | --- | --- |
+| `--allow-writes <contexts>` | none | Comma separated contexts the client may change. Each must be one of the clusters served |
+| `--allow-exec` | off | Adds `exec`, for the contexts of `--allow-writes`. It is refused without `--allow-writes` |
+| `--max-writes <n>` | 25 | The most changes one run may make |
+| `--audit-log <file>` | `agent-audit.log`, beside scry's own log | The file every call is recorded in |
+
+Standard output carries the protocol and nothing else. See [the agent](/labs/scry/agent/) for the
+panel inside scry, and [safety](/labs/scry/safety/) for what limits both.

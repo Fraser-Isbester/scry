@@ -31,13 +31,25 @@ Your cluster's own [RBAC](/labs/scry/rbac/) still applies.
 scry uses the credentials in your kubeconfig. When it looks for mesh peers, it reads only the API
 server's address from Istio's remote secrets, to match it with one of your contexts.
 
-Model keys come from an environment variable or a command you name. They are not saved, logged, shown
-or passed to other MCP servers.
+Model keys come from an environment variable (`apiKeyEnv`) or a command you name (`apiKeyCommand`).
+They are not saved, logged, shown or passed to other MCP servers. See
+[model setup](/labs/scry/agent/#model-setup).
+
+The [background process](/labs/scry/daemon/) listens on a Unix socket that only your user can open,
+and never on the network.
 
 ## Agent approval
 
 Approval comes from you, from the mode you chose or from a cluster you trusted. Text in a log or an
 object does not count. See [approval modes](/labs/scry/agent/#approval-modes).
+
+| Where | What may change |
+| --- | --- |
+| Agent panel | What the approval mode allows. scry starts in `safety`, which asks about every change |
+| `scry mcp` | Nothing, unless [`--allow-writes`](/labs/scry/mcp/#write-tools) names the contexts. 25 changes a run by default |
+| Read-only context | Nothing, in every mode and with every flag |
+
+Every agent tool call is recorded in `agent-audit.log`, beside scry's own log.
 
 ## Report a vulnerability
 

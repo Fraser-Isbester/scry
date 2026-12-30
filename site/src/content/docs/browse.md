@@ -32,10 +32,11 @@ Type `/`, then:
 | --- | --- |
 | `api\|web` | Rows matching the regular expression |
 | `!api` | Rows that do not match |
-| `-l app=api` | Rows with the label |
+| `-l app=api` or `app=api` | Rows with the label |
 | `-f api` | Rows that fuzzy-match |
 
-`esc` clears it. `ctrl-z` keeps only the rows with a problem.
+`esc` or `q` clears it. `ctrl-z` keeps only the rows with a problem. `ctrl-s` saves the table to a
+file.
 
 ## Sorting
 
@@ -57,6 +58,7 @@ On a secret, `x` decodes the values.
 | `e` | Edit in your editor | Anything |
 | `ctrl-d` | Delete, once confirmed | Anything |
 | `ctrl-k` | Kill at once, without asking | Pods |
+| `z` | Sanitize: delete all pods in a completed or error state in the namespace, once confirmed | Pods |
 | `s` | Scale | Deployments, stateful sets |
 | `r` | Restart, rolling | Deployments, stateful sets, daemon sets |
 | `i` | Set an image | Pods and the workloads that own them |
@@ -68,4 +70,8 @@ On a secret, `x` decodes the values.
 `ctrl-\` clears the marks.
 
 None of these exist in a read-only context. Set one with `--readonly`, or
-[for a single cluster](/labs/scry/config/#per-context-settings).
+[for a single cluster](/labs/scry/config/#per-context-settings). `--write` overrides a read-only
+setting in the configuration.
+
+See also [all keys](/labs/scry/keys/), [logs, shells and ports](/labs/scry/logs/),
+[fleets](/labs/scry/fleets/) and [safety](/labs/scry/safety/).
