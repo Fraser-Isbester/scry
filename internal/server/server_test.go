@@ -1236,3 +1236,41 @@ func TestReplacedBuiltinTurnLeavesTheNewApprovalAlone(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
+
+// closingRunner waits for its turn when the session closes, as the builtin
+// runner does, and the turn logs something on its way out.
+type closingRunner struct{ started, ended chan struct{} }
+
+func (*closingRunner) ID() string { return "closing" }
+
+//nolint:gocritic // The signature is that of Runner.
+func (r *closingRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink server.TurnSink) error {
+	defer close(r.ended)
+	close(r.started)
+	<-ctx.Done()
+	_, err := sink.RequestApproval(context.Background(), sessionlog.ApprovalRequestedPayload{ApprovalID: "a1"})
+
+	return err
+}
+
+func (r *closingRunner) CloseSession(string) { <-r.ended }
+
+func TestCloseSessionDoesNotBlockItsTurn(t *testing.T) {
+	r := &closingRunner{started: make(chan struct{}), ended: make(chan struct{})}
+	srv, conn, _ := startBufconnServer(t, server.Options{BuiltinRunner: r})
+	c := scryv1.NewAgentServiceClient(conn)
+	created, err := c.CreateSession(t.Context(), &scryv1.CreateSessionRequest{})
+	require.NoError(t, err)
+	sid := created.GetSession().GetSessionId()
+	_, err = c.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: sid, Text: "go"})
+	require.NoError(t, err)
+	<-r.started
+
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	_, err = c.CloseSession(ctx, &scryv1.CloseSessionRequest{SessionId: sid})
+	require.NoError(t, err)
+	snap, _ := srv.Sessions().Snapshot(sid)
+	assert.True(t, snap.Closed)
+	assert.Nil(t, snap.PendingApproval)
+}

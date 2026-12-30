@@ -186,12 +186,11 @@ func (a *agentService) CloseSession(_ context.Context, req *scryv1.CloseSessionR
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
-	defer a.srv.lockSession(sessionID)()
-	a.srv.agentMu.Lock()
-	delete(a.srv.pendingTriage, sessionID)
-	a.srv.agentMu.Unlock()
-
-	a.srv.stopSessionTurn(sessionID)
+	if err := a.srv.markClosed(sessionID); err != nil {
+		return nil, status.Errorf(codes.Internal, "close session: %v", err)
+	}
+	// Without the lock of the session: this waits for the turn, and the turn may
+	// be waiting for the lock to log something.
 	if closer, ok := a.srv.builtinRunner.(sessionCloser); ok {
 		closer.CloseSession(sessionID)
 	}
@@ -205,17 +204,26 @@ func (a *agentService) CloseSession(_ context.Context, req *scryv1.CloseSessionR
 	}
 	a.srv.rearmIdleTimer()
 
-	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventSessionClosed, sessionlog.SessionClosedPayload{
-		Reason: "closed by client",
-	}); err != nil {
-		return nil, status.Errorf(codes.Internal, "close session: %v", err)
-	}
-
 	snap, _ := a.srv.sessions.Snapshot(sessionID)
 
 	return &scryv1.CloseSessionResponse{
 		Session: SessionSnapshotToProto(&snap),
 	}, nil
+}
+
+// markClosed stops the turn of a session, and keeps new ones from starting.
+func (s *Server) markClosed(sessionID string) error {
+	defer s.lockSession(sessionID)()
+	s.agentMu.Lock()
+	delete(s.pendingTriage, sessionID)
+	s.agentMu.Unlock()
+
+	s.stopSessionTurn(sessionID)
+	_, err := s.sessions.Append(sessionID, sessionlog.EventSessionClosed, sessionlog.SessionClosedPayload{
+		Reason: "closed by client",
+	})
+
+	return err
 }
 
 func (a *agentService) SendPrompt(_ context.Context, req *scryv1.SendPromptRequest) (*scryv1.SendPromptResponse, error) {
