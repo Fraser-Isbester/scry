@@ -376,6 +376,7 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 	}
 
 	if !claim.answer(decision) {
+		untrust()
 		// The log goes on to say that the turn failed, once the lock is free.
 		return nil, status.Error(codes.FailedPrecondition, "the runner left before it got the answer")
 	}
