@@ -959,3 +959,24 @@ func TestIdleTimeoutResetsOnStreamsAndActiveTurns(t *testing.T) {
 		t.Fatal("expected idle timer to fire after all streams and turns ended")
 	}
 }
+
+// An approval outlives its turn in the session log when the daemon is killed.
+func TestApprovalOfDeadTurnIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	store, err := sessionlog.NewStore(dir)
+	require.NoError(t, err)
+	_, err = store.Append("sess-ghost", sessionlog.EventApprovalRequested, sessionlog.ApprovalRequestedPayload{ApprovalID: "appr-ghost"})
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
+
+	srv, conn, _ := startBufconnServer(t, server.Options{SessionDir: dir})
+	_, err = scryv1.NewAgentServiceClient(conn).ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId:  "sess-ghost",
+		ApprovalId: "appr-ghost",
+		Decision:   scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_ONCE,
+	})
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	snap, ok := srv.Sessions().Snapshot("sess-ghost")
+	require.True(t, ok)
+	assert.Nil(t, snap.PendingApproval)
+}

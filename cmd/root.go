@@ -65,11 +65,11 @@ func init() {
 		fmt.Printf("Fail to init scry logs location %s\n", err)
 	}
 
-	rootCmd.AddCommand(versionCmd(), infoCmd(), serveCmd())
+	rootCmd.AddCommand(versionCmd(), infoCmd(), devicesCmd())
 	initScryFlags()
 	initDaemonFlags()
 	initK8sFlags()
-	rootCmd.AddCommand(mcpCmd())
+	rootCmd.AddCommand(mcpCmd(), serveCmd()) // These take flags of the root.
 }
 
 // Execute root command.

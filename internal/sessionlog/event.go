@@ -331,6 +331,7 @@ func (s *SessionSnapshot) Apply(ev *Event) error {
 		return s.applyAutoApproveChanged(ev)
 	case EventError:
 		s.Status = StatusError
+		s.PendingApproval = nil // The turn that asked is over.
 		return nil
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownEventKind, ev.Kind)

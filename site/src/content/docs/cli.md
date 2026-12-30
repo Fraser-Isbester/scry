@@ -21,6 +21,7 @@ Usage:
 
 Available Commands:
   completion  Generate the autocompletion script for the specified shell
+  devices     List, pair and revoke the phones that may reach the daemon
   help        Help about any command
   info        List Scry configurations info
   mcp         Serve the clusters to an MCP client over stdio
@@ -64,6 +65,53 @@ Flags:
       --write                          Sets write mode by overriding the readOnly configuration setting
 
 Use "scry [command] --help" for more information about a command.
+```
+
+## scry devices
+
+```text wrap
+List, pair and revoke the phones that may reach the daemon
+
+Usage:
+  scry devices [flags]
+  scry devices [command]
+
+Available Commands:
+  pair        Make a code that pairs one phone
+  revoke      Unpair a phone. Its open connections end within seconds
+
+Flags:
+  -h, --help   help for devices
+
+Use "scry devices [command] --help" for more information about a command.
+```
+
+## scry devices pair
+
+```text wrap
+Make a code that pairs one phone with this machine's daemon.
+
+The phone can read agent sessions, prompt the agent and answer its approvals,
+with your credentials to your clusters. With --viewer it only reads.
+
+Usage:
+  scry devices pair [flags]
+
+Flags:
+  -h, --help     help for pair
+      --viewer   The phone may only read
+```
+
+## scry devices revoke
+
+```text wrap
+Unpair a phone. Its open connections end within seconds
+
+Usage:
+  scry devices revoke ID [flags]
+
+Flags:
+  -h, --help   help for revoke
 ```
 
 ## scry info
@@ -124,12 +172,22 @@ Clients attach to the daemon to share warm caches, workspace state, and
 durable agent sessions across TUI restarts. The daemon exits cleanly once
 it has been idle for --idle-timeout (or stays up when set to 0).
 
+With --phone-addr it also serves phones paired with `scry devices pair`, and
+stays up unless --idle-timeout is given.
+
 Usage:
   scry serve [flags]
 
 Flags:
+      --context string          The name of the kubeconfig context to use
+      --contexts strings        Comma separated kubeconfig contexts to connect to at once (repeatable)
+      --fleet string            The name of a fleet of contexts defined in the Scry config
   -h, --help                    help for serve
       --idle-timeout duration   Shut down after this much idle time with no active streams, RPCs, or turns (0 disables) (default 15m0s)
+      --kubeconfig string       Path to the kubeconfig file to use for CLI requests
+      --phone-addr string       Serve paired phones over HTTP on this address, such as 127.0.0.1:7433. Other than loopback needs TLS
+      --phone-tls-cert string   TLS certificate file for --phone-addr
+      --phone-tls-key string    TLS private key file for --phone-addr
       --readonly                Sets readOnly mode by overriding readOnly configuration setting
       --sessions-dir string     Directory for durable agent session logs (default "~/.local/state/scry/sessions")
       --socket string           Unix domain socket path for the scry daemon (default "/run/user/1000/scry/scry.sock")

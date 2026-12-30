@@ -271,6 +271,9 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
+	a.srv.approvalMu.Lock()
+	defer a.srv.approvalMu.Unlock()
+
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
@@ -283,6 +286,15 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		approvalID = snap.PendingApproval.ApprovalID
 	} else if snap.PendingApproval.ApprovalID != approvalID {
 		return nil, status.Errorf(codes.FailedPrecondition, "approval %q does not match pending approval %q", approvalID, snap.PendingApproval.ApprovalID)
+	}
+
+	if !a.srv.hasActiveTurn(sessionID) {
+		// The daemon restarted, or the turn died. Saying "approved" would claim a
+		// change that nothing is left to make.
+		_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+		})
+		return nil, status.Errorf(codes.FailedPrecondition, "the turn that asked for approval %q has ended: nothing was changed", approvalID)
 	}
 
 	ev, err := a.srv.sessions.Append(sessionID, sessionlog.EventApprovalResolved, sessionlog.ApprovalResolvedPayload{
@@ -837,6 +849,14 @@ func (s *Server) dispatchTurn(
 			s.drainPendingTriage(sessionID)
 		}
 	}()
+}
+
+func (s *Server) hasActiveTurn(sessionID string) bool {
+	s.agentMu.Lock()
+	defer s.agentMu.Unlock()
+	_, ok := s.activeTurns[sessionID]
+
+	return ok
 }
 
 func (s *Server) isClosed() bool {

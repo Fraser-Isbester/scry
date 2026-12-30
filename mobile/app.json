@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Scry",
+    "slug": "scry",
+    "scheme": "scry",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#141414",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "bundleIdentifier": "com.fraserisbester.scry",
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Scry checks that it is you before it approves a change to a cluster.",
+        "NSLocalNetworkUsageDescription": "Scry connects to your scry server when it runs on your local network.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "package": "com.fraserisbester.scry",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#141414",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-secure-store", { "configureAndroidBackup": false }],
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "Scry checks that it is you before it approves a change to a cluster." }
+      ],
+      [
+        "expo-splash-screen",
+        { "backgroundColor": "#141414", "image": "./assets/splash.png", "imageWidth": 160 }
+      ]
+    ]
+  }
+}

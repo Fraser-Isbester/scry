@@ -78,7 +78,10 @@ func ConnectOrSpawn(ctx context.Context, opts DaemonOptions) (*remote.Client, fu
 }
 
 func connectEphemeral(ctx context.Context, opts DaemonOptions) (*remote.Client, func(), error) {
-	rt := initServeRuntime(ctx, opts.ReadOnly, opts.Write)
+	rt, err := initServeRuntime(ctx, opts.ReadOnly, opts.Write)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	srv, err := server.New(server.Options{
 		SessionDir:       opts.SessionsDir,
@@ -101,7 +104,7 @@ func connectEphemeral(ctx context.Context, opts DaemonOptions) (*remote.Client, 
 	}()
 
 	stopAll := func() {
-		gracefulStopWithTimeout(srv, serveShutdownTimeout)
+		gracefulStop(srv)
 		_ = lis.Close()
 		<-serveDone
 		rt.cleanup()
