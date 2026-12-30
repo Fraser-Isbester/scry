@@ -57,6 +57,9 @@ type agentSession struct {
 	remote            bool
 	seenOnWatch       bool
 	pendingApprovalID string
+	// viewedTurnSeq is set while a turn that ended in view may still be marked
+	// unread: the daemon does that in a later event, so MarkRead can be early.
+	viewedTurnSeq uint64
 }
 
 // agentState is what the app keeps of the agent panel. The panel and its
@@ -2031,9 +2034,13 @@ func (a *App) onAgentTurnEnd(sess *agentSession, stop agent.StopReason) {
 	drawerOpen := a.agentBody != nil && a.agentBody.shown
 	if drawerOpen && a.activeSessionID == sess.ID {
 		sess.Unread = false
+		if rc, ok := sess.Conv.(*remoteConversation); ok {
+			sess.viewedTurnSeq = rc.seenSeq()
+		}
 		a.markRemoteSessionRead(sess)
 	} else {
 		sess.Unread = true
+		sess.viewedTurnSeq = 0
 	}
 	if stop != agent.StopError {
 		a.refineAgentSummary(sess, sess.lastPrompt)

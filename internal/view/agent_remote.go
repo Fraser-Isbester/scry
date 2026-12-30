@@ -430,6 +430,13 @@ func (c *remoteConversation) resolveApproval(approvalID string, d agent.Decision
 	return err
 }
 
+func (c *remoteConversation) seenSeq() uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.lastSeq
+}
+
 func (c *remoteConversation) updateFromSnapshot(snap *scryv1.SessionSnapshot) {
 	if snap == nil {
 		return
@@ -892,15 +899,7 @@ func (a *App) applyRemoteSessions(ctx context.Context, c *remote.Client, wsID st
 			if pc := int(snap.GetPromptCount()); pc > existing.PromptCount {
 				existing.PromptCount = pc
 			}
-			if snap.GetUnread() {
-				drawerOpen := a.agentBody != nil && a.agentBody.shown
-				if drawerOpen && a.activeSessionID == existing.ID {
-					existing.Unread = false
-					a.markRemoteSessionRead(existing)
-				} else {
-					existing.Unread = true
-				}
-			}
+			a.applyRemoteUnread(existing, snap)
 			if rc, ok := existing.Conv.(*remoteConversation); ok {
 				rc.updateFromSnapshot(snap)
 			}
@@ -1129,6 +1128,24 @@ func (a *App) closeRemoteSessionOnDaemon(id string) error {
 	}
 
 	return nil
+}
+
+// applyRemoteUnread folds the daemon's unread mark into the tab.
+func (a *App) applyRemoteUnread(sess *agentSession, snap *scryv1.SessionSnapshot) {
+	if !snap.GetUnread() {
+		// A snapshot from before the turn's end says nothing about its mark.
+		if snap.GetStatus() == scryv1.SessionStatus_SESSION_STATUS_IDLE && snap.GetLastSeq() >= sess.viewedTurnSeq {
+			sess.viewedTurnSeq = 0
+		}
+		return
+	}
+	drawerOpen := a.agentBody != nil && a.agentBody.shown
+	if (drawerOpen && a.activeSessionID == sess.ID) || sess.viewedTurnSeq > 0 {
+		sess.Unread = false
+		a.markRemoteSessionRead(sess)
+		return
+	}
+	sess.Unread = true
 }
 
 func (a *App) markSessionRead(sess *agentSession) {
