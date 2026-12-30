@@ -122,6 +122,9 @@ type BuiltinRunner struct {
 
 type builtinSession struct {
 	turnMu sync.Mutex
+	// trustMu keeps a conversation that is opening from bringing back trust that
+	// was revoked meanwhile. It is taken before mu.
+	trustMu sync.Mutex
 
 	mu           sync.Mutex
 	conv         agent.Conversation
@@ -276,6 +279,9 @@ func (r *BuiltinRunner) SetAutoApprove(sessionID, cluster string, approved bool)
 	if err != nil {
 		return err
 	}
+
+	sess.trustMu.Lock()
+	defer sess.trustMu.Unlock()
 
 	sess.mu.Lock()
 	conv := sess.conv
@@ -546,6 +552,9 @@ func (r *BuiltinRunner) ensureConversation(ctx context.Context, sess *builtinSes
 	if err != nil {
 		return nil, err
 	}
+
+	sess.trustMu.Lock()
+	defer sess.trustMu.Unlock()
 
 	sess.mu.Lock()
 	sess.conv = conv
