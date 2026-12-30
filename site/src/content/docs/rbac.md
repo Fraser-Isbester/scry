@@ -3,8 +3,8 @@ title: Cluster permissions
 description: The Kubernetes access scry needs, and roles to grant it.
 ---
 
-scry has no access of its own: it uses yours, and shows what you may see. `:perm` lists what each
-cluster of the fleet allows you.
+scry has no access of its own: it uses yours, and shows what you may see. `:perm` (or `:perms`,
+`:permissions`) lists what each cluster of the [fleet](/labs/scry/fleets/) allows you.
 
 ## Read access
 
@@ -91,10 +91,42 @@ rules:
     verbs: [get, update]
 ```
 
+## Istio meshes
+
+The [mesh views](/labs/scry/mesh/) read more than the role above grants:
+
+```yaml
+rules:
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.istio.io]
+    resources: [destinationrules, virtualservices]
+    verbs: [get, list, watch]
+```
+
+`:ctx istio` also lists the secrets labelled `istio/multiCluster=true` in Istio's root namespace.
+Grant that with a `Role` in that namespace, not cluster-wide:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: scry-istio-peers
+  namespace: istio-system
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [list]
+```
+
+scry reads only the API server URL from each of these secrets, to match it to a context of your
+kubeconfig. It never uses the credentials in them.
+
 ## Prometheus
 
-A [metrics source](/labs/scry/metrics/) given as a `url` needs nothing here. One given as a `service`
-goes through the API server, and needs:
+A [metrics source](/labs/scry/metrics/) given as a `url` needs nothing here. One given as a `service`,
+or found with `discover`, goes through the API server, and needs:
 
 ```yaml
 rules:
@@ -104,4 +136,5 @@ rules:
     verbs: [get]
 ```
 
-scry only reads through it.
+Name your own service and port in `resourceNames`. scry only reads through it, and uses
+`services/proxy` for nothing else. It never uses `pods/proxy`.

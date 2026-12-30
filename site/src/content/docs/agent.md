@@ -41,13 +41,15 @@ that prints the key, in place of `apiKeyEnv`. `baseURL` points at another endpoi
 
 ## Limits
 
-| Setting | Default | Limits |
+| Setting | Default | Bounds |
 | --- | --- | --- |
-| `maxSteps` | 16 | Tool steps in one reply, 64 at most |
-| `maxTokens` | 32000 | Output tokens in one reply, thinking included |
-| `contextBudget` | 60000 | Tokens of conversation kept, 4000 at least |
-| `requestTimeout` | `120s` | One request to the model |
-| `maxResultBytes` | 32768 | Size of one tool result, from 4096 to 1048576 |
+| `maxSteps` | 16 | 64 at most |
+| `maxTokens` | 32000 | Thinking counts as output |
+| `contextBudget` | 60000 | 4000 at least |
+| `requestTimeout` | `120s` | A duration above zero |
+| `maxResultBytes` | 32768 | From 4096 to 1048576 |
+
+A server under `mcpServers` has a `timeout` of `30s` unless you set one.
 
 ## Tools
 
@@ -125,8 +127,10 @@ Results are not.
 
 ## MCP servers
 
-It can use other MCP servers. Their tools ask before they run, unless `confirm: writes` limits that
-to the ones that change something.
+It can use other MCP servers, started as commands. Their tools ask before they run (`confirm: always`,
+the default), unless `confirm: writes` limits that to the ones that change something. `env` sets
+variables for a server, `passEnv` passes yours through, and `disabled: true` turns one off. To serve
+scry's own tools to another client, see [MCP server](/labs/scry/mcp/).
 
 ```yaml
 scry:

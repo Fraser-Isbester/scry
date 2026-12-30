@@ -19,7 +19,8 @@ Or in a client's configuration file:
 }
 ```
 
-It takes the same `--contexts`, `--fleet` and `--kubeconfig` as scry. A read covers every cluster
+It takes the same `--contexts`, `--fleet`, `--context`, `--namespace` and `--kubeconfig` as scry,
+with the other [connection flags](/labs/scry/cli/). A read covers every cluster
 unless it names one, and says what each answered. Secret values are masked.
 
 ## Read tools
