@@ -303,21 +303,26 @@ func normalizeCode(code string) string {
 	return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(code))
 }
 
-// cleanName keeps a name the phone chose from writing control sequences to the
-// terminal of whoever lists the devices.
 func cleanName(name string) string {
-	name = strings.Map(func(r rune) rune {
-		if r < ' ' || (r >= 0x7f && r < 0xa0) || (r >= 0x200b && r <= 0x202e) || (r >= 0x2060 && r <= 0x206f) || r == 0xfeff {
-			return -1
-		}
-		return r
-	}, name)
-	if rr := []rune(name); len(rr) > maxDeviceName {
-		name = string(rr[:maxDeviceName])
-	}
-	if name = strings.TrimSpace(name); name == "" {
+	if name = cleanLine(name, maxDeviceName); name == "" {
 		return "unnamed phone"
 	}
 
 	return name
+}
+
+// cleanLine cuts text from a phone to size, and keeps control sequences out of
+// the terminals that will show it.
+func cleanLine(s string, limit int) string {
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' || (r >= 0x7f && r < 0xa0) || (r >= 0x200b && r <= 0x202e) || (r >= 0x2060 && r <= 0x206f) || r == 0xfeff {
+			return -1
+		}
+		return r
+	}, s)
+	if rr := []rune(s); len(rr) > limit {
+		s = string(rr[:limit])
+	}
+
+	return strings.TrimSpace(s)
 }

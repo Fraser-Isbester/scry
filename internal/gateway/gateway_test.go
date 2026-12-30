@@ -26,7 +26,10 @@ import (
 )
 
 // askingRunner asks for one approval and reports the answer.
-type askingRunner struct{ got chan scryv1.ApprovalDecision }
+type askingRunner struct {
+	got  chan scryv1.ApprovalDecision
+	next string // The id of the approval to ask for. appr-1 if blank.
+}
 
 func (*askingRunner) ID() string { return "asking" }
 
@@ -37,8 +40,12 @@ func (r *askingRunner) RunTurn(ctx context.Context, _ server.TurnRequest, sink s
 	}); err != nil {
 		return err
 	}
+	id := r.next
+	if id == "" {
+		id = "appr-1"
+	}
 	dec, err := sink.RequestApproval(ctx, sessionlog.ApprovalRequestedPayload{
-		ApprovalID: "appr-1", Verb: "scale", Object: "deploy/api", Clusters: []string{"east"},
+		ApprovalID: id, Verb: "scale", Object: "deploy/api", Clusters: []string{"east"}, CanTrust: true,
 	})
 	if err != nil {
 		return err
@@ -324,6 +331,22 @@ func TestPromptRefusedWhereChangesAreNotAskedAbout(t *testing.T) {
 	_, err = r.agent.SetAutoApprove(t.Context(), &scryv1.SetAutoApproveRequest{SessionId: trusted, Cluster: "east", Approved: true})
 	require.NoError(t, err)
 
+	// Trust given in the terminal's dialog, not with SetAutoApprove.
+	dialog := r.newSession(token)
+	_, err = r.agent.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: dialog, Text: "scale"})
+	require.NoError(t, err)
+	await(t, r.stream("/v1/events", token, eventSessions), "appr-1")
+	_, err = r.agent.ResolveApproval(t.Context(), &scryv1.ResolveApprovalRequest{
+		SessionId: dialog, ApprovalId: "appr-1", Decision: scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT,
+	})
+	require.NoError(t, err)
+	<-r.runner.got
+	require.Eventually(t, func() bool {
+		_, body := r.do(http.MethodPost, "/v1/sessions/"+dialog+"/prompt", token, `{"text":"go"}`)
+		msg, _ := body["error"].(string)
+		return strings.Contains(msg, "without asking")
+	}, 5*time.Second, 10*time.Millisecond)
+
 	for _, id := range []string{danger, trusted} {
 		status, body := r.do(http.MethodPost, "/v1/sessions/"+id+"/prompt", token, `{"text":"go"}`)
 		assert.Equal(t, http.StatusConflict, status)
@@ -365,4 +388,62 @@ func TestCheckAddr(t *testing.T) {
 	}
 	require.NoError(t, CheckAddr("0.0.0.0:7433", true))
 	require.Error(t, CheckAddr("7433", true))
+}
+
+// Two turns started at once would leave one that nothing can stop, and that
+// holds up the shutdown.
+func TestSimultaneousPromptsStartOneTurn(t *testing.T) {
+	r := newRig(t)
+	token := r.token(AccessOperator)
+	for range 10 {
+		path := "/v1/sessions/" + r.newSession(token) + "/prompt"
+		codes := make(chan int, 4)
+		for range cap(codes) {
+			go func() {
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, r.url+path, strings.NewReader(`{"text":"go"}`))
+				if err != nil {
+					codes <- 0
+					return
+				}
+				req.Header.Set("Authorization", "Bearer "+token)
+				resp, err := http.DefaultClient.Do(req)
+				if err != nil {
+					codes <- 0
+					return
+				}
+				_ = resp.Body.Close()
+				codes <- resp.StatusCode
+			}()
+		}
+		var got []int
+		for range cap(codes) {
+			got = append(got, <-codes)
+		}
+		assert.ElementsMatch(t, []int{http.StatusOK, http.StatusConflict, http.StatusConflict, http.StatusConflict}, got)
+	}
+}
+
+func TestApprovalOfReplacedTurnIsRefused(t *testing.T) {
+	r := newRig(t)
+	token := r.token(AccessOperator)
+	id := r.newSession(token)
+	events := r.stream("/v1/events", token, eventSessions)
+	status, _ := r.do(http.MethodPost, "/v1/sessions/"+id+"/prompt", token, `{"text":"one"}`)
+	require.Equal(t, http.StatusOK, status)
+	await(t, events, "appr-1")
+
+	r.runner.next = "appr-2"
+	_, err := r.agent.SendPrompt(t.Context(), &scryv1.SendPromptRequest{SessionId: id, Text: "two"}) // From the terminal.
+	require.NoError(t, err)
+	status, _ = r.do(http.MethodPost, "/v1/sessions/"+id+"/approval", token, `{"approvalId":"appr-1","decision":"approve"}`)
+	assert.Equal(t, http.StatusConflict, status)
+	assert.Empty(t, r.runner.got)
+}
+
+func TestTitlesFromPhonesAreCut(t *testing.T) {
+	r := newRig(t)
+	_, body := r.do(http.MethodPost, "/v1/sessions", r.token(AccessOperator), `{"title":"\u001b[2J`+strings.Repeat("é", 1000)+`"}`)
+	title := body["title"].(string)
+	assert.Len(t, []rune(title), maxTitle)
+	assert.NotContains(t, title, "\x1b")
 }

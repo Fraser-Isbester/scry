@@ -135,6 +135,9 @@ message SendPromptRequest {
   string text = 2;
   string workspace_id = 3;
   bool is_event = 4;
+  // Refuse, with FAILED_PRECONDITION, unless the session is idle and asks about
+  // every change. Without it a prompt replaces a running turn.
+  bool only_if_asking = 5;
 }
 
 message SendPromptResponse {

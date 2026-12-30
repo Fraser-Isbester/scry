@@ -171,6 +171,7 @@ func (a *agentService) CloseSession(_ context.Context, req *scryv1.CloseSessionR
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
+	defer a.srv.lockSession(sessionID)()
 	a.srv.agentMu.Lock()
 	delete(a.srv.pendingTriage, sessionID)
 	a.srv.agentMu.Unlock()
@@ -210,12 +211,18 @@ func (a *agentService) SendPrompt(_ context.Context, req *scryv1.SendPromptReque
 	if req.GetText() == "" {
 		return nil, status.Error(codes.InvalidArgument, "prompt text must not be empty")
 	}
+	defer a.srv.lockSession(sessionID)()
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 	if snap.Closed {
 		return nil, status.Errorf(codes.FailedPrecondition, "session %q is closed", sessionID)
+	}
+	if req.GetOnlyIfAsking() {
+		if reason := a.srv.notAsking(&snap); reason != "" {
+			return nil, status.Error(codes.FailedPrecondition, reason)
+		}
 	}
 
 	wsID, runnerID := a.srv.resolveSessionMeta(sessionID, req.GetWorkspaceId())
@@ -251,6 +258,7 @@ func (a *agentService) StopTurn(_ context.Context, req *scryv1.StopTurnRequest) 
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
+	defer a.srv.lockSession(sessionID)()
 	stopped := a.srv.stopSessionTurn(sessionID)
 	if stopped || snap.PendingApproval != nil || snap.Status != sessionlog.StatusIdle {
 		_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
@@ -271,8 +279,7 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
-	a.srv.approvalMu.Lock()
-	defer a.srv.approvalMu.Unlock()
+	defer a.srv.lockSession(sessionID)()
 
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
@@ -288,12 +295,15 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		return nil, status.Errorf(codes.FailedPrecondition, "approval %q does not match pending approval %q", approvalID, snap.PendingApproval.ApprovalID)
 	}
 
-	if !a.srv.hasActiveTurn(sessionID) {
+	deliver := a.srv.claimApproval(sessionID, approvalID)
+	if deliver == nil {
 		// The daemon restarted, or the turn died. Saying "approved" would claim a
 		// change that nothing is left to make.
-		_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
-			Status: sessionlog.StatusIdle,
-		})
+		if !a.srv.hasActiveTurn(sessionID) {
+			_, _ = a.srv.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+				Status: sessionlog.StatusIdle,
+			})
+		}
 		return nil, status.Errorf(codes.FailedPrecondition, "the turn that asked for approval %q has ended: nothing was changed", approvalID)
 	}
 
@@ -302,10 +312,24 @@ func (a *agentService) ResolveApproval(_ context.Context, req *scryv1.ResolveApp
 		Decision:   decStr,
 	})
 	if err != nil {
+		deliver(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
 		return nil, status.Errorf(codes.Internal, "append approval resolved: %v", err)
 	}
+	if req.GetDecision() == scryv1.ApprovalDecision_APPROVAL_DECISION_APPROVE_CONTEXT && snap.PendingApproval.CanTrust {
+		// The agent trusts the cluster from here on. Those who ask the session
+		// whether it still asks about changes must hear of it before it acts.
+		for _, cluster := range snap.PendingApproval.Clusters {
+			if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventAutoApproveChanged, sessionlog.AutoApprovePayload{
+				Cluster:  cluster,
+				Approved: true,
+			}); err != nil {
+				deliver(scryv1.ApprovalDecision_APPROVAL_DECISION_DENY)
+				return nil, status.Errorf(codes.Internal, "persist auto-approve: %v", err)
+			}
+		}
+	}
 
-	a.srv.deliverApproval(sessionID, approvalID, req.GetDecision())
+	deliver(req.GetDecision())
 
 	return &scryv1.ResolveApprovalResponse{Seq: ev.Seq}, nil
 }
@@ -323,6 +347,7 @@ func (a *agentService) SetMode(_ context.Context, req *scryv1.SetModeRequest) (*
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
 	}
 
+	defer a.srv.lockSession(sessionID)()
 	if _, err := a.srv.sessions.Append(sessionID, sessionlog.EventModeChanged, sessionlog.ModeChangedPayload{
 		Mode: mode,
 	}); err != nil {
@@ -392,6 +417,7 @@ func (a *agentService) SetAutoApprove(_ context.Context, req *scryv1.SetAutoAppr
 	if cluster == "" {
 		return nil, status.Error(codes.InvalidArgument, "cluster is required")
 	}
+	defer a.srv.lockSession(sessionID)()
 	snap, ok := a.srv.sessions.Snapshot(sessionID)
 	if !ok {
 		return nil, status.Errorf(codes.NotFound, "session %q not found", sessionID)
@@ -751,6 +777,35 @@ func (s *Server) selectRunner(runnerID string) (*attachedRunner, Runner, error) 
 	return nil, nil, nil
 }
 
+// lockSession makes one step of checking a session and acting on what was
+// found: starting or stopping a turn, answering an approval, changing who
+// approves. Clients act on a session at the same time, and two turns started
+// at once would leave one that nothing can stop.
+func (s *Server) lockSession(id string) (unlock func()) {
+	v, _ := s.sessionLocks.LoadOrStore(id, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+
+	return mu.Unlock
+}
+
+// notAsking tells why a prompt could cut a turn short, or change a cluster
+// without a question. It is blank for an idle session that asks every time.
+func (s *Server) notAsking(snap *sessionlog.SessionSnapshot) string {
+	switch {
+	case s.hasActiveTurn(snap.ID):
+		return "the agent is busy: stop it or wait for it first"
+	case snap.Mode != "" && snap.Mode != modeSafety:
+		return fmt.Sprintf("this session is in %s mode and can change clusters without asking", snap.Mode)
+	case len(snap.AutoApproved) > 0:
+		return fmt.Sprintf("this session changes %s without asking", strings.Join(snap.AutoApproved, ", "))
+	default:
+		return ""
+	}
+}
+
+// dispatchTurn starts a turn in place of any running one. Callers hold the
+// lock of the session.
 func (s *Server) dispatchTurn(
 	sessionID, wsID, prompt string,
 	isEvent bool,
@@ -759,6 +814,12 @@ func (s *Server) dispatchTurn(
 	builtin Runner,
 ) {
 	s.stopSessionTurn(sessionID)
+	if cur, ok := s.sessions.Snapshot(sessionID); ok && cur.PendingApproval != nil {
+		// Idle withdraws the question of the turn just stopped.
+		_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
+			Status: sessionlog.StatusIdle,
+		})
+	}
 
 	_, _ = s.sessions.Append(sessionID, sessionlog.EventStatusChanged, sessionlog.StatusChangedPayload{
 		Status: sessionlog.StatusWorking,
@@ -870,6 +931,7 @@ func (s *Server) drainPendingTriage(sessionID string) {
 	if s.isClosed() {
 		return
 	}
+	defer s.lockSession(sessionID)()
 	s.agentMu.Lock()
 	if _, busy := s.activeTurns[sessionID]; busy {
 		s.agentMu.Unlock()
@@ -977,7 +1039,9 @@ func (s *Server) cancelAllTurns() {
 	}
 }
 
-func (s *Server) deliverApproval(sessionID, approvalID string, decision scryv1.ApprovalDecision) {
+// claimApproval takes the right to answer an approval, and returns how to. It
+// is nil when the turn that asked is no longer there to hear the answer.
+func (s *Server) claimApproval(sessionID, approvalID string) (deliver func(scryv1.ApprovalDecision)) {
 	s.agentMu.Lock()
 	turn := s.activeTurns[sessionID]
 	var ext *attachedRunner
@@ -987,11 +1051,14 @@ func (s *Server) deliverApproval(sessionID, approvalID string, decision scryv1.A
 	s.agentMu.Unlock()
 
 	if turn == nil {
-		return
+		return nil
 	}
 
 	if turn.external {
-		if ext != nil {
+		if ext == nil {
+			return nil
+		}
+		return func(decision scryv1.ApprovalDecision) {
 			ext.send(&scryv1.DaemonMessage{
 				Payload: &scryv1.DaemonMessage_ApprovalResult{
 					ApprovalResult: &scryv1.RunnerApprovalResult{
@@ -1002,19 +1069,17 @@ func (s *Server) deliverApproval(sessionID, approvalID string, decision scryv1.A
 				},
 			})
 		}
-		return
 	}
 
 	turn.mu.Lock()
+	defer turn.mu.Unlock()
 	w := turn.waiter
-	if w != nil && (w.approvalID == "" || w.approvalID == approvalID) {
-		turn.waiter = nil
-		select {
-		case w.ch <- decision:
-		default:
-		}
+	if w == nil || (w.approvalID != "" && w.approvalID != approvalID) {
+		return nil
 	}
-	turn.mu.Unlock()
+	turn.waiter = nil
+
+	return func(decision scryv1.ApprovalDecision) { w.ch <- decision } // Buffered, and claimed once.
 }
 
 type inProcessTurnSink struct {
@@ -1081,6 +1146,7 @@ func (s *Server) handleWatchFire(ev watch.FireEvent) {
 	if ev.SessionID == "" {
 		return
 	}
+	defer s.lockSession(ev.SessionID)()
 	snap, ok := s.sessions.Snapshot(ev.SessionID)
 	if !ok || snap.Closed {
 		return

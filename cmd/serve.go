@@ -146,13 +146,8 @@ func initServeRuntime(ctx context.Context, readOnly, write bool) (*serveRuntime,
 	}
 	agentFleet := dynamicFleet{Fleet: fl, primary: primaryFn}
 
-	var (
-		agentCfg *config.Agent
-		agentErr = scryCfg.Scry.AgentError()
-	)
-	if agentErr == nil {
-		agentCfg = scryCfg.Scry.AgentConfig()
-	}
+	agentCfg := scryCfg.Scry.AgentConfig()
+	var agentErr error
 	if agentCfg != nil {
 		// Loading does not validate, and it is validation that sets the audit log.
 		agentErr = agentCfg.Validate()
@@ -313,7 +308,8 @@ func runServe(ctx context.Context, f *serveFlags) error {
 
 	// Without its locations the config file is never found, and with it goes
 	// every readOnly it sets.
-	if err := config.InitLocs(); err != nil {
+	err = config.InitLocs()
+	if err != nil {
 		return err
 	}
 	rt, err := initServeRuntime(ctx, f.readOnly, f.write)

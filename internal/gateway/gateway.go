@@ -33,7 +33,11 @@ const (
 	maxBody           = 64 << 10
 	unaryTimeout      = 30 * time.Second
 	readHeaderTimeout = 10 * time.Second
+	idleTimeout       = 2 * time.Minute
 	bearerPrefix      = "Bearer "
+
+	// Every client gets the titles of all sessions in one message.
+	maxTitle = 200
 
 	sessionIDParam = "id"
 )
@@ -84,6 +88,7 @@ func (g *Gateway) HTTPServer(ctx context.Context) *http.Server {
 		Handler: g.Handler(),
 		// No ReadTimeout: it would also end the streams. readBody has its own.
 		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
 }
@@ -187,7 +192,7 @@ func (g *Gateway) createSession(w http.ResponseWriter, r *http.Request, _ *Devic
 		return err
 	}
 	resp, err := g.agent.CreateSession(r.Context(), &scryv1.CreateSessionRequest{
-		Title: req.Title,
+		Title: cleanLine(req.Title, maxTitle),
 		Mode:  scryv1.AgentMode_AGENT_MODE_SAFETY,
 	})
 	if err != nil {
@@ -207,40 +212,16 @@ func (g *Gateway) prompt(w http.ResponseWriter, r *http.Request, _ *Device) erro
 	if err := readBody(w, r, &req); err != nil {
 		return err
 	}
-	snap, err := g.session(r.Context(), r.PathValue(sessionIDParam))
-	if err != nil {
-		return err
-	}
-	if reason := promptRefusal(snap); reason != "" {
-		return status.Error(codes.FailedPrecondition, reason)
-	}
 	resp, err := g.agent.SendPrompt(r.Context(), &scryv1.SendPromptRequest{
-		SessionId: snap.GetSessionId(),
-		Text:      req.Text,
+		SessionId:    r.PathValue(sessionIDParam),
+		Text:         req.Text,
+		OnlyIfAsking: true,
 	})
 	if err != nil {
 		return err
 	}
 
 	return writeProto(w, http.StatusOK, resp)
-}
-
-func promptRefusal(snap *scryv1.SessionSnapshot) string {
-	switch snap.GetStatus() {
-	case scryv1.SessionStatus_SESSION_STATUS_RUNNING, scryv1.SessionStatus_SESSION_STATUS_WAITING_APPROVAL:
-		return "the agent is busy: stop it or wait for it first"
-	default:
-	}
-	if snap.GetMode() != scryv1.AgentMode_AGENT_MODE_SAFETY {
-		return "this session can change clusters without asking, so it takes no prompts from a phone: " +
-			"set it to safety in the terminal, or start a new one"
-	}
-	if trusted := snap.GetAutoApproved(); len(trusted) > 0 {
-		return "this session changes " + strings.Join(trusted, ", ") + " without asking, " +
-			"so it takes no prompts from a phone: start a new one"
-	}
-
-	return ""
 }
 
 func (g *Gateway) stop(w http.ResponseWriter, r *http.Request, _ *Device) error {

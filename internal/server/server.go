@@ -220,9 +220,8 @@ type Server struct {
 	fleetWatchers  map[uint64]chan *scryv1.FleetStatusEvent
 	nextFleetSub   uint64
 
-	// approvalMu makes checking and answering an approval one step, so that two
-	// clients cannot both answer it.
-	approvalMu sync.Mutex
+	// sessionLocks holds a *sync.Mutex by session id. See lockSession.
+	sessionLocks sync.Map
 
 	agentMu       sync.Mutex
 	sessionMeta   map[string]*agentSessionMeta
